@@ -914,3 +914,151 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
     expect(testUnsavedMcpServerConnection).not.toHaveBeenCalled();
   });
 });
+
+// Change mcp-edicao-servidor-url (D5, D6; protótipo aprovado 1795581103-b5ce): a
+// credencial salva não é reaproveitada quando a Url muda. A tela avisa antes do
+// envio; a recusa é da API.
+describe('McpServerForm — mudança da Url na edição', () => {
+  beforeEach(() => {
+    vi.mocked(testUnsavedMcpServerConnection).mockReset();
+    vi.mocked(testSavedMcpServerConnection).mockReset();
+  });
+
+  const SAVED_URL = 'https://mcp.exemplo.com/mcp';
+  const BEARER_WARNING =
+    'Mudou a Url do servidor MCP. Informe a credencial de novo: a credencial salva não é reaproveitada com outra Url.';
+  const TOKEN_WARNING =
+    'Mudou a Url do servidor MCP. Informe o token de novo: o token salvo não é reaproveitado com outra Url.';
+
+  function renderEdit(savedAuthType: 'None' | 'BearerToken' | 'CustomHeader') {
+    return renderForm({
+      mode: 'edit',
+      mcpServerId: 'srv-1',
+      submitLabel: 'Salvar alterações',
+      initialValues: {
+        name: 'Ferramentas internas',
+        description: '',
+        url: SAVED_URL,
+        authType: savedAuthType,
+        authHeaderName: savedAuthType === 'CustomHeader' ? 'X-API-TOKEN' : '',
+      },
+    });
+  }
+
+  async function changeUrl(user: ReturnType<typeof userEvent.setup>, url: string) {
+    const input = screen.getByLabelText(/url/i);
+    await user.clear(input);
+    await user.type(input, url);
+  }
+
+  function credentialLabel(text: string) {
+    return Array.from(document.querySelectorAll('label')).find((label) =>
+      label.textContent?.startsWith(text),
+    );
+  }
+
+  it('mudar a Url avisa, exige a credencial e não envia em branco', async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderEdit('BearerToken');
+
+    await changeUrl(user, 'https://mcp.exemplo.com/v2/mcp');
+
+    expect(screen.getByTestId('url-change-warning')).toHaveTextContent(BEARER_WARNING);
+    expect(credentialLabel('Credencial')).toHaveTextContent('*');
+
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('Informe a credencial de novo para salvar esta alteração.'),
+    ).toBeInTheDocument();
+  });
+
+  it('o aviso continua depois de digitar a credencial, e o teste fica habilitado', async () => {
+    const user = userEvent.setup();
+    renderEdit('BearerToken');
+
+    await changeUrl(user, 'https://outro.exemplo.com/mcp');
+    await user.type(screen.getByLabelText(/credencial/i), 'segredo-novo');
+
+    expect(screen.getByTestId('url-change-warning')).toHaveTextContent(BEARER_WARNING);
+    expect(credentialLabel('Credencial')).toHaveTextContent('*');
+    expect(screen.getByRole('button', { name: /testar conexão/i })).toBeEnabled();
+  });
+
+  it('com token em header customizado, usa o vocabulário do token', async () => {
+    const user = userEvent.setup();
+    renderEdit('CustomHeader');
+
+    await changeUrl(user, 'https://mcp.exemplo.com:8443/mcp');
+
+    expect(screen.getByTestId('url-change-warning')).toHaveTextContent(TOKEN_WARNING);
+    expect(credentialLabel('Token')).toHaveTextContent('*');
+  });
+
+  // Asserção negativa: espaço nas pontas não é mudança, e a credencial em branco
+  // continua mantendo a atual.
+  it('espaço nas pontas da Url não avisa e mantém a credencial', async () => {
+    const user = userEvent.setup();
+    renderEdit('BearerToken');
+
+    await user.type(screen.getByLabelText(/url/i), ' ');
+
+    expect(screen.queryByTestId('url-change-warning')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/credencial/i)).toHaveAttribute(
+      'placeholder',
+      'Deixe em branco para manter a credencial atual',
+    );
+    expect(screen.getByTestId('saved-credential-test-note')).toBeInTheDocument();
+  });
+
+  it('tipo e Url mudando juntos mostram só o aviso de troca de tipo', async () => {
+    const user = userEvent.setup();
+    renderEdit('BearerToken');
+
+    await selectAuthType(user, 'Token em header customizado');
+    await changeUrl(user, 'https://outro.exemplo.com/mcp');
+
+    expect(screen.getByTestId('type-change-warning')).toBeInTheDocument();
+    expect(screen.queryByTestId('url-change-warning')).not.toBeInTheDocument();
+  });
+
+  it('mudar a Url com a credencial em branco desabilita o teste, com nota, sem requisição', async () => {
+    const user = userEvent.setup();
+    renderEdit('BearerToken');
+
+    await changeUrl(user, 'https://outro.exemplo.com/mcp');
+
+    const testButton = screen.getByRole('button', { name: /testar conexão/i });
+    expect(testButton).toBeDisabled();
+    expect(screen.getByTestId('blocked-test-note')).toHaveTextContent(
+      'Para testar esta alteração, informe a credencial.',
+    );
+    expect(screen.queryByTestId('saved-credential-test-note')).not.toBeInTheDocument();
+
+    fireEvent.click(testButton);
+
+    expect(testSavedMcpServerConnection).not.toHaveBeenCalled();
+    expect(testUnsavedMcpServerConnection).not.toHaveBeenCalled();
+  });
+
+  it('com token em header customizado, a nota do teste bloqueado fala do token', async () => {
+    const user = userEvent.setup();
+    renderEdit('CustomHeader');
+
+    await changeUrl(user, 'https://outro.exemplo.com/mcp');
+
+    expect(screen.getByTestId('blocked-test-note')).toHaveTextContent(
+      'Para testar esta alteração, informe o token.',
+    );
+  });
+
+  it('servidor sem autenticação muda a Url sem aviso', async () => {
+    const user = userEvent.setup();
+    renderEdit('None');
+
+    await changeUrl(user, 'https://outro.exemplo.com/mcp');
+
+    expect(screen.queryByTestId('url-change-warning')).not.toBeInTheDocument();
+  });
+});

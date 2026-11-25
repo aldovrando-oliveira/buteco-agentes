@@ -123,7 +123,18 @@ persistida está vinculada ao tipo de autenticação para o qual foi informada:
 
 - quando a atualização não incluir uma nova credencial e o tipo de
   autenticação **não mudar**, a credencial anteriormente persistida SHALL ser
-  mantida;
+  mantida, salvo no caso do item seguinte;
+- quando o tipo de autenticação não mudar, exigir credencial (`BearerToken` ou
+  `CustomHeader`), a atualização não incluir uma nova credencial, e a URL informada
+  for diferente da URL persistida, a credencial anteriormente persistida SHALL NOT
+  ser reaproveitada, e a atualização SHALL ser recusada com HTTP 400 no campo
+  `credential`, sem alterar o registro persistido. As duas URLs SHALL ser
+  comparadas como texto, em comparação ordinal, depois de remover das pontas os
+  caracteres U+0009 a U+000D, U+0020, U+00A0, U+1680, U+2000 a U+200A, U+2028,
+  U+2029, U+202F, U+205F e U+3000, sem nenhuma outra normalização: caixa, porta,
+  barra final, caminho e query contam. A mensagem de erro SHALL dizer que a Url do
+  servidor MCP mudou. Quando o tipo também mudar, vale o item da troca de tipo, com
+  a mensagem dele;
 - quando a atualização mudar o tipo de autenticação entre dois tipos que
   exigem credencial (`BearerToken` e `CustomHeader`, nos dois sentidos), a
   credencial anteriormente persistida SHALL NOT ser reaproveitada, e a
@@ -214,6 +225,54 @@ atualização.
   credencial persistidos
 - **THEN** a API atualiza o registro, a credencial anteriormente persistida
   deixa de existir, e `authHeaderName` passa a ser nulo
+
+#### Scenario: Trocar a URL sem credencial nova é rejeitado
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor
+  `BearerToken` com URL `https://mcp.exemplo.com/mcp` e credencial persistida,
+  com o mesmo `authType`, a URL `https://outro.exemplo.com/mcp` e sem credencial
+- **THEN** a API responde com erro de validação (HTTP 400) no campo `credential`,
+  com a mensagem "A Url do servidor MCP mudou. Informe a credencial de novo: a
+  credencial salva não é reaproveitada com outra Url.", e o registro persistido
+  continua com a URL e a credencial anteriores
+
+#### Scenario: Trocar só o caminho sem credencial nova é rejeitado
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor
+  `CustomHeader` com URL `https://mcp.exemplo.com/mcp`, com a URL
+  `https://mcp.exemplo.com/v2/mcp` e sem credencial
+- **THEN** a API responde HTTP 400 no campo `credential`, e o registro persistido
+  continua com a URL e a credencial anteriores
+
+#### Scenario: Porta padrão explícita e caixa do host contam como mudança
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor
+  `BearerToken` com URL `https://mcp.exemplo.com/mcp`, com a URL
+  `https://MCP.Exemplo.com:443/mcp` e sem credencial
+- **THEN** a API responde HTTP 400 no campo `credential`
+
+#### Scenario: URL igual com espaço nas pontas mantém a credencial
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor
+  `BearerToken` com URL `https://mcp.exemplo.com/mcp`, com a URL
+  ` https://mcp.exemplo.com/mcp ` e sem credencial
+- **THEN** a API responde com HTTP 200, e uma chamada subsequente ao teste de
+  conexão desse servidor usa a credencial anteriormente persistida
+
+#### Scenario: Trocar a URL com credencial nova salva normalmente
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor
+  `BearerToken`, com outra URL e uma credencial nova
+- **THEN** a API responde com HTTP 200, e a credencial persistida passa a ser a
+  nova
+
+#### Scenario: Trocar o tipo e a URL juntos sem credencial
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor
+  `BearerToken` com credencial persistida, com `authType: "CustomHeader"`,
+  `authHeaderName: "X-API-TOKEN"`, outra URL e sem credencial
+- **THEN** a API responde HTTP 400 no campo `credential` com a mensagem da troca de
+  tipo, "A credencial é obrigatória para o tipo de autenticação informado.", e o
+  registro persistido continua `BearerToken` com a URL e a credencial anteriores
+
+#### Scenario: Servidor sem autenticação troca de URL sem credencial
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor `None`, com
+  outra URL e `authType: "None"`
+- **THEN** a API responde com HTTP 200
 
 ### Requirement: Ativação e desativação de servidor MCP
 O sistema SHALL permitir, via `apps/api`, ativar e desativar um servidor MCP

@@ -19990,3 +19990,40 @@ A OpenAI foi medida contra o gateway compatível do ambiente local: o `GET {Base
 - **#300:** os casos de delegação recusada reprovam por tempo esgotado, e não pela asserção.
 - **#301:** a conferência na homologação dos contratos da Anthropic e do Gemini.
 - **#314:** a reintentativa de transporte do `SendMessage` pode criar uma segunda task (achada na #309).
+
+## `mcp-edicao-servidor-url` — Trocar a Url de um servidor MCP passa a exigir a credencial de novo (#316)
+
+**Change proposta e implementada em 25/11/2026**, na branch `fix/316-edicao-servidor-mcp`, num worktree próprio a partir de `3b6899b` (merge do PR #315). Corrige o achado registrado no advisory privado `GHSA-42ww-gjh2-q7x8` (`apps/api`, atualização de servidor MCP), pela exceção de segurança da convenção 23, que esta change escreve no `01`. É o portão 0.5 da `mcp-autenticacao-oauth-client-credentials` (#161).
+
+**A regra:** a credencial salva fica vinculada à Url inteira para a qual foi informada, além do tipo (D4 da #160). Na edição de um servidor `BearerToken` ou `CustomHeader`, com o tipo mantido, qualquer mudança da Url sem credencial nova responde 400 em `credential`, com "A Url do servidor MCP mudou. Informe a credencial de novo: a credencial salva não é reaproveitada com outra Url.", e o registro fica intacto. A comparação é de texto, ordinal, só sem os espaços das pontas dos dois lados: caixa do host, porta padrão explícita, barra final, caminho e query contam como mudança. A primeira redação comparava a origem; o dono a revisou para a Url inteira, e o protótipo foi refeito (`1795581103-b5ce`).
+
+**O que a implementação mediu:**
+
+- **Os dois `trim` não são o mesmo.** O `Trim()` do .NET remove o U+0085 e mantém o U+FEFF; o `trim()` do navegador faz o contrário. A regra usa uma lista explícita dos caracteres que os dois removem em comum, a mesma em `McpServer` e em `utils/urlChanged.ts`, e os dois divergentes contam como mudança. Assim a tela nunca deixa de avisar num caso que a API recusa.
+- **A precedência:** tipo e Url mudando juntos sem credencial respondem com a mensagem da troca de tipo, que já existia, e a tela mostra só o aviso dela.
+
+**O que entrou:**
+
+- `apps/api`: `McpServer.UpdateDetails` devolve o motivo da limpeza (`CredentialClearReason`); o handler e o endpoint escolhem a mensagem do 400. Nenhuma migração: servidores já salvos mantêm a credencial que têm.
+- `apps/frontend`: `urlChanged`, o aviso dentro do campo de credencial (no lugar do aviso de troca de tipo da #168), a credencial obrigatória e o "Testar conexão" bloqueado com nota até ela ser informada.
+- `01`: a exceção de segurança da convenção 23 e o modelo de domínio do `McpServer`.
+
+**Suítes:** sobre `3b6899b`, `apps/api` 1881 aprovados, 1 ignorado (a medição `IdentityTokenPruneQueryPlanTests`, que só roda com `BUTECO_MEDICAO=1`, ignorada também na `main`), 1882 no total, em 6 min 15 s; `McpServerUrlChangeTests` 21/21. **Depois do rebase sobre `00e5afc`** (o PR #319 trouxe 74 casos ao `apps/api`: 1861 → 1935 no `02` da #296): `apps/api` 1955 aprovados, 1 ignorado, 1956 no total (1935 + 21), em 11 min 48 s com a máquina carregada; `apps/frontend` 2850 aprovados em 208 arquivos, o mesmo de antes, porque o #319 não toca o frontend (uma rodada anterior, com a carga em 18, reprovou 2 casos por tempo e foi descartada como inválida). `eslint`, `build` e `prettier --check` limpos nos arquivos tocados. `openspec validate --all --strict`: 104 de 104.
+
+**Os guardas (convenção 15),** cada um com o defeito reintroduzido e restaurado:
+
+- 6.1 sem a regra: 12 de 21 reprovam;
+- 6.2 comparar só a origem: 9 reprovam (caminho, caixa, porta padrão, query, barra final, U+FEFF e o `CustomHeader` só com o caminho mudado);
+- 6.3 exigir sempre: 6 reprovam, os de Url igual;
+- 6.4 `trim` nativo: na API só o caso U+0085, na tela só o U+FEFF, cada um no caractere em que diverge;
+- 6.5 mensagem fixa: 12; 6.6 motivo pela Url antes do tipo: 1; 6.7 `urlChanged` sempre falso: 5 do formulário; 6.8 `connectionTestMode` sem a Url: 1.
+
+**Divergências da implementação (convenção 9),** só de forma: o motivo em enum próprio na entidade, com o resultado do update carregando só `Missing` e `UrlChanged`; o `trim` da tela por um conjunto de códigos, porque o ESLint recusa caractere de controle em regex; o helper do teste do `connectionTestMode` com as Urls por padrão.
+
+**Conferência visual:** transferida para a homologação depois do merge, por decisão do dono. Ajuste vira bug, numa issue própria.
+
+### Para as próximas
+
+- **Comparação de texto entre a tela e a API usa uma lista de espaço explícita, a mesma nos dois lados.** `Trim()` e `trim()` divergem em U+0085 e U+FEFF, e o guarda do `trim` só reprova no caractere em que cada lado diverge.
+- **A `1.0.1` sai sozinha logo depois do merge** (D8 da change); o advisory é publicado pelo dono depois da implantação, com a seção "Correção proposta" revista antes.
+- **A #161 refaz o delta de `mcp-server-catalog` sobre a spec viva** depois do merge (tarefa 0.6 dela) e marca o portão 0.5 com o commit do merge.

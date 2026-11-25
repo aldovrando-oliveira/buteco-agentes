@@ -1,4 +1,5 @@
 import type { McpServerAuthType } from '../types/mcpServer';
+import { urlChanged } from './urlChanged';
 
 // Qual teste de conexão o formulário faz:
 // - `saved`: `POST /mcp-servers/{id}/test`, com a configuração SALVA (URL, tipo,
@@ -18,6 +19,12 @@ export interface ConnectionTestModeInput {
   savedAuthType: McpServerAuthType;
   authType: McpServerAuthType;
   credential: string;
+  // URL salva (dos `initialValues`) e a digitada. Com o tipo mantido, a URL
+  // mudada e a credencial em branco também bloqueiam: a API recusa salvar sem a
+  // credencial, e o teste salvo usaria a URL antiga (change
+  // mcp-edicao-servidor-url, D5).
+  savedUrl: string;
+  url: string;
 }
 
 // Duas mudanças de comportamento em relação à regra anterior, que era "em
@@ -38,10 +45,16 @@ export function connectionTestMode({
   savedAuthType,
   authType,
   credential,
+  savedUrl,
+  url,
 }: ConnectionTestModeInput): ConnectionTestMode {
   if (!isEditing || !hasServerId || authType === 'None' || credential.trim()) {
     return 'unsaved';
   }
 
-  return authType === savedAuthType ? 'saved' : 'blocked';
+  if (authType !== savedAuthType) {
+    return 'blocked';
+  }
+
+  return urlChanged(savedUrl, url) ? 'blocked' : 'saved';
 }

@@ -23,7 +23,9 @@ public sealed class UpdateMcpServerCommandHandler(AppDbContext dbContext, IMcpCr
         // Limpa a credencial persistida quando o AuthType muda ou vai para None
         // (D4 da change mcp-autenticacao-header-customizado, que estende a
         // Decision 6 de backend-mcp-catalogo-vinculo — ver McpServer.UpdateDetails).
-        mcpServer.UpdateDetails(command.Name, command.Description, command.Url, command.AuthType, command.AuthHeaderName);
+        // Também limpa quando o tipo é mantido e a URL muda (change
+        // mcp-edicao-servidor-url, D3). O motivo só escolhe a mensagem do 400.
+        var clearReason = mcpServer.UpdateDetails(command.Name, command.Description, command.Url, command.AuthType, command.AuthHeaderName);
 
         if (command.AuthType != McpServerAuthType.None && !string.IsNullOrWhiteSpace(command.Credential))
         {
@@ -32,7 +34,10 @@ public sealed class UpdateMcpServerCommandHandler(AppDbContext dbContext, IMcpCr
 
         if (mcpServer.AuthType != McpServerAuthType.None && mcpServer.EncryptedCredential is null)
         {
-            return UpdateMcpServerResult.CredentialMissing();
+            return UpdateMcpServerResult.CredentialMissing(
+                clearReason == CredentialClearReason.UrlChanged
+                    ? MissingCredentialReason.UrlChanged
+                    : MissingCredentialReason.Missing);
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);

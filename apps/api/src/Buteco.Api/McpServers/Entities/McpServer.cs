@@ -60,9 +60,22 @@ public class McpServer
     // nenhuma nova informada, a checagem "AuthType != None && sem credencial"
     // de UpdateMcpServerCommandHandler devolve CredentialMissing ANTES do
     // SaveChanges, e o registro persistido fica intacto.
-    public void UpdateDetails(string name, string description, string url, McpServerAuthType authType, string? authHeaderName)
+    //
+    // A credencial também está vinculada à URL para a qual foi informada (change
+    // mcp-edicao-servidor-url, D1 a D3; #316): com o tipo mantido, qualquer
+    // mudança da URL limpa a credencial, e o mesmo "AuthType != None e sem
+    // credencial" do handler devolve o 400 antes do SaveChanges. O caminho também
+    // identifica o destino; a credencial salva não é reaproveitada quando a URL
+    // muda. A comparação é de texto, sem normalização, só sem os espaços das
+    // pontas (UrlChanged), e a tela faz a mesma (apps/frontend, utils/urlChanged.ts).
+    //
+    // Devolve o motivo da limpeza, para o handler escolher a mensagem do 400. A
+    // troca de tipo tem precedência sobre a da URL: ela já exige a credencial, e é
+    // a causa mais forte.
+    public CredentialClearReason UpdateDetails(string name, string description, string url, McpServerAuthType authType, string? authHeaderName)
     {
         var authTypeChanged = authType != AuthType;
+        var urlChanged = UrlChanged(Url, url);
 
         Name = name;
         Description = description;
@@ -74,8 +87,34 @@ public class McpServer
         if (authTypeChanged || authType == McpServerAuthType.None)
         {
             EncryptedCredential = null;
+            return authTypeChanged ? CredentialClearReason.TypeChanged : CredentialClearReason.None;
         }
+
+        if (urlChanged)
+        {
+            EncryptedCredential = null;
+            return CredentialClearReason.UrlChanged;
+        }
+
+        return CredentialClearReason.None;
     }
+
+    // Os caracteres que string.Trim() do .NET e String.prototype.trim() do
+    // navegador removem EM COMUM (medido, V10 do design da change
+    // mcp-edicao-servidor-url): U+0085 e U+FEFF ficam de fora porque os dois
+    // discordam neles. A mesma lista está em apps/frontend
+    // (features/mcp-servers/utils/urlChanged.ts), e a tabela de casos se repete
+    // nos testes dos dois lados. Trocar por Trim() sem argumento reprova o caso
+    // U+0085 dos testes.
+    private static readonly char[] UrlTrimCharacters =
+    [
+        '\u0009', '\u000A', '\u000B', '\u000C', '\u000D', '\u0020', '\u00A0', '\u1680',
+        '\u2000', '\u2001', '\u2002', '\u2003', '\u2004', '\u2005', '\u2006', '\u2007',
+        '\u2008', '\u2009', '\u200A', '\u2028', '\u2029', '\u202F', '\u205F', '\u3000',
+    ];
+
+    private static bool UrlChanged(string persisted, string informed) =>
+        !string.Equals(persisted.Trim(UrlTrimCharacters), informed.Trim(UrlTrimCharacters), StringComparison.Ordinal);
 
     public void SetEncryptedCredential(string encryptedCredential)
     {
