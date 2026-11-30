@@ -153,4 +153,5 @@ a correção.
   archive, com o que a implementação mediu.
 - [x] 8.2 [todos] Archive com sync das specs; depois, push e PR com `Closes #324`. O
   advisory privado não é citado no PR. Só com a autorização do dono.
-- [ ] 8.3 [docs] **Pós-merge, fora do PR:** avisar a #161 (portão 0.11) com o commit do merge.
+- [x] 8.3 [docs] **Pós-merge, fora do PR:** avisar a #161 (portão 0.11) com o commit do merge.
+  **Feita em 30/11/2026:** merge `960cbe0` (PR #325); comentário https://github.com/aldovrando-oliveira/buteco-agentes/issues/161#issuecomment-7270097149.
