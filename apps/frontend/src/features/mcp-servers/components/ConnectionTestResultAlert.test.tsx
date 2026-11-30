@@ -94,4 +94,33 @@ describe('ConnectionTestResultAlert', () => {
 
     expect(screen.getByText(/resultado não é persistido/)).toBeInTheDocument();
   });
+
+  // Os três motivos da política de destino (change mcp-destino-das-requisicoes, D9), com
+  // os textos do protótipo aprovado e a mensagem fixa da API como detalhe secundário.
+  it.each([
+    [
+      'DestinationBlocked',
+      'Destino bloqueado — a Url aponta para um endereço que esta instalação não acessa. Use o endereço do servidor MCP que a plataforma pode alcançar.',
+      'O destino do servidor MCP não é permitido nesta instalação. Nenhuma requisição foi feita.',
+    ],
+    [
+      'RedirectRefused',
+      'Redirecionamento recusado — o servidor respondeu com um redirecionamento, que não é seguido. Cadastre a URL final do servidor MCP.',
+      'O servidor MCP respondeu com HTTP 307, um redirecionamento, que não é seguido. Cadastre a URL final do servidor.',
+    ],
+    [
+      'UnexpectedResponse',
+      'Resposta inesperada — a Url respondeu, mas não aceitou a conexão MCP. Confira se ela é o endpoint MCP do servidor.',
+      'O servidor MCP respondeu com HTTP 500.',
+    ],
+  ] as const)(
+    'explica %s com a orientação aprovada e a mensagem da API',
+    (reason, explanation, message) => {
+      renderAlert({ success: false, failureReason: reason, message });
+
+      expect(screen.getByText(explanation)).toBeInTheDocument();
+      expect(screen.getByTestId('connection-test-failure-reason')).toHaveTextContent(reason);
+      expect(screen.getByTestId('connection-test-api-message')).toHaveTextContent(message);
+    },
+  );
 });

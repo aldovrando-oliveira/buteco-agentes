@@ -1,3 +1,4 @@
+using Buteco.OutboundDestinations;
 using Buteco.Workers.Agents;
 using Buteco.Workers.AgentDelegations;
 using Buteco.Workers.Diagnostics;
@@ -53,6 +54,7 @@ builder.Services.AddSingleton<IMcpCredentialCipher, AesGcmMcpCredentialCipher>()
 // e não inline aqui, para que o guarda do timeout de conexão exercite ESTE
 // registro e não uma cópia (change timeout-de-conexao-saida-workers, D3).
 McpTransportFactory.AddHttpClient(builder.Services);
+builder.Services.Configure<DestinationPolicyOptions>(builder.Configuration.GetSection("Mcp:Destinations"));
 builder.Services.AddSingleton<McpTransportFactory>();
 builder.Services.AddSingleton<IMcpToolSetResolver, McpToolSetResolver>();
 

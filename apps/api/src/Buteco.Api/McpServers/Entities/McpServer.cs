@@ -1,3 +1,5 @@
+using Buteco.OutboundDestinations;
+
 namespace Buteco.Api.McpServers.Entities;
 
 public class McpServer
@@ -99,22 +101,13 @@ public class McpServer
         return CredentialClearReason.None;
     }
 
-    // Os caracteres que string.Trim() do .NET e String.prototype.trim() do
-    // navegador removem EM COMUM (medido, V10 do design da change
-    // mcp-edicao-servidor-url): U+0085 e U+FEFF ficam de fora porque os dois
-    // discordam neles. A mesma lista está em apps/frontend
-    // (features/mcp-servers/utils/urlChanged.ts), e a tabela de casos se repete
-    // nos testes dos dois lados. Trocar por Trim() sem argumento reprova o caso
-    // U+0085 dos testes.
-    private static readonly char[] UrlTrimCharacters =
-    [
-        '\u0009', '\u000A', '\u000B', '\u000C', '\u000D', '\u0020', '\u00A0', '\u1680',
-        '\u2000', '\u2001', '\u2002', '\u2003', '\u2004', '\u2005', '\u2006', '\u2007',
-        '\u2008', '\u2009', '\u200A', '\u2028', '\u2029', '\u202F', '\u205F', '\u3000',
-    ];
-
+    // A lista de espaços das pontas vive em libs/OutboundDestinations (McpUrlRules,
+    // change mcp-destino-das-requisicoes, D15): a mesma da validação do formato, e uma só.
+    // A Url chega aqui já aparada pelo endpoint; a comparação apara os dois lados de novo
+    // porque a linha persistida pode ser anterior à regra. Trocar por Trim() sem argumento
+    // reprova o caso U+0085 dos testes.
     private static bool UrlChanged(string persisted, string informed) =>
-        !string.Equals(persisted.Trim(UrlTrimCharacters), informed.Trim(UrlTrimCharacters), StringComparison.Ordinal);
+        !string.Equals(McpUrlRules.TrimEdges(persisted), McpUrlRules.TrimEdges(informed), StringComparison.Ordinal);
 
     public void SetEncryptedCredential(string encryptedCredential)
     {

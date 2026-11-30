@@ -40,7 +40,6 @@ public class McpServerUrlChangeTests(McpConnectionTestFixture factory) : IClassF
         // Os dois caracteres em que o trim do .NET e o do navegador discordam (V10):
         // fora da lista, contam como mudança nos dois lados.
         { SavedUrl + "\u0085", false },
-        { "\uFEFF" + SavedUrl, false },
         { "https://MCP.example.com/mcp", false },
         { "HTTPS://mcp.example.com/mcp", false },
         { "https://mcp.example.com:443/mcp", false },
@@ -74,6 +73,25 @@ public class McpServerUrlChangeTests(McpConnectionTestFixture factory) : IClassF
             Assert.Contains(UrlChangedMessage, body);
             await AssertUntouchedAsync(created.Id, SavedUrl, "SEGREDO-tabela");
         }
+    }
+
+    // Expectativa ajustada pela change mcp-destino-das-requisicoes (D15, decisão do dono de
+    // 30/11/2026). Antes: 400 em credential, com a mensagem da Url mudada. Depois: 400 em
+    // url, pelo formato, porque o U+FEFF não sai das pontas e a Uri o recusa no início. O
+    // registro continua intacto nos dois casos.
+    [Fact]
+    public async Task Update_WithFeffAtTheStart_IsRejectedByTheUrlFormat_AndKeepsTheRecord()
+    {
+        ResetHandler();
+        var created = await CreateServerAsync("Bearer FEFF", "BearerToken", "SEGREDO-tabela", null);
+
+        var response = await _client.PutAsJsonAsync($"/mcp-servers/{created.Id}", Update(created, "\uFEFF" + SavedUrl, "BearerToken", null, null));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("\"url\"", body);
+        Assert.Contains("Informe uma URL absoluta http ou https, sem usuário e senha.", body);
+        await AssertUntouchedAsync(created.Id, SavedUrl, "SEGREDO-tabela");
     }
 
     [Fact]

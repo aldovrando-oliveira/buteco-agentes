@@ -33,8 +33,15 @@ export interface TestMcpServerConfigInput {
   authHeaderName?: string;
 }
 
+// Os três últimos vêm da política de destino (change mcp-destino-das-requisicoes, D9).
 export type McpConnectionTestFailureReason =
-  'HostUnreachable' | 'CredentialRejected' | 'CredentialDecryptionFailed' | 'Unknown';
+  | 'HostUnreachable'
+  | 'CredentialRejected'
+  | 'CredentialDecryptionFailed'
+  | 'Unknown'
+  | 'DestinationBlocked'
+  | 'RedirectRefused'
+  | 'UnexpectedResponse';
 
 export interface McpConnectionTestResult {
   success: boolean;

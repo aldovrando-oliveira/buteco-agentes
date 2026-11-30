@@ -1,4 +1,4 @@
-using System.Net;
+using Buteco.OutboundDestinations;
 using Buteco.Api.McpServers.Entities;
 using Buteco.Api.McpServers.Validation;
 using ModelContextProtocol.Client;
@@ -18,6 +18,13 @@ public sealed class McpConnectionTester(IHttpClientFactory httpClientFactory) : 
 {
     public const string HttpClientName = "McpConnectionTester";
 
+    public const string UnknownTestMessage = "Falha inesperada ao testar o servidor MCP.";
+    public const string UnknownDiscoveryMessage = "Falha inesperada ao listar as tools do servidor MCP.";
+
+    // Nenhum resultado traz exception.Message: o texto é fixo por situação (design.md da
+    // change mcp-destino-das-requisicoes, D8), e a classificação vive em
+    // McpFailureClassification. O transporte é montado DENTRO do try: uma URL salva que não
+    // é URI absoluta lançava UriFormatException fora dele e virava 500 (#317, V1).
     public async Task<McpConnectionTestResult> TestAsync(string url, McpServerAuthType authType, string? credential, string? authHeaderName, CancellationToken cancellationToken)
     {
         if (RejectedCustomHeaderMessage(authType, authHeaderName) is { } rejection)
@@ -25,22 +32,24 @@ public sealed class McpConnectionTester(IHttpClientFactory httpClientFactory) : 
             return McpConnectionTestResult.Failed(McpConnectionTestFailureReason.Unknown, rejection);
         }
 
-        await using var transport = BuildTransport(url, authType, credential, authHeaderName);
+        // Linha salva antes da regra: aparada na leitura (D15), com o formato reconferido
+        // sobre o valor aparado.
+        url = McpUrlRules.TrimEdges(url);
+        if (!McpUrlRules.IsAccepted(url))
+        {
+            return McpConnectionTestResult.Failed(McpConnectionTestFailureReason.Unknown, McpFailureClassification.InvalidSavedUrlMessage);
+        }
 
         try
         {
+            await using var transport = BuildTransport(url, authType, credential, authHeaderName);
             await using var client = await McpClient.CreateAsync(transport, BuildClientOptions(), cancellationToken: cancellationToken);
             return McpConnectionTestResult.Successful();
         }
-        catch (HttpRequestException exception)
-        {
-            return exception.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
-                ? McpConnectionTestResult.Failed(McpConnectionTestFailureReason.CredentialRejected, "O servidor MCP rejeitou a credencial informada.")
-                : McpConnectionTestResult.Failed(McpConnectionTestFailureReason.HostUnreachable, $"Não foi possível conectar ao servidor MCP: {exception.Message}");
-        }
         catch (Exception exception)
         {
-            return McpConnectionTestResult.Failed(McpConnectionTestFailureReason.Unknown, $"Falha inesperada ao testar o servidor MCP: {exception.Message}");
+            var (reason, message) = McpFailureClassification.Classify(exception, UnknownTestMessage, cancellationToken);
+            return McpConnectionTestResult.Failed(reason, message);
         }
     }
 
@@ -51,26 +60,30 @@ public sealed class McpConnectionTester(IHttpClientFactory httpClientFactory) : 
             return McpToolDiscoveryResult.Failed(McpConnectionTestFailureReason.Unknown, rejection);
         }
 
-        await using var transport = BuildTransport(url, authType, credential, authHeaderName);
+        // Linha salva antes da regra: aparada na leitura (D15), com o formato reconferido
+        // sobre o valor aparado.
+        url = McpUrlRules.TrimEdges(url);
+        if (!McpUrlRules.IsAccepted(url))
+        {
+            return McpToolDiscoveryResult.Failed(McpConnectionTestFailureReason.Unknown, McpFailureClassification.InvalidSavedUrlMessage);
+        }
 
+        var handshakeAccepted = false;
         try
         {
+            await using var transport = BuildTransport(url, authType, credential, authHeaderName);
             await using var client = await McpClient.CreateAsync(transport, BuildClientOptions(), cancellationToken: cancellationToken);
+            handshakeAccepted = true;
             var tools = await client.ListToolsAsync(cancellationToken: cancellationToken);
 
             return McpToolDiscoveryResult.Successful(tools
                 .Select(tool => new McpToolDescriptor(tool.Name, tool.Description ?? string.Empty))
                 .ToList());
         }
-        catch (HttpRequestException exception)
-        {
-            return exception.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
-                ? McpToolDiscoveryResult.Failed(McpConnectionTestFailureReason.CredentialRejected, "O servidor MCP rejeitou a credencial informada.")
-                : McpToolDiscoveryResult.Failed(McpConnectionTestFailureReason.HostUnreachable, $"Não foi possível conectar ao servidor MCP: {exception.Message}");
-        }
         catch (Exception exception)
         {
-            return McpToolDiscoveryResult.Failed(McpConnectionTestFailureReason.Unknown, $"Falha inesperada ao listar as tools do servidor MCP: {exception.Message}");
+            var (reason, message) = McpFailureClassification.Classify(exception, UnknownDiscoveryMessage, cancellationToken, handshakeAccepted);
+            return McpToolDiscoveryResult.Failed(reason, message);
         }
     }
 

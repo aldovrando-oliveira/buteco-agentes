@@ -8,7 +8,9 @@
 // discordam em dois caracteres (medido, V10 do design): o U+0085, que o .NET remove
 // e o navegador mantém, e o U+FEFF, ao contrário. Os dois ficam de fora nos dois
 // lados, e contam como mudança. A mesma lista está em
-// apps/api/src/Buteco.Api/McpServers/Entities/McpServer.cs (UrlTrimCharacters).
+// libs/OutboundDestinations/McpUrlRules.cs (EdgeSpaceCharacters), e o
+// EdgeSpaceListAgreementTests da lib lê este arquivo e reprova se divergirem
+// (change mcp-destino-das-requisicoes, D15).
 const URL_EDGE_SPACES = new Set<number>([
   0x0009, 0x000a, 0x000b, 0x000c, 0x000d, 0x0020, 0x00a0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003,
   0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000,

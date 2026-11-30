@@ -28,6 +28,13 @@ const failureExplanations: Record<McpConnectionTestFailureReason, string> = {
   CredentialDecryptionFailed:
     'Não foi possível decifrar a credencial — a chave de criptografia do ambiente mudou desde que ela foi salva. Salve a credencial novamente.',
   Unknown: 'Falha desconhecida ao conectar ao servidor MCP.',
+  // Protótipo aprovado da change mcp-destino-das-requisicoes, versão 1795996961-3745.
+  DestinationBlocked:
+    'Destino bloqueado — a Url aponta para um endereço que esta instalação não acessa. Use o endereço do servidor MCP que a plataforma pode alcançar.',
+  RedirectRefused:
+    'Redirecionamento recusado — o servidor respondeu com um redirecionamento, que não é seguido. Cadastre a URL final do servidor MCP.',
+  UnexpectedResponse:
+    'Resposta inesperada — a Url respondeu, mas não aceitou a conexão MCP. Confira se ela é o endpoint MCP do servidor.',
 };
 
 export function ConnectionTestResultAlert({ result }: ConnectionTestResultAlertProps) {

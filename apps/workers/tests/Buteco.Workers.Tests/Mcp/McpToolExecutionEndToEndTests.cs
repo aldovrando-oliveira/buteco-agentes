@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using global::A2A;
 using Buteco.Workers.A2A;
@@ -224,6 +225,58 @@ public class McpToolExecutionEndToEndTests(WorkerInfrastructureFixture fixture) 
         // sempre) — mesmo comportamento já existente para qualquer outra
         // exceção não tratada dentro de ExecuteAsync.
         Assert.Equal(nameof(TaskState.Failed), record.State);
+    }
+
+    // A falha de chamada de tool chega ao modelo sem conteúdo da resposta (change
+    // mcp-destino-das-requisicoes, V11 e D11; guarda G12): com a montagem real da execução,
+    // o FunctionInvokingChatClient entrega só "Error: Function failed.", porque a execução
+    // não liga IncludeDetailedErrors. O que o modelo recebe é o texto final do mock, que
+    // junta os resultados de função; a sessão persistida fica no Payload das tasks.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ToolCallFailsWithServerContent_TheModelAndTheSession_NeverSeeIt(bool httpError)
+    {
+        const string sentinel = "SENTINELA-TOOLS-CALL-320";
+        var agentId = Guid.NewGuid();
+        var contextId = Guid.NewGuid().ToString("N");
+        var serverUrl = UniqueServerUrl();
+        var handler = new FakeMcpServerHttpMessageHandler();
+        handler.ConfigureServer(serverUrl, new FakeMcpServerConfig
+        {
+            AvailableTools = [new FakeMcpTool("search")],
+            ToolCallErrorStatus = httpError ? HttpStatusCode.InternalServerError : null,
+            ToolCallJsonRpcError = !httpError,
+            ErrorBody = sentinel,
+        });
+
+        await SeedAgentAsync(agentId);
+        var mcpServerId = await SeedMcpServerAsync("CRM", serverUrl);
+        await SeedAgentMcpServerAsync(agentId, mcpServerId, ["search"]);
+
+        var chatClient = BuildToolCallingChatClientMock("CRM__search", toolCallCount: 1, out var finalResponseTextCapture);
+
+        using var host = BuildHost(chatClient.Object, handler);
+        await host.StartAsync();
+
+        try
+        {
+            await RunTurnAsync(agentId, contextId, "Quantos clientes ativos temos?");
+        }
+        finally
+        {
+            await host.StopAsync();
+        }
+
+        Assert.Equal(1, handler.CountRequests(serverUrl, "tools/call"));
+        Assert.NotNull(finalResponseTextCapture());
+        Assert.DoesNotContain(sentinel, finalResponseTextCapture());
+        Assert.Contains("Error: Function failed.", finalResponseTextCapture());
+
+        await using var dbContext = CreateDbContext();
+        var payloads = await dbContext.A2ATasks.AsNoTracking().Where(t => t.ContextId == contextId).Select(t => t.Payload).ToListAsync();
+        Assert.NotEmpty(payloads);
+        Assert.All(payloads, payload => Assert.DoesNotContain(sentinel, payload));
     }
 
     /// <summary>

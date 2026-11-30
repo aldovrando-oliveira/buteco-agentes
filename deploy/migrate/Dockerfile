@@ -25,12 +25,14 @@ ENV PATH="$PATH:/root/.dotnet/tools"
 
 COPY Directory.Build.props Directory.Packages.props global.json ./
 COPY libs/ProviderCatalog/Buteco.ProviderCatalog.csproj libs/ProviderCatalog/
+COPY libs/OutboundDestinations/Buteco.OutboundDestinations.csproj libs/OutboundDestinations/
 COPY apps/api/src/Buteco.Api/Buteco.Api.csproj apps/api/src/Buteco.Api/
 COPY apps/inbox/src/Buteco.Inbox/Buteco.Inbox.csproj apps/inbox/src/Buteco.Inbox/
 RUN dotnet restore apps/api/src/Buteco.Api/Buteco.Api.csproj \
     && dotnet restore apps/inbox/src/Buteco.Inbox/Buteco.Inbox.csproj
 
 COPY libs/ProviderCatalog/ libs/ProviderCatalog/
+COPY libs/OutboundDestinations/ libs/OutboundDestinations/
 COPY apps/api/src/Buteco.Api/ apps/api/src/Buteco.Api/
 COPY apps/inbox/src/Buteco.Inbox/ apps/inbox/src/Buteco.Inbox/
 

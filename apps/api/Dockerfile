@@ -2,7 +2,7 @@
 #
 # Build context: raiz do monorepo — necessário por Directory.Build.props,
 # Directory.Packages.props, global.json, e pelo ProjectReference para
-# libs/ProviderCatalog. Buildar com:
+# libs/ProviderCatalog e libs/OutboundDestinations. Buildar com:
 #   docker build -f apps/api/Dockerfile .
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
@@ -12,10 +12,12 @@ WORKDIR /src
 # enquanto só o código-fonte muda.
 COPY Directory.Build.props Directory.Packages.props global.json ./
 COPY libs/ProviderCatalog/Buteco.ProviderCatalog.csproj libs/ProviderCatalog/
+COPY libs/OutboundDestinations/Buteco.OutboundDestinations.csproj libs/OutboundDestinations/
 COPY apps/api/src/Buteco.Api/Buteco.Api.csproj apps/api/src/Buteco.Api/
 RUN dotnet restore apps/api/src/Buteco.Api/Buteco.Api.csproj
 
 COPY libs/ProviderCatalog/ libs/ProviderCatalog/
+COPY libs/OutboundDestinations/ libs/OutboundDestinations/
 COPY apps/api/src/Buteco.Api/ apps/api/src/Buteco.Api/
 RUN dotnet publish apps/api/src/Buteco.Api/Buteco.Api.csproj \
     -c Release \

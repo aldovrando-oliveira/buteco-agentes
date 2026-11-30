@@ -39,6 +39,8 @@ Directory.Packages.props    # Central Package Management
 libs/
   ProviderCatalog/          # identidade de cada provedor de LLM
   ProviderCatalog.Tests/
+  OutboundDestinations/     # política de destino das conexões de saída (#320)
+  OutboundDestinations.Tests/
 apps/
   api/                      # ASP.NET Core Minimal API
   workers/                  # .NET Worker Service
@@ -68,11 +70,18 @@ diretamente. Referências entre domínios de apps diferentes são sempre
 validadas via HTTP autenticado, nunca por FK.
 
 **`libs/` só existe quando houver necessidade real de compartilhamento**, com
-justificativa explícita no `design.md` da mudança que a criar. Hoje há um
-único caso: `libs/ProviderCatalog`, referenciada por `apps/api` e
-`apps/workers` (nunca um pelo outro), carregando só a identidade de cada
-provedor de LLM e o nome da seção de configuração — o mínimo que os dois
-processos precisam concordar, não um mecanismo geral de código compartilhado.
+justificativa explícita no `design.md` da mudança que a criar. Hoje há dois
+casos, os dois referenciados por `apps/api` e `apps/workers` (nunca um pelo
+outro):
+
+- `libs/ProviderCatalog`, carregando só a identidade de cada provedor de LLM e o
+  nome da seção de configuração — o mínimo que os dois processos precisam
+  concordar, não um mecanismo geral de código compartilhado;
+- `libs/OutboundDestinations` (#320), a política de destino das conexões de saída:
+  a lista de faixas de endereço recusadas e a guarda do `ConnectCallback`. É uma
+  lista de segurança que tem de ser uma só, sem dependência fora do BCL; duas
+  cópias divergiriam sem teste que as amarrasse (design da change
+  `mcp-destino-das-requisicoes`, D3).
 
 Os três projetos em `tests/` são exceções de natureza diferente: referenciam
 múltiplos apps de propósito, só para verificar acordos que nenhum app

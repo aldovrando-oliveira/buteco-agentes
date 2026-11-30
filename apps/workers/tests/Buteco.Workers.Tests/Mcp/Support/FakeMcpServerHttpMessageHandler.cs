@@ -30,6 +30,22 @@ public sealed class FakeMcpServerConfig
     /// </summary>
     public bool FailToolCalls { get; set; }
 
+    // Respostas de erro com corpo (change mcp-destino-das-requisicoes, D11 e V11): os testes
+    // afirmam que o corpo não chega ao log nem ao modelo.
+    public HttpStatusCode? RespondWithStatus { get; set; }
+
+    public string ErrorBody { get; set; } = string.Empty;
+
+    // tools/list devolve um erro JSON-RPC com esta mensagem.
+    public string? ToolsListErrorMessage { get; set; }
+
+    // tools/call: HTTP de erro com ErrorBody, ou erro JSON-RPC com ErrorBody na mensagem.
+    public HttpStatusCode? ToolCallErrorStatus { get; set; }
+
+    public bool ToolCallJsonRpcError { get; set; }
+
+    public Exception? ThrowOnSend { get; set; }
+
     public string? RequiredBearerToken { get; set; }
 
     // Header customizado exigido por este servidor (change
@@ -121,6 +137,16 @@ public sealed class FakeMcpServerHttpMessageHandler : HttpMessageHandler
             throw new HttpRequestException("Simulated unreachable host.");
         }
 
+        if (config.ThrowOnSend is not null)
+        {
+            throw config.ThrowOnSend;
+        }
+
+        if (config.RespondWithStatus is { } forcedStatus)
+        {
+            return new HttpResponseMessage(forcedStatus) { Content = new StringContent(config.ErrorBody) };
+        }
+
         if (config.RequiredBearerToken is not null)
         {
             var authHeader = request.Headers.Authorization;
@@ -186,6 +212,11 @@ public sealed class FakeMcpServerHttpMessageHandler : HttpMessageHandler
             return JsonResponse(responseJson);
         }
 
+        if (method == "tools/list" && config.ToolsListErrorMessage is not null)
+        {
+            return JsonResponse("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"error\":{\"code\":-32000,\"message\":" + JsonSerializer.Serialize(config.ToolsListErrorMessage) + "}}");
+        }
+
         if (method == "tools/list")
         {
             var toolsJson = string.Join(",", config.AvailableTools.Select(tool =>
@@ -196,6 +227,16 @@ public sealed class FakeMcpServerHttpMessageHandler : HttpMessageHandler
 
         if (method == "tools/call")
         {
+            if (config.ToolCallErrorStatus is { } toolCallStatus)
+            {
+                return new HttpResponseMessage(toolCallStatus) { Content = new StringContent(config.ErrorBody) };
+            }
+
+            if (config.ToolCallJsonRpcError)
+            {
+                return JsonResponse("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"error\":{\"code\":-32000,\"message\":" + JsonSerializer.Serialize(config.ErrorBody) + "}}");
+            }
+
             if (config.FailToolCalls)
             {
                 throw new HttpRequestException("Simulated failure during tools/call.");

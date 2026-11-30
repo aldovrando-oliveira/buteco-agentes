@@ -1,3 +1,4 @@
+using Buteco.OutboundDestinations;
 using Buteco.Workers.Infrastructure;
 using Buteco.Workers.Mcp.Entities;
 using Buteco.Workers.Mcp.Security;
@@ -92,6 +93,19 @@ public sealed class McpToolSetResolver(
                 continue;
             }
 
+            // Formato da URL (#317; change mcp-destino-das-requisicoes, D1): reconferido para a
+            // linha salva antes da regra. Sem conexão.
+            // Linha salva antes da regra: aparada na leitura (D15).
+            var serverUrl = McpUrlRules.TrimEdges(server.Url);
+            if (!McpUrlRules.IsAccepted(serverUrl))
+            {
+                logger.LogWarning(
+                    "O McpServer {McpServerId} ({McpServerName}) tem uma Url que não é http ou https válida, sem usuário e senha — excluído do conjunto de tools desta execução.",
+                    server.Id,
+                    server.Name);
+                continue;
+            }
+
             McpClient client;
             HttpClientTransport transport;
             try
@@ -103,7 +117,7 @@ public sealed class McpToolSetResolver(
                     ? null
                     : credentialCipher.Decrypt(server.EncryptedCredential!);
 
-                transport = transportFactory.BuildTransport(server.Url, authType, credential, server.AuthHeaderName, $"mcp-tool-execution-{server.Id:N}");
+                transport = transportFactory.BuildTransport(serverUrl, authType, credential, server.AuthHeaderName, $"mcp-tool-execution-{server.Id:N}");
                 client = await McpClient.CreateAsync(transport, McpTransportFactory.BuildClientOptions(), cancellationToken: cancellationToken);
             }
             catch (Exception exception) when (!IsShutdownCancellation(exception, cancellationToken))
@@ -113,11 +127,19 @@ public sealed class McpToolSetResolver(
                 // não decifra com a chave atualmente configurada — o
                 // servidor fica de fora do conjunto desta execução, a
                 // resolução continua para os demais vinculados.
+                //
+                // Sem a exceção no log (D11; #318): a mensagem dela traz o corpo da resposta
+                // do servidor (V2). Fica o diagnóstico: motivo, tipo, status e categoria.
+                var failure = McpFailureClassifier.Classify(exception, cancellationToken);
                 logger.LogWarning(
-                    exception,
-                    "Não foi possível conectar ao McpServer {McpServerId} ({McpServerName}) — excluído do conjunto de tools desta execução.",
+                    "Não foi possível conectar ao McpServer {McpServerId} ({McpServerName}) — excluído do conjunto de tools desta execução. Motivo {Reason}, exceção {ExceptionType}, status {Status}, rede {NetworkCategory}, destino {DestinationCategory}.",
                     server.Id,
-                    server.Name);
+                    server.Name,
+                    failure.Reason,
+                    failure.ExceptionType,
+                    failure.Status,
+                    failure.NetworkCategory,
+                    failure.DestinationCategory);
                 continue;
             }
 
@@ -144,11 +166,16 @@ public sealed class McpToolSetResolver(
             }
             catch (Exception exception) when (!IsShutdownCancellation(exception, cancellationToken))
             {
+                var failure = McpFailureClassifier.Classify(exception, cancellationToken);
                 logger.LogWarning(
-                    exception,
-                    "Não foi possível listar as tools do McpServer {McpServerId} ({McpServerName}) — excluído do conjunto de tools desta execução.",
+                    "Não foi possível listar as tools do McpServer {McpServerId} ({McpServerName}) — excluído do conjunto de tools desta execução. Motivo {Reason}, exceção {ExceptionType}, status {Status}, rede {NetworkCategory}, destino {DestinationCategory}.",
                     server.Id,
-                    server.Name);
+                    server.Name,
+                    failure.Reason,
+                    failure.ExceptionType,
+                    failure.Status,
+                    failure.NetworkCategory,
+                    failure.DestinationCategory);
             }
         }
 

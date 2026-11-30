@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net;
+using Buteco.OutboundDestinations;
 using System.Text.Json;
 using Buteco.Workers.Infrastructure;
 using Buteco.Workers.Mcp;
@@ -8,6 +10,7 @@ using Buteco.Workers.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -256,6 +259,10 @@ public class McpToolSetResolverTests(WorkerInfrastructureFixture fixture) : ICla
 
         var services = new ServiceCollection();
         McpTransportFactory.AddHttpClient(services);
+        // O listener mudo está em 127.0.0.1, e o loopback passou a ser recusado por padrão
+        // (change mcp-destino-das-requisicoes, D10): sem isto, a guarda recusaria antes do
+        // TCP, e este guarda deixaria de medir o timeout de conexão.
+        services.Configure<DestinationPolicyOptions>(options => options.AllowLoopback = true);
         await using var provider = services.BuildServiceProvider();
         var cipher = new AesGcmMcpCredentialCipher(Microsoft.Extensions.Options.Options.Create(new McpCryptoOptions { CredentialEncryptionKey = EncryptionKey }));
         var resolver = new McpToolSetResolver(
@@ -675,6 +682,321 @@ public class McpToolSetResolverTests(WorkerInfrastructureFixture fixture) : ICla
         Assert.NotEmpty(logger.Lines);
         Assert.All(logger.Lines, line => Assert.DoesNotContain("SEGREDO-no-log", line));
         Assert.Empty(handler.HeadersReceivedBy(serverUrl));
+    }
+
+    // ---- Política de destino (change mcp-destino-das-requisicoes, D2, D7, D10 e D11) ----
+    // Pelo registro de produção (McpTransportFactory.AddHttpClient), com o DNS trocado por
+    // um DestinationResolver de teste.
+
+    [Fact]
+    public async Task ResolveAsync_ServerResolvingToMetadata_IsExcluded_WithoutConnection_AndTheLogSaysDestinationBlocked()
+    {
+        var logger = new CapturingLogger<McpToolSetResolver>();
+        var (agentId, provider) = await SeedWithRealRegistrationAsync(
+            "http://metadados.teste/mcp", new() { ["metadados.teste"] = ["169.254.169.254"] }, configure: null);
+        await using (provider)
+        {
+            await using var dbContext = CreateDbContext();
+            await using var toolSet = await RealResolver(provider, logger).ResolveAsync(dbContext, agentId, CancellationToken.None);
+
+            Assert.Empty(toolSet.Tools);
+            var line = Assert.Single(logger.Lines);
+            Assert.Contains("DestinationBlocked", line);
+            Assert.Contains("AlwaysBlocked", line);
+            Assert.DoesNotContain("169.254", line);
+        }
+    }
+
+    [Fact]
+    public async Task ResolveAsync_ServerAnsweringRedirect_IsExcluded_AndTheTargetReceivesNothing()
+    {
+        using var target = new RedirectingListener(status: 200);
+        using var server = new RedirectingListener(status: 307, location: $"{target.Url}/mcp");
+        var logger = new CapturingLogger<McpToolSetResolver>();
+        var (agentId, provider) = await SeedWithRealRegistrationAsync(
+            $"{server.Url}/mcp", [], options => options.AllowLoopback = true);
+        await using (provider)
+        {
+            await using var dbContext = CreateDbContext();
+            await using var toolSet = await RealResolver(provider, logger).ResolveAsync(dbContext, agentId, CancellationToken.None);
+
+            Assert.Empty(toolSet.Tools);
+            Assert.True(server.AcceptedConnections > 0);
+            Assert.Equal(0, target.AcceptedConnections);
+            var line = Assert.Single(logger.Lines);
+            Assert.Contains("RedirectRefused", line);
+            Assert.Contains("307", line);
+        }
+    }
+
+    [Fact]
+    public async Task ResolveAsync_LoopbackServer_WithDefaultOptions_IsExcluded_WithoutConnection()
+    {
+        using var server = new RedirectingListener(status: 200);
+        var logger = new CapturingLogger<McpToolSetResolver>();
+        var (agentId, provider) = await SeedWithRealRegistrationAsync($"{server.Url}/mcp", [], configure: null);
+        await using (provider)
+        {
+            await using var dbContext = CreateDbContext();
+            await using var toolSet = await RealResolver(provider, logger).ResolveAsync(dbContext, agentId, CancellationToken.None);
+
+            Assert.Empty(toolSet.Tools);
+            Assert.Equal(0, server.AcceptedConnections);
+            Assert.Contains("Loopback", Assert.Single(logger.Lines));
+        }
+    }
+
+    [Fact]
+    public async Task ResolveAsync_PrivateNetworkServer_WithTheOptionOff_IsExcluded()
+    {
+        var logger = new CapturingLogger<McpToolSetResolver>();
+        var (agentId, provider) = await SeedWithRealRegistrationAsync(
+            "http://interno.teste/mcp", new() { ["interno.teste"] = ["192.168.1.10"] }, options => options.AllowPrivateNetwork = false);
+        await using (provider)
+        {
+            await using var dbContext = CreateDbContext();
+            await using var toolSet = await RealResolver(provider, logger).ResolveAsync(dbContext, agentId, CancellationToken.None);
+
+            Assert.Empty(toolSet.Tools);
+            Assert.Contains("PrivateNetwork", Assert.Single(logger.Lines));
+        }
+    }
+
+    // Falha de DNS pelo caminho de produção (convenção 11): o registro real com o resolvedor
+    // PADRÃO da lib, sem o de teste. A categoria de rede do log continua
+    // NameResolutionError com a resolução feita dentro da guarda. O nome .invalid nunca
+    // resolve (RFC 6761).
+    [Fact]
+    public async Task ResolveAsync_NameThatDoesNotExist_ThroughTheRealGuard_LogsNameResolutionError()
+    {
+        var logger = new CapturingLogger<McpToolSetResolver>();
+        var (agentId, provider) = await SeedWithRealRegistrationAsync("http://nome-que-nao-existe-320.invalid/mcp", [], configure: null, fakeDns: false);
+        await using (provider)
+        {
+            await using var dbContext = CreateDbContext();
+            await using var toolSet = await RealResolver(provider, logger).ResolveAsync(dbContext, agentId, CancellationToken.None);
+
+            Assert.Empty(toolSet.Tools);
+            var line = Assert.Single(logger.Lines);
+            Assert.Contains("HostUnreachable", line);
+            Assert.Contains("NameResolutionError", line);
+        }
+    }
+
+    // Acordo com o registro real (convenção 11): a guarda, sem proxy, sem redirect, com o
+    // tempo de vida e o timeout de conexão que o apps/workers já tinha.
+    [Fact]
+    public void RegisteredPrimaryHandler_HasTheGuard_NoProxy_NoRedirect_AndKeepsTheTimeouts()
+    {
+        var services = new ServiceCollection();
+        McpTransportFactory.AddHttpClient(services);
+        using var provider = services.BuildServiceProvider();
+        var options = provider.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<HttpClientFactoryOptions>>().Get(McpTransportFactory.HttpClientName);
+        var builder = new TestHandlerBuilder(provider);
+        foreach (var action in options.HttpMessageHandlerBuilderActions)
+        {
+            action(builder);
+        }
+
+        var handler = Assert.IsType<SocketsHttpHandler>(builder.PrimaryHandler);
+        Assert.NotNull(handler.ConnectCallback);
+        Assert.False(handler.UseProxy);
+        Assert.False(handler.AllowAutoRedirect);
+        Assert.Equal(TimeSpan.FromSeconds(30), handler.PooledConnectionLifetime);
+        Assert.Equal(Buteco.Workers.Http.OutboundConnectTimeout.Value, handler.ConnectTimeout);
+    }
+
+    // Acordo da versão HTTP (V16, G15): o transporte do SDK entrega ao handler primário real
+    // requisições em 1.1, sem subida de versão.
+    [Fact]
+    public async Task SdkRequests_ReachThePrimaryHandler_AsHttp11_WithoutUpgrade()
+    {
+        using var server = new RedirectingListener(status: 307, location: "http://127.0.0.1:1/mcp");
+        var spy = new VersionSpy();
+        var (agentId, provider) = await SeedWithRealRegistrationAsync(
+            $"{server.Url}/mcp", [], options => options.AllowLoopback = true, spy);
+        await using (provider)
+        {
+            await using var dbContext = CreateDbContext();
+            await using var toolSet = await RealResolver(provider, NullLogger<McpToolSetResolver>.Instance).ResolveAsync(dbContext, agentId, CancellationToken.None);
+
+            Assert.NotEmpty(spy.Requests);
+            Assert.All(spy.Requests, request =>
+            {
+                Assert.Equal(System.Net.HttpVersion.Version11, request.Version);
+                Assert.Equal(HttpVersionPolicy.RequestVersionOrLower, request.Policy);
+            });
+        }
+    }
+
+    // Log sem conteúdo da resposta (D11; #318), com o handler falso.
+    [Fact]
+    public async Task ResolveAsync_ConnectionFailsWithErrorBody_LogsReasonAndStatus_WithoutTheBody()
+    {
+        var agentId = Guid.NewGuid();
+        await SeedAgentAsync(agentId);
+        var serverUrl = UniqueServerUrl();
+        var handler = new FakeMcpServerHttpMessageHandler();
+        handler.ConfigureServer(serverUrl, new FakeMcpServerConfig { RespondWithStatus = HttpStatusCode.InternalServerError, ErrorBody = "SENTINELA-LOG-320" });
+        var serverId = await SeedMcpServerAsync("Servidor 500", serverUrl);
+        await SeedAgentMcpServerAsync(agentId, serverId, ["search"]);
+        var logger = new CapturingLogger<McpToolSetResolver>();
+
+        await using var dbContext = CreateDbContext();
+        await using var toolSet = await CreateResolver(handler, logger: logger).ResolveAsync(dbContext, agentId, CancellationToken.None);
+
+        Assert.Empty(toolSet.Tools);
+        var line = Assert.Single(logger.Lines);
+        Assert.Contains("UnexpectedResponse", line);
+        Assert.Contains("500", line);
+        Assert.DoesNotContain("SENTINELA-LOG-320", line);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_ToolsListJsonRpcError_LogsWithoutTheServerMessage()
+    {
+        var agentId = Guid.NewGuid();
+        await SeedAgentAsync(agentId);
+        var serverUrl = UniqueServerUrl();
+        var handler = new FakeMcpServerHttpMessageHandler();
+        handler.ConfigureServer(serverUrl, new FakeMcpServerConfig { ToolsListErrorMessage = "SENTINELA-TOOLS-LIST-320" });
+        var serverId = await SeedMcpServerAsync("Servidor tools/list", serverUrl);
+        await SeedAgentMcpServerAsync(agentId, serverId, ["search"]);
+        var logger = new CapturingLogger<McpToolSetResolver>();
+
+        await using var dbContext = CreateDbContext();
+        await using var toolSet = await CreateResolver(handler, logger: logger).ResolveAsync(dbContext, agentId, CancellationToken.None);
+
+        Assert.Empty(toolSet.Tools);
+        Assert.All(logger.Lines, line => Assert.DoesNotContain("SENTINELA-TOOLS-LIST-320", line));
+        Assert.Contains(logger.Lines, line => line.Contains("UnexpectedResponse"));
+    }
+
+    [Fact]
+    public async Task ResolveAsync_NameNotFound_LogsHostUnreachableAndTheNetworkCategory()
+    {
+        var agentId = Guid.NewGuid();
+        await SeedAgentAsync(agentId);
+        var serverUrl = UniqueServerUrl();
+        var handler = new FakeMcpServerHttpMessageHandler();
+        handler.ConfigureServer(serverUrl, new FakeMcpServerConfig { ThrowOnSend = new HttpRequestException(HttpRequestError.NameResolutionError, "SENTINELA-DNS-320") });
+        var serverId = await SeedMcpServerAsync("Servidor DNS", serverUrl);
+        await SeedAgentMcpServerAsync(agentId, serverId, ["search"]);
+        var logger = new CapturingLogger<McpToolSetResolver>();
+
+        await using var dbContext = CreateDbContext();
+        await using var toolSet = await CreateResolver(handler, logger: logger).ResolveAsync(dbContext, agentId, CancellationToken.None);
+
+        var line = Assert.Single(logger.Lines);
+        Assert.Contains("HostUnreachable", line);
+        Assert.Contains("NameResolutionError", line);
+        Assert.DoesNotContain("SENTINELA-DNS-320", line);
+    }
+
+    // A linha salva antes da regra, com espaço nas pontas, é aparada na leitura (D15): a
+    // conexão vai à Url aparada. O servidor falso só responde na Url limpa.
+    [Fact]
+    public async Task ResolveAsync_SavedUrlWithEdgeSpaces_IsTrimmedOnRead()
+    {
+        var agentId = Guid.NewGuid();
+        await SeedAgentAsync(agentId);
+        var cleanUrl = UniqueServerUrl();
+        var handler = new FakeMcpServerHttpMessageHandler();
+        handler.ConfigureServer(cleanUrl, new FakeMcpServerConfig { AvailableTools = [new FakeMcpTool("search")] });
+        var serverId = await SeedMcpServerAsync("Servidor Aparado", ((char)0x00A0) + cleanUrl + ((char)0x3000));
+        await SeedAgentMcpServerAsync(agentId, serverId, ["search"]);
+
+        await using var dbContext = CreateDbContext();
+        await using var toolSet = await CreateResolver(handler).ResolveAsync(dbContext, agentId, CancellationToken.None);
+
+        Assert.Equal("Servidor_Aparado__search", Assert.Single(toolSet.Tools).Name);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_SavedUrlOutOfFormat_IsExcluded_WithoutRequest()
+    {
+        var agentId = Guid.NewGuid();
+        await SeedAgentAsync(agentId);
+        var handler = new FakeMcpServerHttpMessageHandler();
+        var serverId = await SeedMcpServerAsync("Servidor FTP", "ftp://mcp.exemplo.com/mcp");
+        await SeedAgentMcpServerAsync(agentId, serverId, ["search"]);
+        var logger = new CapturingLogger<McpToolSetResolver>();
+
+        await using var dbContext = CreateDbContext();
+        await using var toolSet = await CreateResolver(handler, logger: logger).ResolveAsync(dbContext, agentId, CancellationToken.None);
+
+        Assert.Empty(toolSet.Tools);
+        Assert.Equal(0, handler.TotalRequestsReceived);
+        Assert.Contains("não é http ou https", Assert.Single(logger.Lines));
+    }
+
+    private async Task<(Guid AgentId, ServiceProvider Provider)> SeedWithRealRegistrationAsync(
+        string url,
+        Dictionary<string, string[]> dns,
+        Action<DestinationPolicyOptions>? configure,
+        VersionSpy? spy = null,
+        bool fakeDns = true)
+    {
+        var agentId = Guid.NewGuid();
+        await SeedAgentAsync(agentId);
+        var serverId = await SeedMcpServerAsync($"Servidor {Guid.NewGuid():N}", url);
+        await SeedAgentMcpServerAsync(agentId, serverId, ["search"]);
+
+        var services = new ServiceCollection();
+        McpTransportFactory.AddHttpClient(services);
+        if (configure is not null)
+        {
+            services.Configure(configure);
+        }
+
+        if (fakeDns)
+        {
+            services.AddSingleton<DestinationResolver>((host, cancellationToken) =>
+                dns.TryGetValue(host, out var addresses)
+                    ? ValueTask.FromResult(addresses.Select(IPAddress.Parse).ToArray())
+                    : new ValueTask<IPAddress[]>(Dns.GetHostAddressesAsync(host, cancellationToken)));
+        }
+        if (spy is not null)
+        {
+            services.AddHttpClient(McpTransportFactory.HttpClientName).AddHttpMessageHandler(() => new VersionSpy.Forwarder(spy));
+        }
+
+        return (agentId, services.BuildServiceProvider());
+    }
+
+    private static McpToolSetResolver RealResolver(ServiceProvider provider, ILogger<McpToolSetResolver> logger) =>
+        new(
+            new AesGcmMcpCredentialCipher(Microsoft.Extensions.Options.Options.Create(new McpCryptoOptions { CredentialEncryptionKey = EncryptionKey })),
+            new McpTransportFactory(provider.GetRequiredService<IHttpClientFactory>()),
+            logger);
+
+    private sealed class VersionSpy
+    {
+        private readonly System.Collections.Concurrent.ConcurrentQueue<(Version Version, HttpVersionPolicy Policy)> _requests = new();
+
+        public IReadOnlyList<(Version Version, HttpVersionPolicy Policy)> Requests => _requests.ToList();
+
+        public sealed class Forwarder(VersionSpy spy) : DelegatingHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                spy._requests.Enqueue((request.Version, request.VersionPolicy));
+                return base.SendAsync(request, cancellationToken);
+            }
+        }
+    }
+
+    private sealed class TestHandlerBuilder(IServiceProvider services) : HttpMessageHandlerBuilder
+    {
+        public override string? Name { get; set; } = McpTransportFactory.HttpClientName;
+
+        public override HttpMessageHandler PrimaryHandler { get; set; } = new HttpClientHandler();
+
+        public override IList<DelegatingHandler> AdditionalHandlers { get; } = [];
+
+        public override IServiceProvider Services { get; } = services;
+
+        public override HttpMessageHandler Build() => PrimaryHandler;
     }
 
     // Logger que guarda o texto que um provedor real escreveria: a mensagem

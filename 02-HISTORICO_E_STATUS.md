@@ -20027,3 +20027,32 @@ A OpenAI foi medida contra o gateway compatível do ambiente local: o `GET {Base
 - **Comparação de texto entre a tela e a API usa uma lista de espaço explícita, a mesma nos dois lados.** `Trim()` e `trim()` divergem em U+0085 e U+FEFF, e o guarda do `trim` só reprova no caractere em que cada lado diverge.
 - **A `1.0.1` sai sozinha logo depois do merge** (D8 da change); o advisory é publicado pelo dono depois da implantação, com a seção "Correção proposta" revista antes.
 - **A #161 refaz o delta de `mcp-server-catalog` sobre a spec viva** depois do merge (tarefa 0.6 dela) e marca o portão 0.5 com o commit do merge.
+
+## `mcp-destino-das-requisicoes` — Conexões a servidores MCP seguem uma política de destino (#320, #317, #318)
+
+**Change proposta e implementada entre 25 e 30/11/2026**, na branch `fix/320-mcp-destino-das-requisicoes`, num worktree próprio a partir de `00e5afc` e trazida por fast-forward a `1a343c4` (merge do PR #321) depois do merge da #316. Corrige o achado registrado no advisory privado `GHSA-3j3v-pm5v-5jqv` (`apps/api`, cadastro e teste de servidor MCP; `apps/workers`, execução), pela exceção de segurança da convenção 23, e fecha também a #317 (formato da Url) e a #318 (corpo da resposta no log do `apps/workers`). É o portão 0.8 da `mcp-autenticacao-oauth-client-credentials` (#161).
+
+**A regra, como comportamento:**
+
+- **Destino na hora da conexão.** Toda conexão a servidor MCP, nos dois apps, passa por uma guarda no `ConnectCallback`, sobre cada endereço para o qual o nome resolve, e conecta no endereço conferido. Metadados de nuvem, link-local, multicast, reservados e não especificados são sempre recusados; loopback é recusado por padrão (`Mcp:Destinations:AllowLoopback`, ligado só no `appsettings.Development.json`); rede privada é permitida por padrão (`Mcp:Destinations:AllowPrivateNetwork`), com a recomendação de desligar. IPv4 mapeado, NAT64 e 6to4 são classificados pelo IPv4 que carregam; o NAT64 de uso local (`64:ff9b:1::/48`) é rede privada. Uma resolução com um endereço recusado é recusada inteira, sem os endereços na mensagem.
+- **Sem redirect e sem proxy do ambiente.** Todo status de 300 a 399 sai como `RedirectRefused`, e o `HTTP_PROXY` é ignorado nesses clientes (BREAKING, registrado em `docs/deployment.md`).
+- **Resultado sem conteúdo da resposta.** O teste, a descoberta e o 502 do vínculo trazem o motivo e um texto fixo por situação, com o status HTTP quando há; três motivos novos (`DestinationBlocked`, `RedirectRefused`, `UnexpectedResponse`). Um erro de protocolo depois do handshake aceito diz que a listagem de tools foi recusada. O log do `apps/workers` registra motivo, tipo, status e categoria, sem a mensagem da exceção.
+- **Formato da Url (#317).** URI absoluta `http` ou `https`, sem usuário e senha; 400 em `url` nas três rotas. A Url é aparada nas pontas pela lista de espaços da regra de edição da #316, que passou a viver na lib, e é gravada e usada aparada; uma linha salva antes é aparada na leitura.
+
+**O que entrou:** a `libs/OutboundDestinations` (a política, a guarda, o formato da Url e a lista de espaços), referenciada pelos dois apps e copiada nos três Dockerfiles; o handler e a classificação no `apps/api`; o handler e o log no `apps/workers`; as três orientações no `ConnectionTestResultAlert`, pelo protótipo aprovado (`1795996961-3745`); a documentação das opções.
+
+**O que a implementação mediu:** o SDK MCP pede HTTP/1.1 sem subida de versão, e as imagens de produção não têm QUIC, então nenhuma conexão escapa do `ConnectCallback` por HTTP/3 (guarda G15); a falha de DNS chega à classificação como `NameResolutionError` também com a resolução feita dentro da guarda, no macOS e no Linux; a execução não entrega ao modelo o corpo de uma resposta de erro do `tools/call` (guarda G12).
+
+**Suítes, no fechamento:** `libs/OutboundDestinations.Tests` 126 de 126; `apps/api` 2004 aprovados, 1 ignorado, 2005 no total, em 495 s; `apps/workers` 432 de 432, em 338 s; `apps/frontend` 2855 de 2855 em 208 arquivos, com `lint`, `tsc -b` e `build` verdes; as imagens do `api`, do `workers` e do migrator constroem com a lib. Numa rodada anterior do `apps/api`, a intermitente da #232 reprovou (`Expected: 6`, `Actual: 4`) e passou 2 de 2 sozinha; está comentada lá.
+
+**Os guardas (convenção 15):** G1 a G20, cada um com o defeito reintroduzido e o arquivo restaurado com o hash conferido, com as contagens no `tasks.md` da change. Dois foram corrigidos na demonstração: o G11 (só o transporte fora do `try` não produzia o sintoma) e o G19 (só perder a causa da falha de DNS produz).
+
+**Uma expectativa da #316 trocou:** Url com U+FEFF no início passa de 400 em `credential` para 400 em `url`, pelo formato. Os casos de espaço nas pontas continuam 200, com a credencial mantida.
+
+**A versão de correção isolada da #316 não foi feita.** O D8 e o grupo 8 da change arquivada `2026-11-25-mcp-edicao-servidor-url` e a entrada dela neste arquivo diziam que ela sairia sozinha logo depois do merge. O dono decidiu em 30/11/2026 que versão só se fecha a pedido dele: as duas correções estão em `[Unreleased]` e saem na versão que ele decidir fechar.
+
+### Para as próximas
+
+- **Guarda de destino em `libs/OutboundDestinations`, uma só.** Conexão de saída para endereço definido por quem usa a plataforma passa pelo `GuardedConnect.CreateHandler`, sem proxy e sem redirect. A #161 a usa na URL de token, e a #322 vem depois.
+- **Um cenário só está provado pelo caminho de produção.** Teste com handler falso que lança a exceção já classificada não prova a classificação real (convenção 11).
+- **Versão só a pedido do dono.** Nenhuma change prepara, adianta ou planeja release.

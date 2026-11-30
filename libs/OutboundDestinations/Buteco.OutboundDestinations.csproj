@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Sem dependência fora do BCL (design.md da change mcp-destino-das-requisicoes, D3). -->
+
+</Project>

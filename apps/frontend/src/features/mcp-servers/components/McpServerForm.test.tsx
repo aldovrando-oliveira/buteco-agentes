@@ -231,6 +231,38 @@ describe('McpServerForm', () => {
     expect(screen.queryByText('Falha na conexão')).not.toBeInTheDocument();
   });
 
+  // Formato da URL (#317; change mcp-destino-das-requisicoes, D1): o texto vem da API, e a
+  // regra não é duplicada na tela.
+  it('o 400 do formato da URL no salvar aparece no campo Url, com o texto da API', () => {
+    renderForm({ errors: { url: 'Informe uma URL absoluta http ou https, sem usuário e senha.' } });
+
+    expect(
+      screen.getByText('Informe uma URL absoluta http ou https, sem usuário e senha.'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(/url/i)).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('o 400 do formato da URL no teste vai para o campo, sem "Falha na conexão"', async () => {
+    vi.mocked(testUnsavedMcpServerConnection).mockRejectedValue(
+      new ApiError(400, 'Validação falhou', {
+        title: 'Validação falhou',
+        status: 400,
+        errors: { url: ['Informe uma URL absoluta http ou https, sem usuário e senha.'] },
+      }),
+    );
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.type(screen.getByLabelText(/url/i), 'ftp://mcp.exemplo.com/mcp');
+    await user.click(screen.getByRole('button', { name: /testar conexão/i }));
+
+    expect(await screen.findByTestId('connection-test-invalid')).toBeInTheDocument();
+    expect(
+      screen.getByText('Informe uma URL absoluta http ou https, sem usuário e senha.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Falha na conexão')).not.toBeInTheDocument();
+  });
+
   it('alterar a URL depois de um teste limpa o resultado exibido', async () => {
     vi.mocked(testUnsavedMcpServerConnection).mockResolvedValue({
       success: true,
