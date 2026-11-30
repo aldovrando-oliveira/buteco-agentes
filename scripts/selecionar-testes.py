@@ -50,12 +50,20 @@ FILTRO_NGINX = "FullyQualifiedName~Nginx"
 LEITOR_NGINX_FRONTEND = "apps/frontend/src/app/nginxHeaders.test.ts"
 LEITOR_VERSAO = "apps/api/tests/Buteco.Api.Tests/ProductVersionCoherenceTests.cs"
 FILTRO_VERSAO = "FullyQualifiedName~ProductVersionCoherenceTests"
+# Acréscimo A3 (#326): o acordo da lista de espaços das pontas lê a cópia do frontend.
+LEITOR_LISTA_ESPACOS = "libs/OutboundDestinations.Tests/EdgeSpaceListAgreementTests.cs"
+FONTE_LISTA_ESPACOS = "apps/frontend/src/features/mcp-servers/utils/urlChanged.ts"
+FILTRO_LISTA_ESPACOS = "FullyQualifiedName~EdgeSpaceListAgreementTests"
+# Lê o appsettings do próprio app: a linha 2 (apps/api/**) já roda a suíte inteira do api.
+LEITOR_APPSETTINGS_API = "apps/api/tests/Buteco.Api.Tests/McpServerDestinationTests.cs"
 
 # Os leitores, para o G4 dos testes: quem lê arquivo de fora do próprio projeto, e por qual regra é alcançado.
 LEITURAS_CRUZADAS = {
     LEITOR_NGINX_DOTNET: "linha 4 (apps/frontend/deploy/**)",
     LEITOR_NGINX_FRONTEND: "linha 4 (apps/frontend/deploy/**) e linha 7 (index.html)",
     LEITOR_VERSAO: "acréscimos A1 (*.csproj) e A2 (apps/frontend/package.json); Directory.Build.props cai em tudo",
+    LEITOR_LISTA_ESPACOS: "acréscimo A3 (apps/frontend/src/features/mcp-servers/utils/urlChanged.ts)",
+    LEITOR_APPSETTINGS_API: "linha 2 (apps/api/**): lê o appsettings do próprio app; Directory.Build.props cai em tudo",
 }
 
 FRONTEND = "apps/frontend"
@@ -219,6 +227,8 @@ def acrescimos(caminho: str) -> list[str]:
         extras.append("A1-csproj")
     if caminho == FRONTEND + "/package.json":
         extras.append("A2-package-json")
+    if caminho == FONTE_LISTA_ESPACOS:
+        extras.append("A3-lista-de-espacos")
     return extras
 
 
@@ -365,6 +375,13 @@ def _planejar_por_regra(repo: Path, m: _Montagem, por_regra: dict[str, list[str]
         _exigir(repo, LEITOR_VERSAO)
         for projeto in _dono(projetos, LEITOR_VERSAO):
             _dotnet_filtrado(m, projeto, "Versao", FILTRO_VERSAO, "acréscimo A1/A2: " + ", ".join(extras))
+
+    # Acréscimo A3: o acordo da lista de espaços das pontas, na lib, lê o arquivo do frontend.
+    if "A3-lista-de-espacos" in por_regra:
+        _exigir(repo, LEITOR_LISTA_ESPACOS)
+        for projeto in _dono(projetos, LEITOR_LISTA_ESPACOS):
+            _dotnet_filtrado(m, projeto, "ListaDeEspacos", FILTRO_LISTA_ESPACOS,
+                             "acréscimo A3: " + ", ".join(por_regra["A3-lista-de-espacos"]))
 
     # Linhas 5 a 7: o frontend.
     nucleo = por_regra.get("5-frontend-nucleo", []) + por_regra.get("7-frontend-resto", [])
