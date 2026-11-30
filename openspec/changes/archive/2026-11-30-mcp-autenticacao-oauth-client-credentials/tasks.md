@@ -101,6 +101,11 @@ Nenhuma tarefa de código começa antes deste grupo inteiro estar marcado.
   vivas dá, nos outros onze `MODIFIED`, os números da tabela abaixo, e em "Atualização
   de servidor MCP" -5 +147 (as mesmas 5 linhas trocadas para incluir o tipo OAuth,
   nenhuma regra da #316, do S2 ou da #324 removida).
+  **Reconferida no fechamento, 30/11/2026, sobre `48d0a5b`** (merges do #327 e do #328,
+  branch trazida por rebase): `git diff 960cbe0 48d0a5b -- openspec/specs` vazio; nenhum
+  requisito `MODIFIED` mudou na spec viva. Requisito a requisito, os mesmos números da
+  tabela abaixo, salvo "Atualização de servidor MCP", -5 +154: os 7 a mais são o cenário
+  "Troca mantida num servidor OAuth escreve uma linha só" (item 8 da D.1).
   **Reconferida em 30/11/2026 sobre `17f4d84`**, requisito a requisito, para os doze
   `MODIFIED` dos dois deltas contra `openspec/specs/` (linhas da spec viva que somem
   do delta / linhas acrescentadas):
@@ -568,6 +573,11 @@ de infraestrutura da `AgentDelegationExecutionTests`); `tests/CrossAppTaskStoreC
 falhas da linha de base (#326, conserto no PR #328). Nos testes existentes, só mudanças de assinatura e do fake;
 nenhuma asserção. `openspec validate --strict` passa.
 
+**Medido no fechamento (30/11/2026, sobre `48d0a5b`):** `apps/api` 2133 (2132 aprovados,
+1 ignorado); `apps/workers` 484 de 484; cross-app 10 de 10; `apps/frontend` 2865 de 2865 em
+208 arquivos, sem arquivo alterado; `scripts/tests` 12 de 12 (com o #328 na `main`).
+`git diff --stat origin/main -- apps/frontend scripts libs` vazio.
+
 ## 13. Demonstração de que cada guarda reprova (convenção 15)
 
 Para cada linha da tabela "Demonstração de que cada guarda reprova" do
@@ -677,10 +687,12 @@ com a mensagem, e **no componente indicado**. Só depois manter a correção.
 
 ## 14. Fechamento
 
-- [ ] 14.1 [docs] `02-HISTORICO_E_STATUS.md` e `CHANGELOG.md` escritos **antes** do
+- [x] 14.1 [docs] `02-HISTORICO_E_STATUS.md` e `CHANGELOG.md` escritos **antes** do
   archive, com o que a implementação mediu (convenção 9: divergência do design
   corrigida no `design.md`, não só no resumo).
-- [ ] 14.2 [todos] Archive com sync das specs; depois, push e PR com `Closes #161` e
+- [x] 14.2 [todos] Archive com sync das specs; depois, push e PR com `Closes #161` e
   `Refs #310`. As issues #316, #317 e #318 já foram fechadas pelos PRs #321 e #323 e
   não entram. O advisory privado não é citado no PR. Nenhuma etapa de versão no
   fechamento. Só com a autorização do dono.
+  **Autorizada pelo dono em 30/11/2026 e feita:** archive com sync, push da branch e
+  PR com `Closes #161` e `Refs #310`; issues abertas na rodada: #329 e #330.

@@ -161,6 +161,12 @@ SELECT "Id", "Name" FROM mcp_servers WHERE "AuthType" = 'CustomHeader';
 SQL
 ```
 
+**Deploy do tipo OAuth client credentials (#161):** a migração
+`AddMcpServerOAuthClientCredentials` é aditiva (seis colunas anuláveis, sem default
+nem backfill) e roda no passo de migração de sempre; `apps/api` e `apps/workers`
+sobem juntos no passo 4. Sem variável de ambiente nova. Até a tela da #310, o tipo
+novo só é criado pela API.
+
 **Rollback com servidores OAuth client credentials (#161):** só do `apps/workers`,
 para uma versão com a tolerância acima, é seguro: o servidor do tipo novo sai da
 execução com um aviso, os demais continuam, e as colunas novas são ignoradas. Só do

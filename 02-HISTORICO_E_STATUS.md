@@ -20085,3 +20085,35 @@ A OpenAI foi medida contra o gateway compatível do ambiente local: o `GET {Base
 - **Regra que depende de papel dentro de uma rota de dois papéis lê o papel gravado**, como as rotas de Admin: o claim do token vale até a renovação. Na dúvida (token sem usuário, usuário inativo), vale o papel de menor privilégio.
 - **O token padrão das fixtures do `apps/api` não é de um usuário.** Caso que precisa de um papel real grava o usuário e emite o token para o `sub` dele.
 - **A #161 reescreve a D-1 pela regra por papel** e marca o portão 0.11 com o commit do merge; o delta de `mcp-server-catalog` dela é refeito sobre a spec que esta change deixa.
+
+## `mcp-autenticacao-oauth-client-credentials` — Servidor MCP com autenticação OAuth 2.0 client credentials (#161)
+
+**Change implementada em 30/11/2026**, na branch `feat/161-mcp-autenticacao-oauth-client-credentials`, sobre `48d0a5b` (merges do #327 e do #328, trazida por rebase dos commits locais). Backend só: a tela é a #310, com o protótipo aprovado `1796015944-5763` como requisito de entrada. Portões cumpridos antes do apply: o protótipo, a correção do S1 (`1a343c4`), a do S2 (`17f4d84`) e a regra da `Url` por papel da #324 (`960cbe0`).
+
+**O que entra:** o tipo `OAuthClientCredentials` em `apps/api` e `apps/workers`, com seis colunas anuláveis em `mcp_servers` (URL de token só `https`, client id, escopo, forma de autenticação do cliente, audiência e envio do `resource`) e o `client_secret` em `EncryptedCredential`; o pedido de token ao endpoint configurado, sem discovery, pela guarda de destino do S2, sem proxy, sem redirect e com prazo total de 5 s; seis motivos novos de falha do teste de conexão; a edição pela regra por papel da #324, estendida aos três campos de destino (a `Url`, a URL de token e o client id), com o evento `McpServerOAuthTargetChangedSecretKept` como a única linha da troca mantida; em `apps/workers`, o cache de um token por servidor, com a impressão da configuração, renovação com margem `min(60 s, validade/2)`, pedido único sob concorrência, espera de 10 s depois de falha e o token sem `expires_in` só na sessão; o 401 com token do cache repetido uma vez, e o token recém-obtido recusado (inclusive o da repetição) descartado sem nova tentativa.
+
+**O que a implementação mediu:**
+
+- **1.1 a 1.3, por medição:** o descarte do transporte com `ownsHttpClient` não descarta o handler primário do factory (V2); o `JsonPropertyName` vence o camelCase (D1); o `Content` do POST do SDK 2.0.0 é `JsonContent`, reenviável (D11 sem mudança).
+- **O cenário "expires_in longo" contradizia a margem** (86341 s com reaproveitamento, quando a regra renova a partir de 86340 s); passou a 86339 s, sem mudar a regra.
+- **O fallback SSE do SDK** espera 30 s quando o fake do servidor MCP aceita o GET com token recusado; o fake passou a aplicar a autorização a todo método.
+- **A substituição do token na resposta do teste de conexão não é observável sozinha** desde o S2, porque nenhuma mensagem leva o texto da exceção. O dono decidiu mantê-la como segunda camada, com o guarda do defeito composto (D10).
+- **No fechamento, a pedido do dono:** o token da repetição recusada ficava no cache até vencer, e passou a sair (D11, cenário novo, guarda 13.29); o client id, o escopo e a audiência com espaço nas pontas são recusados e nunca gravados, e a URL de token é gravada aparada, o que os testes pelo texto bruto da coluna provam sem mudança de código (guarda 13.30); a resposta do endpoint de token não tem tamanho máximo além do prazo, é robustez pela régua da convenção 23, e ficou para a #330, porque um limite novo cria mensagem, que é contrato.
+
+**Divergências da implementação (convenção 9),** dez, no `design.md`: a mensagem do envio do `resource` que não é booleano (aprovada e posta na tabela do D7; a tela não produz o caso); os records `McpOAuthSettings` e `McpOAuthConfiguration`; a comparação dos três campos como `McpServer.Differs`; o log de falha do workers sem mensagem, pela regra do S2; o cliente de token do workers sem ler a `error_description`; testes existentes mudados só de assinatura; a fábrica de transporte com o handler factory e o cache opcionais; o cenário do `expires_in` longo; o fake do servidor MCP; e a substituição do token como segunda camada. Da 2 à 9, aceitas pelo dono como estão.
+
+**Linha de base do apply:** a suíte do `apps/workers` deu 17 falhas, todas da `AgentDelegationExecutionTests`, com a conexão do Postgres do Testcontainers encerrada (57P01); a classe sozinha passou 17 de 17. O dono aceitou seguir; o defeito de infraestrutura de teste ficou na #329 (não é a #232).
+
+**Suítes, sobre `48d0a5b` com a change, uma de cada vez:** `apps/api` 2133 (2132 aprovados, 1 ignorado) em 7 min 31 s; `apps/workers` 484 de 484 em 5 min 27 s; `tests/CrossAppTaskStoreCompatibility.Tests` 10 de 10; `apps/frontend` 2865 de 2865 em 208 arquivos, sem arquivo alterado; `scripts/tests` 12 de 12. Nenhuma asserção de teste existente mudou.
+
+**Guardas (convenção 15):** as 30 tarefas do grupo 13 (13.1 a 13.30), em 43 defeitos reintroduzidos; 42 reprovam, com o teste e a mensagem no `tasks.md`, e o que não reprova é a 13.7 só sem a substituição (acima). Três precisaram de conserto do teste antes de reprovar: a 13.5 (o caso só cobria `invalid_client`), e a 13.10 e a 13.16 no caso do token recém-obtido, que só a unidade do handler separa da repetição que o SDK faz sozinho.
+
+**Janela até a #310:** o tipo novo só é criado pela API. O painel mostra um servidor desse tipo com o rótulo do tipo vazio (`authTypeLabels` não tem a chave), não o salva na edição (400 nos campos OAuth) e mostra os seis motivos novos com o código e a mensagem da API, sem a frase de explicação. Nada é perdido e a execução não é afetada.
+
+**Conferência visual:** na homologação da #310.
+
+### Para as próximas
+
+- **Um token recém-obtido e recusado sai do cache em qualquer ponto do fluxo**, inclusive na repetição: a regra vale para o token, não para a posição da requisição.
+- **Campo comparado sem as pontas precisa ser gravado sem elas, ou recusado com elas**; o teste confere a coluna pelo texto bruto.
+- **Resposta de terceiro lida inteira precisa de tamanho máximo**, e o limite é contrato quando cria mensagem: decide-se no design, não no fechamento (#330).

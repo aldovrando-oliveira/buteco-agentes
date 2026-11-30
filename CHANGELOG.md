@@ -27,7 +27,8 @@ o versionamento segue
     redirect, com prazo total de 5 s;
   - o teste de conexão, a descoberta e o vínculo pedem um token novo a cada conexão; a execução guarda um
     token por servidor em memória, renova antes de vencer, faz um pedido só por servidor sob concorrência,
-    espera 10 s depois de uma falha, e troca o token quando o servidor MCP responde 401 ou 403;
+    espera 10 s depois de uma falha, e troca o token quando o servidor MCP responde 401 ou 403 (com uma
+    repetição só, e o token da repetição recusada também sai do cache);
   - seis motivos novos no teste de conexão (`TokenEndpointBlocked`, `TokenEndpointUnavailable`,
     `OAuthClientRejected`, `TokenRequestRejected`, `TokenResponseInvalid`, `AccessTokenRejected`): é
     contrato com o frontend, e até a #310 o painel mostra o código e a mensagem sem a explicação. A
@@ -35,7 +36,10 @@ o versionamento segue
     autorização, o secret ou o token;
   - na edição, mudar a Url do servidor, a URL de token ou o client id com o secret em branco mantém o
     secret para o Admin (pelo papel gravado, com registro no log) e responde 400 para os demais, a regra
-    da #324.
+    da #324;
+  - até a tela da #310, o tipo novo só é criado pela API, e o painel mostra um servidor desse tipo com o
+    rótulo do tipo vazio, não consegue salvá-lo na edição (400 nos campos OAuth) e mostra os seis motivos
+    novos sem a explicação. A execução não é afetada.
 
 - **Modelos por provedor de LLM curados no painel, a partir da listagem do fornecedor** (#296, backend). `apps/api`
   e `apps/workers`; as telas são a #297.

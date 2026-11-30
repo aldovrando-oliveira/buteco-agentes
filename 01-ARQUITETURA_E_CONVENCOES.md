@@ -43,7 +43,7 @@ jsonb por vínculo), `DelegatesTo` (via `AgentDelegation`, **unidirecional**
 — A→B não implica B→A) e `KnowledgeBases` (via `AgentKnowledgeBase`).
 
 **`McpServer`** (`apps/api`): `Name`, `Description`, `Url`, `AuthType`
-(`None`/`BearerToken`/`CustomHeader`), `EncryptedCredential` (AES-GCM) e
+(`None`/`BearerToken`/`CustomHeader`/`OAuthClientCredentials`), `EncryptedCredential` (AES-GCM) e
 `AuthHeaderName` (em claro, só no `CustomHeader`: o nome do header em que a
 credencial vai crua, sem `Authorization`). A credencial está vinculada ao tipo e à
 URL para os quais foi informada: trocar entre `BearerToken` e `CustomHeader` exige
