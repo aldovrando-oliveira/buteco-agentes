@@ -115,8 +115,13 @@ public sealed class FakeMcpServerHttpMessageHandler : HttpMessageHandler
 
     public void ConfigureServer(string url, FakeMcpServerConfig config) => _servers[new Uri(url)] = config;
 
-    public int CountRequests(string url, string method) =>
-        _requestCounts.GetValueOrDefault((new Uri(url), method));
+    public int CountRequests(string url, string method)
+    {
+        lock (_requestCounts)
+        {
+            return _requestCounts.GetValueOrDefault((new Uri(url), method));
+        }
+    }
 
     private readonly List<(Uri Url, string Method, string? Bearer)> _bearers = [];
 
@@ -214,7 +219,12 @@ public sealed class FakeMcpServerHttpMessageHandler : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.Accepted);
         }
 
-        _requestCounts[(uri, method)] = _requestCounts.GetValueOrDefault((uri, method)) + 1;
+        // Com lock: dois servidores em paralelo (o caso de um token por servidor, 8.6) atualizam o
+        // contador ao mesmo tempo.
+        lock (_requestCounts)
+        {
+            _requestCounts[(uri, method)] = _requestCounts.GetValueOrDefault((uri, method)) + 1;
+        }
 
         var bearer = request.Headers.Authorization is { Scheme: "Bearer" } authorization ? authorization.Parameter : null;
         lock (_bearers)

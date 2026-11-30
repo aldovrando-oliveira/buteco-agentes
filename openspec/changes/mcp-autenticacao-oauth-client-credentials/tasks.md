@@ -529,18 +529,26 @@ cobre o nome `OAuthClientCredentials` pelo laço do enum.
 
 ## 12. Regressão e suítes
 
-- [ ] 12.1 [apps/api] Testes de `BearerToken` e `CustomHeader` existentes verdes
+- [x] 12.1 [apps/api] Testes de `BearerToken` e `CustomHeader` existentes verdes
   **sem edição de asserção**. Se algum precisar mudar de asserção, é regressão a
   investigar, não ajuste.
-- [ ] 12.2 [apps/api] Suíte completa de `apps/api`, com o número medido (nunca de
+- [x] 12.2 [apps/api] Suíte completa de `apps/api`, com o número medido (nunca de
   memória).
-- [ ] 12.3 [apps/workers] Suíte completa de `apps/workers` e a de
+- [x] 12.3 [apps/workers] Suíte completa de `apps/workers` e a de
   `tests/CrossAppTaskStoreCompatibility.Tests`, uma de cada vez, com o número
   medido.
-- [ ] 12.4 [apps/frontend] Suíte do frontend verde e sem mudança de arquivo (a
+- [x] 12.4 [apps/frontend] Suíte do frontend verde e sem mudança de arquivo (a
   união de motivos no frontend não muda nesta change; D13).
-- [ ] 12.5 [todos] `openspec validate mcp-autenticacao-oauth-client-credentials
+- [x] 12.5 [todos] `openspec validate mcp-autenticacao-oauth-client-credentials
   --strict`.
+
+**Medido no grupo 12 (30/11/2026)**, uma suíte de cada vez, com `dotnet test <projeto>`: `apps/api` 2124
+(2123 aprovados, 1 ignorado; linha de base 2015); `apps/workers` 482 de 482 (linha de base 432, com as 17 falhas
+de infraestrutura da `AgentDelegationExecutionTests`); `tests/CrossAppTaskStoreCompatibility.Tests` 10 de 10
+(linha de base 8). `npx vitest run` em `apps/frontend`: 208 arquivos, 2865 testes, como na linha de base, e
+`git status` sem arquivo de `apps/frontend`. `python3 -B -m unittest discover -s scripts/tests`: as mesmas 11
+falhas da linha de base (#326, conserto no PR #328). Nos testes existentes, só mudanças de assinatura e do fake;
+nenhuma asserção. `openspec validate --strict` passa.
 
 ## 13. Demonstração de que cada guarda reprova (convenção 15)
 
@@ -548,64 +556,92 @@ Para cada linha da tabela "Demonstração de que cada guarda reprova" do
 `design.md`: reintroduzir o defeito, rodar o guarda, registrar aqui se reprovou,
 com a mensagem, e **no componente indicado**. Só depois manter a correção.
 
-- [ ] 13.1 [apps/workers] Pedido único: sem o `SemaphoreSlim`, e com semáforo
+- [x] 13.1 [apps/workers] Pedido único: sem o `SemaphoreSlim`, e com semáforo
   global no lugar do por servidor.
-- [ ] 13.2 [apps/api, apps/workers] Redirect: `AllowAutoRedirect` default no
+  **Demonstrado (30/11/2026):** `13.1a`: reprova `TenSimultaneousExecutions_OneRequest` com "Assert.Equal() Failure: Values differ"; `13.1b`: reprova `TwoServers_DoNotWaitForEachOther` com "System.TimeoutException : The operation has timed out.". Restaurado, sem defeito no `git diff`.
+- [x] 13.2 [apps/api, apps/workers] Redirect: `AllowAutoRedirect` default no
   registro.
-- [ ] 13.3 [apps/api, apps/workers] Prazo: sem o `CancelAfter`.
-- [ ] 13.4 [apps/api, apps/workers] Basic: Base64 do id e do secret crus.
-- [ ] 13.5 [apps/api, apps/workers] `error_description` fora da saída: pô-la na
+  **Demonstrado (30/11/2026):** `13.2-api`: reprova `TheTokenClientsPrimaryHandler_HasTheGuard_NoProxy_NoRedirect_AndTheConnectTimeout` com "Assert.False() Failure"; `13.2-wrk`: reprova `TheTokenClient_InTheProductionRegistration_HasTheGuard_NoProxy_NoRedirect_TheTimeout_AndRedaction` com "Assert.False() Failure". Restaurado, sem defeito no `git diff`.
+- [x] 13.3 [apps/api, apps/workers] Prazo: sem o `CancelAfter`.
+  **Demonstrado (30/11/2026):** `13.3-api`: reprova `AnEndpointThatNeverAnswers_FailsAtTheDeadline` com "System.TimeoutException : The operation has timed out."; `13.3-wrk`: reprova `AnEndpointThatNeverAnswers_FailsAtTheDeadline` com "Assert.Throws() Failure: Exception type was not an exact match". Restaurado, sem defeito no `git diff`.
+- [x] 13.4 [apps/api, apps/workers] Basic: Base64 do id e do secret crus.
+  **Demonstrado (30/11/2026):** `13.4-api`: reprova `Basic_WithSpecialCharacters_ArrivesIntact_AndTheBodyHasNoCredentials` com "Assert.Equal() Failure: Strings differ"; `13.4-wrk`: reprova `Basic_WithSpecialCharacters_ArrivesIntact` com "Assert.Equal() Failure: Strings differ". Restaurado, sem defeito no `git diff`.
+- [x] 13.5 [apps/api, apps/workers] `error_description` fora da saída: pô-la na
   descrição e no log; o `McpOAuthTokenClient` (a sentinela na mensagem) e o
   `McpToolSetResolver` (a sentinela na linha de log) reprovam.
-- [ ] 13.22 [apps/api, apps/workers] `error` só da lista: exibir todo `error`
+  **Demonstrado (30/11/2026):** `13.5-api`: reprova `TheDescription_NeverAppears_EvenWithTheSecret` com "Assert.DoesNotContain() Failure: Sub-string found"; `13.5-wrk`: reprova `ATokenFailure_DegradesOnlyThatServer_WithAWarningWithoutTheSecret` com "Assert.All() Failure: 1 out of 1 items in the collection did not pass.". A primeira rodada do lado do `apps/api` passou: o teste só cobria `invalid_client`, cuja mensagem não passa pela linha mutada. Virou `Theory` com `invalid_scope`, e com isso reprova. Restaurado, sem defeito no `git diff`.
+- [x] 13.22 [apps/api, apps/workers] `error` só da lista: exibir todo `error`
   recebido; o `McpOAuthTokenClient` reprova com `sentinela_fora_da_lista` na mensagem.
-- [ ] 13.23 [apps/api, apps/workers] URL de token bloqueada com motivo próprio:
+  **Demonstrado (30/11/2026):** `13.22`: reprova `AnErrorOutsideTheRegisteredList_IsNotShown` com "Assert.Equal() Failure: Strings differ". Restaurado, sem defeito no `git diff`.
+- [x] 13.23 [apps/api, apps/workers] URL de token bloqueada com motivo próprio:
   deixar a `DestinationBlockedException` escapar do cliente de token; o teste de
   `McpConnectionTester` pelo handler de produção reprova com `DestinationBlocked`, e o
   `McpToolSetResolver`, com `DestinationBlocked` no log. Também checar rede antes da
   guarda: o mesmo teste reprova com `TokenEndpointUnavailable`.
-- [ ] 13.24 [apps/api] Causa de rede com o texto do S2: voltar ao nome do
+  **Demonstrado (30/11/2026):** `13.23-api-escapa`: reprova `ATokenUrlResolvingToABlockedAddress_IsTokenEndpointBlocked_AndNothingIsSent` com "System.Text.Json.JsonException : 'S' is an invalid start of a value. Path: $ | LineNumber:"; `13.23-api-rede`: reprova `ATokenUrlResolvingToABlockedAddress_IsTokenEndpointBlocked_AndNothingIsSent` com "Assert.Equal() Failure: Values differ"; `13.23-wrk-escapa`: reprova `ABlockedTokenUrl_DegradesWithItsOwnReason` com "Assert.Contains() Failure: Sub-string not found". Restaurado, sem defeito no `git diff`.
+- [x] 13.24 [apps/api] Causa de rede com o texto do S2: voltar ao nome do
   `HttpRequestError`; o `McpOAuthTokenClient` reprova com `NameResolutionError`.
-- [ ] 13.6 [apps/workers] Token ecoado no log: `LogWarning(exception, …)` de volta
+  **Demonstrado (30/11/2026):** `13.24`: reprova `NetworkFailures_UseTheCategoryTextOfTheS2` com "Assert.Equal() Failure: Strings differ". Restaurado, sem defeito no `git diff`.
+- [x] 13.6 [apps/workers] Token ecoado no log: `LogWarning(exception, …)` de volta
   para o tipo novo.
-- [ ] 13.7 [apps/api] Token ecoado na resposta: sem a substituição no tester.
-- [ ] 13.8 [apps/workers] Impressão: chave só por `Id`.
-- [ ] 13.9 [apps/workers] Sem `expires_in`: token posto no cache com validade
+  **Demonstrado (30/11/2026):** `13.6`: reprova `ATokenEchoedByTheMcpServer_DoesNotReachTheLog` com "Assert.All() Failure: 1 out of 1 items in the collection did not pass.". Restaurado, sem defeito no `git diff`.
+- [x] 13.7 [apps/api] Token ecoado na resposta: sem a substituição no tester.
+  **Demonstrado (30/11/2026):** `13.7`: reprova `ATokenEchoedByTheMcpServer_IsAbsentFromTheRawResponse` com "Assert.DoesNotContain() Failure: Sub-string found". Só tirar a substituição passa: desde o S2 a mensagem não carrega o texto da exceção, então o token não tem por onde chegar. A substituição fica como segunda camada, e o guarda que reprova é o defeito composto (sem a substituição e com a mensagem da exceção de volta). Restaurado, sem defeito no `git diff`.
+- [x] 13.8 [apps/workers] Impressão: chave só por `Id`.
+  **Demonstrado (30/11/2026):** `13.8`: reprova `AnEditedConfiguration_DoesNotReuseTheToken` com "Assert.False() Failure". Restaurado, sem defeito no `git diff`.
+- [x] 13.9 [apps/workers] Sem `expires_in`: token posto no cache com validade
   qualquer.
-- [ ] 13.10 [apps/workers] 401 com cache: sem a repetição. 401 com token novo:
+  **Demonstrado (30/11/2026):** `13.9`: reprova `WithoutExpiresIn_EachExecutionAsksForItsOwn` com "Assert.False() Failure". Restaurado, sem defeito no `git diff`.
+- [x] 13.10 [apps/workers] 401 com cache: sem a repetição. 401 com token novo:
   repetição sempre.
-- [ ] 13.11 [apps/workers] Um token por servidor: embrulho compartilhado entre
+  **Demonstrado (30/11/2026):** `13.10a`: reprova `A401WithACachedToken_IsRepeatedOnce_WithANewToken` com "System.Net.Http.HttpRequestException : Response status code does not indicate success: 401"; `13.10b`: reprova `TheHandler_DoesNotRepeatARequestMadeWithAFreshToken` com "Assert.Single() Failure: The collection contained 2 items". O caso do token novo foi para a unidade do handler (`TheHandler_DoesNotRepeatARequestMadeWithAFreshToken`): o SDK repete o `initialize` por conta própria, e pelo cliente não dá para separar o que é do handler. Restaurado, sem defeito no `git diff`.
+- [x] 13.11 [apps/workers] Um token por servidor: embrulho compartilhado entre
   transportes.
-- [ ] 13.20 [apps/api, apps/workers] D16, refeito contra o S2: `AllowAutoRedirect =
+  **Demonstrado (30/11/2026):** `13.11`: reprova `EachServer_ReceivesItsOwnToken` com "Assert.All() Failure: 2 out of 3 items in the collection did not pass.". Defeito equivalente: a entrada do cache comum a todos os servidores (o embrulho já é criado por servidor e não tem como ser compartilhado sem mudar a assinatura). Restaurado, sem defeito no `git diff`.
+- [x] 13.20 [apps/api, apps/workers] D16, refeito contra o S2: `AllowAutoRedirect =
   true` no handler dos clientes MCP do tipo novo; o outro host precisa receber uma
   requisição, e os testes 5.7 e 8.9 reprovam.
-- [ ] 13.21 [apps/api, apps/workers] Guarda da URL de token: o client `McpOAuthToken`
+  **Demonstrado (30/11/2026):** `13.20-api`: reprova `TheMcpServerRedirecting_IsRedirectRefused_AndTheOtherHostReceivesNothing` com "Assert.Equal() Failure: Values differ"; `13.20-wrk`: reprova `ARedirectOfTheMcpServer_DoesNotCarryTheToken` com "Assert.Equal() Failure: Values differ". Refeito contra o S2. Restaurado, sem defeito no `git diff`.
+- [x] 13.21 [apps/api, apps/workers] Guarda da URL de token: o client `McpOAuthToken`
   sem o `ConnectCallback` da guarda; o teste 5.8 reprova (o endpoint recebe o pedido).
   (A antiga 13.21, repetição pela URL original, saiu: sem redirect, não há caso, D11.)
-- [ ] 13.19 [apps/api] D-1: `UpdateDetails` sem a regra da `Url` do MCP no tipo
+  **Demonstrado (30/11/2026):** `13.21`: reprova `ATokenUrlResolvingToABlockedAddress_IsTokenEndpointBlocked_AndNothingIsSent` com "Assert.Equal() Failure: Values differ". Restaurado, sem defeito no `git diff`.
+- [x] 13.19 [apps/api] D-1: `UpdateDetails` sem a regra da `Url` do MCP no tipo
   OAuth; o PUT de um Operador com outra `Url` (inclusive só outro caminho) deve
   responder 200.
-- [ ] 13.25 [apps/api] D-1, papel gravado: o ramo OAuth ignorando
+  **Demonstrado (30/11/2026):** `13.19`: reprova `Operator_ChangingATarget_WithBlankSecret_Gets400_AndTheRecordIsUntouched` com "Assert.Equal() Failure: Values differ". Restaurado, sem defeito no `git diff`.
+- [x] 13.25 [apps/api] D-1, papel gravado: o ramo OAuth ignorando
   `keepCredentialWhenUrlChanges`; o Admin trocando a URL de token deve receber 400.
-- [ ] 13.26 [apps/api] D-1, Admin rebaixado: política pelo claim do token; o Admin
+  **Demonstrado (30/11/2026):** `13.25`: reprova `Admin_ChangesTheTokenUrl_KeepingTheSecret_AndTheRetestSendsItThere` com "Assert.Equal() Failure: Values differ". Restaurado, sem defeito no `git diff`.
+- [x] 13.26 [apps/api] D-1, Admin rebaixado: política pelo claim do token; o Admin
   rebaixado com token `admin` deve trocar a URL de token com 200.
-- [ ] 13.27 [apps/api] D-1, log sem caminho: a `oauthTokenUrl` inteira na linha; a
+  **Demonstrado (30/11/2026):** `13.26`: reprova `DemotedAdminAndInactiveAdmin_AreRefused` com "Assert.Equal() Failure: Values differ". Restaurado, sem defeito no `git diff`.
+- [x] 13.27 [apps/api] D-1, log sem caminho: a `oauthTokenUrl` inteira na linha; a
   sentinela do caminho e da query deve aparecer.
-- [ ] 13.28 [apps/api] D-1, uma linha só: escrever os dois eventos no tipo OAuth; a
+  **Demonstrado (30/11/2026):** `13.27`: reprova `TheKeptChange_IsLoggedFieldByField` com "Assert.Contains() Failure: Sub-string not found". Restaurado, sem defeito no `git diff`.
+- [x] 13.28 [apps/api] D-1, uma linha só: escrever os dois eventos no tipo OAuth; a
   troca só da `Url` de um servidor OAuth deve produzir duas linhas, uma delas
   `McpServerUrlChangedCredentialKept`.
-- [ ] 13.12 [apps/api] Edição: `UpdateDetails` sem a regra da URL de token e do
+  **Demonstrado (30/11/2026):** `13.28`: reprova `AKeptChangeOfOnlyTheUrl_WritesOneLine_TheOAuthEvent` com "Assert.Single() Failure: The collection contained 2 matching items". Restaurado, sem defeito no `git diff`.
+- [x] 13.12 [apps/api] Edição: `UpdateDetails` sem a regra da URL de token e do
   client id.
-- [ ] 13.13 [apps/api] Nome de fio: sem o `[JsonPropertyName]`.
-- [ ] 13.14 [tests] Acordo por nome: `OAuthClientCredentials` apagado do enum de
+  **Demonstrado (30/11/2026):** `13.12`: reprova `Operator_ChangingATarget_WithBlankSecret_Gets400_AndTheRecordIsUntouched` com "Assert.Equal() Failure: Values differ". Restaurado, sem defeito no `git diff`.
+- [x] 13.13 [apps/api] Nome de fio: sem o `[JsonPropertyName]`.
+  **Demonstrado (30/11/2026):** `13.13`: reprova `Create_WithScope_ReturnsTheConfigurationInClear_AndNeverTheSecret` com "Assert.Contains() Failure: Sub-string not found". Restaurado, sem defeito no `git diff`.
+- [x] 13.14 [tests] Acordo por nome: `OAuthClientCredentials` apagado do enum de
   `apps/workers`; deve reprovar pelo nome lido, não por exceção.
-- [ ] 13.15 [apps/api, apps/workers] `resource` desligável: `OAuthSendResource`
+  **Demonstrado (30/11/2026):** `13.14`: reprova `EveryAuthTypeWrittenByApi_IsReadByWorkersWithTheSameName` com "Assert.Equal() Failure: Strings differ". Renomeado em vez de apagado: apagar o membro não compila o resolver, e o que o guarda precisa mostrar é o nome lido. Restaurado, sem defeito no `git diff`.
+- [x] 13.15 [apps/api, apps/workers] `resource` desligável: `OAuthSendResource`
   ignorado no pedido.
-- [ ] 13.16 [apps/workers] 403 descarta: sem o `Invalidate` no 403; e o token
+  **Demonstrado (30/11/2026):** `13.15-api`: reprova `Resource_IsTheMcpUrl_WithoutQueryAndFragment_AndOffWhenDisabled` com "Assert.False() Failure"; `13.15-wrk`: reprova `ClientSecretPost_AndTheConditionalParameters` com "Assert.False() Failure". Restaurado, sem defeito no `git diff`.
+- [x] 13.16 [apps/workers] 403 descarta: sem o `Invalidate` no 403; e o token
   recém-obtido recusado sai do cache: sem o `Invalidate` no 401 sem repetição.
-- [ ] 13.18 [apps/api] Revalidação como `Unknown`: devolver `TokenRequestRejected`.
-- [ ] 13.17 [apps/api, apps/workers] `invalid_client` separado: todo 4xx como
+  **Demonstrado (30/11/2026):** `13.16a`: reprova `A403_IsNotRepeated_AndTheNextRequestGetsANewToken` com "Assert.NotEqual() Failure: Strings are equal"; `13.16b`: reprova `ARefusedFreshToken_LeavesTheCache` com "Assert.NotEqual() Failure: Strings are equal". O segundo defeito (token recém-obtido recusado sem sair do cache) reprova na unidade do handler (`ARefusedFreshToken_LeavesTheCache`). Restaurado, sem defeito no `git diff`.
+- [x] 13.18 [apps/api] Revalidação como `Unknown`: devolver `TokenRequestRejected`.
+  **Demonstrado (30/11/2026):** `13.18`: reprova `ASavedRowWithAnHttpTokenUrl_IsUnknown_AndAsksForNothing` com "Assert.Equal() Failure: Values differ". Restaurado, sem defeito no `git diff`.
+- [x] 13.17 [apps/api, apps/workers] `invalid_client` separado: todo 4xx como
   `TokenRequestRejected`.
+  **Demonstrado (30/11/2026):** `13.17-api`: reprova `InvalidClient_IsOAuthClientRejected_WithoutTheDescription` com "Assert.Equal() Failure: Values differ"; `13.17-wrk`: reprova `Failures_HaveTheReasonOfTheApi` com "Assert.Equal() Failure: Strings differ". Restaurado, sem defeito no `git diff`.
 
 ## 14. Fechamento
 

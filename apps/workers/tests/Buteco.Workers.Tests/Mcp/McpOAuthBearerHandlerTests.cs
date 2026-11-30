@@ -179,6 +179,63 @@ public class McpOAuthBearerHandlerTests
         Assert.Equal(2, endpoint.RequestCount);
     }
 
+    // Em unidade, sem o SDK (13.10b e 13.16b): o SDK tenta de novo por conta própria, e só aqui se
+    // vê o que é do handler.
+    [Fact]
+    public async Task TheHandler_DoesNotRepeatARequestMadeWithAFreshToken()
+    {
+        Endpoint();
+        var cache = Cache();
+        var server = McpServerStub.OAuth();
+        var inner = new ScriptedInner(_ => HttpStatusCode.Unauthorized);
+        using var invoker = Invoker(cache, server, inner);
+
+        var response = await invoker.SendAsync(new HttpRequestMessage(HttpMethod.Post, server.Url) { Content = new StringContent("{}") }, CancellationToken.None);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Single(inner.Bearers);
+    }
+
+    [Fact]
+    public async Task ARefusedFreshToken_LeavesTheCache()
+    {
+        Endpoint();
+        var cache = Cache();
+        var server = McpServerStub.OAuth();
+        var first = new ScriptedInner(_ => HttpStatusCode.Unauthorized);
+        using (var invoker = Invoker(cache, server, first))
+        {
+            await invoker.SendAsync(new HttpRequestMessage(HttpMethod.Post, server.Url) { Content = new StringContent("{}") }, CancellationToken.None);
+        }
+
+        var second = new ScriptedInner(_ => HttpStatusCode.OK);
+        using (var invoker = Invoker(cache, server, second))
+        {
+            await invoker.SendAsync(new HttpRequestMessage(HttpMethod.Post, server.Url) { Content = new StringContent("{}") }, CancellationToken.None);
+        }
+
+        Assert.NotEqual(first.Bearers.Single(), second.Bearers.First());
+    }
+
+    private static HttpMessageInvoker Invoker(McpOAuthTokenCache cache, McpServer server, HttpMessageHandler inner) =>
+        new(new McpOAuthBearerHandler(
+            server,
+            new McpOAuthConfiguration(server.Url, server.OAuthTokenUrl!, server.OAuthClientId!, null, McpOAuthClientAuthMethod.ClientSecretBasic, null, true),
+            Secret,
+            cache) { InnerHandler = inner });
+
+    private sealed class ScriptedInner(Func<string?, HttpStatusCode> respond) : HttpMessageHandler
+    {
+        public List<string?> Bearers { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var bearer = request.Headers.Authorization?.Parameter;
+            Bearers.Add(bearer);
+            return Task.FromResult(new HttpResponseMessage(respond(bearer)));
+        }
+    }
+
     private sealed class NoClientFactory : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => throw new InvalidOperationException("O tipo OAuth não usa o client nomeado direto.");

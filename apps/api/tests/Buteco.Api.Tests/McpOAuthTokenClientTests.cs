@@ -262,10 +262,12 @@ public class McpOAuthTokenClientTests
         Assert.DoesNotContain(McpOAuthTokenClient.ResourceHint.Trim(), result.Message);
     }
 
-    [Fact]
-    public async Task TheDescription_NeverAppears_EvenWithTheSecret()
+    [Theory]
+    [InlineData("invalid_client")]
+    [InlineData("invalid_scope")]
+    public async Task TheDescription_NeverAppears_EvenWithTheSecret(string error)
     {
-        Responds(HttpStatusCode.BadRequest, $$"""{"error":"invalid_client","error_description":"{{Secret}} descricao-sentinela"}""");
+        Responds(HttpStatusCode.BadRequest, $$"""{"error":"{{error}}","error_description":"{{Secret}} descricao-sentinela"}""");
 
         var result = await Client().RequestAsync(Config(), Secret, CancellationToken.None);
 
