@@ -3,9 +3,7 @@
 ## Purpose
 
 TBD - defined by change frontend-mcp-servidores-catalogo. Update Purpose after archive.
-
 ## Requirements
-
 ### Requirement: Listagem de servidores MCP na interface
 O sistema SHALL prover, em `apps/frontend`, uma página que lista os
 servidores MCP cadastrados consumindo `GET /mcp-servers`, exibindo para
@@ -273,6 +271,15 @@ interface SHALL avisar que a credencial salva não é reaproveitada. Quando
 o usuário trocar um tipo com credencial por `None`, a interface SHALL
 avisar que a credencial atual será apagada ao salvar.
 
+Com o tipo salvo mantido e exigindo credencial, quando a URL digitada for
+diferente da URL salva, pela mesma comparação da API (texto, sem os espaços das
+pontas, com a mesma lista de caracteres), a credencial SHALL passar a ser
+obrigatória, e a interface SHALL exibir, dentro do campo de credencial, o aviso
+"Mudou a Url do servidor MCP. Informe a credencial de novo: a credencial salva
+não é reaproveitada com outra Url." (com `CustomHeader`, "Mudou a Url do servidor
+MCP. Informe o token de novo: o token salvo não é reaproveitado com outra Url.").
+Se o tipo também mudou, vale só o aviso de troca de tipo. A recusa é da API.
+
 #### Scenario: Formulário de edição pré-preenchido, sem o campo de credencial preenchido
 - **WHEN** o usuário acessa a página de edição de um servidor MCP
   existente com `AuthType: BearerToken`
@@ -289,8 +296,8 @@ avisar que a credencial atual será apagada ao salvar.
   atual
 
 #### Scenario: Edição mantendo a credencial atual
-- **WHEN** o usuário altera nome, descrição ou URL, mantém
-  `AuthType: BearerToken` e deixa o campo de credencial em branco, e
+- **WHEN** o usuário altera só o nome ou a descrição, mantém
+  `AuthType: BearerToken` e a URL, deixa o campo de credencial em branco, e
   submete o formulário de edição
 - **THEN** a interface envia `PUT /mcp-servers/{id}` sem o campo de
   credencial preenchido, exibe uma notificação de sucesso e navega de
@@ -357,6 +364,43 @@ avisar que a credencial atual será apagada ao salvar.
 - **THEN** a interface navega para a página de detalhe do servidor MCP
   (`/mcp-servers/{id}`) sem enviar nenhuma requisição a
   `PUT /mcp-servers/{id}` e sem exibir nenhum diálogo de confirmação
+
+#### Scenario: Mudar a URL avisa e exige a credencial
+- **WHEN** o usuário, no formulário de edição de um servidor `BearerToken` com
+  URL `https://mcp.exemplo.com/mcp`, troca a URL para
+  `https://mcp.exemplo.com/v2/mcp`
+- **THEN** a interface exibe, dentro do campo de credencial, o aviso "Mudou a Url
+  do servidor MCP. Informe a credencial de novo: a credencial salva não é
+  reaproveitada com outra Url.", marca o campo como obrigatório, e, se o usuário
+  submeter com o campo em branco, exibe "Informe a credencial de novo para salvar
+  esta alteração." no campo sem enviar nenhuma requisição
+
+#### Scenario: O aviso continua depois de a credencial ser digitada
+- **WHEN** o usuário, com o aviso de mudança da Url exibido, digita uma
+  credencial
+- **THEN** o aviso e a marca de obrigatório continuam exibidos, a mensagem de erro
+  do campo, se havia, deixa de ser exibida, e a ação "Testar conexão" fica
+  habilitada, testando os valores atuais do formulário
+
+#### Scenario: Mudar a URL com CustomHeader usa o vocabulário do token
+- **WHEN** o usuário, no formulário de edição de um servidor `CustomHeader`,
+  troca a porta da URL
+- **THEN** a interface exibe o aviso "Mudou a Url do servidor MCP. Informe o token
+  de novo: o token salvo não é reaproveitado com outra Url." e marca o campo
+  "Token" como obrigatório
+
+#### Scenario: Espaço nas pontas da URL não avisa
+- **WHEN** o usuário, no formulário de edição de um servidor `BearerToken` com
+  URL `https://mcp.exemplo.com/mcp`, acrescenta um espaço no fim da URL
+- **THEN** a interface não exibe o aviso de mudança da Url, e o campo de
+  credencial continua com a indicação de que deixá-lo em branco mantém a
+  credencial atual
+
+#### Scenario: Troca de tipo e de URL juntas mostram só o aviso de tipo
+- **WHEN** o usuário, no formulário de edição de um servidor `BearerToken`, troca
+  o tipo para "Token em header customizado" e a URL
+- **THEN** a interface exibe só o aviso de troca de tipo, e o campo "Token" fica
+  obrigatório
 
 ### Requirement: Ativação e desativação de servidor MCP pela interface
 O sistema SHALL prover, em `apps/frontend`, ações para ativar e desativar
@@ -425,7 +469,11 @@ nome do header e credencial); nos demais casos SHALL usar
 `authHeaderName` apenas com `CustomHeader`. No formulário de edição,
 quando o tipo mudou para um tipo que exige credencial e a credencial nova
 está em branco, a ação SHALL ficar desabilitada, com uma nota explicando
-que o tipo novo só é testado com a credencial nova. Antes de
+que o tipo novo só é testado com a credencial nova. Também no formulário de
+edição, com o tipo mantido e exigindo credencial, quando a URL digitada for
+diferente da URL salva e a credencial estiver em branco, a ação SHALL ficar
+desabilitada, com a nota "Para testar esta alteração, informe a credencial."
+(com `CustomHeader`, "Para testar esta alteração, informe o token."). Antes de
 `POST /mcp-servers/test`, a interface SHALL barrar no cliente apenas a
 ausência dos campos que o teste exige (URL e, com `CustomHeader`, nome do
 header e token). Um erro de validação (HTTP 400) do teste SHALL ser exibido
@@ -553,6 +601,13 @@ não é persistido.
 - **THEN** a interface não exibe o resultado como notificação (toast) nem
   como diálogo modal, apenas como conteúdo inline na própria tela
 
+#### Scenario: Teste desabilitado na mudança da URL sem a credencial
+- **WHEN** o usuário, no formulário de edição de um servidor `BearerToken`, troca
+  a URL e deixa a credencial em branco
+- **THEN** a ação "Testar conexão" fica desabilitada, a interface exibe a nota
+  "Para testar esta alteração, informe a credencial.", e nenhuma requisição a
+  `POST /mcp-servers/{id}/test` nem a `POST /mcp-servers/test` é enviada
+
 ### Requirement: Catálogo de tools do servidor MCP no detalhe
 
 O sistema SHALL exibir, na página de detalhe do servidor MCP, um catálogo
@@ -628,3 +683,4 @@ a interface SHALL sinalizar essa condição na linha desse agente.
   carrega normalmente
 - **THEN** a interface continua exibindo os dados do servidor e indica
   que não foi possível carregar a informação de uso
+

@@ -113,7 +113,10 @@ public static class McpServerEndpoints
 
         if (result.MissingCredential)
         {
-            return TypedResults.ValidationProblem(BuildMissingCredentialErrors());
+            return TypedResults.ValidationProblem(
+                result.MissingCredentialReason == MissingCredentialReason.UrlChanged
+                    ? BuildUrlChangedCredentialErrors()
+                    : BuildMissingCredentialErrors());
         }
 
         return TypedResults.Ok(result.McpServer!);
@@ -248,4 +251,10 @@ public static class McpServerEndpoints
 
     private static Dictionary<string, string[]> BuildMissingCredentialErrors() =>
         new() { ["credential"] = ["A credencial é obrigatória para o tipo de autenticação informado."] };
+
+    // Tipo mantido e URL mudada sem credencial nova (change mcp-edicao-servidor-url,
+    // D6). A tela de edição mostra um aviso equivalente antes do envio; esta é a
+    // mensagem da API, a autoridade.
+    private static Dictionary<string, string[]> BuildUrlChangedCredentialErrors() =>
+        new() { ["credential"] = ["A Url do servidor MCP mudou. Informe a credencial de novo: a credencial salva não é reaproveitada com outra Url."] };
 }

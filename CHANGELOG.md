@@ -37,6 +37,12 @@ o versionamento segue
 
 ### Changed
 
+- **Trocar a Url de um servidor MCP passa a exigir a credencial de novo** (#316). Na edição de um
+  servidor `BearerToken` ou `CustomHeader`, mudar a Url sem informar a credencial responde 400 em
+  `credential`; a Url é comparada inteira, só sem os espaços das pontas. O formulário avisa e
+  bloqueia o teste de conexão até a credencial ser informada. Servidores já salvos mantêm a
+  credencial que têm, e nada é migrado. Só `apps/api` e `apps/frontend`.
+
 - **Os testes do `rt-inbox` esperam uma condição durável, e não o `taskId` do registro de despacho**
   (#309, Refs #176). Só testes, em `tests/InboxOrchestratorRoundTrip.Tests`. Doze casos esperavam o
   `taskId` no registro de despacho do inbox, que só existe por ~50–140 ms entre a gravação e o

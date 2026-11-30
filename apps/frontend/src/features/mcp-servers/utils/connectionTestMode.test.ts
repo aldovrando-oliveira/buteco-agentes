@@ -8,6 +8,8 @@ function editing(overrides: Partial<ConnectionTestModeInput>): ConnectionTestMod
     savedAuthType: 'BearerToken',
     authType: 'BearerToken',
     credential: '',
+    savedUrl: 'https://mcp.exemplo.com/mcp',
+    url: 'https://mcp.exemplo.com/mcp',
     ...overrides,
   };
 }
@@ -74,5 +76,47 @@ describe('connectionTestMode', () => {
     expect(connectionTestMode(editing({ authType: 'CustomHeader', credential: '   ' }))).toBe(
       'blocked',
     );
+  });
+
+  // Change mcp-edicao-servidor-url, D5: com o tipo mantido, a URL mudada e a
+  // credencial em branco bloqueiam, porque a API recusa salvar sem a credencial e
+  // o teste salvo usaria a URL antiga. Guarda 6.8: sem a URL, voltaria a `saved`.
+  it('edição com o tipo mantido, a URL mudada e a credencial em branco fica bloqueada', () => {
+    expect(connectionTestMode(editing({ url: 'https://mcp.exemplo.com/v2/mcp' }))).toBe('blocked');
+    expect(
+      connectionTestMode(
+        editing({
+          savedAuthType: 'CustomHeader',
+          authType: 'CustomHeader',
+          url: 'https://outro.exemplo.com/mcp',
+        }),
+      ),
+    ).toBe('blocked');
+  });
+
+  it('a URL mudada com a credencial digitada testa a configuração digitada', () => {
+    expect(
+      connectionTestMode(editing({ url: 'https://outro.exemplo.com/mcp', credential: 'segredo' })),
+    ).toBe('unsaved');
+  });
+
+  it('a URL igual depois do trim continua testando a configuração salva', () => {
+    expect(connectionTestMode(editing({ url: ' https://mcp.exemplo.com/mcp ' }))).toBe('saved');
+  });
+
+  it('None com a URL mudada testa a configuração digitada', () => {
+    expect(
+      connectionTestMode(
+        editing({ savedAuthType: 'None', authType: 'None', url: 'https://outro.exemplo.com/mcp' }),
+      ),
+    ).toBe('unsaved');
+  });
+
+  it('tipo e URL mudando juntos continuam bloqueados pela troca de tipo', () => {
+    expect(
+      connectionTestMode(
+        editing({ authType: 'CustomHeader', url: 'https://outro.exemplo.com/mcp' }),
+      ),
+    ).toBe('blocked');
   });
 });

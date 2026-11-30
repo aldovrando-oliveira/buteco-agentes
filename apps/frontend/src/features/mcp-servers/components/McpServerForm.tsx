@@ -22,6 +22,7 @@ import {
   useTestSavedMcpServerConnectionMutation,
   useTestUnsavedMcpServerConnectionMutation,
 } from '../api/useMcpServers';
+import { urlChanged } from '../utils/urlChanged';
 import { authTypeLabels } from '../utils/authTypeLabels';
 import { connectionTestMode } from '../utils/connectionTestMode';
 import { ConnectionTestResultAlert, type ConnectionTestResult } from './ConnectionTestResultAlert';
@@ -122,6 +123,17 @@ export function McpServerForm({
 }: McpServerFormProps) {
   const isEditing = mode === 'edit';
   const savedAuthType: McpServerAuthType = initialValues?.authType ?? 'None';
+  const savedUrl = initialValues?.url ?? '';
+
+  // Com o tipo salvo mantido e exigindo credencial, a URL mudada torna a
+  // credencial obrigatória (change mcp-edicao-servidor-url, D5). Afirmação
+  // estrutural sobre outro app (convenção 13), lida em
+  // apps/api/src/Buteco.Api/McpServers/Entities/McpServer.cs (UpdateDetails: com o
+  // tipo mantido e `UrlChanged`, a credencial é limpa e o handler responde 400) e
+  // na mesma regra de texto de utils/urlChanged.ts. GATILHO: o UpdateDetails
+  // voltar a manter a credencial quando a URL muda torna o aviso falso.
+  const urlMovedFor = (authType: McpServerAuthType, url: string) =>
+    isEditing && authType !== 'None' && authType === savedAuthType && urlChanged(savedUrl, url);
 
   // Precedência entre o erro da página (400 do submit, em `errors`) e o do
   // formulário (`form.errors`), D5: o erro da página de um campo deixa de ser
@@ -168,10 +180,17 @@ export function McpServerForm({
           return 'A credencial é obrigatória para o tipo de autenticação informado.';
         }
         // Em edição, em branco mantém a credencial atual — salvo na troca de
-        // tipo, em que a API a apaga e exige uma nova (D4 da #160).
-        return values.authType !== savedAuthType
-          ? `Informe a credencial nova para o tipo ${authTypeLabels[values.authType]}.`
-          : null;
+        // tipo, em que a API a apaga e exige uma nova (D4 da #160), e na mudança
+        // da URL com o tipo mantido (D5 da change mcp-edicao-servidor-url).
+        if (values.authType !== savedAuthType) {
+          return `Informe a credencial nova para o tipo ${authTypeLabels[values.authType]}.`;
+        }
+        if (urlMovedFor(values.authType, values.url)) {
+          return values.authType === 'CustomHeader'
+            ? 'Informe o token de novo para salvar esta alteração.'
+            : 'Informe a credencial de novo para salvar esta alteração.';
+        }
+        return null;
       },
     },
   });
@@ -185,8 +204,9 @@ export function McpServerForm({
   const { authType } = form.values;
   const isCustomHeader = authType === 'CustomHeader';
   const typeChanged = isEditing && authType !== savedAuthType;
-  // Em edição com o tipo mantido, credencial em branco mantém a atual.
-  const keepsSavedCredential = isEditing && !typeChanged;
+  const urlMoved = urlMovedFor(authType, form.values.url);
+  // Em edição com o tipo e a URL mantidos, credencial em branco mantém a atual.
+  const keepsSavedCredential = isEditing && !typeChanged && !urlMoved;
 
   const testMode = connectionTestMode({
     isEditing,
@@ -194,6 +214,8 @@ export function McpServerForm({
     savedAuthType,
     authType,
     credential: form.values.credential,
+    savedUrl,
+    url: form.values.url,
   });
 
   const currentConfig: TestedConnectionConfig = {
@@ -334,6 +356,20 @@ export function McpServerForm({
       </Alert>
     ) : null;
 
+  // Mesmo lugar e mesma forma do aviso de troca de tipo, que tem precedência
+  // (`urlMoved` só vale com o tipo mantido). Continua visível depois de a
+  // credencial ser digitada: a causa continua verdadeira (D5 e D6 da change
+  // mcp-edicao-servidor-url; protótipo aprovado 1795581103-b5ce).
+  const urlChangeWarning = urlMoved ? (
+    <Alert color="yellow" mb={8} data-testid="url-change-warning">
+      <Text size="sm">
+        {isCustomHeader
+          ? 'Mudou a Url do servidor MCP. Informe o token de novo: o token salvo não é reaproveitado com outra Url.'
+          : 'Mudou a Url do servidor MCP. Informe a credencial de novo: a credencial salva não é reaproveitada com outra Url.'}
+      </Text>
+    </Alert>
+  ) : null;
+
   return (
     <form onSubmit={form.onSubmit(handleSubmit)}>
       <Paper withBorder radius="md" p="lg">
@@ -431,6 +467,7 @@ export function McpServerForm({
               inputContainer={(children) => (
                 <>
                   {typeChangeWarning}
+                  {urlChangeWarning}
                   {children}
                 </>
               )}
@@ -487,7 +524,11 @@ export function McpServerForm({
           )}
           {testMode === 'blocked' && (
             <Text size="xs" c="dimmed" data-testid="blocked-test-note">
-              Para testar o tipo novo, informe a credencial nova.
+              {typeChanged
+                ? 'Para testar o tipo novo, informe a credencial nova.'
+                : isCustomHeader
+                  ? 'Para testar esta alteração, informe o token.'
+                  : 'Para testar esta alteração, informe a credencial.'}
             </Text>
           )}
 

@@ -45,9 +45,11 @@ jsonb por vínculo), `DelegatesTo` (via `AgentDelegation`, **unidirecional**
 **`McpServer`** (`apps/api`): `Name`, `Description`, `Url`, `AuthType`
 (`None`/`BearerToken`/`CustomHeader`), `EncryptedCredential` (AES-GCM) e
 `AuthHeaderName` (em claro, só no `CustomHeader`: o nome do header em que a
-credencial vai crua, sem `Authorization`). A credencial está vinculada ao tipo:
-trocar entre `BearerToken` e `CustomHeader` exige credencial nova
-(`mcp-autenticacao-header-customizado`, #160).
+credencial vai crua, sem `Authorization`). A credencial está vinculada ao tipo e à
+URL para os quais foi informada: trocar entre `BearerToken` e `CustomHeader` exige
+credencial nova (`mcp-autenticacao-header-customizado`, #160), e, com o tipo
+mantido, qualquer mudança da `Url` também exige, comparada como texto, só sem os
+espaços das pontas (`mcp-edicao-servidor-url`, #316).
 
 **`Channel`** (`apps/inbox`): `ChannelType` (string aberta, validada em
 runtime contra adapters efetivamente registrados via DI — não enum
@@ -2492,6 +2494,26 @@ de propor algo nesta base:
       condição observável, não "quando fizer sentido" (convenção 22).
 
     **A forma curta: _o que não tem issue não existe depois do archive._**
+
+    **Exceção da 23: achado de segurança explorável não vira issue pública.** O
+    repositório é público, e uma issue com o mecanismo é um roteiro de exploração
+    enquanto a correção não chega, que é exatamente o que o `SECURITY.md` pede a quem
+    reporta de fora que não faça. O achado vira **rascunho de advisory privado**
+    (GitHub Security Advisory), com o mesmo conteúdo que a issue teria, aprovado pelo
+    dono antes da criação. O registro que sobrevive ao archive é o advisory. O
+    `design.md` e o `02` citam só o identificador e o componente, nunca o passo a
+    passo. O título também é conteúdo: a issue pública nasce com título neutro,
+    porque renomear deixa o título antigo na linha do tempo. A régua de
+    "explorável": alguém com o acesso que o sistema concede (ou sem nenhum) obtém o
+    que o sistema promete não dar (segredo, acesso, rota). Defeito de robustez sem
+    esse ganho para quem ataca continua issue pública.
+
+    **A correção nasce de uma issue pública neutra**, que diz que o achado existe e
+    está registrado em canal privado, sem o mecanismo nem a reprodução. A change abre
+    com essa issue e o PR a fecha. O diff da correção torna o problema inferível, por
+    isso o advisory é publicado depois da correção implantada, com a versão corrigida.
+    Medido na #161: três achados foram abertos como issue pública antes desta regra
+    existir, e um deles trazia o passo a passo no corpo e o mecanismo no título.
 
     **Archive antes do PR, inclusive em change de tela** (decisão do dono,
     14/11/2026). Toda change é fechada (archive) antes de abrir o PR. A
