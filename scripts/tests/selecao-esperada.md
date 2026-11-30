@@ -10,8 +10,8 @@ Ao mudar uma regra, mude esta tabela primeiro, à mão. Caminhos separados por `
 que não existe na árvore conta como apagado.
 
 `TUDO` = `Buteco.Api.Tests`, `Buteco.Workers.Tests`, `Buteco.Inbox.Tests`, `Buteco.Connectors.Tests`,
-`Buteco.ProviderCatalog.Tests`, `CrossAppTaskStoreCompatibility.Tests`, `InboxOrchestratorRoundTrip.Tests`,
-`ApiConnectorsRoundTrip.Tests`, `fe-tsc`, `fe-lint`, `fe-completa`
+`Buteco.ProviderCatalog.Tests`, `Buteco.OutboundDestinations.Tests`, `CrossAppTaskStoreCompatibility.Tests`,
+`InboxOrchestratorRoundTrip.Tests`, `ApiConnectorsRoundTrip.Tests`, `fe-tsc`, `fe-lint`, `fe-completa`
 
 `FE-FOLHA` = `fe-tsc`, `fe-lint`, `fe-related`, `fe-varreduras`
 
@@ -52,12 +52,14 @@ que não existe na árvore conta como apagado.
 | `apps/frontend/src/features/agents/components/AgentTable.tsx` | FE-FOLHA | linha 6, com as varreduras de `src/` |
 | `apps/frontend/src/utils/panelDates.ts` | FE-FOLHA | linha 6 |
 | `apps/frontend/src/test/setup.ts` | FE-FOLHA | linha 6: o `related` já puxa tudo a partir dele |
+| `apps/frontend/src/features/mcp-servers/utils/urlChanged.ts` | FE-FOLHA, `Buteco.OutboundDestinations.Tests[ListaDeEspacos]` | linha 6 + A3: o teste de acordo da lib lê a lista de espaços das pontas deste arquivo (#326) |
 | `apps/frontend/package.json` | FE-INTEIRO, `Buteco.Api.Tests[Versao]` | linha 7 + A2 |
 | `apps/frontend/vite.config.ts` | FE-INTEIRO | linha 7 |
 | `apps/frontend/index.html` | FE-INTEIRO | linha 7 (o `nginxHeaders.test.ts` lê o arquivo e está no Vitest inteiro) |
 | `tests/Shared/NginxRouting.cs` | TUDO | não reconhecido (decisão do dono) |
 | `libs/ProviderCatalog/ProviderCatalogEntry.cs` | TUDO | não reconhecido |
 | `libs/ProviderCatalog/Buteco.ProviderCatalog.csproj` | TUDO | não reconhecido + A1; o filtrado some |
+| `libs/OutboundDestinations/McpUrlRules.cs` | TUDO | não reconhecido (#326) |
 | `Directory.Build.props` | TUDO | não reconhecido |
 | `Directory.Packages.props` | TUDO | não reconhecido |
 | `global.json` | TUDO | não reconhecido |
