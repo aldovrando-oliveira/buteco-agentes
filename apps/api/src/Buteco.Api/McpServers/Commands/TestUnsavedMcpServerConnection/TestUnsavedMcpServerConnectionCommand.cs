@@ -8,4 +8,5 @@ public sealed record TestUnsavedMcpServerConnectionCommand(
     string Url,
     McpServerAuthType AuthType,
     string? Credential,
-    string? AuthHeaderName) : ICommand<McpConnectionTestResult>;
+    string? AuthHeaderName,
+    McpOAuthSettings? OAuth = null) : ICommand<McpConnectionTestResult>;

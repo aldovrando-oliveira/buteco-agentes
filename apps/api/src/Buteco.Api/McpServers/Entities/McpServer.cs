@@ -23,6 +23,22 @@ public class McpServer
     // mcp-autenticacao-header-customizado). Nulo em qualquer outro tipo.
     public string? AuthHeaderName { get; private set; }
 
+    // Configuração do tipo OAuthClientCredentials (change
+    // mcp-autenticacao-oauth-client-credentials, D3 e D4): em claro, devolvida na resposta, e
+    // nula em qualquer outro tipo. O client_secret vai em EncryptedCredential, como os outros
+    // tipos. No tipo OAuth, o método e o envio do resource são sempre gravados.
+    public string? OAuthTokenUrl { get; private set; }
+
+    public string? OAuthClientId { get; private set; }
+
+    public string? OAuthScope { get; private set; }
+
+    public McpOAuthClientAuthMethod? OAuthClientAuthMethod { get; private set; }
+
+    public string? OAuthAudience { get; private set; }
+
+    public bool? OAuthSendResource { get; private set; }
+
     public bool IsActive { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
@@ -33,7 +49,7 @@ public class McpServer
     {
     }
 
-    public McpServer(string name, string description, string url, McpServerAuthType authType, string? encryptedCredential, string? authHeaderName = null)
+    public McpServer(string name, string description, string url, McpServerAuthType authType, string? encryptedCredential, string? authHeaderName = null, McpOAuthSettings? oauth = null)
     {
         Id = Guid.NewGuid();
         Name = name;
@@ -42,6 +58,7 @@ public class McpServer
         AuthType = authType;
         EncryptedCredential = authType == McpServerAuthType.None ? null : encryptedCredential;
         AuthHeaderName = authType == McpServerAuthType.CustomHeader ? authHeaderName : null;
+        ApplyOAuth(authType, oauth);
         IsActive = true;
         CreatedAt = DateTimeOffset.UtcNow;
         UpdatedAt = CreatedAt;
@@ -80,16 +97,26 @@ public class McpServer
     // credencial (UrlChangedKept). A entidade recebe a decisão, não o papel: quem a
     // toma é o endpoint, pelo papel gravado. A troca de tipo e a ida para None não a
     // leem, para nenhum papel.
-    public CredentialClearReason UpdateDetails(string name, string description, string url, McpServerAuthType authType, string? authHeaderName, bool keepCredentialWhenUrlChanges = false)
+    //
+    // No tipo OAuthClientCredentials mantido, a mesma regra vale para os três campos que
+    // mudam o destino do secret ou do token obtido com ele: a Url do servidor, a URL de token
+    // e o client id (change mcp-autenticacao-oauth-client-credentials, D6 e D-1), pela mesma
+    // comparação (Differs). Escopo, audiência, envio do resource e método não entram.
+    public CredentialClearReason UpdateDetails(string name, string description, string url, McpServerAuthType authType, string? authHeaderName, bool keepCredentialWhenUrlChanges = false, McpOAuthSettings? oauth = null)
     {
         var authTypeChanged = authType != AuthType;
         var urlChanged = UrlChanged(Url, url);
+        if (!authTypeChanged && authType == McpServerAuthType.OAuthClientCredentials)
+        {
+            urlChanged = urlChanged || Differs(OAuthTokenUrl, oauth?.TokenUrl) || Differs(OAuthClientId, oauth?.ClientId);
+        }
 
         Name = name;
         Description = description;
         Url = url;
         AuthType = authType;
         AuthHeaderName = authType == McpServerAuthType.CustomHeader ? authHeaderName : null;
+        ApplyOAuth(authType, oauth);
         UpdatedAt = DateTimeOffset.UtcNow;
 
         if (authTypeChanged || authType == McpServerAuthType.None)
@@ -117,8 +144,26 @@ public class McpServer
     // A Url chega aqui já aparada pelo endpoint; a comparação apara os dois lados de novo
     // porque a linha persistida pode ser anterior à regra. Trocar por Trim() sem argumento
     // reprova o caso U+0085 dos testes.
-    private static bool UrlChanged(string persisted, string informed) =>
+    private static bool UrlChanged(string persisted, string informed) => Differs(persisted, informed);
+
+    /// <summary>
+    /// A comparação do UrlChanged, para qualquer dos campos de destino: ordinal, depois de
+    /// aparar as pontas pela lista da lib nos dois lados. Pública para o handler saber quais
+    /// campos mudaram (D-1), sem uma segunda regra.
+    /// </summary>
+    public static bool Differs(string? persisted, string? informed) =>
         !string.Equals(McpUrlRules.TrimEdges(persisted), McpUrlRules.TrimEdges(informed), StringComparison.Ordinal);
+
+    private void ApplyOAuth(McpServerAuthType authType, McpOAuthSettings? oauth)
+    {
+        var isOAuth = authType == McpServerAuthType.OAuthClientCredentials && oauth is not null;
+        OAuthTokenUrl = isOAuth ? oauth!.TokenUrl : null;
+        OAuthClientId = isOAuth ? oauth!.ClientId : null;
+        OAuthScope = isOAuth ? oauth!.Scope : null;
+        OAuthClientAuthMethod = isOAuth ? oauth!.ClientAuthMethod : null;
+        OAuthAudience = isOAuth ? oauth!.Audience : null;
+        OAuthSendResource = isOAuth ? oauth!.SendResource : null;
+    }
 
     public void SetEncryptedCredential(string encryptedCredential)
     {

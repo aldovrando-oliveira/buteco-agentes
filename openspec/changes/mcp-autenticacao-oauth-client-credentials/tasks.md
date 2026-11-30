@@ -183,25 +183,41 @@ Nenhuma tarefa de código começa antes deste grupo inteiro estar marcado.
 
 ## 1. Verificações que a implementação reconfere antes de codificar
 
-- [ ] 1.1 [apps/workers] Reler `McpToolSet.DisposeAsync` e confirmar que o
+- [x] 1.1 [apps/workers] Reler `McpToolSet.DisposeAsync` e confirmar que o
   descarte do `HttpClientTransport` com `ownsHttpClient: true` descarta o
   `HttpClient` por servidor e, com ele, só o embrulho (V2 mediu o embrulho com
   `disposeHandler: true` sobre o handler do factory). Registrar aqui o resultado.
-- [ ] 1.2 [apps/api] Confirmar, com um teste descartável fora do repositório, que
+  **Feita em 30/11/2026** (programa descartável fora do repositório, SDK
+  `ModelContextProtocol.Core` 2.0.0, `Microsoft.Extensions.Http` 10.0.10):
+  `McpToolSet.DisposeAsync` descarta o cliente e o transporte de cada conexão; com
+  `ownsHttpClient: true`, `HttpClientTransport.DisposeAsync` descarta o `HttpClient`
+  e o embrulho (`DelegatingHandler`), e **não** o handler primário: o que o
+  `IHttpMessageHandlerFactory.CreateHandler` devolve é um
+  `LifetimeTrackingHttpMessageHandler`, e o client nomeado continuou enviando depois
+  do descarte. Confere com o V2.
+- [x] 1.2 [apps/api] Confirmar, com um teste descartável fora do repositório, que
   o `JsonStringEnumConverter<McpOAuthClientAuthMethod>` grava o nome do membro, e
   que `[JsonPropertyName("oauthTokenUrl")]` vence a política camelCase do
   `apps/api` (V2 mediu a política gerando `oAuthTokenUrl`).
-- [ ] 1.3 [apps/workers] Confirmar no decompilado do SDK que o `Content` da
+  **Feita em 30/11/2026:** com `JsonSerializerDefaults.Web` (camelCase) e o conversor,
+  o registro serializa `{"oauthTokenUrl":"…","oauthClientAuthMethod":"ClientSecretPost"}`:
+  o nome do membro, e o `JsonPropertyName` vence a política. Confere com o D1.
+- [x] 1.3 [apps/workers] Confirmar no decompilado do SDK que o `Content` da
   requisição POST é reenviável (é o que a repetição do D11 usa; o spike reenviou
   com sucesso, mas não identificou o tipo do `HttpContent`). Se não for, a
   repetição copia o corpo antes do envio, e o D11 é corrigido (convenção 9).
+  **Feita em 30/11/2026, por medição em vez de decompilação:** o `Content` do POST do
+  SDK 2.0.0 é `System.Net.Http.Json.JsonContent`, que serializa o valor a cada
+  leitura; lido duas vezes no handler, deu o mesmo corpo (249 bytes), e uma mensagem
+  nova com o mesmo `Content` foi enviada de novo ao handler primário. O D11 não muda.
+  O GET da sessão não tem `Content`.
 
 ## 2. apps/api — domínio, mapeamento e migração
 
-- [ ] 2.1 [apps/api] Membro `OAuthClientCredentials` em `McpServerAuthType`, com o
+- [x] 2.1 [apps/api] Membro `OAuthClientCredentials` em `McpServerAuthType`, com o
   comentário de contrato (D1), e o enum novo `McpOAuthClientAuthMethod {
   ClientSecretBasic, ClientSecretPost }` com `JsonStringEnumConverter`.
-- [ ] 2.2 [apps/api] `McpServer`: propriedades `OAuthTokenUrl`, `OAuthClientId`,
+- [x] 2.2 [apps/api] `McpServer`: propriedades `OAuthTokenUrl`, `OAuthClientId`,
   `OAuthScope`, `OAuthClientAuthMethod`, `OAuthAudience` e `OAuthSendResource`,
   nulas fora do tipo novo no construtor e em `UpdateDetails`; no tipo novo,
   método e envio do `resource` sempre gravados (defaults `ClientSecretBasic` e
@@ -213,27 +229,29 @@ Nenhuma tarefa de código começa antes deste grupo inteiro estar marcado.
   `keepCredentialWhenUrlChanges` falso, limpa `EncryptedCredential` e devolve
   `UrlChanged`; com o parâmetro verdadeiro (a `UrlChangeCredentialPolicy.Keep` da
   #324), mantém e devolve `UrlChangedKept` (D6, D-1).
-- [ ] 2.3 [apps/api] `AppDbContext`: seis colunas (`OAuthSendResource` `boolean`),
+- [x] 2.3 [apps/api] `AppDbContext`: seis colunas (`OAuthSendResource` `boolean`),
   `OAuthClientAuthMethod` com `HasConversion<string>()`.
-- [ ] 2.4 [apps/api] Migração `<ts>_AddMcpServerOAuthClientCredentials`. Conferir
+- [x] 2.4 [apps/api] Migração `<ts>_AddMcpServerOAuthClientCredentials`. Conferir
   que o arquivo gerado tem só os seis `AddColumn`/`DropColumn`.
-- [ ] 2.5 [apps/api] Teste `McpServerOAuthMigrationTests`: linha gravada antes da
+  **Feita:** `20261130062027_AddMcpServerOAuthClientCredentials`, com exatamente seis
+  `AddColumn` e seis `DropColumn` (`dotnet ef migrations add`, ferramenta 10.0.10).
+- [x] 2.5 [apps/api] Teste `McpServerOAuthMigrationTests`: linha gravada antes da
   migração lê os seis campos nulos (molde: `McpServerAuthHeaderNameMigrationTests`,
   `MigrationPostgresCollection`).
 
 ## 3. apps/api — validação, requests, response e handlers
 
-- [ ] 3.1 [apps/api] `McpOAuthRules`: regras do D7, cada uma devolvendo a
+- [x] 3.1 [apps/api] `McpOAuthRules`: regras do D7, cada uma devolvendo a
   mensagem da tabela do D7 (as do protótipo aprovado), sem o valor do secret; a revalidação da linha salva (URL de token, client id e
   método) numa função separada, usada pelo tester.
-- [ ] 3.2 [apps/api] Requests (`Create`, `Update`, `TestMcpServerConfig`) e
+- [x] 3.2 [apps/api] Requests (`Create`, `Update`, `TestMcpServerConfig`) e
   `McpServerResponse` com os seis campos e `[JsonPropertyName]` explícito (D1).
   Campos como últimos parâmetros opcionais, para os testes existentes compilarem
   sem edição (precedente da #160).
-- [ ] 3.3 [apps/api] `McpServerEndpoints`: `ValidateAuthentication` aplica
+- [x] 3.3 [apps/api] `McpServerEndpoints`: `ValidateAuthentication` aplica
   `McpOAuthRules` com o tipo novo nos três pontos de entrada; o teste não salvo
   exige credencial com o tipo novo. Campos OAuth com outro tipo são ignorados.
-- [ ] 3.4 [apps/api] Commands e handlers de create, update e teste não salvo
+- [x] 3.4 [apps/api] Commands e handlers de create, update e teste não salvo
   levam a configuração OAuth. O update produz o 400 pelo caminho
   `CredentialMissing` que já existe (D6), também quando muda a `Url` do servidor
   MCP (D-1), com o `UrlChanged` da correção do S1, para quem não é Admin. Com a
@@ -241,10 +259,10 @@ Nenhuma tarefa de código começa antes deste grupo inteiro estar marcado.
   secret nos três campos e devolve `UrlChangedKept`; o handler escreve o evento
   `McpServerOAuthTargetChangedSecretKept` (D-1) depois do `SaveChanges`. A mensagem do
   400 do tipo OAuth é a única da D-1.
-- [ ] 3.5 [apps/api] Testes `McpOAuthValidationTests`: todos os cenários de
+- [x] 3.5 [apps/api] Testes `McpOAuthValidationTests`: todos os cenários de
   "Validação da configuração OAuth client credentials", com o texto bruto da
   resposta conferido contra o secret nos de credencial e userinfo.
-- [ ] 3.6 [apps/api] Testes `McpServerOAuthEndpointsTests`: criação (com e sem
+- [x] 3.6 [apps/api] Testes `McpServerOAuthEndpointsTests`: criação (com e sem
   scope, sem credencial, campos com outro tipo), consulta, listagem, formato de
   fio **pelo texto bruto** do JSON e da coluna (D1), e as transições do D6, cada
   rejeição afirmando também o registro persistido intacto, inclusive os pares da
@@ -260,13 +278,13 @@ Nenhuma tarefa de código começa antes deste grupo inteiro estar marcado.
 
 ## 4. apps/api — cliente do endpoint de token
 
-- [ ] 4.1 [apps/api] `McpOAuthResource`: `resource` canônico da URL do MCP (D3),
+- [x] 4.1 [apps/api] `McpOAuthResource`: `resource` canônico da URL do MCP (D3),
   com teste unitário de caixa, porta, query e fragmento; o cliente de token só o
   envia com `OAuthSendResource` `true`.
-- [ ] 4.2 [apps/api] `McpOAuthRedaction`: substituição do access token por
+- [x] 4.2 [apps/api] `McpOAuthRedaction`: substituição do access token por
   `[redigido]` (D10), com teste unitário. Sem substituição do secret nem filtro
   `NQSCHAR`: a `error_description` não sai (D8, decisão do dono de 30/11/2026).
-- [ ] 4.3 [apps/api] `McpOAuthTokenClient` e `McpOAuthTokenResult`: pedido (com
+- [x] 4.3 [apps/api] `McpOAuthTokenClient` e `McpOAuthTokenResult`: pedido (com
   `audience` e `resource` condicionais) e leitura da resposta pelo D8, com a
   classificação em seis motivos (D12), a tabela de `expires_in` (sem teto, string
   de dígitos aceita, fora de 1 a `2^31 - 1` recusado) e a frase do `resource`
@@ -280,15 +298,15 @@ Nenhuma tarefa de código começa antes deste grupo inteiro estar marcado.
     `invalid_target`), como constante; a `error_description` lida só para a frase do
     `resource`, nunca na descrição (D8);
   - a `<causa>` de rede a partir das constantes de `McpFailureClassification` (D12).
-- [ ] 4.4 [apps/api] `Program.cs`: client nomeado `McpOAuthToken` com o handler do
+- [x] 4.4 [apps/api] `Program.cs`: client nomeado `McpOAuthToken` com o handler do
   `GuardedConnect.CreateHandler` de `libs/OutboundDestinations` (guarda de destino,
   `UseProxy = false`, `AllowAutoRedirect = false`), as opções `Mcp:Destinations:*`,
   `ConnectTimeout = 5 s` e `Timeout` infinito (D8, herdado do S2).
-- [ ] 4.5 [apps/api] `FakeOAuthTokenEndpointHandler` em `Support/`: registra cada
+- [x] 4.5 [apps/api] `FakeOAuthTokenEndpointHandler` em `Support/`: registra cada
   pedido (método, URL, headers, corpo decodificado, e o Basic **decodificado
   como um servidor faria**), responde por cenário, conta pedidos e pode segurar a
   resposta.
-- [ ] 4.6 [apps/api] Testes `McpOAuthTokenClientTests`: todos os cenários de
+- [x] 4.6 [apps/api] Testes `McpOAuthTokenClientTests`: todos os cenários de
   "Pedido de token ao endpoint configurado", "Cliente HTTP… sem redirect e com
   prazo total" (o 307 e o prazo, com `FakeTimeProvider` onde couber) e "Leitura e
   classificação da resposta". Os pares com/sem: com e sem `scope`, com e sem
@@ -300,10 +318,10 @@ Nenhuma tarefa de código começa antes deste grupo inteiro estar marcado.
 
 ## 5. apps/api — teste de conexão, descoberta e vínculo
 
-- [ ] 5.1 [apps/api] `McpAuthConfiguration` (record) e a assinatura nova de
+- [x] 5.1 [apps/api] `McpAuthConfiguration` (record) e a assinatura nova de
   `IMcpConnectionTester`. Atualizar os chamadores: os dois handlers salvos, o
   não salvo e `ReplaceAgentMcpServersCommandHandler`.
-- [ ] 5.2 [apps/api] `McpConnectionTester`, com o tipo novo:
+- [x] 5.2 [apps/api] `McpConnectionTester`, com o tipo novo:
   - revalida a linha (D7) e devolve `Unknown`, com a mensagem do D7, sem pedir
     nada;
   - pede o token, e na falha devolve o motivo do D12 sem conectar;
@@ -313,15 +331,17 @@ Nenhuma tarefa de código começa antes deste grupo inteiro estar marcado.
   - substitui o token em toda `exception.Message` que vai para a resposta (D10).
 
   Os outros tipos não mudam.
-- [ ] 5.3 [apps/api] `McpConnectionTestFailureReason`: os seis membros (D12), com
+- [x] 5.3 [apps/api] `McpConnectionTestFailureReason`: os seis membros (D12), com
   as mensagens da tabela do D12: "O destino da URL de token não é permitido nesta
   instalação. Nenhuma requisição foi feita." em `TokenEndpointBlocked`, e terminando
   em "Nenhuma requisição foi feita ao servidor MCP." nas outras quatro falhas do
   token.
-- [ ] 5.4 [apps/api] `FakeMcpServerHttpMessageHandler`: Bearer exigido
+- [x] 5.4 [apps/api] `FakeMcpServerHttpMessageHandler`: Bearer exigido
   configurável, registro dos headers recebidos, e resposta de erro com corpo
   programável (para o eco do token).
-- [ ] 5.5 [apps/api] Testes `McpServerOAuthConnectionTests`:
+  **Já existia** na `main` (`RequiredBearerToken`, `ReceivedHeaders`, `RespondWith`, das changes
+  anteriores); nenhuma mudança no arquivo.
+- [x] 5.5 [apps/api] Testes `McpServerOAuthConnectionTests`:
   - teste não salvo e re-teste com sucesso, conferindo o que o endpoint de token
     recebeu;
   - descoberta de tools;
@@ -335,17 +355,26 @@ Nenhuma tarefa de código começa antes deste grupo inteiro estar marcado.
   - "Dois re-testes, dois pedidos" e "Falha seguida de correção não espera";
   - token ecoado no 500 do servidor MCP, ausente do texto bruto;
   - o secret ausente de toda requisição ao servidor MCP.
-- [ ] 5.6 [apps/api] `McpConnectionTesterListToolsTests`: só a assinatura nova,
+- [x] 5.6 [apps/api] `McpConnectionTesterListToolsTests`: só a assinatura nova,
   sem tocar asserção.
-- [ ] 5.7 [apps/api] D16: teste com o handler primário do registro de produção
+  **Feita**, e também no `McpConnectionTesterDnsTests` (construtor e chamada); nenhuma asserção
+  mudou (`design.md`, "Divergências da implementação", 6).
+- [x] 5.7 [apps/api] D16: teste com o handler primário do registro de produção
   (client `McpConnectionTester`) e um servidor MCP local que responde 307 para outro
   host: o resultado é `RedirectRefused`, e o outro host não recebe nenhuma requisição
   ("Redirect do servidor MCP não leva o token, em apps/api").
-- [ ] 5.8 [apps/api] A URL de token pela guarda: com um nome que resolve para
+- [x] 5.8 [apps/api] A URL de token pela guarda: com um nome que resolve para
   `169.254.169.254`, o resultado é `TokenEndpointBlocked`, com o texto fixo do D12, e o
   endpoint não recebe nada
   ("URL de token com destino recusado não recebe o secret"). A URL de token gravada aparada, no cadastro e na edição
   ("URL de token com espaço Unicode nas pontas é gravada aparada e mantém o secret").
+
+**Medido ao fim dos grupos 2 a 5 (30/11/2026):** `dotnet test apps/api/tests/Buteco.Api.Tests --filter
+'FullyQualifiedName~McpOAuth|FullyQualifiedName~McpServer|FullyQualifiedName~McpConnection|FullyQualifiedName~HttpClientHeaderRedaction|FullyQualifiedName~AgentMcpBinding'`:
+266/266, entre eles os 93 casos novos (`McpOAuthTokenClientTests`, `McpOAuthValidationTests`,
+`McpServerOAuthEndpointsTests`, `McpServerOAuthConnectionTests`, `McpServerOAuthDestinationTests`,
+`McpServerOAuthMigrationTests` e o caso novo de `HttpClientHeaderRedactionTests`). A suíte inteira
+fica para o grupo 12.
 
 ## 6. apps/workers — espelho e migração
 
@@ -454,11 +483,11 @@ Nenhuma tarefa de código começa antes deste grupo inteiro estar marcado.
 
 ## 10. Guardas de composição
 
-- [ ] 10.1 [apps/api] `HttpClientHeaderRedactionTests`: o client `McpOAuthToken`
+- [x] 10.1 [apps/api] `HttpClientHeaderRedactionTests`: o client `McpOAuthToken`
   resolvido do `WebApplicationFactory` tem `ShouldRedactHeaderValue("Authorization")`
   igual a `true`.
 - [ ] 10.2 [apps/workers] O mesmo sobre `McpTransportFactory.AddHttpClient`.
-- [ ] 10.3 [apps/api] O handler primário do client `McpOAuthToken` no
+- [x] 10.3 [apps/api] O handler primário do client `McpOAuthToken` no
   `WebApplicationFactory` é `SocketsHttpHandler` com `AllowAutoRedirect == false`,
   `UseProxy == false`, o `ConnectCallback` da guarda e `ConnectTimeout` de 5 s ("O
   registro de produção não segue redirect").

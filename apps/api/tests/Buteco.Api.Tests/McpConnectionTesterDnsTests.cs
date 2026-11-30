@@ -1,5 +1,6 @@
 using Buteco.Api.McpServers.Connectivity;
 using Buteco.Api.McpServers.Entities;
+using Buteco.Api.McpServers.OAuth;
 using Buteco.OutboundDestinations;
 
 namespace Buteco.Api.Tests;
@@ -17,9 +18,9 @@ public class McpConnectionTesterDnsTests
     [Fact]
     public async Task NameThatDoesNotExist_ThroughTheProductionGuard_IsTheDnsText()
     {
-        var tester = new McpConnectionTester(new GuardedClientFactory());
+        var tester = new McpConnectionTester(new GuardedClientFactory(), new McpOAuthTokenClient(new GuardedClientFactory(), TimeProvider.System));
 
-        var result = await tester.TestAsync("http://nome-que-nao-existe-320.invalid/mcp", McpServerAuthType.None, null, null, CancellationToken.None);
+        var result = await tester.TestAsync("http://nome-que-nao-existe-320.invalid/mcp", new McpAuthConfiguration(McpServerAuthType.None, null, null), CancellationToken.None);
 
         Assert.Equal(McpConnectionTestFailureReason.HostUnreachable, result.FailureReason);
         Assert.Equal(McpFailureClassification.NameResolutionMessage, result.Message);

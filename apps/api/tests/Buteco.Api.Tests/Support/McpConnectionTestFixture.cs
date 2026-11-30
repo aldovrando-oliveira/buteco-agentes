@@ -1,6 +1,7 @@
 using Buteco.Api.Identity.Keys;
 using Buteco.Api.Infrastructure;
 using Buteco.Api.McpServers.Connectivity;
+using Buteco.Api.McpServers.OAuth;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -34,6 +35,11 @@ public sealed class McpConnectionTestFixture : WebApplicationFactory<Program>, I
     // mcp-url-credencial-por-papel, D6: a troca de Url com a credencial mantida).
     public IdentityIssuerLogCapture Logs { get; } = new();
 
+    // O endpoint de token falso do tipo OAuthClientCredentials (change
+    // mcp-autenticacao-oauth-client-credentials, tarefa 4.5), no lugar do handler primário do client
+    // McpOAuthToken. A guarda de destino desse client é provada pelo McpDestinationFixture (5.8).
+    public FakeOAuthTokenEndpointHandler TokenEndpoint { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(TestAuthentication.ConfigOverrides));
@@ -51,6 +57,8 @@ public sealed class McpConnectionTestFixture : WebApplicationFactory<Program>, I
 
             services.AddHttpClient(McpConnectionTester.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => McpServerHandler);
+            services.AddHttpClient(McpOAuthTokenClient.HttpClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => TokenEndpoint);
         });
     }
 

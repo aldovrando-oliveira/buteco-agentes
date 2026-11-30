@@ -1755,6 +1755,38 @@ tests/CrossAppTaskStoreCompatibility.Tests/
 
 Nada em `libs/` (D14). Nenhum `ProjectReference` novo entre apps.
 
+## Divergências da implementação (convenção 9)
+
+Registradas durante o apply (30/11/2026). Nenhuma muda contrato (nome de fio, motivo, texto das
+mensagens do D7, do D8 ou do D12, regra do D6) nem texto de tela.
+
+1. **`oauthSendResource` que não é booleano.** O D7 manda recusar com 400 no campo, mas a tabela de
+   mensagens não tinha texto para ele (o protótipo só tem a caixa de seleção, que não produz o
+   caso). A mensagem é "O envio do parâmetro resource precisa ser true ou false." Para o 400 sair no
+   campo, e não como 400 genérico de leitura do corpo, o campo chega aos requests como
+   `JsonElement?` e é lido no endpoint (cenário "Envio do resource que não é booleano é rejeitado").
+2. **A configuração OAuth validada** viaja do endpoint à entidade num record próprio,
+   `McpOAuthSettings` (`McpServers/Entities`), com os defaults do método e do envio do `resource` já
+   aplicados; o do pedido de token é `McpOAuthConfiguration` (`McpServers/OAuth`). A estrutura de
+   pastas não os listava.
+3. **A comparação dos três campos de destino** é a do `UrlChanged`, exposta como
+   `McpServer.Differs` (pública) para o handler descrever na linha de log quais campos mudaram, sem
+   uma segunda regra (D-1).
+4. **O log do `apps/workers` para o tipo novo não leva mensagem nenhuma**, nem redigida: depois do S2
+   (D11 dele, #318), o log de falha de conexão MCP não leva a mensagem da exceção para nenhum tipo.
+   O tipo novo segue essa regra, mais estrita que a do D10 ("mensagem redigida"), e acrescenta o
+   host da URL de token. A substituição do token continua nas mensagens que vão à resposta do
+   `apps/api` (D10).
+5. **O cliente de token do `apps/workers` não lê a `error_description`**: ela só serve à frase do
+   `resource`, que é texto da tela do `apps/api`. A cópia do D14 é a mesma no pedido e na
+   classificação dos motivos.
+6. **Testes existentes que mudaram, só de assinatura** (5.6): `McpConnectionTesterListToolsTests`
+   (três chamadas de `ListToolsAsync` com `McpAuthConfiguration`) e `McpConnectionTesterDnsTests` (o
+   construtor recebe o `McpOAuthTokenClient`, e a chamada de `TestAsync`). Nenhuma asserção mudou.
+7. **`McpTransportFactory` do `apps/workers`** recebe o `IHttpMessageHandlerFactory` e o cache como
+   parâmetros opcionais, para os testes que montam a fábrica só com o client nomeado continuarem
+   sem edição; o DI de produção injeta os dois.
+
 ## Risks / Trade-offs
 
 Cada risco tem contraparte verificável (convenção 10).
