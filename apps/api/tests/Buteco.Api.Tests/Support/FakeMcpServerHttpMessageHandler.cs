@@ -56,9 +56,38 @@ public sealed class FakeMcpServerHttpMessageHandler : HttpMessageHandler
 
     public int RequestCount { get; private set; }
 
+    // Respostas de erro com corpo (change mcp-destino-das-requisicoes, D8): o teste afirma
+    // que nada do corpo volta no resultado. Quando definido, toda requisição recebe esta
+    // resposta, antes de qualquer roteamento.
+    public Func<HttpResponseMessage>? RespondWith { get; set; }
+
+    // Quando definido, o initialize devolve HTTP 400 com um erro JSON-RPC cuja mensagem é
+    // este texto (o SDK o põe na McpProtocolException, V2).
+    public string? InitializeJsonRpcErrorMessage { get; set; }
+
+    // Quando definido, o tools/list devolve um erro JSON-RPC com esta mensagem, depois de
+    // o handshake ter sido aceito.
+    public string? ToolsListJsonRpcErrorMessage { get; set; }
+
+    // Quando definido, toda requisição lança esta exceção (falhas de rede por categoria).
+    public Exception? ThrowOnSend { get; set; }
+
+    public List<Uri> RequestedUris { get; } = [];
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         RequestCount++;
+        RequestedUris.Add(request.RequestUri!);
+
+        if (ThrowOnSend is not null)
+        {
+            throw ThrowOnSend;
+        }
+
+        if (RespondWith is not null)
+        {
+            return RespondWith();
+        }
         ReceivedHeaders.Add(request.Headers.ToDictionary(
             header => header.Key,
             header => string.Join(",", header.Value),
@@ -108,6 +137,16 @@ public sealed class FakeMcpServerHttpMessageHandler : HttpMessageHandler
             };
         }
 
+        if (method == "initialize" && InitializeJsonRpcErrorMessage is not null)
+        {
+            var errorId = root.GetProperty("id").GetRawText();
+            var errorJson = "{\"jsonrpc\":\"2.0\",\"id\":" + errorId + ",\"error\":{\"code\":-32600,\"message\":" + JsonSerializer.Serialize(InitializeJsonRpcErrorMessage) + "}}";
+            return new HttpResponseMessage(HttpStatusCode.BadRequest)
+            {
+                Content = new StringContent(errorJson, Encoding.UTF8, "application/json"),
+            };
+        }
+
         if (method == "initialize")
         {
             var id = root.GetProperty("id").GetRawText();
@@ -117,6 +156,16 @@ public sealed class FakeMcpServerHttpMessageHandler : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(responseJson, Encoding.UTF8, "application/json"),
+            };
+        }
+
+        if (method == "tools/list" && ToolsListJsonRpcErrorMessage is not null)
+        {
+            var errorId = root.GetProperty("id").GetRawText();
+            var errorJson = "{\"jsonrpc\":\"2.0\",\"id\":" + errorId + ",\"error\":{\"code\":-32000,\"message\":" + JsonSerializer.Serialize(ToolsListJsonRpcErrorMessage) + "}}";
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(errorJson, Encoding.UTF8, "application/json"),
             };
         }
 

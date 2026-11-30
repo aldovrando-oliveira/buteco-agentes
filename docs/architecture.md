@@ -108,12 +108,17 @@ HTTP autenticado**, nunca por chave estrangeira. `apps/inbox` valida o
 `AgentId` de um canal chamando `GET /agents/{id}` em `apps/api`; não há FK
 entre os dois bancos porque não há banco em comum.
 
-Há exatamente três exceções, todas deliberadas:
+Há exatamente quatro exceções, todas deliberadas:
 
 - **`libs/ProviderCatalog`** — referenciada por `apps/api` e `apps/workers`
   (nunca um pelo outro). Carrega apenas a identidade de cada provedor de LLM
   e o nome da seção de configuração: o mínimo que os dois processos precisam
   concordar. Não é um mecanismo geral de código compartilhado.
+- **`libs/OutboundDestinations`** (#320) — referenciada por `apps/api` e
+  `apps/workers` (nunca um pelo outro). Carrega a política de destino das
+  conexões de saída: a classificação de endereço IP, a guarda do
+  `ConnectCallback` e o formato da Url de servidor MCP. É uma lista de segurança
+  que tem de ser uma só.
 - **`tests/CrossAppTaskStoreCompatibility.Tests`** — referencia `Buteco.Api`
   e `Buteco.Workers` ao mesmo tempo, só para verificar que as duas
   implementações de `ITaskStore` concordam no schema.

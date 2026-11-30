@@ -37,6 +37,23 @@ o versionamento segue
 
 ### Changed
 
+- **Conexões a servidores MCP seguem uma política de destino** (#320, #317, #318). **BREAKING** para quem
+  opera. Em `apps/api` (teste de conexão, descoberta de tools, vínculo de tools) e em `apps/workers` (execução):
+  - endereços de metadados de nuvem, link-local, multicast e reservados são sempre recusados, conferidos no
+    endereço resolvido, na hora da conexão;
+  - `localhost` e loopback passam a ser recusados por padrão (`Mcp:Destinations:AllowLoopback`, `true` só em
+    desenvolvimento), e a rede privada continua permitida (`Mcp:Destinations:AllowPrivateNetwork`, com a
+    recomendação de desligar quando não houver servidor MCP interno);
+  - redirecionamentos não são seguidos: um servidor que dependia deles precisa da URL final;
+  - o proxy do ambiente (`HTTP_PROXY`, `HTTPS_PROXY`) é ignorado nessas conexões; uma instalação que só sai à
+    internet por proxy deixa de alcançar servidores MCP externos (`docs/deployment.md`);
+  - o teste de conexão devolve o motivo e o status, sem o conteúdo da resposta do servidor, com três motivos
+    novos (`DestinationBlocked`, `RedirectRefused`, `UnexpectedResponse`), e o log do `apps/workers` não traz
+    mais a mensagem da exceção;
+  - a Url é validada como http ou https, sem usuário e senha, e é gravada e usada sem os espaços das pontas,
+    pela mesma lista da regra de edição da #316; uma Url salva antes, com espaço nas pontas, é aparada na
+    leitura.
+
 - **Trocar a Url de um servidor MCP passa a exigir a credencial de novo** (#316). Na edição de um
   servidor `BearerToken` ou `CustomHeader`, mudar a Url sem informar a credencial responde 400 em
   `credential`; a Url é comparada inteira, só sem os espaços das pontas. O formulário avisa e

@@ -1,3 +1,5 @@
+using Buteco.OutboundDestinations;
+using Microsoft.Extensions.Options;
 using global::A2A.AspNetCore;
 using Buteco.Api.A2A;
 using Buteco.Api.ExternalApplications;
@@ -122,7 +124,16 @@ builder.Services.AddSingleton<IMcpCredentialCipher, AesGcmMcpCredentialCipher>()
 builder.Services.AddKeyedSingleton<IKnowledgeSourceExtractor, MarkdownSourceExtractor>(KnowledgeSourceTypes.Markdown);
 builder.Services.AddScoped<KnowledgeContentProcessor>();
 builder.Services.ValidateKnowledgeExtractorRegistrations();
-builder.Services.AddHttpClient(McpConnectionTester.HttpClientName);
+// Política de destino das conexões a servidores MCP (design.md da change
+// mcp-destino-das-requisicoes, D2, D6, D7 e D10): a guarda no ConnectCallback, sem proxy
+// do ambiente e sem seguir redirect. As opções vêm de Mcp:Destinations (AllowLoopback só
+// no appsettings.Development.json). Um DestinationResolver registrado (só em teste)
+// substitui o DNS.
+builder.Services.Configure<DestinationPolicyOptions>(builder.Configuration.GetSection("Mcp:Destinations"));
+builder.Services.AddHttpClient(McpConnectionTester.HttpClientName)
+    .ConfigurePrimaryHttpMessageHandler(services => GuardedConnect.CreateHandler(
+        services.GetRequiredService<IOptions<DestinationPolicyOptions>>().Value,
+        services.GetService<DestinationResolver>()));
 
 // Validação de pasta de base sincronizada no apps/connectors (design.md da change
 // criacao-base-sincronizada, D1, D2 e D4). Registrado SEMPRE, e opcional por

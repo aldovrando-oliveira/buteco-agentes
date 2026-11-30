@@ -1,0 +1,58 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-30T00:05:00Z"
+ },
+ "title": "Servidor MCP — motivos de falha de conexão (#320)",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 760,
+   "h": 1280,
+   "title": "Formulário — resultado do teste de conexão"
+  },
+  "Detalhe.dc.html": {
+   "x": 840,
+   "y": 0,
+   "w": 820,
+   "h": 940,
+   "title": "Detalhe — re-teste e catálogo de tools"
+  },
+  "Agente.dc.html": {
+   "x": 1740,
+   "y": 0,
+   "w": 820,
+   "h": 560,
+   "title": "Agente — aba Tools"
+  },
+  "Url.dc.html": {
+   "x": 2640,
+   "y": 0,
+   "w": 620,
+   "h": 520,
+   "title": "Cadastro — erro do campo Url"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Detalhe.dc.html",
+  "Agente.dc.html",
+  "Url.dc.html"
+ ],
+ "notes": {
+  "titulo": {
+   "x": 0,
+   "y": -300,
+   "text": "Servidor MCP — motivos de falha de conexão · #320",
+   "kind": "title1",
+   "maxW": 3260
+  }
+ },
+ "designSystems": []
+}

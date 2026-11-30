@@ -330,6 +330,41 @@ no `api` (validação de pasta), `Api__BaseUrl=http://api:8080` no `connectors`
 (ciclo de sincronização) e o build arg `VITE_CONNECTORS_BASE_URL=""` do
 `frontend`, que só existe junto com o bloco `/connectors` do `nginx.conf`.
 
+### Política de destino das conexões a servidores MCP (#320)
+
+O `apps/api` (teste de conexão, descoberta de tools, vínculo de tools) e o `apps/workers`
+(execução) conferem o endereço para o qual a Url do servidor MCP resolve, na hora de
+abrir a conexão. O que muda para quem opera:
+
+- **Sempre recusados:** endereços de metadados de nuvem, link-local, multicast e
+  reservados. O teste de conexão mostra `DestinationBlocked`, e a execução deixa o
+  servidor de fora do conjunto de tools, com aviso no log.
+- **Loopback recusado por padrão** (`Mcp__Destinations__AllowLoopback=false`). Num
+  contêiner, `localhost` é o próprio app. Um servidor MCP cadastrado em `localhost` ou
+  `127.0.0.1` passa a falhar fora do desenvolvimento.
+- **Rede privada permitida por padrão** (`Mcp__Destinations__AllowPrivateNetwork=true`).
+  **Recomendação:** desligar (`false`) quando a instalação não usa servidor MCP na rede
+  do compose ou na rede interna. Os dois apps devem ter o mesmo valor.
+- **Redirecionamento não é seguido.** Um servidor que responde com status de 300 a 399
+  falha com `RedirectRefused`; cadastre a URL final.
+- **Proxy de saída: limite.** As conexões a servidores MCP **ignoram** `HTTP_PROXY` e
+  `HTTPS_PROXY`: com proxy, a conferência veria o proxy, e não o destino. Uma instalação
+  que só alcança a internet por proxy de saída deixa de alcançar servidores MCP externos.
+  Não há instalação conhecida nessa situação; o design da change
+  `mcp-destino-das-requisicoes` (D6) descreve o caminho para suportar proxy sem perder a
+  conferência.
+- **O teste de conexão não mostra mais o conteúdo da resposta do servidor**: devolve o
+  motivo e o status HTTP, com texto fixo.
+
+**Antes de implantar a versão que traz isso**, conferir os servidores cadastrados:
+
+1. a consulta de leitura do D12 do design da change, no banco do `apps/api`, que lista os
+   servidores fora do formato, em loopback, com IP literal em faixa recusada ou em rede
+   privada;
+2. o re-teste de cada servidor ativo na homologação, com a build nova: ele pega o que a
+   consulta não vê (um nome que resolve para endereço recusado, um servidor que só
+   funcionava por redirecionamento).
+
 ### Modelos por provedor curados no painel (#296)
 
 A lista de modelos de cada provedor de LLM deixou de ser fixa no código: fica na tabela

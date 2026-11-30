@@ -647,6 +647,9 @@ mas precisam de Docker ou Podman disponível — se você usa Podman, veja
 # libs/ProviderCatalog
 dotnet test libs/ProviderCatalog.Tests
 
+# libs/OutboundDestinations (#320)
+dotnet test libs/OutboundDestinations.Tests
+
 # apps/api
 dotnet test apps/api/Api.sln
 
@@ -799,7 +802,8 @@ uma regra, mude a tabela primeiro.
 
 Cada app tem um `Dockerfile` na própria pasta, mas o **build context é sempre
 a raiz do monorepo**. Isso é necessário porque `Directory.Build.props`,
-`Directory.Packages.props`, `global.json` e `libs/ProviderCatalog` vivem fora
+`Directory.Packages.props`, `global.json`, `libs/ProviderCatalog` e
+`libs/OutboundDestinations` vivem fora
 da pasta de cada app. Rode os comandos a partir da raiz:
 
 ```bash

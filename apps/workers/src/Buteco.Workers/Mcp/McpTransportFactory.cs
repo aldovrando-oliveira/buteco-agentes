@@ -1,6 +1,8 @@
 using Buteco.Workers.Http;
 using Buteco.Workers.Mcp.Entities;
+using Buteco.OutboundDestinations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using ModelContextProtocol.Client;
 
 namespace Buteco.Workers.Mcp;
@@ -28,7 +30,8 @@ public sealed class McpTransportFactory(IHttpClientFactory httpClientFactory)
     /// (<c>McpToolSetResolverTests</c>): os dois exercitam o MESMO registro (change
     /// timeout-de-conexao-saida-workers, D3).
     /// </summary>
-    public static void AddHttpClient(IServiceCollection services) =>
+    public static void AddHttpClient(IServiceCollection services)
+    {
         // PooledConnectionLifetime explícito (default do SocketsHttpHandler é
         // infinito) — sem isso, conexões deste client de longa duração (reusado
         // entre execuções via IHttpClientFactory) podem ficar presas a um
@@ -41,12 +44,24 @@ public sealed class McpTransportFactory(IHttpClientFactory httpClientFactory)
         // contexto em posse (medido: 60,1 s; com o timeout, 15,1 s em simulação,
         // porque a sonda server/discover e o initialize esperam cada um a sua
         // conexão). Ver OutboundConnectTimeout.Value para o valor.
+        //
+        // A política de destino (change mcp-destino-das-requisicoes, D2, D6, D7 e D10): a
+        // guarda no ConnectCallback, sem proxy do ambiente e sem seguir redirect, com as
+        // opções de Mcp:Destinations (AllowLoopback só no appsettings.Development.json). O
+        // Program.cs liga a seção; sem ela valem os padrões da lib. Um DestinationResolver
+        // registrado (só em teste) substitui o DNS.
+        services.AddOptions<DestinationPolicyOptions>();
         services.AddHttpClient(HttpClientName)
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            .ConfigurePrimaryHttpMessageHandler(provider =>
             {
-                PooledConnectionLifetime = TimeSpan.FromSeconds(30),
-                ConnectTimeout = OutboundConnectTimeout.Value,
+                var handler = GuardedConnect.CreateHandler(
+                    provider.GetRequiredService<IOptions<DestinationPolicyOptions>>().Value,
+                    provider.GetService<DestinationResolver>());
+                handler.PooledConnectionLifetime = TimeSpan.FromSeconds(30);
+                handler.ConnectTimeout = OutboundConnectTimeout.Value;
+                return handler;
             });
+    }
 
     // DUPLICAÇÃO REGISTRADA, NÃO EXTRAÍDA (D6 da change
     // mcp-autenticacao-header-customizado): a montagem do header de autenticação

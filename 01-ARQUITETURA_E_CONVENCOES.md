@@ -1359,7 +1359,9 @@ de propor algo nesta base:
    sequenciar — nunca backend feito de improviso dentro da change de tela.
 2. **Sem abstração prematura**: esperar 2-3 consumidores reais antes de
    extrair código compartilhado (`libs/ProviderCatalog` só nasceu com 2
-   consumidores reais). O mesmo vale para configuração: uma opção só
+   consumidores reais; `libs/OutboundDestinations`, a política de destino das
+   conexões de saída, nasceu com o `apps/api` e o `apps/workers` e tem a #161 como
+   próximo consumidor, #320). O mesmo vale para configuração: uma opção só
    existe quando há cenário real de alguém precisar de outro valor — TTL
    do token de operador é configurável (política de produto, varia por
    ambiente), TTL do token de serviço não é (nunca sai do processo).
@@ -2787,7 +2789,7 @@ de propor algo nesta base:
 
     **A regra da versão única: o produto é um entregável só e tem UMA versão, a mesma
     em todos os componentes** — o `apps/api`, o `apps/inbox`, o `apps/connectors`, o
-    `apps/workers`, o `apps/frontend` e os demais projetos (a `libs/ProviderCatalog`,
+    `apps/workers`, o `apps/frontend` e os demais projetos (a `libs/ProviderCatalog`, a `libs/OutboundDestinations`,
     os testes, o bundle do migrator). **Nenhum componente tem versão própria.** A
     única exceção é o AgentCard da A2A, que é a versão do agente para o protocolo, e
     não a de um componente. As imagens de deploy da #293, quando vierem, levam a
@@ -2803,7 +2805,7 @@ de propor algo nesta base:
       - o `apps/frontend/package.json`, com o `package-lock.json` (`npm version
         X.Y.Z --no-git-tag-version`; o diff do lock é só a versão, nas duas linhas);
       - a `<Version>` do `Directory.Build.props` da raiz, que vale para todos os
-        projetos .NET (os apps, a `libs/ProviderCatalog`, os testes, e o bundle do
+        projetos .NET (os apps, a `libs/ProviderCatalog`, a `libs/OutboundDestinations`, os testes, e o bundle do
         migrator, que compila o api e o inbox). **Nenhum `.csproj` define
         `<Version>`, `<AssemblyVersion>` ou `<FileVersion>` próprio.**
 

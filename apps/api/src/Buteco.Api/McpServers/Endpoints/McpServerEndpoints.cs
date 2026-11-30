@@ -1,3 +1,4 @@
+using Buteco.OutboundDestinations;
 using Buteco.Api.McpServers.Commands.ActivateMcpServer;
 using Buteco.Api.McpServers.Commands.CreateMcpServer;
 using Buteco.Api.McpServers.Commands.DeactivateMcpServer;
@@ -41,7 +42,10 @@ public static class McpServerEndpoints
         IMediator mediator,
         CancellationToken cancellationToken)
     {
-        var shapeErrors = ValidateShape(request.Name, request.Url, request.AuthType, request.AuthHeaderName, request.Credential, out var authType);
+        // A Url é aparada antes da validação e gravada aparada (change
+        // mcp-destino-das-requisicoes, D15): o formato vale sobre o valor que a conexão usa.
+        var url = McpUrlRules.TrimEdges(request.Url);
+        var shapeErrors = ValidateShape(request.Name, url, request.AuthType, request.AuthHeaderName, request.Credential, out var authType);
         if (shapeErrors is not null)
         {
             return TypedResults.ValidationProblem(shapeErrors);
@@ -52,7 +56,7 @@ public static class McpServerEndpoints
             return TypedResults.ValidationProblem(BuildMissingCredentialErrors());
         }
 
-        var command = new CreateMcpServerCommand(request.Name!, request.Description ?? string.Empty, request.Url!, authType, request.Credential, request.AuthHeaderName);
+        var command = new CreateMcpServerCommand(request.Name!, request.Description ?? string.Empty, url, authType, request.Credential, request.AuthHeaderName);
         var result = await mediator.Send(command, cancellationToken);
 
         return TypedResults.Created($"/mcp-servers/{result.Id}", result);
@@ -97,13 +101,16 @@ public static class McpServerEndpoints
         IMediator mediator,
         CancellationToken cancellationToken)
     {
-        var shapeErrors = ValidateShape(request.Name, request.Url, request.AuthType, request.AuthHeaderName, request.Credential, out var authType);
+        // A Url é aparada antes da validação e gravada aparada (change
+        // mcp-destino-das-requisicoes, D15): o formato vale sobre o valor que a conexão usa.
+        var url = McpUrlRules.TrimEdges(request.Url);
+        var shapeErrors = ValidateShape(request.Name, url, request.AuthType, request.AuthHeaderName, request.Credential, out var authType);
         if (shapeErrors is not null)
         {
             return TypedResults.ValidationProblem(shapeErrors);
         }
 
-        var command = new UpdateMcpServerCommand(id, request.Name!, request.Description ?? string.Empty, request.Url!, authType, request.Credential, request.AuthHeaderName);
+        var command = new UpdateMcpServerCommand(id, request.Name!, request.Description ?? string.Empty, url, authType, request.Credential, request.AuthHeaderName);
         var result = await mediator.Send(command, cancellationToken);
 
         if (!result.Found)
@@ -151,13 +158,14 @@ public static class McpServerEndpoints
         IMediator mediator,
         CancellationToken cancellationToken)
     {
-        var shapeErrors = ValidateTestShape(request.Url, request.AuthType, request.AuthHeaderName, request.Credential, out var authType);
+        var url = McpUrlRules.TrimEdges(request.Url);
+        var shapeErrors = ValidateTestShape(url, request.AuthType, request.AuthHeaderName, request.Credential, out var authType);
         if (shapeErrors is not null)
         {
             return TypedResults.ValidationProblem(shapeErrors);
         }
 
-        var command = new TestUnsavedMcpServerConnectionCommand(request.Url!, authType, request.Credential, request.AuthHeaderName);
+        var command = new TestUnsavedMcpServerConnectionCommand(url, authType, request.Credential, request.AuthHeaderName);
         var result = await mediator.Send(command, cancellationToken);
 
         return TypedResults.Ok(result);
@@ -190,6 +198,12 @@ public static class McpServerEndpoints
         {
             errors["url"] = ["A URL do servidor MCP é obrigatória."];
         }
+        else if (!McpUrlRules.IsAccepted(url))
+        {
+            // Formato da URL (#317; change mcp-destino-das-requisicoes, D1): 400 antes de
+            // qualquer conexão, no cadastro, na atualização e no teste não salvo.
+            errors["url"] = [McpUrlRules.InvalidUrlMessage];
+        }
 
         ValidateAuthentication(authTypeRaw, authHeaderName, credential, errors, out authType);
 
@@ -213,6 +227,12 @@ public static class McpServerEndpoints
         if (string.IsNullOrWhiteSpace(url))
         {
             errors["url"] = ["A URL do servidor MCP é obrigatória."];
+        }
+        else if (!McpUrlRules.IsAccepted(url))
+        {
+            // Formato da URL (#317; change mcp-destino-das-requisicoes, D1): 400 antes de
+            // qualquer conexão, no cadastro, na atualização e no teste não salvo.
+            errors["url"] = [McpUrlRules.InvalidUrlMessage];
         }
 
         ValidateAuthentication(authTypeRaw, authHeaderName, credential, errors, out authType);
