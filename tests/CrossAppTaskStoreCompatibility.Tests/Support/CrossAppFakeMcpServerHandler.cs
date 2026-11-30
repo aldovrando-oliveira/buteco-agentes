@@ -13,7 +13,11 @@ namespace CrossAppTaskStoreCompatibility.Tests.Support;
 /// teste de acordo lê para afirmar que o header chegou com a credencial
 /// original.
 /// </summary>
-public sealed class CrossAppFakeMcpServerHandler(IReadOnlyList<string> toolNames) : HttpMessageHandler
+/// <para>
+/// Com <c>acceptsBearer</c>, exige o Bearer que ele aceitar (o emitido pelo endpoint de token falso,
+/// change mcp-autenticacao-oauth-client-credentials, 9.2), e recusa com 401 o resto.
+/// </para>
+public sealed class CrossAppFakeMcpServerHandler(IReadOnlyList<string> toolNames, Func<string?, bool>? acceptsBearer = null) : HttpMessageHandler
 {
     private readonly List<IReadOnlyDictionary<string, string>> _receivedHeaders = [];
 
@@ -36,6 +40,11 @@ public sealed class CrossAppFakeMcpServerHandler(IReadOnlyList<string> toolNames
                 header => header.Key,
                 header => string.Join(",", header.Value),
                 StringComparer.OrdinalIgnoreCase));
+        }
+
+        if (acceptsBearer is not null && !acceptsBearer(request.Headers.Authorization is { Scheme: "Bearer" } bearer ? bearer.Parameter : null))
+        {
+            return new HttpResponseMessage(HttpStatusCode.Unauthorized);
         }
 
         var body = request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken);

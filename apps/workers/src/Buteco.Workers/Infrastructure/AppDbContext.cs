@@ -124,6 +124,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 stored => ParseKnownAuthType(stored));
             entity.Property(mcpServer => mcpServer.EncryptedCredential).IsRequired(false);
             entity.Property(mcpServer => mcpServer.AuthHeaderName).IsRequired(false);
+            // As seis colunas do tipo OAuthClientCredentials (change
+            // mcp-autenticacao-oauth-client-credentials, D4). O método com conversor tolerante, como
+            // o AuthType: um nome que este enum não tem materializa como null, e o servidor sai do
+            // conjunto pela revalidação do D7 em vez de derrubar a consulta.
+            entity.Property(mcpServer => mcpServer.OAuthTokenUrl).IsRequired(false);
+            entity.Property(mcpServer => mcpServer.OAuthClientId).IsRequired(false);
+            entity.Property(mcpServer => mcpServer.OAuthScope).IsRequired(false);
+            entity.Property(mcpServer => mcpServer.OAuthClientAuthMethod).IsRequired(false).HasConversion(
+                method => method == null ? null : method.Value.ToString(),
+                stored => ParseKnownAuthMethod(stored));
+            entity.Property(mcpServer => mcpServer.OAuthAudience).IsRequired(false);
+            entity.Property(mcpServer => mcpServer.OAuthSendResource).IsRequired(false);
             entity.Property(mcpServer => mcpServer.IsActive).IsRequired().HasDefaultValue(true);
             entity.Property(mcpServer => mcpServer.CreatedAt).IsRequired();
             entity.Property(mcpServer => mcpServer.UpdatedAt).IsRequired();
@@ -366,4 +378,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     // Público porque é chamado de dentro da expression tree do conversor.
     public static McpServerAuthType? ParseKnownAuthType(string stored) =>
         Enum.GetNames<McpServerAuthType>().Contains(stored) ? Enum.Parse<McpServerAuthType>(stored) : null;
+
+    public static McpOAuthClientAuthMethod? ParseKnownAuthMethod(string? stored) =>
+        stored is not null && Enum.GetNames<McpOAuthClientAuthMethod>().Contains(stored) ? Enum.Parse<McpOAuthClientAuthMethod>(stored) : null;
 }

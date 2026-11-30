@@ -378,35 +378,37 @@ fica para o grupo 12.
 
 ## 6. apps/workers — espelho e migração
 
-- [ ] 6.1 [apps/workers] Membro `OAuthClientCredentials` no enum espelho, enum
+- [x] 6.1 [apps/workers] Membro `OAuthClientCredentials` no enum espelho, enum
   `McpOAuthClientAuthMethod` espelho, e as seis propriedades no `McpServer`
   espelho. `OAuthClientAuthMethod` lido com conversor tolerante: valor
   desconhecido vira `null`, no molde de `ParseKnownAuthType`, para a revalidação
   do D7 excluir o servidor em vez de lançar.
-- [ ] 6.2 [apps/workers] `AppDbContext` e a migração espelho (nunca aplicada em
+- [x] 6.2 [apps/workers] `AppDbContext` e a migração espelho (nunca aplicada em
   runtime; comentário como o da #160). Conferir que o arquivo gerado tem só as
   seis colunas.
 
 ## 7. apps/workers — cliente de token, cache e prazos
 
-- [ ] 7.1 [apps/workers] `McpOAuthResource`, `McpOAuthRedaction` e
+  **Feita:** `20261130062311_AddMcpServerOAuthClientCredentials`, com seis `AddColumn` e seis
+  `DropColumn` e o comentário de espelho nunca aplicado.
+- [x] 7.1 [apps/workers] `McpOAuthResource`, `McpOAuthRedaction` e
   `McpOAuthTokenClient`: cópias de `apps/api`, com o comentário que aponta a
   outra cópia (D14), e os testes unitários equivalentes aos de 4.1, 4.2 e 4.6.
-- [ ] 7.2 [apps/workers] `McpOAuthTokenSchedule` (margem `min(60 s, validade/2)`,
+- [x] 7.2 [apps/workers] `McpOAuthTokenSchedule` (margem `min(60 s, validade/2)`,
   espera de 10 s, prazo de 5 s; validade sem teto, D8) e `McpOAuthTokenException` (deriva de
   `HttpRequestException`, carrega o motivo).
-- [ ] 7.3 [apps/workers] `McpOAuthTokenCache` (D9): uma entrada por `McpServer.Id`
+- [x] 7.3 [apps/workers] `McpOAuthTokenCache` (D9): uma entrada por `McpServer.Id`
   com a impressão da configuração; `SemaphoreSlim` por servidor com reconferência;
   espera por servidor e impressão; `Invalidate(serverId, token)` que só descarta
   se o token ainda for o da entrada; token sem `expires_in` devolvido sem entrar
   no cache.
-- [ ] 7.4 [apps/workers] `McpTransportFactory.AddHttpClient` registra também o
+- [x] 7.4 [apps/workers] `McpTransportFactory.AddHttpClient` registra também o
   client `McpOAuthToken` com o handler do `GuardedConnect.CreateHandler`, as opções
   `Mcp:Destinations:*`, `OutboundConnectTimeout.Value` e `Timeout` infinito (D8,
   herdado do S2).
-- [ ] 7.5 [apps/workers] `FakeOAuthTokenEndpointHandler` em `Mcp/Support/`
+- [x] 7.5 [apps/workers] `FakeOAuthTokenEndpointHandler` em `Mcp/Support/`
   (cópia do de `apps/api`).
-- [ ] 7.6 [apps/workers] Testes `McpOAuthTokenCacheTests`, com `FakeTimeProvider`:
+- [x] 7.6 [apps/workers] Testes `McpOAuthTokenCacheTests`, com `FakeTimeProvider`:
   todos os cenários de "Token em cache por servidor", "Pedido único de token por
   servidor sob concorrência" (o de dez segura a resposta até as dez estarem
   esperando, e o de dois servidores afirma que o segundo responde enquanto o
@@ -414,7 +416,7 @@ fica para o grupo 12.
 
 ## 8. apps/workers — handler, transporte e resolução
 
-- [ ] 8.1 [apps/workers] `McpOAuthBearerHandler` (D5, D11):
+- [x] 8.1 [apps/workers] `McpOAuthBearerHandler` (D5, D11):
   - token do cache a cada requisição, posto por `AuthenticationHeaderValue`;
   - o token sem `expires_in` guardado só no próprio handler, até o primeiro 401;
   - num 401 com token de cache ou guardado na sessão, `Invalidate` (ou descarte do
@@ -422,12 +424,12 @@ fica para o grupo 12.
     (D11; a captura antes do envio deixou de ter caso sem redirect, D16);
   - num 401 com token recém-obtido, `Invalidate` sem repetição;
   - num 403, `Invalidate` (ou descarte do guardado) sem repetição.
-- [ ] 8.2 [apps/workers] `McpTransportFactory.BuildTransport`: com o tipo novo,
+- [x] 8.2 [apps/workers] `McpTransportFactory.BuildTransport`: com o tipo novo,
   `HttpClient` próprio sobre `IHttpMessageHandlerFactory.CreateHandler(HttpClientName)`
   com o handler, `ownsHttpClient: true` e `AdditionalHeaders` sem `Authorization`.
   Os outros tipos não mudam. Substituir o comentário de duplicação do D6 da #160
   pelo resultado do D14.
-- [ ] 8.3 [apps/workers] `McpToolSetResolver`:
+- [x] 8.3 [apps/workers] `McpToolSetResolver`:
   - revalidação do D7 fora do `try`, com `Warning` e sem pedido;
   - no `try` por servidor, decifragem, transporte e `CreateAsync`, com o pedido
     de token acontecendo na primeira requisição;
@@ -438,18 +440,22 @@ fica para o grupo 12.
 
   Conferir pela convenção 4 que nenhuma chamada capaz de falhar ficou fora do
   `try`.
-- [ ] 8.4 [apps/workers] `Program.cs`: `McpOAuthTokenCache` e
+- [x] 8.4 [apps/workers] `Program.cs`: `McpOAuthTokenCache` e
   `McpOAuthTokenSchedule` singletons; `McpTransportFactory` passa a receber
   `IHttpMessageHandlerFactory` e o cache.
-- [ ] 8.5 [apps/workers] `FakeMcpServerHttpMessageHandler`: Bearer exigido
+- [x] 8.5 [apps/workers] `FakeMcpServerHttpMessageHandler`: Bearer exigido
   configurável, 401 e 403 programáveis por método JSON-RPC, contagem de
   requisições por método, corpo de erro programável.
-- [ ] 8.6 [apps/workers] Testes `McpOAuthBearerHandlerTests`: "Cada servidor
+  **Feita** com `Authorize` (por método e Bearer, valendo também para o GET do stream e o DELETE da
+  sessão) e `BearersReceivedBy`. Medido no caminho: sem o `Authorize` no GET, o fallback do SDK para
+  o transporte SSE recebia 202 e a conexão esperava 30 s; um servidor real que recusa o token
+  recusa o GET, e com isso o caso sai em milissegundos.
+- [x] 8.6 [apps/workers] Testes `McpOAuthBearerHandlerTests`: "Cada servidor
   recebe o próprio token" (paralelo), "Token renovado no meio de uma execução"
   (`FakeTimeProvider` avançando entre `tools/list` e `tools/call`), "Token sem
   expires_in vale até o primeiro 401 da sessão", e os quatro cenários de 401 e
   403.
-- [ ] 8.7 [apps/workers] `McpToolSetResolverTests`:
+- [x] 8.7 [apps/workers] `McpToolSetResolverTests`:
   - "Falha ao obter o token degrada apenas aquele servidor";
   - "Endpoint de token sem resposta degrada no prazo";
   - "Configuração OAuth inválida no banco degrada sem pedir token";
@@ -459,39 +465,50 @@ fica para o grupo 12.
   - "Token ecoado pelo servidor MCP não chega ao log".
 
   Todos capturam as linhas reais do logger.
-- [ ] 8.9 [apps/workers] D16: teste com o handler primário de
+  **Feita** numa classe nova, `McpToolSetResolverOAuthTests`, com o mesmo fixture, mais o caso "URL
+  de token bloqueada degrada com o motivo próprio" (guarda de produção e DNS de teste) e o eco do
+  token no log. O `McpToolSetResolverTests` existente não muda.
+- [x] 8.9 [apps/workers] D16: teste com o handler primário de
   `McpTransportFactory.AddHttpClient` embrulhado pelo `McpOAuthBearerHandler`: "Redirect
   do servidor MCP não leva o token, em apps/workers" (o servidor sai do conjunto, e o
   outro host não recebe nada).
-- [ ] 8.8 [apps/workers] `McpToolExecutionEndToEndTests`: "Execução com OAuth chama
+- [x] 8.8 [apps/workers] `McpToolExecutionEndToEndTests`: "Execução com OAuth chama
   a tool com o token obtido", até `completed`, com o secret ausente de toda
   requisição ao servidor MCP.
 
+**Medido ao fim dos grupos 6 a 8 (30/11/2026):** `McpOAuthTokenClientTests` 19/19,
+`McpOAuthTokenCacheTests` e `McpOAuthBearerHandlerTests` 20/20, `McpToolSetResolverOAuthTests` 8/8,
+`McpToolExecutionEndToEndTests` 7/7 (com o caso novo). A suíte inteira fica para o grupo 12.
+
 ## 9. tests/ — acordo api ↔ workers
 
-- [ ] 9.1 [tests] `CrossAppFakeOAuthTokenEndpoint`: decodifica o Basic e o
+- [x] 9.1 [tests] `CrossAppFakeOAuthTokenEndpoint`: decodifica o Basic e o
   formulário como um servidor faria, confere `client_id`, secret, `scope` e
   `resource`, e emite um token gerado por pedido.
-- [ ] 9.2 [tests] `CrossAppFakeMcpServerHandler`: exige o Bearer emitido pelo fake
+- [x] 9.2 [tests] `CrossAppFakeMcpServerHandler`: exige o Bearer emitido pelo fake
   de token.
-- [ ] 9.3 [tests] `McpServerCrossAppCompatibilityTests`: "Todo tipo gravado pelo
+- [x] 9.3 [tests] `McpServerCrossAppCompatibilityTests`: "Todo tipo gravado pelo
   apps/api é conhecido pelo apps/workers" passa a cobrir `OAuthClientCredentials`
   com os campos OAuth comparados por valor e o método por nome; e "Linha OAuth
   gravada pelo apps/api é lida e usada pelo apps/workers", com a linha gravada
   pelo `AppDbContext` e pela cifra de `apps/api` e resolvida pelo
   `McpToolSetResolver` real com a cifra de `apps/workers` (convenção 11).
 
+**Medido ao fim do grupo 9 (30/11/2026):** `tests/CrossAppTaskStoreCompatibility.Tests` 10/10 (os 8
+de antes e os dois casos novos de OAuth). O caso que percorre todos os tipos não mudou: ele já
+cobre o nome `OAuthClientCredentials` pelo laço do enum.
+
 ## 10. Guardas de composição
 
 - [x] 10.1 [apps/api] `HttpClientHeaderRedactionTests`: o client `McpOAuthToken`
   resolvido do `WebApplicationFactory` tem `ShouldRedactHeaderValue("Authorization")`
   igual a `true`.
-- [ ] 10.2 [apps/workers] O mesmo sobre `McpTransportFactory.AddHttpClient`.
+- [x] 10.2 [apps/workers] O mesmo sobre `McpTransportFactory.AddHttpClient`.
 - [x] 10.3 [apps/api] O handler primário do client `McpOAuthToken` no
   `WebApplicationFactory` é `SocketsHttpHandler` com `AllowAutoRedirect == false`,
   `UseProxy == false`, o `ConnectCallback` da guarda e `ConnectTimeout` de 5 s ("O
   registro de produção não segue redirect").
-- [ ] 10.4 [apps/workers] O mesmo sobre `McpTransportFactory.AddHttpClient`, e o
+- [x] 10.4 [apps/workers] O mesmo sobre `McpTransportFactory.AddHttpClient`, e o
   `HttpClient` por servidor do tipo novo continua aplicando o `ConnectTimeout` de
   5 s ("O prazo vale para o registro usado em produção", spec
   `workers-outbound-connect-timeout`).

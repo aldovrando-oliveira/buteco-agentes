@@ -48,6 +48,11 @@ public sealed class FakeMcpServerConfig
 
     public string? RequiredBearerToken { get; set; }
 
+    // O tipo OAuthClientCredentials (change mcp-autenticacao-oauth-client-credentials, 8.5): decide
+    // a resposta por método JSON-RPC e pelo Bearer recebido. Devolve um status (401, 403) para
+    // recusar, ou null para seguir. Sem ele, nada muda.
+    public Func<string, string?, HttpStatusCode?>? Authorize { get; set; }
+
     // Header customizado exigido por este servidor (change
     // mcp-autenticacao-header-customizado): 401 se ausente ou com outro valor.
     // Valor comparado exato, sem prefixo — é o que o tipo CustomHeader promete.
@@ -113,6 +118,17 @@ public sealed class FakeMcpServerHttpMessageHandler : HttpMessageHandler
     public int CountRequests(string url, string method) =>
         _requestCounts.GetValueOrDefault((new Uri(url), method));
 
+    private readonly List<(Uri Url, string Method, string? Bearer)> _bearers = [];
+
+    /// <summary>O Bearer de cada requisição JSON-RPC recebida por um servidor, na ordem (8.5).</summary>
+    public IReadOnlyList<(string Method, string? Bearer)> BearersReceivedBy(string url)
+    {
+        lock (_bearers)
+        {
+            return _bearers.Where(entry => entry.Url == new Uri(url)).Select(entry => (entry.Method, entry.Bearer)).ToList();
+        }
+    }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         TotalRequestsReceived++;
@@ -162,6 +178,14 @@ public sealed class FakeMcpServerHttpMessageHandler : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.Unauthorized);
         }
 
+        // O GET do stream e o DELETE da sessão também levam o token: um servidor que o recusa
+        // recusa os dois (sem isso, o GET de fallback do SDK recebia 202 e a conexão esperava).
+        if (config.Authorize is not null && request.Method != HttpMethod.Post
+            && config.Authorize(request.Method.Method, request.Headers.Authorization?.Parameter) is { } refusedOther)
+        {
+            return new HttpResponseMessage(refusedOther);
+        }
+
         if (request.Method == HttpMethod.Delete)
         {
             // Encerramento de sessão (OwnsSession, default true no transporte
@@ -191,6 +215,17 @@ public sealed class FakeMcpServerHttpMessageHandler : HttpMessageHandler
         }
 
         _requestCounts[(uri, method)] = _requestCounts.GetValueOrDefault((uri, method)) + 1;
+
+        var bearer = request.Headers.Authorization is { Scheme: "Bearer" } authorization ? authorization.Parameter : null;
+        lock (_bearers)
+        {
+            _bearers.Add((uri, method, bearer));
+        }
+
+        if (config.Authorize?.Invoke(method, bearer) is { } refused)
+        {
+            return new HttpResponseMessage(refused);
+        }
 
         var id = idProperty.GetRawText();
 

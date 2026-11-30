@@ -593,6 +593,24 @@ namespace Buteco.Workers.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("OAuthAudience")
+                        .HasColumnType("text");
+
+                    b.Property<string>("OAuthClientAuthMethod")
+                        .HasColumnType("text");
+
+                    b.Property<string>("OAuthClientId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("OAuthScope")
+                        .HasColumnType("text");
+
+                    b.Property<bool?>("OAuthSendResource")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("OAuthTokenUrl")
+                        .HasColumnType("text");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 

@@ -1,6 +1,7 @@
 using Buteco.OutboundDestinations;
 using Buteco.Workers.Infrastructure;
 using Buteco.Workers.Mcp.Entities;
+using Buteco.Workers.Mcp.OAuth;
 using Buteco.Workers.Mcp.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
@@ -106,6 +107,32 @@ public sealed class McpToolSetResolver(
                 continue;
             }
 
+            // A configuração OAuth salva (change mcp-autenticacao-oauth-client-credentials, D7):
+            // reconferida antes de qualquer pedido, FORA do try, como o nome de header. Nomeia o
+            // campo, nunca o valor.
+            McpOAuthConfiguration? oauth = null;
+            if (authType == McpServerAuthType.OAuthClientCredentials)
+            {
+                if (SavedOAuthProblem(server) is { } field)
+                {
+                    logger.LogWarning(
+                        "O McpServer {McpServerId} ({McpServerName}) tem uma configuração OAuth salva que não pode ser usada ({Field}) — excluído do conjunto de tools desta execução. Nenhum pedido de token foi feito.",
+                        server.Id,
+                        server.Name,
+                        field);
+                    continue;
+                }
+
+                oauth = new McpOAuthConfiguration(
+                    serverUrl,
+                    McpUrlRules.TrimEdges(server.OAuthTokenUrl),
+                    server.OAuthClientId!,
+                    server.OAuthScope,
+                    server.OAuthClientAuthMethod!.Value,
+                    server.OAuthAudience,
+                    server.OAuthSendResource ?? true);
+            }
+
             McpClient client;
             HttpClientTransport transport;
             try
@@ -117,11 +144,21 @@ public sealed class McpToolSetResolver(
                     ? null
                     : credentialCipher.Decrypt(server.EncryptedCredential!);
 
-                transport = transportFactory.BuildTransport(serverUrl, authType, credential, server.AuthHeaderName, $"mcp-tool-execution-{server.Id:N}");
+                // No tipo OAuth, o pedido de token acontece na primeira requisição do CreateAsync,
+                // dentro deste try (D11, convenção 4).
+                transport = oauth is not null
+                    ? transportFactory.BuildOAuthTransport(server, serverUrl, oauth, credential!, $"mcp-tool-execution-{server.Id:N}")
+                    : transportFactory.BuildTransport(serverUrl, authType, credential, server.AuthHeaderName, $"mcp-tool-execution-{server.Id:N}");
                 client = await McpClient.CreateAsync(transport, McpTransportFactory.BuildClientOptions(), cancellationToken: cancellationToken);
             }
             catch (Exception exception) when (!IsShutdownCancellation(exception, cancellationToken))
             {
+                if (oauth is not null)
+                {
+                    LogOAuthFailure("Não foi possível conectar ao McpServer", server, oauth, exception, cancellationToken);
+                    continue;
+                }
+
                 // Degradação por servidor (design.md, Decision 5): host
                 // inalcançável, timeout, handshake falho, ou credencial que
                 // não decifra com a chave atualmente configurada — o
@@ -166,6 +203,12 @@ public sealed class McpToolSetResolver(
             }
             catch (Exception exception) when (!IsShutdownCancellation(exception, cancellationToken))
             {
+                if (oauth is not null)
+                {
+                    LogOAuthFailure("Não foi possível listar as tools do McpServer", server, oauth, exception, cancellationToken);
+                    continue;
+                }
+
                 var failure = McpFailureClassifier.Classify(exception, cancellationToken);
                 logger.LogWarning(
                     "Não foi possível listar as tools do McpServer {McpServerId} ({McpServerName}) — excluído do conjunto de tools desta execução. Motivo {Reason}, exceção {ExceptionType}, status {Status}, rede {NetworkCategory}, destino {DestinationCategory}.",
@@ -208,6 +251,81 @@ public sealed class McpToolSetResolver(
 
         using var probe = new HttpRequestMessage();
         return probe.Headers.TryAddWithoutValidation(name, "x");
+    }
+
+    // O log de um servidor OAuthClientCredentials excluído (D10, D11 e D12): id, nome, motivo, host
+    // da URL de token, tipo da exceção, status e categoria de rede. Nunca a exceção nem a mensagem
+    // dela (o corpo da resposta pode trazer o token, V5), nem o endereço resolvido, nem a
+    // error_description. A falha do token chega como McpOAuthTokenException, com o motivo do D12 (o
+    // TokenEndpointBlocked é dela, e não o DestinationBlocked do servidor MCP); o 401 e o 403 do
+    // servidor MCP ao token obtido são AccessTokenRejected.
+    private void LogOAuthFailure(string what, McpServer server, McpOAuthConfiguration oauth, Exception exception, CancellationToken cancellationToken)
+    {
+        var tokenHost = new Uri(oauth.TokenUrl, UriKind.Absolute).Authority;
+        string reason;
+        int? status;
+        string? network;
+        string exceptionType;
+        if (FindTokenException(exception) is { } tokenFailure)
+        {
+            reason = tokenFailure.Reason;
+            status = tokenFailure.TokenStatus;
+            network = tokenFailure.NetworkCategory;
+            exceptionType = nameof(McpOAuthTokenException);
+        }
+        else
+        {
+            var failure = McpFailureClassifier.Classify(exception, cancellationToken);
+            reason = failure.Reason == "CredentialRejected" ? "AccessTokenRejected" : failure.Reason;
+            status = failure.Status;
+            network = failure.NetworkCategory ?? failure.DestinationCategory;
+            exceptionType = failure.ExceptionType;
+        }
+
+        logger.LogWarning(
+            what + " {McpServerId} ({McpServerName}) — excluído do conjunto de tools desta execução. Motivo {Reason}, URL de token em {TokenHost}, exceção {ExceptionType}, status {Status}, rede {NetworkCategory}.",
+            server.Id,
+            server.Name,
+            reason,
+            tokenHost,
+            exceptionType,
+            status,
+            network);
+    }
+
+    private static McpOAuthTokenException? FindTokenException(Exception? exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is McpOAuthTokenException tokenException)
+            {
+                return tokenException;
+            }
+        }
+
+        return null;
+    }
+
+    // A revalidação da linha salva (D7): URL de token absoluta https, sem userinfo e sem
+    // fragmento; client id presente; método conhecido. Cópia da regra de apps/api (D14).
+    private static string? SavedOAuthProblem(McpServer server)
+    {
+        var tokenUrl = McpUrlRules.TrimEdges(server.OAuthTokenUrl);
+        if (string.IsNullOrEmpty(tokenUrl)
+            || !Uri.TryCreate(tokenUrl, UriKind.Absolute, out var uri)
+            || !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)
+            || !string.IsNullOrEmpty(uri.UserInfo)
+            || tokenUrl.Contains('#'))
+        {
+            return "oauthTokenUrl";
+        }
+
+        if (string.IsNullOrEmpty(server.OAuthClientId))
+        {
+            return "oauthClientId";
+        }
+
+        return server.OAuthClientAuthMethod is { } method && Enum.IsDefined(method) ? null : "oauthClientAuthMethod";
     }
 
     private static bool IsShutdownCancellation(Exception exception, CancellationToken cancellationToken) =>

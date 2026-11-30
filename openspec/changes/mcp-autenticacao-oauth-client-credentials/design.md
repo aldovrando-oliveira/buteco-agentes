@@ -1783,6 +1783,13 @@ mensagens do D7, do D8 ou do D12, regra do D6) nem texto de tela.
 6. **Testes existentes que mudaram, só de assinatura** (5.6): `McpConnectionTesterListToolsTests`
    (três chamadas de `ListToolsAsync` com `McpAuthConfiguration`) e `McpConnectionTesterDnsTests` (o
    construtor recebe o `McpOAuthTokenClient`, e a chamada de `TestAsync`). Nenhuma asserção mudou.
+8. **Cenário "expires_in longo é usado como informado" corrigido** (delta
+   `mcp-oauth-client-credentials`): com `expires_in` 86400, a regra da margem (`min(60 s, validade /
+   2)` = 60 s) reaproveita o token até 86340 s, e o cenário pedia reaproveitar aos 86341 s, o que
+   contradiz a regra. O número do cenário passou a 86339 s; a regra não mudou.
+9. **Fake do servidor MCP do workers** ganhou `Authorize` por método e Bearer, valendo também para o
+   GET do stream e o DELETE da sessão: sem isso, o fallback do SDK para SSE recebia 202 e a conexão
+   com token recusado esperava 30 s no teste. Não é comportamento de produção.
 7. **`McpTransportFactory` do `apps/workers`** recebe o `IHttpMessageHandlerFactory` e o cache como
    parâmetros opcionais, para os testes que montam a fábrica só com o client nomeado continuarem
    sem edição; o DI de produção injeta os dois.

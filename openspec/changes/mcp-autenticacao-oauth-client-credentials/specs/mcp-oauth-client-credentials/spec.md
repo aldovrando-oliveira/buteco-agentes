@@ -275,7 +275,7 @@ persistido.
 
 #### Scenario: expires_in longo é usado como informado
 - **WHEN** o token tem `expires_in` 86400, e uma resolução acontece 3601 segundos
-  depois da obtenção e outra 86341 segundos depois
+  depois da obtenção e outra 86339 segundos depois
 - **THEN** as duas reaproveitam o token, sem pedido novo
 
 #### Scenario: Configuração editada não reaproveita o token
