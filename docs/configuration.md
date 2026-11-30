@@ -42,7 +42,12 @@ aparece longe da causa.
 | `ServiceClient:Secret` do `apps/inbox` e `Identity:ServiceClients:Inbox:Secret` do `apps/api` | `apps/inbox` + `apps/api` | O `/connect/token` responde `invalid_client`, e o inbox loga `Error` com o `client_id`. A validação de agente no cadastro de canal responde `502`, e o despacho de mensagens falha como com o `apps/api` fora do ar, tentativa a tentativa (#235) |
 | `ServiceClient:Secret` do `apps/connectors` e `Identity:ServiceClients:Connectors:Secret` do `apps/api` | `apps/connectors` + `apps/api` | O mesmo `invalid_client`, e o ciclo de sincronização e o "Sincronizar agora" falham como com o `apps/api` fora do ar (`503`) (#235) |
 | `Mcp:CredentialEncryptionKey` | `apps/api` + `apps/workers` | `apps/api` cifra a credencial do servidor MCP ao salvar; `apps/workers` não consegue decifrá-la para conectar durante uma execução |
-| `Mcp:Destinations:AllowLoopback`, `Mcp:Destinations:AllowPrivateNetwork` | `apps/api` + `apps/workers` | Não é segredo, mas os dois apps devem ter o mesmo valor: com valores diferentes, o teste de conexão no painel aprova um servidor que a execução recusa, ou o contrário (#320) |
+| `Mcp:Destinations:AllowLoopback`, `Mcp:Destinations:AllowPrivateNetwork` | `apps/api` + `apps/workers` | Não é segredo, mas os dois apps devem ter o mesmo valor: com valores diferentes, o teste de conexão no painel aprova um servidor que a execução recusa, ou o contrário (#320). Vale também para a URL de token do tipo OAuth client credentials (#161) |
+
+O tipo de autenticação OAuth client credentials (#161) não traz variável nova: o
+`client_secret` é cifrado com `Mcp:CredentialEncryptionKey`, como as outras
+credenciais de servidor MCP, e os prazos do pedido de token (5 s no total, espera de
+10 s depois de falha, renovação com margem de até 60 s) são constantes do código.
 | Chaves de provedor de LLM | `apps/api` + `apps/workers` | `apps/api` anuncia o provedor como disponível em `GET /providers` (e lista os modelos do fornecedor na curadoria com a chave dele), mas a task termina `failed` no worker |
 
 Fora da tabela, porque não é segredo: `Identity:Issuer` do `apps/inbox` e do

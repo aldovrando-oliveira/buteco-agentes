@@ -515,15 +515,15 @@ cobre o nome `OAuthClientCredentials` pelo laço do enum.
 
 ## 11. Documentação
 
-- [ ] 11.1 [docs] `01-ARQUITETURA_E_CONVENCOES.md`, modelo de domínio do
+- [x] 11.1 [docs] `01-ARQUITETURA_E_CONVENCOES.md`, modelo de domínio do
   `McpServer`: o tipo novo, as seis colunas, o secret em `EncryptedCredential`
   e a regra do D6.
-- [ ] 11.2 [docs] `docs/configuration.md`: nenhuma variável nova. Registrar que o
+- [x] 11.2 [docs] `docs/configuration.md`: nenhuma variável nova. Registrar que o
   secret do tipo novo usa `Mcp:CredentialEncryptionKey`, e que os prazos são
   constantes.
-- [ ] 11.3 [docs] `docs/deployment.md`: ordem de deploy e rollback do D15
+- [x] 11.3 [docs] `docs/deployment.md`: ordem de deploy e rollback do D15
   (converter os servidores do tipo novo antes de voltar o `apps/api`).
-- [ ] 11.4 [docs] `CHANGELOG.md`, `[Unreleased]`: o tipo novo, os seis motivos de
+- [x] 11.4 [docs] `CHANGELOG.md`, `[Unreleased]`: o tipo novo, os seis motivos de
   falha (contrato com o frontend, janela até a #310), e a regra de secret na
   edição.
 
