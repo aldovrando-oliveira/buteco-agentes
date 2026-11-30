@@ -49,6 +49,11 @@ export interface Permissoes {
   verHistorico: boolean;
   /** Os conectores: o seletor de pastas e o "Sincronizar agora". Admin e Operador. */
   usarConectores: boolean;
+  /**
+   * Trocar a Url de um servidor MCP mantendo a credencial salva: só o Admin (change
+   * mcp-url-credencial-por-papel, D4). A API decide pelo papel gravado; isto escolhe a tela.
+   */
+  manterCredencialAoMudarUrl: boolean;
 }
 
 const LEITOR: Permissoes = {
@@ -56,18 +61,21 @@ const LEITOR: Permissoes = {
   escrever: false,
   verHistorico: false,
   usarConectores: false,
+  manterCredencialAoMudarUrl: false,
 };
 const OPERADOR: Permissoes = {
   gerirAcesso: false,
   escrever: true,
   verHistorico: true,
   usarConectores: true,
+  manterCredencialAoMudarUrl: false,
 };
 const ADMIN: Permissoes = {
   gerirAcesso: true,
   escrever: true,
   verHistorico: true,
   usarConectores: true,
+  manterCredencialAoMudarUrl: true,
 };
 
 /** O que a tela mostra para o papel; o desconhecido (`null`) tem as do Leitor. */

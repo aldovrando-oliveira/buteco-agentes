@@ -5,6 +5,7 @@ import { notifications } from '@mantine/notifications';
 import { useNavigate, useParams } from 'react-router';
 import { useMcpServerQuery, useUpdateMcpServerMutation } from '../api/useMcpServers';
 import { McpServerForm } from '../components/McpServerForm';
+import { usePermissoes } from '../../../auth/session';
 import { ApiError } from '../api/mcpServersApi';
 import type { CreateMcpServerInput } from '../types/mcpServer';
 import { AccessDenied } from '../../../components/feedback/AccessDenied';
@@ -23,6 +24,8 @@ function fieldErrorsFrom(error: unknown): Record<string, string> | undefined {
 export function McpServerEditPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  // Só o Admin troca a Url mantendo a credencial (change mcp-url-credencial-por-papel, D4).
+  const pode = usePermissoes();
   const { data, isLoading, error } = useMcpServerQuery(id!);
   const mutation = useUpdateMcpServerMutation();
   const [fieldErrors, setFieldErrors] = useState<Record<string, string> | undefined>();
@@ -86,6 +89,7 @@ export function McpServerEditPage() {
         submitting={mutation.isPending}
         mode="edit"
         mcpServerId={data.id}
+        keepsCredentialOnUrlChange={pode.manterCredencialAoMudarUrl}
         submitLabel="Salvar alterações"
         initialValues={{
           name: data.name,

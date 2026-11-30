@@ -20056,3 +20056,32 @@ A OpenAI foi medida contra o gateway compatível do ambiente local: o `GET {Base
 - **Guarda de destino em `libs/OutboundDestinations`, uma só.** Conexão de saída para endereço definido por quem usa a plataforma passa pelo `GuardedConnect.CreateHandler`, sem proxy e sem redirect. A #161 a usa na URL de token, e a #322 vem depois.
 - **Um cenário só está provado pelo caminho de produção.** Teste com handler falso que lança a exceção já classificada não prova a classificação real (convenção 11).
 - **Versão só a pedido do dono.** Nenhuma change prepara, adianta ou planeja release.
+
+## `mcp-url-credencial-por-papel` — O Admin troca a Url de um servidor MCP mantendo a credencial salva (#324)
+
+**Change proposta e implementada em 30/11/2026**, na branch `feat/324-mcp-url-credencial-por-papel`, num worktree próprio a partir de `17f4d84` (merge do PR #323). Muda a regra da #316 (`mcp-edicao-servidor-url`) por decisão do dono: a exigência da credencial na troca de Url passa a depender do papel. É o portão 0.11 da `mcp-autenticacao-oauth-client-credentials` (#161), que aplica a mesma regra ao tipo OAuth depois do merge.
+
+**A regra:** em `PUT /mcp-servers/{id}` de um servidor `BearerToken` ou `CustomHeader`, com o tipo mantido, a Url mudada e a credencial em branco, o Admin pelo papel **gravado** (`CurrentUser.FindAdminAsync`, relido do banco na requisição) recebe 200 e a credencial salva é mantida; qualquer outro caso (Operador, Admin rebaixado com o token ainda `admin`, token sem usuário, usuário inativo) recebe o 400 de hoje, com o registro intacto. A troca de tipo não muda. A comparação de Url continua uma só (`McpServer.UrlChanged`): o endpoint decide a política (`UrlChangeCredentialPolicy`), e a entidade recebe um booleano. Com a credencial mantida, o handler loga `McpServerUrlChangedCredentialKept` em `Information`, com o servidor, o usuário e as origens anterior e nova, sem caminho, query nem credencial.
+
+**A tela** (protótipo aprovado `1796012808-76e5`): o Admin vê "Mudou a Url do servidor MCP. Ao salvar, a credencial salva passa a ser usada na Url nova. Para usar outra credencial, informe-a abaixo." (com o vocabulário do token no `CustomHeader`), que some quando a credencial é digitada; a credencial é opcional; o "Testar conexão" fica desabilitado com "Com a credencial salva, a Url nova só é testada depois de salvar. Para testar agora, informe a credencial.", porque o teste salvo usa a Url salva. O aviso do Operador ganha "Sem a credencial, um Admin pode fazer esta troca mantendo a salva.". O papel da tela vem do id token (`auth/roles.ts`, `manterCredencialAoMudarUrl`); a decisão é da API, e um 400 dela vai ao campo.
+
+**O que a implementação mediu:**
+
+- **O token padrão das fixtures do `apps/api` não é de um usuário** (`sub` `fixture-sem-usuario`, `role` `admin`). Pela regra do papel gravado, ele cai do lado do Operador, e os testes da #316 continuam verdes sem mudança por esse caminho. Os casos novos gravam o usuário no banco e usam um access token do emissor real para o `sub` dele, com o `role` que o caso pede: é o que monta o Admin rebaixado (papel gravado Operador, token `admin`).
+- **Nenhum caminho que usa a credencial salva precisou mudar:** re-teste, descoberta, vínculo e execução leem a Url e a credencial da linha no momento do uso.
+
+**Suítes, sobre `17f4d84`:** `apps/api` 2014 aprovados, 1 ignorado (a medição `IdentityTokenPruneQueryPlanTests`, só com `BUTECO_MEDICAO=1`), 2015 no total, em 7 min 23 s; `McpServerUrlChangeTests` (#316) e `McpServerUrlChangeByRoleTests` 31/31. `apps/frontend` 2865 de 2865 em 208 arquivos, com `tsc -b` e `eslint` dos arquivos tocados. Uma rodada de cada, nenhuma descartada.
+
+**Os guardas (convenção 15),** cada um com o defeito reintroduzido e o código restaurado: G1 credencial mantida para todos, 18 de 31 reprovam; G2 política pelo claim do token, 15; G3 sempre exigir, 3; G4 troca de tipo com a política mantida, 1; G5 sem a linha de log, 1; G6 a Url inteira no log, 1; G9 token sem usuário como Admin, 14; no frontend, G7 aviso do Admin que não some ao digitar, 1 de 82, e G8 Operador sem a obrigatoriedade, 3 de 82.
+
+**Testes da #316:** nenhuma asserção mudou, nos dois apps. Os do frontend comparam o aviso do Operador por trecho, e o texto de antes continua contido no novo; os casos novos conferem o texto inteiro.
+
+**Divergências da implementação (convenção 9),** só de forma: os usuários dos testes gravados no banco, com token do emissor, em vez do login pelo fluxo real; a captura de log no `McpConnectionTestFixture`; a prop `keepsCredentialOnUrlChange` e o `data-testid` próprio do aviso do Admin.
+
+**Conferência visual:** na homologação, depois do merge. Ajuste vira issue própria.
+
+### Para as próximas
+
+- **Regra que depende de papel dentro de uma rota de dois papéis lê o papel gravado**, como as rotas de Admin: o claim do token vale até a renovação. Na dúvida (token sem usuário, usuário inativo), vale o papel de menor privilégio.
+- **O token padrão das fixtures do `apps/api` não é de um usuário.** Caso que precisa de um papel real grava o usuário e emite o token para o `sub` dele.
+- **A #161 reescreve a D-1 pela regra por papel** e marca o portão 0.11 com o commit do merge; o delta de `mcp-server-catalog` dela é refeito sobre a spec que esta change deixa.

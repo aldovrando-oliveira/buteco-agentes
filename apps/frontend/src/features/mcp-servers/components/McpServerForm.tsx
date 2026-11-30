@@ -57,6 +57,10 @@ interface McpServerFormProps {
   // a credencial fica em branco durante a edição (Decision 6 do design.md
   // da change frontend-mcp-servidor-uso-e-diagnostico).
   mcpServerId?: string;
+  // O papel da sessão permite trocar a URL mantendo a credencial salva: só o Admin
+  // (change mcp-url-credencial-por-papel, D4; `permissoes` em auth/roles.ts). A
+  // decisão é da API, pelo papel gravado; esta prop só escolhe o que a tela mostra.
+  keepsCredentialOnUrlChange?: boolean;
 }
 
 interface TestedConnectionConfig {
@@ -120,6 +124,7 @@ export function McpServerForm({
   submitLabel = 'Cadastrar servidor',
   mode = 'create',
   mcpServerId,
+  keepsCredentialOnUrlChange = false,
 }: McpServerFormProps) {
   const isEditing = mode === 'edit';
   const savedAuthType: McpServerAuthType = initialValues?.authType ?? 'None';
@@ -130,8 +135,10 @@ export function McpServerForm({
   // estrutural sobre outro app (convenção 13), lida em
   // apps/api/src/Buteco.Api/McpServers/Entities/McpServer.cs (UpdateDetails: com o
   // tipo mantido e `UrlChanged`, a credencial é limpa e o handler responde 400) e
-  // na mesma regra de texto de utils/urlChanged.ts. GATILHO: o UpdateDetails
-  // voltar a manter a credencial quando a URL muda torna o aviso falso.
+  // na mesma regra de texto de utils/urlChanged.ts. Para o Admin (pelo papel
+  // gravado), o UpdateDetails mantém a credencial (change mcp-url-credencial-por-papel,
+  // D1), e a credencial deixa de ser obrigatória (`urlRequiresCredential`). GATILHO:
+  // o UpdateDetails mudar a regra para um dos papéis torna o aviso dele falso.
   const urlMovedFor = (authType: McpServerAuthType, url: string) =>
     isEditing && authType !== 'None' && authType === savedAuthType && urlChanged(savedUrl, url);
 
@@ -185,7 +192,7 @@ export function McpServerForm({
         if (values.authType !== savedAuthType) {
           return `Informe a credencial nova para o tipo ${authTypeLabels[values.authType]}.`;
         }
-        if (urlMovedFor(values.authType, values.url)) {
+        if (!keepsCredentialOnUrlChange && urlMovedFor(values.authType, values.url)) {
           return values.authType === 'CustomHeader'
             ? 'Informe o token de novo para salvar esta alteração.'
             : 'Informe a credencial de novo para salvar esta alteração.';
@@ -205,8 +212,10 @@ export function McpServerForm({
   const isCustomHeader = authType === 'CustomHeader';
   const typeChanged = isEditing && authType !== savedAuthType;
   const urlMoved = urlMovedFor(authType, form.values.url);
-  // Em edição com o tipo e a URL mantidos, credencial em branco mantém a atual.
-  const keepsSavedCredential = isEditing && !typeChanged && !urlMoved;
+  const urlRequiresCredential = urlMoved && !keepsCredentialOnUrlChange;
+  // Em edição com o tipo e a URL mantidos, credencial em branco mantém a atual; para
+  // o Admin, também com a URL mudada (D4).
+  const keepsSavedCredential = isEditing && !typeChanged && !urlRequiresCredential;
 
   const testMode = connectionTestMode({
     isEditing,
@@ -357,18 +366,32 @@ export function McpServerForm({
     ) : null;
 
   // Mesmo lugar e mesma forma do aviso de troca de tipo, que tem precedência
-  // (`urlMoved` só vale com o tipo mantido). Continua visível depois de a
-  // credencial ser digitada: a causa continua verdadeira (D5 e D6 da change
-  // mcp-edicao-servidor-url; protótipo aprovado 1795581103-b5ce).
-  const urlChangeWarning = urlMoved ? (
+  // (`urlMoved` só vale com o tipo mantido). Protótipo aprovado 1796012808-76e5
+  // (change mcp-url-credencial-por-papel, D4 e D5):
+  // - Operador: continua visível depois de a credencial ser digitada, porque a causa
+  //   continua verdadeira (D6 da change mcp-edicao-servidor-url);
+  // - Admin: só com a credencial em branco. Digitada, "a credencial salva passa a ser
+  //   usada" deixa de ser verdade (convenção 13).
+  const credentialBlank = !form.values.credential.trim();
+  const urlChangeWarning = !urlMoved ? null : keepsCredentialOnUrlChange ? (
+    credentialBlank ? (
+      <Alert color="yellow" mb={8} data-testid="url-change-kept-warning">
+        <Text size="sm">
+          {isCustomHeader
+            ? 'Mudou a Url do servidor MCP. Ao salvar, o token salvo passa a ser usado na Url nova. Para usar outro token, informe-o abaixo.'
+            : 'Mudou a Url do servidor MCP. Ao salvar, a credencial salva passa a ser usada na Url nova. Para usar outra credencial, informe-a abaixo.'}
+        </Text>
+      </Alert>
+    ) : null
+  ) : (
     <Alert color="yellow" mb={8} data-testid="url-change-warning">
       <Text size="sm">
         {isCustomHeader
-          ? 'Mudou a Url do servidor MCP. Informe o token de novo: o token salvo não é reaproveitado com outra Url.'
-          : 'Mudou a Url do servidor MCP. Informe a credencial de novo: a credencial salva não é reaproveitada com outra Url.'}
+          ? 'Mudou a Url do servidor MCP. Informe o token de novo: o token salvo não é reaproveitado com outra Url. Sem o token, um Admin pode fazer esta troca mantendo o salvo.'
+          : 'Mudou a Url do servidor MCP. Informe a credencial de novo: a credencial salva não é reaproveitada com outra Url. Sem a credencial, um Admin pode fazer esta troca mantendo a salva.'}
       </Text>
     </Alert>
-  ) : null;
+  );
 
   return (
     <form onSubmit={form.onSubmit(handleSubmit)}>
@@ -526,9 +549,15 @@ export function McpServerForm({
             <Text size="xs" c="dimmed" data-testid="blocked-test-note">
               {typeChanged
                 ? 'Para testar o tipo novo, informe a credencial nova.'
-                : isCustomHeader
-                  ? 'Para testar esta alteração, informe o token.'
-                  : 'Para testar esta alteração, informe a credencial.'}
+                : keepsCredentialOnUrlChange
+                  ? // O teste salvo usaria a Url salva, e o não salvo não usa a
+                    // credencial salva (D4): só depois de salvar.
+                    isCustomHeader
+                    ? 'Com o token salvo, a Url nova só é testada depois de salvar. Para testar agora, informe o token.'
+                    : 'Com a credencial salva, a Url nova só é testada depois de salvar. Para testar agora, informe a credencial.'
+                  : isCustomHeader
+                    ? 'Para testar esta alteração, informe o token.'
+                    : 'Para testar esta alteração, informe a credencial.'}
             </Text>
           )}
 

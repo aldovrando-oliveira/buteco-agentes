@@ -15,4 +15,9 @@ public enum CredentialClearReason
 
     // O tipo foi mantido e a URL mudou.
     UrlChanged,
+
+    // O tipo foi mantido, a URL mudou, e a credencial foi mantida porque quem chama é
+    // Admin pelo papel gravado (change mcp-url-credencial-por-papel, D1 e D6). Nada foi
+    // limpo; o motivo existe para o handler registrar a troca no log.
+    UrlChangedKept,
 }

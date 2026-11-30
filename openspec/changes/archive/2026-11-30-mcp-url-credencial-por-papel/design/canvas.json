@@ -1,0 +1,17 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-25T03:55:00Z"},
+  "title": "Servidor MCP — mudança da Url na edição (#316)",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1280, "h": 1180, "title": "Formulário de edição — mudança da Url (interativo)", "expand": "fill", "is_interactive": true},
+    "Erros.dc.html": {"x": 1360, "y": 0, "w": 760, "h": 1180, "title": "Erros ao salvar"},
+    "Testes.dc.html": {"x": 2200, "y": 0, "w": 760, "h": 1640, "title": "Testar conexão"}
+  },
+  "order": ["Main.dc.html", "Erros.dc.html", "Testes.dc.html"],
+  "notes": {
+    "titulo": {"x": 0, "y": -300, "text": "Servidor MCP — mudança da Url na edição · #316", "kind": "title1", "maxW": 2960}
+  },
+  "designSystems": []
+}

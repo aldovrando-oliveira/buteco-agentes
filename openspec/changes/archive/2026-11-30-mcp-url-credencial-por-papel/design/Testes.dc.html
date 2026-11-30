@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Testar conexão com mudança da Url</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f6f5f3}
+a{color:#2a6ecb}a:hover{color:#1e4d92}
+.lbl{display:block;font-size:12px;font-weight:500;color:#191a1c;margin-bottom:4px}
+.ast{color:#cf3a2b;margin-left:2px}
+.desc{font-size:11px;color:#686d74;margin:0 0 5px 0;line-height:1.35}
+.inp{box-sizing:border-box;width:100%;height:36px;border:1px solid #e5e5e5;border-radius:7px;padding:0 11px;font:inherit;font-size:13px;color:#191a1c;background:#fff}
+.inp:focus{outline:none;border-color:#2a6ecb}
+.inp.bad{border-color:#cf3a2b;color:#b02a1f}
+.mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace}
+.err{font-size:11px;color:#cf3a2b;margin-top:5px;line-height:1.35}
+.warn{font-size:12px;color:#8a5a00;background:#fbf1de;border-radius:7px;padding:9px 12px;line-height:1.45}
+.note{font-size:11px;color:#686d74;line-height:1.4}
+.btn{height:36px;padding:0 16px;border-radius:7px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.cap{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#686d74;margin:0 0 6px 0}
+.box{background:#fff;border:1px solid #e5e5e5;border-radius:9px;padding:16px;display:flex;flex-direction:column;gap:14px}
+</style>
+</helmet>
+<div style="width: 760px; height: 1640px; box-sizing: border-box; padding: 28px; background: #f6f5f3; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 13px; color: #191a1c; display: flex; flex-direction: column; gap: 18px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600">Editar servidor MCP — testar conexão</h2>
+<section><p class="cap">Admin · Bearer Token — outra Url, credencial em branco</p><div class="box"><div><label class="lbl" for="u1">Url<span class="ast">*</span></label><input id="u1" class="inp mono" value="https://outro.exemplo.com/mcp" readonly></div><div class="note">Com a credencial salva, a Url nova só é testada depois de salvar. Para testar agora, informe a credencial.</div><div style="display: flex; gap: 10px; flex-wrap: wrap"><button type="button" class="btn" style="background: #2a6ecb; color: #ffffff; border: 1px solid #2a6ecb">Salvar alterações</button><button type="button" class="btn" style="background: #ffffff; color: #191a1c; border: 1px solid #e5e5e5">Cancelar</button><button type="button" class="btn" style="background: #ffffff; color: #2a6ecb; border: 1px solid #2a6ecb; opacity: .5" disabled>Testar conexão</button></div></div></section>
+<section><p class="cap">Admin · Token em header customizado — outra Url, token em branco</p><div class="box"><div><label class="lbl" for="u2">Url<span class="ast">*</span></label><input id="u2" class="inp mono" value="https://mcp.exemplo.com/v2/mcp" readonly></div><div class="note">Com o token salvo, a Url nova só é testada depois de salvar. Para testar agora, informe o token.</div><div style="display: flex; gap: 10px; flex-wrap: wrap"><button type="button" class="btn" style="background: #2a6ecb; color: #ffffff; border: 1px solid #2a6ecb">Salvar alterações</button><button type="button" class="btn" style="background: #ffffff; color: #191a1c; border: 1px solid #e5e5e5">Cancelar</button><button type="button" class="btn" style="background: #ffffff; color: #2a6ecb; border: 1px solid #2a6ecb; opacity: .5" disabled>Testar conexão</button></div></div></section>
+<section><p class="cap">Operador · Bearer Token — outra Url, credencial em branco</p><div class="box"><div><label class="lbl" for="u3">Url<span class="ast">*</span></label><input id="u3" class="inp mono" value="https://mcp.exemplo.com/v2/mcp" readonly></div><div class="note">Para testar esta alteração, informe a credencial.</div><div style="display: flex; gap: 10px; flex-wrap: wrap"><button type="button" class="btn" style="background: #2a6ecb; color: #ffffff; border: 1px solid #2a6ecb">Salvar alterações</button><button type="button" class="btn" style="background: #ffffff; color: #191a1c; border: 1px solid #e5e5e5">Cancelar</button><button type="button" class="btn" style="background: #ffffff; color: #2a6ecb; border: 1px solid #2a6ecb; opacity: .5" disabled>Testar conexão</button></div></div></section>
+<section><p class="cap">Operador · Token em header customizado — outra Url, token em branco</p><div class="box"><div><label class="lbl" for="u4">Url<span class="ast">*</span></label><input id="u4" class="inp mono" value="https://outro.exemplo.com/mcp" readonly></div><div class="note">Para testar esta alteração, informe o token.</div><div style="display: flex; gap: 10px; flex-wrap: wrap"><button type="button" class="btn" style="background: #2a6ecb; color: #ffffff; border: 1px solid #2a6ecb">Salvar alterações</button><button type="button" class="btn" style="background: #ffffff; color: #191a1c; border: 1px solid #e5e5e5">Cancelar</button><button type="button" class="btn" style="background: #ffffff; color: #2a6ecb; border: 1px solid #2a6ecb; opacity: .5" disabled>Testar conexão</button></div></div></section>
+<section><p class="cap">Os dois papéis — outra Url, credencial digitada: testa o que está digitado</p><div class="box"><div><label class="lbl" for="u5">Url<span class="ast">*</span></label><input id="u5" class="inp mono" value="https://outro.exemplo.com/mcp" readonly></div><div style="display: flex; gap: 10px; flex-wrap: wrap"><button type="button" class="btn" style="background: #2a6ecb; color: #ffffff; border: 1px solid #2a6ecb">Salvar alterações</button><button type="button" class="btn" style="background: #ffffff; color: #191a1c; border: 1px solid #e5e5e5">Cancelar</button><button type="button" class="btn" style="background: #ffffff; color: #2a6ecb; border: 1px solid #2a6ecb; ">Testar conexão</button></div></div></section>
+<section><p class="cap">Os dois papéis · Bearer Token — Url inalterada, credencial em branco</p><div class="box"><div><label class="lbl" for="u6">Url<span class="ast">*</span></label><input id="u6" class="inp mono" value="https://mcp.exemplo.com/mcp" readonly></div><div class="note">Sem digitar a credencial, o teste usa a configuração salva deste servidor.</div><div style="display: flex; gap: 10px; flex-wrap: wrap"><button type="button" class="btn" style="background: #2a6ecb; color: #ffffff; border: 1px solid #2a6ecb">Salvar alterações</button><button type="button" class="btn" style="background: #ffffff; color: #191a1c; border: 1px solid #e5e5e5">Cancelar</button><button type="button" class="btn" style="background: #ffffff; color: #2a6ecb; border: 1px solid #2a6ecb; ">Testar conexão</button></div></div></section>
+<section><p class="cap">Os dois papéis · Token em header customizado — Url inalterada, token em branco</p><div class="box"><div><label class="lbl" for="u7">Url<span class="ast">*</span></label><input id="u7" class="inp mono" value="https://mcp.exemplo.com/mcp" readonly></div><div class="note">Sem digitar a credencial, o teste usa a configuração salva deste servidor, inclusive o nome do header: uma alteração no nome só é testada depois de salvar.</div><div style="display: flex; gap: 10px; flex-wrap: wrap"><button type="button" class="btn" style="background: #2a6ecb; color: #ffffff; border: 1px solid #2a6ecb">Salvar alterações</button><button type="button" class="btn" style="background: #ffffff; color: #191a1c; border: 1px solid #e5e5e5">Cancelar</button><button type="button" class="btn" style="background: #ffffff; color: #2a6ecb; border: 1px solid #2a6ecb; ">Testar conexão</button></div></div></section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":760,"height":1640}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

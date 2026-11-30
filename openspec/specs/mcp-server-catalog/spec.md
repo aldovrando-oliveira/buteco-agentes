@@ -128,13 +128,21 @@ persistida está vinculada ao tipo de autenticação para o qual foi informada:
   `CustomHeader`), a atualização não incluir uma nova credencial, e a URL informada
   for diferente da URL persistida, a credencial anteriormente persistida SHALL NOT
   ser reaproveitada, e a atualização SHALL ser recusada com HTTP 400 no campo
-  `credential`, sem alterar o registro persistido. As duas URLs SHALL ser
+  `credential`, sem alterar o registro persistido, **salvo quando quem chama é um
+  Admin pelo papel gravado**: o usuário do `sub` do token, ativo, com papel
+  gravado Admin no momento da requisição (o critério das rotas de Admin da
+  capability `route-roles`, e não o claim `role` do token). Nesse caso, a credencial
+  anteriormente persistida SHALL ser mantida, a atualização SHALL ser aplicada, e
+  o `apps/api` SHALL registrar em log, com nível `Information`, o id do servidor, o
+  id do usuário e a origem (esquema, host e porta) da URL anterior e da nova, e
+  SHALL NOT registrar o caminho, a query nem a credencial. Um token cujo `sub` não
+  é usuário ativo SHALL seguir a regra de quem não é Admin. As duas URLs SHALL ser
   comparadas como texto, em comparação ordinal, depois de remover das pontas os
   caracteres U+0009 a U+000D, U+0020, U+00A0, U+1680, U+2000 a U+200A, U+2028,
   U+2029, U+202F, U+205F e U+3000, sem nenhuma outra normalização: caixa, porta,
   barra final, caminho e query contam. A mensagem de erro SHALL dizer que a Url do
   servidor MCP mudou. Quando o tipo também mudar, vale o item da troca de tipo, com
-  a mensagem dele. A Url informada SHALL ser gravada sem esses mesmos caracteres das
+  a mensagem dele, para qualquer papel. A Url informada SHALL ser gravada sem esses mesmos caracteres das
   pontas, e é o valor gravado que a conexão usa;
 - quando a atualização mudar o tipo de autenticação entre dois tipos que
   exigem credencial (`BearerToken` e `CustomHeader`, nos dois sentidos), a
@@ -228,7 +236,7 @@ atualização.
   deixa de existir, e `authHeaderName` passa a ser nulo
 
 #### Scenario: Trocar a URL sem credencial nova é rejeitado
-- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor
+- **WHEN** um Operador envia `PUT /mcp-servers/{id}` para um servidor
   `BearerToken` com URL `https://mcp.exemplo.com/mcp` e credencial persistida,
   com o mesmo `authType`, a URL `https://outro.exemplo.com/mcp` e sem credencial
 - **THEN** a API responde com erro de validação (HTTP 400) no campo `credential`,
@@ -237,14 +245,14 @@ atualização.
   continua com a URL e a credencial anteriores
 
 #### Scenario: Trocar só o caminho sem credencial nova é rejeitado
-- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor
+- **WHEN** um Operador envia `PUT /mcp-servers/{id}` para um servidor
   `CustomHeader` com URL `https://mcp.exemplo.com/mcp`, com a URL
   `https://mcp.exemplo.com/v2/mcp` e sem credencial
 - **THEN** a API responde HTTP 400 no campo `credential`, e o registro persistido
   continua com a URL e a credencial anteriores
 
 #### Scenario: Porta padrão explícita e caixa do host contam como mudança
-- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor
+- **WHEN** um Operador envia `PUT /mcp-servers/{id}` para um servidor
   `BearerToken` com URL `https://mcp.exemplo.com/mcp`, com a URL
   `https://MCP.Exemplo.com:443/mcp` e sem credencial
 - **THEN** a API responde HTTP 400 no campo `credential`
@@ -286,6 +294,50 @@ atualização.
 - **WHEN** um cliente envia `PUT /mcp-servers/{id}` com uma URL que começa com U+FEFF
 - **THEN** a API responde com erro de validação (HTTP 400) no campo `url`, e o registro
   persistido não muda
+
+#### Scenario: Admin troca a URL mantendo a credencial
+- **WHEN** um Admin, pelo papel gravado, envia `PUT /mcp-servers/{id}` para um
+  servidor `BearerToken` com URL `https://mcp.exemplo.com/mcp` e credencial
+  persistida, com o mesmo `authType`, a URL `https://outro.exemplo.com/mcp` e sem
+  credencial
+- **THEN** a API responde com HTTP 200, a URL persistida passa a ser
+  `https://outro.exemplo.com/mcp`, e uma chamada subsequente ao teste de conexão
+  desse servidor usa a credencial anteriormente persistida nessa URL
+
+#### Scenario: Admin troca a URL com header customizado mantendo o token
+- **WHEN** um Admin, pelo papel gravado, envia `PUT /mcp-servers/{id}` para um
+  servidor `CustomHeader` com outra URL, o mesmo `authHeaderName` e sem credencial
+- **THEN** a API responde com HTTP 200, e o token anteriormente persistido é
+  mantido
+
+#### Scenario: A troca mantida deixa registro no log
+- **WHEN** um Admin, pelo papel gravado, troca a URL de um servidor `BearerToken`
+  de `https://mcp.exemplo.com/mcp` para `https://outro.exemplo.com/caminho-sentinela/mcp?k=sentinela`
+  sem credencial
+- **THEN** o log do `apps/api` tem uma linha `Information` com o id do servidor, o
+  id do usuário, `https://mcp.exemplo.com` e `https://outro.exemplo.com`, e nenhuma
+  linha contém `caminho-sentinela`, `k=sentinela` nem a credencial
+
+#### Scenario: Admin rebaixado com o token ainda admin é recusado
+- **WHEN** um usuário rebaixado de Admin a Operador, com o access token emitido
+  antes do rebaixamento e ainda no prazo, envia `PUT /mcp-servers/{id}` com o mesmo
+  `authType`, outra URL e sem credencial
+- **THEN** a API responde HTTP 400 no campo `credential`, com a mensagem de que a
+  Url do servidor MCP mudou, e o registro persistido não muda
+
+#### Scenario: Token sem usuário segue a regra de quem não é Admin
+- **WHEN** um token do painel com `role` `admin` e um `sub` que não é usuário envia
+  `PUT /mcp-servers/{id}` com o mesmo `authType`, outra URL e sem credencial
+- **THEN** a API responde HTTP 400 no campo `credential`, e o registro persistido
+  não muda
+
+#### Scenario: Admin trocando o tipo continua obrigado a informar a credencial
+- **WHEN** um Admin, pelo papel gravado, envia `PUT /mcp-servers/{id}` para um
+  servidor `BearerToken`, com `authType: "CustomHeader"`, `authHeaderName:
+  "X-API-TOKEN"`, outra URL e sem credencial
+- **THEN** a API responde HTTP 400 no campo `credential` com a mensagem da troca de
+  tipo, e o registro persistido continua `BearerToken` com a URL e a credencial
+  anteriores
 
 ### Requirement: Ativação e desativação de servidor MCP
 O sistema SHALL permitir, via `apps/api`, ativar e desativar um servidor MCP

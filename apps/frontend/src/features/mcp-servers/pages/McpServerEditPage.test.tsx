@@ -9,6 +9,7 @@ import { theme } from '../../../theme';
 import { McpServerEditPage } from './McpServerEditPage';
 import { ApiError, getMcpServer, updateMcpServer } from '../api/mcpServersApi';
 import type { McpServer } from '../types/mcpServer';
+import { signInAsRole } from '../../../test/authFakes';
 
 vi.mock('../api/mcpServersApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../api/mcpServersApi')>();
@@ -358,5 +359,82 @@ describe('McpServerEditPage', () => {
       );
       expect(navigateMock).not.toHaveBeenCalled();
     });
+  });
+});
+
+// Change mcp-url-credencial-por-papel (D4 e D5): a página passa ao formulário o que o papel
+// da sessão permite. A decisão é da API, pelo papel gravado; um 400 dela vai ao campo.
+describe('McpServerEditPage — troca da Url por papel', () => {
+  const OTHER_URL = 'https://outro.zendesk.example/sse';
+  const API_URL_CHANGED =
+    'A Url do servidor MCP mudou. Informe a credencial de novo: a credencial salva não é reaproveitada com outra Url.';
+
+  beforeEach(() => {
+    vi.mocked(getMcpServer).mockReset();
+    vi.mocked(updateMcpServer).mockReset();
+    navigateMock.mockReset();
+  });
+
+  async function changeUrl(user: ReturnType<typeof userEvent.setup>) {
+    const input = await screen.findByLabelText(/url/i);
+    await user.clear(input);
+    await user.type(input, OTHER_URL);
+  }
+
+  it('Admin troca a Url com a credencial em branco: o PUT sai sem credencial e a página vai ao detalhe', async () => {
+    signInAsRole('admin');
+    vi.mocked(getMcpServer).mockResolvedValue(mcpServer);
+    vi.mocked(updateMcpServer).mockResolvedValue({ ...mcpServer, url: OTHER_URL });
+    const user = userEvent.setup();
+
+    renderPage(mcpServer.id);
+    await changeUrl(user);
+    expect(screen.getByTestId('url-change-kept-warning')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
+
+    await waitFor(() =>
+      expect(updateMcpServer).toHaveBeenCalledWith(
+        mcpServer.id,
+        expect.objectContaining({ url: OTHER_URL, credential: undefined }),
+      ),
+    );
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith(`/mcp-servers/${mcpServer.id}`));
+  });
+
+  it('quando a API recusa a troca de quem a tela tratou como Admin, a mensagem vai ao campo de credencial', async () => {
+    signInAsRole('admin');
+    vi.mocked(getMcpServer).mockResolvedValue(mcpServer);
+    vi.mocked(updateMcpServer).mockRejectedValue(
+      new ApiError(400, 'Validação falhou', {
+        title: 'Validação falhou',
+        status: 400,
+        errors: { credential: [API_URL_CHANGED] },
+      }),
+    );
+    const user = userEvent.setup();
+
+    renderPage(mcpServer.id);
+    await changeUrl(user);
+    await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
+
+    await screen.findByText(API_URL_CHANGED);
+    expectErrorOnField(screen.getByLabelText(/credencial/i), API_URL_CHANGED);
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it('Operador troca a Url com a credencial em branco: aviso do Operador e nenhum PUT', async () => {
+    signInAsRole('operador');
+    vi.mocked(getMcpServer).mockResolvedValue(mcpServer);
+    const user = userEvent.setup();
+
+    renderPage(mcpServer.id);
+    await changeUrl(user);
+
+    expect(screen.getByTestId('url-change-warning')).toHaveTextContent(
+      'Sem a credencial, um Admin pode fazer esta troca mantendo a salva.',
+    );
+    expect(screen.queryByTestId('url-change-kept-warning')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
+    expect(updateMcpServer).not.toHaveBeenCalled();
   });
 });

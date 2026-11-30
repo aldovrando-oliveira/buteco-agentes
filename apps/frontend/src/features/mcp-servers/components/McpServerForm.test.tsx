@@ -33,6 +33,7 @@ function renderForm(overrides?: {
   submitLabel?: string;
   mode?: 'create' | 'edit';
   mcpServerId?: string;
+  keepsCredentialOnUrlChange?: boolean;
 }) {
   const onSubmit = vi.fn();
   const onCancel = vi.fn();
@@ -1092,5 +1093,167 @@ describe('McpServerForm — mudança da Url na edição', () => {
     await changeUrl(user, 'https://outro.exemplo.com/mcp');
 
     expect(screen.queryByTestId('url-change-warning')).not.toBeInTheDocument();
+  });
+});
+
+// Change mcp-url-credencial-por-papel (D4 e D5; protótipo aprovado 1796012808-76e5): o
+// Admin troca a Url mantendo a credencial salva; o Operador continua obrigado a
+// informá-la, e o aviso dele ganha a frase sobre o Admin. Os textos são os do protótipo,
+// inteiros (os casos da #316 acima comparam por trecho).
+describe('McpServerForm — troca da Url por papel', () => {
+  beforeEach(() => {
+    vi.mocked(testUnsavedMcpServerConnection).mockReset();
+    vi.mocked(testSavedMcpServerConnection).mockReset();
+  });
+
+  const SAVED_URL = 'https://mcp.exemplo.com/mcp';
+  const ADMIN_BEARER =
+    'Mudou a Url do servidor MCP. Ao salvar, a credencial salva passa a ser usada na Url nova. Para usar outra credencial, informe-a abaixo.';
+  const ADMIN_TOKEN =
+    'Mudou a Url do servidor MCP. Ao salvar, o token salvo passa a ser usado na Url nova. Para usar outro token, informe-o abaixo.';
+  const OPERATOR_BEARER =
+    'Mudou a Url do servidor MCP. Informe a credencial de novo: a credencial salva não é reaproveitada com outra Url. Sem a credencial, um Admin pode fazer esta troca mantendo a salva.';
+  const OPERATOR_TOKEN =
+    'Mudou a Url do servidor MCP. Informe o token de novo: o token salvo não é reaproveitado com outra Url. Sem o token, um Admin pode fazer esta troca mantendo o salvo.';
+  const ADMIN_NOTE_BEARER =
+    'Com a credencial salva, a Url nova só é testada depois de salvar. Para testar agora, informe a credencial.';
+  const ADMIN_NOTE_TOKEN =
+    'Com o token salvo, a Url nova só é testada depois de salvar. Para testar agora, informe o token.';
+
+  function renderEdit(
+    savedAuthType: 'BearerToken' | 'CustomHeader',
+    keepsCredentialOnUrlChange: boolean,
+  ) {
+    return renderForm({
+      mode: 'edit',
+      mcpServerId: 'srv-1',
+      submitLabel: 'Salvar alterações',
+      keepsCredentialOnUrlChange,
+      initialValues: {
+        name: 'Ferramentas internas',
+        description: '',
+        url: SAVED_URL,
+        authType: savedAuthType,
+        authHeaderName: savedAuthType === 'CustomHeader' ? 'X-API-TOKEN' : '',
+      },
+    });
+  }
+
+  async function changeUrl(user: ReturnType<typeof userEvent.setup>, url: string) {
+    const input = screen.getByLabelText(/url/i);
+    await user.clear(input);
+    await user.type(input, url);
+  }
+
+  function credentialLabel(text: string) {
+    return Array.from(document.querySelectorAll('label')).find((label) =>
+      label.textContent?.startsWith(text),
+    );
+  }
+
+  it('Admin: outra Url e credencial em branco avisam, não exigem a credencial e salvam sem ela', async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderEdit('BearerToken', true);
+
+    await changeUrl(user, 'https://outro.exemplo.com/mcp');
+
+    expect(screen.getByTestId('url-change-kept-warning').textContent).toBe(ADMIN_BEARER);
+    expect(screen.queryByTestId('url-change-warning')).not.toBeInTheDocument();
+    expect(credentialLabel('Credencial')).not.toHaveTextContent('*');
+    expect(screen.getByLabelText(/credencial/i)).toHaveAttribute(
+      'placeholder',
+      'Deixe em branco para manter a credencial atual',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    const sent = onSubmit.mock.calls[0][0];
+    expect(sent.url).toBe('https://outro.exemplo.com/mcp');
+    expect(sent.credential ?? '').toBe('');
+  });
+
+  it('Admin: o aviso some quando a credencial é digitada, e o teste fica habilitado', async () => {
+    const user = userEvent.setup();
+    renderEdit('BearerToken', true);
+
+    await changeUrl(user, 'https://outro.exemplo.com/mcp');
+    await user.type(screen.getByLabelText(/credencial/i), 'segredo-novo');
+
+    expect(screen.queryByTestId('url-change-kept-warning')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('url-change-warning')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /testar conexão/i })).toBeEnabled();
+  });
+
+  it('Admin: com a credencial em branco, o teste fica desabilitado com a nota do Admin, sem requisição', async () => {
+    const user = userEvent.setup();
+    renderEdit('BearerToken', true);
+
+    await changeUrl(user, 'https://outro.exemplo.com/mcp');
+
+    const testButton = screen.getByRole('button', { name: /testar conexão/i });
+    expect(testButton).toBeDisabled();
+    expect(screen.getByTestId('blocked-test-note').textContent).toBe(ADMIN_NOTE_BEARER);
+    fireEvent.click(testButton);
+    expect(testSavedMcpServerConnection).not.toHaveBeenCalled();
+    expect(testUnsavedMcpServerConnection).not.toHaveBeenCalled();
+  });
+
+  it('Admin: com token em header customizado, usa o vocabulário do token', async () => {
+    const user = userEvent.setup();
+    renderEdit('CustomHeader', true);
+
+    await changeUrl(user, 'https://mcp.exemplo.com:8443/mcp');
+
+    expect(screen.getByTestId('url-change-kept-warning').textContent).toBe(ADMIN_TOKEN);
+    expect(credentialLabel('Token')).not.toHaveTextContent('*');
+    expect(screen.getByTestId('blocked-test-note').textContent).toBe(ADMIN_NOTE_TOKEN);
+  });
+
+  it('Admin: tipo e Url mudando juntos mostram só o aviso de tipo, e o token fica obrigatório', async () => {
+    const user = userEvent.setup();
+    renderEdit('BearerToken', true);
+
+    await selectAuthType(user, 'Token em header customizado');
+    await changeUrl(user, 'https://outro.exemplo.com/mcp');
+
+    expect(screen.getByTestId('type-change-warning')).toBeInTheDocument();
+    expect(screen.queryByTestId('url-change-kept-warning')).not.toBeInTheDocument();
+    expect(credentialLabel('Token')).toHaveTextContent('*');
+    expect(screen.getByTestId('blocked-test-note')).toHaveTextContent(
+      'Para testar o tipo novo, informe a credencial nova.',
+    );
+  });
+
+  it('Operador: o aviso traz a frase sobre o Admin, continua depois de digitar, e salvar em branco é barrado', async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = renderEdit('BearerToken', false);
+
+    await changeUrl(user, 'https://outro.exemplo.com/mcp');
+
+    expect(screen.getByTestId('url-change-warning').textContent).toBe(OPERATOR_BEARER);
+    expect(credentialLabel('Credencial')).toHaveTextContent('*');
+    expect(screen.getByTestId('blocked-test-note').textContent).toBe(
+      'Para testar esta alteração, informe a credencial.',
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('Informe a credencial de novo para salvar esta alteração.'),
+    ).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/credencial/i), 'segredo-novo');
+    expect(screen.getByTestId('url-change-warning').textContent).toBe(OPERATOR_BEARER);
+  });
+
+  it('Operador: com token em header customizado, a frase usa o vocabulário do token', async () => {
+    const user = userEvent.setup();
+    renderEdit('CustomHeader', false);
+
+    await changeUrl(user, 'https://outro.exemplo.com/mcp');
+
+    expect(screen.getByTestId('url-change-warning').textContent).toBe(OPERATOR_TOKEN);
+    expect(credentialLabel('Token')).toHaveTextContent('*');
   });
 });
