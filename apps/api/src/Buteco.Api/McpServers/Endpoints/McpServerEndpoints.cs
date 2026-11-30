@@ -1,4 +1,6 @@
 using Buteco.OutboundDestinations;
+using Buteco.Api.Infrastructure;
+using Buteco.Api.Users;
 using Buteco.Api.McpServers.Commands.ActivateMcpServer;
 using Buteco.Api.McpServers.Commands.CreateMcpServer;
 using Buteco.Api.McpServers.Commands.DeactivateMcpServer;
@@ -98,6 +100,8 @@ public static class McpServerEndpoints
     private static async Task<Results<Ok<McpServerResponse>, NotFound, ValidationProblem>> UpdateMcpServerAsync(
         Guid id,
         UpdateMcpServerRequest request,
+        HttpContext httpContext,
+        AppDbContext dbContext,
         IMediator mediator,
         CancellationToken cancellationToken)
     {
@@ -110,7 +114,21 @@ public static class McpServerEndpoints
             return TypedResults.ValidationProblem(shapeErrors);
         }
 
-        var command = new UpdateMcpServerCommand(id, request.Name!, request.Description ?? string.Empty, url, authType, request.Credential, request.AuthHeaderName);
+        // Com a credencial em branco, a troca da Url mantém a credencial salva só para o
+        // Admin pelo papel gravado, relido do banco nesta requisição, e não pelo claim do
+        // token (change mcp-url-credencial-por-papel, D1 a D3; #324). Token sem usuário e
+        // usuário inativo ficam do lado de quem não é Admin. Com a credencial informada,
+        // ou com None, não há o que decidir, e não há consulta.
+        var policy = UrlChangeCredentialPolicy.Require;
+        Guid? actorUserId = null;
+        if (authType != McpServerAuthType.None && string.IsNullOrWhiteSpace(request.Credential) &&
+            await CurrentUser.FindAdminAsync(httpContext.User, dbContext, cancellationToken) is { } admin)
+        {
+            policy = UrlChangeCredentialPolicy.Keep;
+            actorUserId = admin.Id;
+        }
+
+        var command = new UpdateMcpServerCommand(id, request.Name!, request.Description ?? string.Empty, url, authType, request.Credential, request.AuthHeaderName, policy, actorUserId);
         var result = await mediator.Send(command, cancellationToken);
 
         if (!result.Found)

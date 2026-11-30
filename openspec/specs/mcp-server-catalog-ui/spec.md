@@ -278,7 +278,22 @@ obrigatória, e a interface SHALL exibir, dentro do campo de credencial, o aviso
 "Mudou a Url do servidor MCP. Informe a credencial de novo: a credencial salva
 não é reaproveitada com outra Url." (com `CustomHeader`, "Mudou a Url do servidor
 MCP. Informe o token de novo: o token salvo não é reaproveitado com outra Url.").
-Se o tipo também mudou, vale só o aviso de troca de tipo. A recusa é da API.
+Para o Operador, o aviso SHALL terminar com a frase "Sem a credencial, um Admin
+pode fazer esta troca mantendo a salva." (com `CustomHeader`, "Sem o token, um
+Admin pode fazer esta troca mantendo o salvo."). Se o tipo também mudou, vale só o
+aviso de troca de tipo, para qualquer papel. A recusa é da API.
+
+Quando o papel da sessão é Admin, com o tipo salvo mantido, exigindo credencial e a
+URL mudada, a credencial SHALL continuar opcional, com a indicação de que deixá-la
+em branco mantém a atual, e, enquanto o campo de credencial estiver em branco, a
+interface SHALL exibir no mesmo lugar o aviso "Mudou a Url do servidor MCP. Ao
+salvar, a credencial salva passa a ser usada na Url nova. Para usar outra
+credencial, informe-a abaixo." (com `CustomHeader`, "Mudou a Url do servidor MCP.
+Ao salvar, o token salvo passa a ser usado na Url nova. Para usar outro token,
+informe-o abaixo."). Com a credencial digitada, esse aviso SHALL deixar de ser
+exibido. O papel da sessão é o do id token (capability `panel-roles`); a decisão é
+da API, pelo papel gravado, e um 400 dela SHALL ser exibido no campo de credencial,
+como qualquer 400.
 
 #### Scenario: Formulário de edição pré-preenchido, sem o campo de credencial preenchido
 - **WHEN** o usuário acessa a página de edição de um servidor MCP
@@ -366,28 +381,29 @@ Se o tipo também mudou, vale só o aviso de troca de tipo. A recusa é da API.
   `PUT /mcp-servers/{id}` e sem exibir nenhum diálogo de confirmação
 
 #### Scenario: Mudar a URL avisa e exige a credencial
-- **WHEN** o usuário, no formulário de edição de um servidor `BearerToken` com
+- **WHEN** um Operador, no formulário de edição de um servidor `BearerToken` com
   URL `https://mcp.exemplo.com/mcp`, troca a URL para
   `https://mcp.exemplo.com/v2/mcp`
 - **THEN** a interface exibe, dentro do campo de credencial, o aviso "Mudou a Url
   do servidor MCP. Informe a credencial de novo: a credencial salva não é
-  reaproveitada com outra Url.", marca o campo como obrigatório, e, se o usuário
+  reaproveitada com outra Url. Sem a credencial, um Admin pode fazer esta troca
+  mantendo a salva.", marca o campo como obrigatório, e, se o usuário
   submeter com o campo em branco, exibe "Informe a credencial de novo para salvar
   esta alteração." no campo sem enviar nenhuma requisição
 
 #### Scenario: O aviso continua depois de a credencial ser digitada
-- **WHEN** o usuário, com o aviso de mudança da Url exibido, digita uma
+- **WHEN** um Operador, com o aviso de mudança da Url exibido, digita uma
   credencial
 - **THEN** o aviso e a marca de obrigatório continuam exibidos, a mensagem de erro
   do campo, se havia, deixa de ser exibida, e a ação "Testar conexão" fica
   habilitada, testando os valores atuais do formulário
 
 #### Scenario: Mudar a URL com CustomHeader usa o vocabulário do token
-- **WHEN** o usuário, no formulário de edição de um servidor `CustomHeader`,
+- **WHEN** um Operador, no formulário de edição de um servidor `CustomHeader`,
   troca a porta da URL
 - **THEN** a interface exibe o aviso "Mudou a Url do servidor MCP. Informe o token
-  de novo: o token salvo não é reaproveitado com outra Url." e marca o campo
-  "Token" como obrigatório
+  de novo: o token salvo não é reaproveitado com outra Url. Sem o token, um Admin
+  pode fazer esta troca mantendo o salvo." e marca o campo "Token" como obrigatório
 
 #### Scenario: Espaço nas pontas da URL não avisa
 - **WHEN** o usuário, no formulário de edição de um servidor `BearerToken` com
@@ -401,6 +417,40 @@ Se o tipo também mudou, vale só o aviso de troca de tipo. A recusa é da API.
   o tipo para "Token em header customizado" e a URL
 - **THEN** a interface exibe só o aviso de troca de tipo, e o campo "Token" fica
   obrigatório
+
+#### Scenario: Admin muda a URL e salva com a credencial em branco
+- **WHEN** um Admin, no formulário de edição de um servidor `BearerToken` com URL
+  `https://mcp.exemplo.com/mcp`, troca a URL para `https://outro.exemplo.com/mcp`,
+  deixa a credencial em branco e submete
+- **THEN** a interface exibe, dentro do campo de credencial, o aviso "Mudou a Url do
+  servidor MCP. Ao salvar, a credencial salva passa a ser usada na Url nova. Para
+  usar outra credencial, informe-a abaixo.", não marca o campo como obrigatório, e
+  envia `PUT /mcp-servers/{id}` com a URL nova e sem o campo de credencial preenchido
+
+#### Scenario: O aviso do Admin some quando a credencial é digitada
+- **WHEN** um Admin, com o aviso de que a credencial salva passa a ser usada na Url
+  nova exibido, digita uma credencial
+- **THEN** o aviso deixa de ser exibido, e a ação "Testar conexão" fica habilitada,
+  testando os valores atuais do formulário
+
+#### Scenario: Admin com CustomHeader usa o vocabulário do token
+- **WHEN** um Admin, no formulário de edição de um servidor `CustomHeader`, troca a
+  porta da URL e deixa o token em branco
+- **THEN** a interface exibe o aviso "Mudou a Url do servidor MCP. Ao salvar, o token
+  salvo passa a ser usado na Url nova. Para usar outro token, informe-o abaixo." e
+  não marca o campo "Token" como obrigatório
+
+#### Scenario: Admin trocando o tipo e a URL vê só o aviso de tipo
+- **WHEN** um Admin, no formulário de edição de um servidor `BearerToken`, troca o
+  tipo para "Token em header customizado" e a URL
+- **THEN** a interface exibe só o aviso de troca de tipo, e o campo "Token" fica
+  obrigatório
+
+#### Scenario: Recusa da API para quem a tela tratou como Admin
+- **WHEN** a sessão tem o papel Admin no id token, o usuário salva a troca de URL com
+  a credencial em branco, e a API responde HTTP 400 no campo `credential`
+- **THEN** a interface exibe a mensagem da API no campo de credencial, sem navegar
+  para outra página
 
 ### Requirement: Ativação e desativação de servidor MCP pela interface
 O sistema SHALL prover, em `apps/frontend`, ações para ativar e desativar
@@ -473,7 +523,12 @@ que o tipo novo só é testado com a credencial nova. Também no formulário de
 edição, com o tipo mantido e exigindo credencial, quando a URL digitada for
 diferente da URL salva e a credencial estiver em branco, a ação SHALL ficar
 desabilitada, com a nota "Para testar esta alteração, informe a credencial."
-(com `CustomHeader`, "Para testar esta alteração, informe o token."). Antes de
+(com `CustomHeader`, "Para testar esta alteração, informe o token."); quando o
+papel da sessão é Admin, a nota SHALL ser "Com a credencial salva, a Url nova só é
+testada depois de salvar. Para testar agora, informe a credencial." (com
+`CustomHeader`, "Com o token salvo, a Url nova só é testada depois de salvar. Para
+testar agora, informe o token."), porque o teste da configuração salva usa a URL
+salva, e o teste dos valores atuais não usa a credencial salva. Antes de
 `POST /mcp-servers/test`, a interface SHALL barrar no cliente apenas a
 ausência dos campos que o teste exige (URL e, com `CustomHeader`, nome do
 header e token). Um erro de validação (HTTP 400) do teste SHALL ser exibido
@@ -602,11 +657,19 @@ não é persistido.
   como diálogo modal, apenas como conteúdo inline na própria tela
 
 #### Scenario: Teste desabilitado na mudança da URL sem a credencial
-- **WHEN** o usuário, no formulário de edição de um servidor `BearerToken`, troca
+- **WHEN** um Operador, no formulário de edição de um servidor `BearerToken`, troca
   a URL e deixa a credencial em branco
 - **THEN** a ação "Testar conexão" fica desabilitada, a interface exibe a nota
   "Para testar esta alteração, informe a credencial.", e nenhuma requisição a
   `POST /mcp-servers/{id}/test` nem a `POST /mcp-servers/test` é enviada
+
+#### Scenario: Teste desabilitado para o Admin na mudança da URL, com a nota própria
+- **WHEN** um Admin, no formulário de edição de um servidor `BearerToken`, troca a
+  URL e deixa a credencial em branco
+- **THEN** a ação "Testar conexão" fica desabilitada, a interface exibe a nota "Com a
+  credencial salva, a Url nova só é testada depois de salvar. Para testar agora,
+  informe a credencial.", e nenhuma requisição a `POST /mcp-servers/{id}/test` nem a
+  `POST /mcp-servers/test` é enviada
 
 ### Requirement: Catálogo de tools do servidor MCP no detalhe
 

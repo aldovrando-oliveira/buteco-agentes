@@ -7,7 +7,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Buteco.Api.McpServers.Commands.UpdateMcpServer;
 
-public sealed class UpdateMcpServerCommandHandler(AppDbContext dbContext, IMcpCredentialCipher credentialCipher)
+public sealed partial class UpdateMcpServerCommandHandler(
+    AppDbContext dbContext,
+    IMcpCredentialCipher credentialCipher,
+    ILogger<UpdateMcpServerCommandHandler> logger)
     : ICommandHandler<UpdateMcpServerCommand, UpdateMcpServerResult>
 {
     public async ValueTask<UpdateMcpServerResult> Handle(UpdateMcpServerCommand command, CancellationToken cancellationToken)
@@ -24,12 +27,22 @@ public sealed class UpdateMcpServerCommandHandler(AppDbContext dbContext, IMcpCr
         // (D4 da change mcp-autenticacao-header-customizado, que estende a
         // Decision 6 de backend-mcp-catalogo-vinculo — ver McpServer.UpdateDetails).
         // Também limpa quando o tipo é mantido e a URL muda (change
-        // mcp-edicao-servidor-url, D3). O motivo só escolhe a mensagem do 400.
-        var clearReason = mcpServer.UpdateDetails(command.Name, command.Description, command.Url, command.AuthType, command.AuthHeaderName);
+        // mcp-edicao-servidor-url, D3), salvo com a política Keep, que o endpoint só
+        // dá ao Admin pelo papel gravado (change mcp-url-credencial-por-papel, D1). O
+        // motivo escolhe a mensagem do 400 e decide a linha de log.
+        var previousUrl = mcpServer.Url;
+        var credentialInformed = command.AuthType != McpServerAuthType.None && !string.IsNullOrWhiteSpace(command.Credential);
+        var clearReason = mcpServer.UpdateDetails(
+            command.Name,
+            command.Description,
+            command.Url,
+            command.AuthType,
+            command.AuthHeaderName,
+            keepCredentialWhenUrlChanges: command.CredentialOnUrlChange == UrlChangeCredentialPolicy.Keep);
 
-        if (command.AuthType != McpServerAuthType.None && !string.IsNullOrWhiteSpace(command.Credential))
+        if (credentialInformed)
         {
-            mcpServer.SetEncryptedCredential(credentialCipher.Encrypt(command.Credential));
+            mcpServer.SetEncryptedCredential(credentialCipher.Encrypt(command.Credential!));
         }
 
         if (mcpServer.AuthType != McpServerAuthType.None && mcpServer.EncryptedCredential is null)
@@ -42,6 +55,26 @@ public sealed class UpdateMcpServerCommandHandler(AppDbContext dbContext, IMcpCr
 
         await dbContext.SaveChangesAsync(cancellationToken);
 
+        // A credencial salva passou a ser usada numa URL para a qual não foi informada
+        // (D6): quem, quando (o instante do log) e a origem anterior e a nova. Nunca o
+        // caminho nem a query, que podem trazer segredo do serviço (V7), nem a credencial.
+        if (clearReason == CredentialClearReason.UrlChangedKept && !credentialInformed)
+        {
+            LogUrlChangedCredentialKept(logger, mcpServer.Id, command.ActorUserId, OriginOf(previousUrl), OriginOf(mcpServer.Url));
+        }
+
         return UpdateMcpServerResult.Success(McpServerResponse.FromEntity(mcpServer));
     }
+
+    // A Url gravada passou pela validação de formato (absoluta http ou https); uma linha
+    // antiga fora do formato não tem origem a registrar.
+    private static string OriginOf(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.GetLeftPart(UriPartial.Authority) : "(Url fora do formato)";
+
+    [LoggerMessage(
+        EventId = 3240,
+        EventName = "McpServerUrlChangedCredentialKept",
+        Level = LogLevel.Information,
+        Message = "Servidor MCP {McpServerId}: a Url mudou de {PreviousOrigin} para {NewOrigin} e a credencial salva foi mantida, pelo Admin {UserId}.")]
+    private static partial void LogUrlChangedCredentialKept(ILogger logger, Guid mcpServerId, Guid? userId, string previousOrigin, string newOrigin);
 }

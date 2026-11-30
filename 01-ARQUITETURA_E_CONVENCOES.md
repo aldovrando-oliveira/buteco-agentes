@@ -49,7 +49,11 @@ credencial vai crua, sem `Authorization`). A credencial está vinculada ao tipo 
 URL para os quais foi informada: trocar entre `BearerToken` e `CustomHeader` exige
 credencial nova (`mcp-autenticacao-header-customizado`, #160), e, com o tipo
 mantido, qualquer mudança da `Url` também exige, comparada como texto, só sem os
-espaços das pontas (`mcp-edicao-servidor-url`, #316).
+espaços das pontas (`mcp-edicao-servidor-url`, #316), **salvo para o Admin pelo papel
+gravado** (relido do banco na requisição, não o claim do token), que troca a `Url`
+mantendo a credencial, com uma linha `Information` no log do `apps/api` (quem e as
+origens anterior e nova, sem caminho nem query). Token sem usuário e usuário inativo
+seguem a regra geral (`mcp-url-credencial-por-papel`, #324).
 
 **`Channel`** (`apps/inbox`): `ChannelType` (string aberta, validada em
 runtime contra adapters efetivamente registrados via DI — não enum

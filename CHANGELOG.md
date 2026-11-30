@@ -54,6 +54,17 @@ o versionamento segue
     pela mesma lista da regra de edição da #316; uma Url salva antes, com espaço nas pontas, é aparada na
     leitura.
 
+- **O Admin troca a Url de um servidor MCP mantendo a credencial salva** (#324). Na edição de um
+  servidor `BearerToken` ou `CustomHeader`, com o tipo mantido e a credencial em branco, a troca da
+  Url é aceita para o Admin, conferido pelo papel gravado no banco na própria requisição, e não pelo
+  papel do token; o `apps/api` registra a troca no log, em `Information`, com o servidor, o usuário e
+  a origem anterior e a nova (sem caminho nem query). O Operador continua precisando informar a
+  credencial, e um token sem usuário ou de usuário inativo segue a mesma regra. A troca de tipo não
+  muda para nenhum papel. No formulário, o Admin vê um aviso de que a credencial salva passa a ser
+  usada na Url nova, que some quando ele digita outra, e o teste de conexão fica bloqueado até salvar
+  ou informar a credencial; o aviso do Operador diz que um Admin pode fazer a troca. Só `apps/api` e
+  `apps/frontend`, sem migração.
+
 - **Trocar a Url de um servidor MCP passa a exigir a credencial de novo** (#316). Na edição de um
   servidor `BearerToken` ou `CustomHeader`, mudar a Url sem informar a credencial responde 400 em
   `credential`; a Url é comparada inteira, só sem os espaços das pontas. O formulário avisa e

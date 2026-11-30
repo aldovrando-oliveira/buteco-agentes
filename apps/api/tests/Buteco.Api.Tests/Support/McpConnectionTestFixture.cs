@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Testcontainers.PostgreSql;
 using Buteco.Api.Tests.Support;
 
@@ -29,9 +30,14 @@ public sealed class McpConnectionTestFixture : WebApplicationFactory<Program>, I
 
     public FakeMcpServerHttpMessageHandler McpServerHandler { get; } = new();
 
+    // As linhas de log do host, no nível da configuração real (change
+    // mcp-url-credencial-por-papel, D6: a troca de Url com a credencial mantida).
+    public IdentityIssuerLogCapture Logs { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(TestAuthentication.ConfigOverrides));
+        builder.ConfigureLogging(logging => logging.AddProvider(Logs));
 
         builder.ConfigureServices(services =>
         {

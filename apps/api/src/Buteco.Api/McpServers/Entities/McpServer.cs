@@ -74,7 +74,13 @@ public class McpServer
     // Devolve o motivo da limpeza, para o handler escolher a mensagem do 400. A
     // troca de tipo tem precedência sobre a da URL: ela já exige a credencial, e é
     // a causa mais forte.
-    public CredentialClearReason UpdateDetails(string name, string description, string url, McpServerAuthType authType, string? authHeaderName)
+    //
+    // A exceção por papel (change mcp-url-credencial-por-papel, D1; #324): com
+    // keepCredentialWhenUrlChanges, a URL mudada com o tipo mantido mantém a
+    // credencial (UrlChangedKept). A entidade recebe a decisão, não o papel: quem a
+    // toma é o endpoint, pelo papel gravado. A troca de tipo e a ida para None não a
+    // leem, para nenhum papel.
+    public CredentialClearReason UpdateDetails(string name, string description, string url, McpServerAuthType authType, string? authHeaderName, bool keepCredentialWhenUrlChanges = false)
     {
         var authTypeChanged = authType != AuthType;
         var urlChanged = UrlChanged(Url, url);
@@ -94,6 +100,11 @@ public class McpServer
 
         if (urlChanged)
         {
+            if (keepCredentialWhenUrlChanges)
+            {
+                return CredentialClearReason.UrlChangedKept;
+            }
+
             EncryptedCredential = null;
             return CredentialClearReason.UrlChanged;
         }
