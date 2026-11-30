@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Erros ao salvar servidor MCP com OAuth</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2a6ecb}a:hover{color:#1e4d92}
+.lbl{display:block;font-size:12px;font-weight:500;color:#191a1c;margin-bottom:4px}
+.ast{color:#cf3a2b;margin-left:2px}
+.desc{font-size:11px;color:#686d74;margin:0 0 5px 0;line-height:1.35}
+.inp{box-sizing:border-box;width:100%;height:36px;border:1px solid #e5e5e5;border-radius:7px;padding:0 11px;font:inherit;font-size:13px;color:#191a1c;background:#fff}
+.inp.bad{border-color:#cf3a2b;color:#b02a1f}
+.mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace}
+.err{font-size:11px;color:#cf3a2b;margin-top:5px;line-height:1.35}
+.warn{font-size:12px;color:#8a5a00;background:#fbf1de;border-radius:7px;padding:9px 12px;line-height:1.45}
+.btn{height:36px;padding:0 16px;border-radius:7px;font:inherit;font-size:13px;font-weight:600}
+.card{display:flex;gap:10px;align-items:flex-start;text-align:left;font:inherit;padding:12px;border-radius:9px;min-height:44px;border:1px solid #e5e5e5;background:#fff}
+.card.on{border-color:#2a6ecb;background:#eef3fb}
+.dot{flex-shrink:0;width:14px;height:14px;margin-top:2px;border-radius:50%;box-sizing:border-box;border:1px solid #b5b4b2;background:#fff}
+.on .dot{border:4px solid #2a6ecb}
+.ct{font-size:13px;font-weight:600;color:#191a1c}
+.cd{font-size:12px;color:#686d74;line-height:1.4}
+</style>
+</helmet>
+<div style="width: 856px; height: 1760px; box-sizing: border-box; padding: 28px; background: #f6f5f3; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 13px; color: #191a1c; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600">Editar servidor MCP — Operador</h2>
+<form style="background: #ffffff; border: 1px solid #e5e5e5; border-radius: 9px; padding: 20px; display: flex; flex-direction: column; gap: 16px">
+<div role="alert" style="font-size: 12px; line-height: 1.45; border-radius: 7px; padding: 10px 12px; color: #b02a1f; background: #fdeceb">Corrija os campos destacados antes de salvar.</div>
+<div>
+<label class="lbl" for="e-name">Nome<span class="ast">*</span></label>
+<input id="e-name" class="inp" value="Ferramentas internas" readonly>
+</div>
+<div>
+<label class="lbl" for="e-url">Url<span class="ast">*</span></label>
+<input id="e-url" class="inp mono" value="https://mcp.exemplo.com/mcp" readonly>
+</div>
+<div style="border-top: 1px solid #f1f1f1; padding-top: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #686d74">Autenticação</div>
+<fieldset style="border: 0; margin: 0; padding: 0">
+<legend class="lbl" style="padding: 0">Tipo de autenticação<span class="ast">*</span></legend>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 2px">
+<button type="button" aria-pressed="false" class="card"><span class="dot"></span><span style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span class="ct">Nenhuma</span><span class="cd">O servidor não exige credencial.</span></span></button>
+<button type="button" aria-pressed="false" class="card"><span class="dot"></span><span style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span class="ct">Bearer Token</span><span class="cd">Envia o token em Authorization: Bearer.</span></span></button>
+<button type="button" aria-pressed="false" class="card"><span class="dot"></span><span style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span class="ct">Token em header customizado</span><span class="cd">Envia o token no header que o serviço exige, como X-API-TOKEN.</span></span></button>
+<button type="button" aria-pressed="true" class="card on"><span class="dot"></span><span style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span class="ct">OAuth (client credentials)</span><span class="cd">Obtém o token com client id e secret e o envia em Authorization: Bearer.</span></span></button>
+</div>
+</fieldset>
+<div>
+<label class="lbl" for="e-token-url">URL de token<span class="ast">*</span></label>
+<p class="desc">O endpoint do servidor de autorização que emite o token, como está na documentação do serviço. Só https.</p>
+<input id="e-token-url" class="inp mono bad" value="http://auth.interno.exemplo/oauth/token" readonly aria-invalid="true" aria-describedby="e-token-url-err">
+<div id="e-token-url-err" class="err">A URL de token precisa começar com https://.</div>
+</div>
+<div>
+<label class="lbl" for="e-client-id">Client ID<span class="ast">*</span></label>
+<p class="desc">O identificador do cliente emitido pelo serviço. Não é segredo: aparece no detalhe do servidor.</p>
+<input id="e-client-id" class="inp mono bad" value="" placeholder="buteco-agentes" readonly aria-invalid="true" aria-describedby="e-client-id-err">
+<div id="e-client-id-err" class="err">Informe o client id emitido pelo serviço.</div>
+</div>
+<div>
+<label class="lbl" for="e-cred">Client secret<span class="ast">*</span></label>
+<div class="warn" style="margin-bottom: 8px">Mudou a URL de token e o client id. Informe o client secret de novo: o secret salvo não é reaproveitado com outra Url de servidor, outra URL de token ou outro cliente. Sem o secret, um Admin pode fazer esta troca mantendo o salvo.</div>
+<p class="desc">Enviado cifrado (AES-GCM) e nunca retorna na API.</p>
+<input id="e-cred" class="inp bad" type="password" placeholder="Client secret" aria-invalid="true" aria-describedby="e-cred-err">
+<div id="e-cred-err" class="err">Informe o client secret de novo para salvar esta alteração.</div>
+</div>
+<div>
+<label class="lbl" for="e-scope">Escopo</label>
+<p class="desc">Opcional. Um ou mais escopos separados por espaço. Em branco, o pedido de token vai sem escopo.</p>
+<input id="e-scope" class="inp mono bad" value="mcp:tools &quot;admin&quot;" readonly aria-invalid="true" aria-describedby="e-scope-err">
+<div id="e-scope-err" class="err">O escopo só pode ter caracteres visíveis, sem aspas nem barra invertida, separados por um espaço.</div>
+</div>
+<div>
+<label class="lbl" for="e-aud">Audiência</label>
+<p class="desc">Opcional. Vai no parâmetro audience do pedido de token. Preencha se o servidor de autorização exigir.</p>
+<input id="e-aud" class="inp mono" value="" placeholder="https://api.exemplo.com" readonly>
+</div>
+<fieldset style="border: 0; margin: 0; padding: 0">
+<legend class="lbl" style="padding: 0">Como o cliente se autentica no endpoint de token<span class="ast">*</span></legend>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 2px">
+<button type="button" aria-pressed="true" class="card on"><span class="dot"></span><span style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span class="ct">Header Authorization: Basic</span><span class="cd">Padrão. O client id e o secret vão no header do pedido de token.</span></span></button>
+<button type="button" aria-pressed="false" class="card"><span class="dot"></span><span style="display: flex; flex-direction: column; gap: 3px; min-width: 0"><span class="ct">Corpo do pedido</span><span class="cd">O client id e o secret vão como campos do formulário. Use se o serviço exigir.</span></span></button>
+</div>
+</fieldset>
+<label style="display: flex; gap: 9px; align-items: flex-start; min-height: 44px">
+<input type="checkbox" checked disabled style="width: 16px; height: 16px; margin: 1px 0 0; flex-shrink: 0; accent-color: #2a6ecb">
+<span style="display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 12px; font-weight: 500; color: #191a1c">Enviar o parâmetro resource no pedido de token</span>
+<span style="font-size: 11px; color: #686d74; line-height: 1.35">Ligado por padrão, como pede a especificação MCP. Desligue se o servidor de autorização recusar o parâmetro.</span>
+</span>
+</label>
+</div>
+<div style="font-size: 11px; color: #686d74">Para testar esta alteração, informe o client secret.</div>
+<div style="display: flex; gap: 10px">
+<button type="button" class="btn" style="background: #2a6ecb; color: #ffffff; border: 1px solid #2a6ecb">Salvar alterações</button>
+<button type="button" class="btn" style="background: #ffffff; color: #191a1c; border: 1px solid #e5e5e5">Cancelar</button>
+<button type="button" class="btn" style="background: #ffffff; color: #2a6ecb; border: 1px solid #2a6ecb; opacity: .5" disabled>Testar conexão</button>
+</div>
+</form>
+<section>
+<p style="font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #686d74; margin: 0 0 6px 0">Admin — a API recusou a troca (caso raro: o papel mudou e a sessão ainda não renovou)</p>
+<div style="background: #ffffff; border: 1px solid #e5e5e5; border-radius: 9px; padding: 16px">
+<label class="lbl" for="e-cred-admin">Client secret</label>
+<div class="warn" style="margin-bottom: 8px">Mudou a URL de token. Ao salvar, o client secret salvo passa a ser usado com os valores novos. Para usar outro secret, informe-o abaixo.</div>
+<p class="desc">Deixe em branco para manter o client secret atual.</p>
+<input id="e-cred-admin" class="inp bad" type="password" placeholder="Deixe em branco para manter o client secret atual" aria-invalid="true" aria-describedby="e-cred-admin-err">
+<div id="e-cred-admin-err" class="err">Informe o client secret de novo: o secret salvo não é reaproveitado com outra Url de servidor, outra URL de token ou outro cliente.</div>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":856,"height":1760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

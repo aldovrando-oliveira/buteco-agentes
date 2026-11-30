@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Detalhe e tabela do servidor MCP com OAuth</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2a6ecb}a:hover{color:#1e4d92}
+.cap{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#686d74;margin:0 0 6px 0}
+.r{display:flex;justify-content:space-between;gap:12px}
+.k{color:#686d74;flex-shrink:0}
+.v{text-align:right}
+.m{font-family:'IBM Plex Mono',ui-monospace,monospace;text-align:right;word-break:break-all}
+th,td{text-align:left;padding:9px 12px;font-size:12px;border-bottom:1px solid #f1f1f1}
+th{font-weight:600;color:#686d74;background:#faf9f8}
+</style>
+</helmet>
+<div style="width: 620px; height: 880px; box-sizing: border-box; padding: 28px; background: #f6f5f3; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 13px; color: #191a1c; display: flex; flex-direction: column; gap: 22px">
+<div>
+<p class="cap">Detalhe — card de configuração</p>
+<section style="background: #ffffff; border: 1px solid #e5e5e5; border-radius: 9px; overflow: hidden" aria-labelledby="cfg-title">
+<div style="padding: 10px 16px; background: #faf9f8; border-bottom: 1px solid #e5e5e5">
+<h3 id="cfg-title" style="margin: 0; font-size: 12px; font-weight: 600; color: #191a1c">Configuração</h3>
+</div>
+<div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 11px; font-size: 12px">
+<div class="r"><span class="k">Url</span><span class="m">https://mcp.exemplo.com/mcp</span></div>
+<div class="r"><span class="k">Autenticação</span><span class="v">OAuth (client credentials)</span></div>
+<div class="r"><span class="k">URL de token</span><span class="m">https://auth.exemplo.com/oauth/token</span></div>
+<div class="r"><span class="k">Client ID</span><span class="m">buteco-agentes</span></div>
+<div class="r"><span class="k">Escopo</span><span class="m">mcp:tools</span></div>
+<div class="r"><span class="k">Audiência</span><span class="m">https://api.exemplo.com</span></div>
+<div class="r"><span class="k">Parâmetro resource</span><span class="v">Enviado</span></div>
+<div class="r"><span class="k">Autenticação do cliente</span><span class="v">Header Authorization: Basic</span></div>
+<div class="r"><span class="k">Client secret</span><span class="v" style="color: #686d74">•••••••• cifrado, nunca devolvido pela API</span></div>
+<div class="r"><span class="k">Criado em</span><span class="v">24/11/2026, 21:14:03</span></div>
+<div class="r"><span class="k">Atualizado em</span><span class="v">24/11/2026, 22:40:51</span></div>
+</div>
+</section>
+</div>
+
+<div>
+<p class="cap">Detalhe — opcionais em branco e resource desligado</p>
+<section style="background: #ffffff; border: 1px solid #e5e5e5; border-radius: 9px; padding: 12px 16px; font-size: 12px; display: flex; flex-direction: column; gap: 11px">
+<div class="r"><span class="k">Escopo</span><span class="v" style="color: #686d74">Nenhum (o pedido de token vai sem escopo)</span></div>
+<div class="r"><span class="k">Audiência</span><span class="v" style="color: #686d74">Nenhuma (o pedido de token vai sem audience)</span></div>
+<div class="r"><span class="k">Parâmetro resource</span><span class="v">Não enviado</span></div>
+</section>
+</div>
+
+<div>
+<p class="cap">Lista — coluna Autenticação</p>
+<section style="background: #ffffff; border: 1px solid #e5e5e5; border-radius: 9px; overflow: hidden">
+<table style="width: 100%; border-collapse: collapse">
+<thead><tr><th scope="col">Nome</th><th scope="col">Autenticação</th><th scope="col">Status</th></tr></thead>
+<tbody>
+<tr><td><a href="#">Ferramentas internas</a></td><td>OAuth (client credentials)</td><td>Ativo</td></tr>
+<tr><td><a href="#">Zendesk MCP</a></td><td>Token em header customizado</td><td>Ativo</td></tr>
+<tr><td><a href="#">Busca de documentos</a></td><td>Bearer Token</td><td>Inativo</td></tr>
+<tr><td style="border-bottom: 0"><a href="#">Clima</a></td><td style="border-bottom: 0">Nenhuma</td><td style="border-bottom: 0">Ativo</td></tr>
+</tbody>
+</table>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":620,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
