@@ -181,6 +181,62 @@ public class McpServerOAuthEndpointsTests(McpConnectionTestFixture factory) : IC
         Assert.Equal(Secret, Decrypt(persisted.EncryptedCredential!));
     }
 
+    // Parte 2 do fechamento, item 2: a comparação dos três campos apara as pontas, mas o que é
+    // gravado no client id, no escopo e na audiência nunca tem espaço nas pontas, porque a
+    // validação (D7) recusa antes. O Admin, que manteria o secret com um client id diferente, recebe
+    // 400 no campo, e a coluna continua com o valor de antes, conferida como texto bruto.
+    [Theory]
+    [InlineData("oauthClientId", "cliente-1 ")]
+    [InlineData("oauthClientId", " cliente-1")]
+    [InlineData("oauthClientId", "cliente-1\t")]
+    [InlineData("oauthClientId", "cliente-1\u00A0")]
+    [InlineData("oauthScope", "mcp:read ")]
+    [InlineData("oauthScope", " mcp:read")]
+    [InlineData("oauthAudience", "https://api.exemplo.com ")]
+    [InlineData("oauthAudience", "\u00A0https://api.exemplo.com")]
+    public async Task AValueWithEdgeSpaces_IsRefused_AndTheColumnKeepsTheTrimmedValue(string field, string escaped)
+    {
+        var admin = await ClientForAsync(UserRole.Admin, UserRoleText.Admin);
+        var created = await CreateAsync(admin);
+        var value = System.Text.RegularExpressions.Regex.Unescape(escaped);
+
+        var response = await admin.PutAsJsonAsync($"/mcp-servers/{created.Id}", Update(created, b => b[field] = value));
+        var created2 = await admin.PostAsJsonAsync("/mcp-servers", McpOAuthValidationTests.Body(b =>
+        {
+            b["credential"] = Secret;
+            b[field] = value;
+        }, SavedUrl));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains($"\"{field}\"", await response.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, created2.StatusCode);
+        var row = await ReadRawOAuthAsync(created.Id);
+        Assert.Equal("cliente-1", row.OAuthClientId);
+        Assert.Equal(created.OAuthScope, row.OAuthScope);
+        Assert.Null(row.OAuthAudience);
+        Assert.Equal(SavedTokenUrl, row.OAuthTokenUrl);
+    }
+
+    // A URL de token é aparada pela lista da lib e gravada aparada, no cadastro e na edição
+    // (texto bruto da coluna).
+    [Fact]
+    public async Task TheTokenUrl_IsWrittenTrimmed_OnCreateAndUpdate()
+    {
+        var admin = await ClientForAsync(UserRole.Admin, UserRoleText.Admin);
+        var response = await admin.PostAsJsonAsync("/mcp-servers", McpOAuthValidationTests.Body(b =>
+        {
+            b["credential"] = Secret;
+            b["oauthTokenUrl"] = "\u00A0" + SavedTokenUrl + " ";
+        }, SavedUrl));
+        var created = (await response.Content.ReadFromJsonAsync<McpServerResponse>())!;
+        Assert.Equal(SavedTokenUrl, (await ReadRawOAuthAsync(created.Id)).OAuthTokenUrl);
+
+        var updated = await admin.PutAsJsonAsync($"/mcp-servers/{created.Id}", Update(created, b => b["oauthTokenUrl"] = " https://auth2.example.com/oauth/token\u2003"));
+
+        Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
+        Assert.Equal("https://auth2.example.com/oauth/token", (await ReadRawOAuthAsync(created.Id)).OAuthTokenUrl);
+    }
+
     [Theory]
     [InlineData(UserRole.Operator, UserRoleText.Admin, true)]
     [InlineData(UserRole.Admin, UserRoleText.Admin, false)]
@@ -451,4 +507,14 @@ public class McpServerOAuthEndpointsTests(McpConnectionTestFixture factory) : IC
     }
 
     private sealed record RawRow(string AuthType, string? OAuthClientAuthMethod);
+
+    private sealed record RawOAuthRow(string? OAuthTokenUrl, string? OAuthClientId, string? OAuthScope, string? OAuthAudience);
+
+    private async Task<RawOAuthRow> ReadRawOAuthAsync(Guid id)
+    {
+        using var scope = factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database
+            .SqlQuery<RawOAuthRow>($"""SELECT "OAuthTokenUrl", "OAuthClientId", "OAuthScope", "OAuthAudience" FROM mcp_servers WHERE "Id" = {id}""")
+            .SingleAsync();
+    }
 }

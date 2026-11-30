@@ -934,6 +934,21 @@ autorização. Cenário: "URL de token http é rejeitada" (`mcp-server-catalog`)
 | `oauthScope` | "O escopo só pode ter caracteres visíveis, sem aspas nem barra invertida, separados por um espaço." |
 | `oauthClientAuthMethod` | "A forma de autenticação do cliente é inválida. Valores aceitos: ClientSecretBasic, ClientSecretPost." (gerada do enum, D9 da #160) |
 | `oauthAudience` | "A audience só pode ter caracteres ASCII visíveis ou espaço, sem espaço no início ou no fim." (o protótipo não tem o campo) |
+| `oauthSendResource` que não é booleano JSON | "O envio do parâmetro resource precisa ser true ou false." (divergência 1, aprovada pelo dono em 30/11/2026; a tela não produz o caso, porque é caixa de seleção, e não pede versão nova do protótipo) |
+
+**Gravado como comparado** (conferido no fechamento, 30/11/2026, a pedido do dono). A
+comparação dos três campos de destino (D6) apara as pontas dos dois lados, e o que é
+gravado não pode divergir dela:
+
+- `oauthTokenUrl`: aparada pela lista `McpUrlRules.EdgeSpaceCharacters` antes de validar
+  e gravada aparada, no cadastro e na edição;
+- `oauthClientId`: não é aparado; um valor com espaço (ou outro caractere de espaço) nas
+  pontas é recusado com 400 pela regra `VSCHAR` sem espaço nas pontas, e nunca chega à
+  coluna. O Admin, que manteria o secret, recebe o mesmo 400;
+- `oauthScope`: recusado com espaço nas pontas (um `scope-token` vazio);
+- `oauthAudience`: recusada com espaço nas pontas, pela regra do client id.
+
+Testes pelo texto bruto da coluna (`McpServerOAuthEndpointsTests`); guarda 13.30.
 
 A regra do escopo do protótipo ("caracteres visíveis, sem aspas nem barra
 invertida, separados por um espaço") **é a mesma** do D7 (`NQCHAR`, RFC 6749 §3.3):
@@ -1208,6 +1223,11 @@ Cada caminho da V6, com a sua proteção:
 | corpo de erro do servidor MCP com o token (V5) | para o tipo novo, toda mensagem de exceção que vai para a resposta de `apps/api` ou para o log de `apps/workers` passa por uma substituição do access token **daquela sessão** por `[redigido]`. Em `apps/workers`, o log de um servidor `OAuthClientCredentials` leva tipo da exceção, `StatusCode` e a mensagem já substituída, e **não** passa a exceção ao logger |
 | exceção do próprio cliente de token | as mensagens são escritas pelo código (D8, D12), sem `exception.Message` de terceiro: a causa de rede é o texto de categoria do S2, e o status é o único número da resposta |
 
+**Duas camadas** (decisão do dono, 30/11/2026, divergência 10): a primeira é a regra
+do S2, pela qual nenhuma mensagem leva o texto da exceção; a substituição do token é a
+segunda, e só passa a ser observável se a primeira cair. O guarda dela (13.7) é o do
+defeito composto.
+
 A substituição do token tem um limite declarado: ela só reconhece o token
 inteiro, e um servidor que o ecoe parcial ou codificado escapa. A alternativa
 completa é não logar a mensagem, e isso tira o único diagnóstico de um 500 do
@@ -1244,6 +1264,12 @@ achado S3.
   audiência), e repetir só dobraria a carga. O 401 segue para o SDK. O descarte
   foi acrescentado no fechamento (24/11/2026): sem ele, o token recusado ficaria
   no cache e as requisições seguintes o reenviariam até ele vencer.
+- **401 ou 403 à repetição** (acrescentado em 30/11/2026, no fechamento, pedido
+  pelo dono): o token da repetição é recém-obtido, então vale a regra do item
+  anterior: descarta-o do cache, se ainda for o da entrada, e **não repete de
+  novo**. A resposta segue para o SDK. Antes, a resposta da repetição seguia sem o
+  descarte, e o token recusado ficava no cache até vencer. Cenário "Repetição
+  recusada descarta o token novo e não repete de novo"; guarda 13.29.
 
 O motivo de repetir, contra o precedente que não repete (V12): no precedente o
 destino é o próprio `apps/api`, e um 401 com token em cache é praticamente
@@ -1760,6 +1786,9 @@ Nada em `libs/` (D14). Nenhum `ProjectReference` novo entre apps.
 Registradas durante o apply (30/11/2026). Nenhuma muda contrato (nome de fio, motivo, texto das
 mensagens do D7, do D8 ou do D12, regra do D6) nem texto de tela.
 
+**Decisões do dono, 30/11/2026:** a 1 aprovada, e a mensagem entrou na tabela do D7; da 2 à 9
+aceitas como estão; a 10 fica, como segunda camada, com o guarda do defeito composto (D10).
+
 1. **`oauthSendResource` que não é booleano.** O D7 manda recusar com 400 no campo, mas a tabela de
    mensagens não tinha texto para ele (o protótipo só tem a caixa de seleção, que não produz o
    caso). A mensagem é "O envio do parâmetro resource precisa ser true ou false." Para o 400 sair no
@@ -1885,6 +1914,14 @@ Cada risco tem contraparte verificável (convenção 10).
   e "401 com token recém-obtido não repete", que contam as requisições recebidas
   pelo fake.
 
+- **[Resposta do endpoint de token sem tamanho máximo]** (conferido no fechamento,
+  30/11/2026): os dois clientes de token leem o corpo inteiro, e nenhum limite vale além
+  do prazo de 5 s (`MaxResponseContentBufferSize` não é definido no client
+  `McpOAuthToken`). Não é corrigido nesta change, porque um limite novo cria motivo e
+  mensagem, que são contrato. Pela régua da convenção 23 é robustez, não achado
+  explorável: quem escolhe o endpoint é quem configura o servidor no painel, e não há
+  segredo, acesso nem destino a ganhar. Contraparte: a issue pública #330.
+
 ## Demonstração de que cada guarda reprova (convenção 15)
 
 Cada guarda novo roda contra o defeito reintroduzido de propósito antes de a
@@ -1923,6 +1960,8 @@ correção valer. O resultado vai para o `tasks.md`, inline na tarefa (grupo 13)
 | D16, sem redirect (refeito contra o S2, 30/11/2026) | `AllowAutoRedirect = true` no handler dos clientes MCP do tipo novo | o outro host recebe uma requisição (nos dois apps) |
 | guarda da URL de token (herdada do S2) | o client `McpOAuthToken` sem o `ConnectCallback` da guarda | o endpoint de token num destino recusado recebe o pedido |
 | `invalid_client` separado | classificar todo 4xx como `TokenRequestRejected` | `McpOAuthTokenClient`: o 401 `invalid_client` sai como `TokenRequestRejected` |
+| repetição recusada sai do cache (13.29) | não descartar o token da repetição no 401 ou 403 | `McpOAuthBearerHandler`: a requisição seguinte reenvia o token recusado, sem pedido novo |
+| gravado como comparado (13.30) | aceitar espaço nas pontas do client id; gravar a URL de token sem aparar | endpoint: o PUT do Admin com o client id e um espaço responde 200 e grava o espaço; a coluna da URL de token guarda o espaço |
 
 ## Migration Plan
 
@@ -1978,6 +2017,12 @@ correção valer. O resultado vai para o `tasks.md`, inline na tarefa (grupo 13)
    três campos, o evento de log próprio `McpServerOAuthTargetChangedSecretKept`, a
    mensagem do 400 e os textos da tela (D6). Protótipo `1796015944-5763`. A #324 está
    mesclada em `960cbe0`.
+
+10. ~~Desvio da regra de parada na linha de base do apply.~~ **Fechada pelo dono em
+    30/11/2026:** aceito. As 17 falhas do `apps/workers` na linha de base eram de
+    infraestrutura de teste (conexão do Postgres do Testcontainers encerrada, 57P01), a
+    classe sozinha passou e a suíte final deu 482 de 482. Não é a #232; o defeito ficou
+    registrado na #329.
 
 ## Divergências do protótipo (convenção 17)
 

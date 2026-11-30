@@ -217,6 +217,54 @@ public class McpOAuthBearerHandlerTests
         Assert.NotEqual(first.Bearers.Single(), second.Bearers.First());
     }
 
+    // Parte 2 do fechamento, item 1 (D11): o token da repetição é recém-obtido; recusado com 401 ou
+    // 403, sai do cache, e não há segunda repetição.
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task ARefusedRetry_DiscardsTheNewToken_AndDoesNotRepeatAgain(HttpStatusCode refusal)
+    {
+        var endpoint = Endpoint();
+        var cache = Cache();
+        var server = McpServerStub.OAuth();
+        // Depois do token guardado: o primeiro envio dele recebe 401 (o que provoca a repetição), e
+        // a repetição recebe a recusa do caso.
+        var refuseAfterPriming = false;
+        string? primed = null;
+        var inner = new ScriptedInner(bearer =>
+            !refuseAfterPriming ? HttpStatusCode.OK
+            : bearer == primed ? HttpStatusCode.Unauthorized
+            : refusal);
+        using (var invoker = Invoker(cache, server, inner))
+        {
+            await invoker.SendAsync(new HttpRequestMessage(HttpMethod.Post, server.Url) { Content = new StringContent("{}") }, CancellationToken.None);
+        }
+
+        primed = inner.Bearers.Single();
+        refuseAfterPriming = true;
+        HttpResponseMessage response;
+        using (var invoker = Invoker(cache, server, inner))
+        {
+            response = await invoker.SendAsync(new HttpRequestMessage(HttpMethod.Post, server.Url) { Content = new StringContent("{}") }, CancellationToken.None);
+        }
+
+        Assert.Equal(refusal, response.StatusCode);
+        Assert.Equal(3, inner.Bearers.Count);
+        Assert.Equal(primed, inner.Bearers[1]);
+        var retried = inner.Bearers[2];
+        Assert.NotEqual(primed, retried);
+        Assert.Equal(2, endpoint.RequestCount);
+
+        refuseAfterPriming = false;
+        using (var invoker = Invoker(cache, server, inner))
+        {
+            await invoker.SendAsync(new HttpRequestMessage(HttpMethod.Post, server.Url) { Content = new StringContent("{}") }, CancellationToken.None);
+        }
+
+        Assert.Equal(3, endpoint.RequestCount);
+        Assert.NotEqual(retried, inner.Bearers[3]);
+    }
+
     private static HttpMessageInvoker Invoker(McpOAuthTokenCache cache, McpServer server, HttpMessageHandler inner) =>
         new(new McpOAuthBearerHandler(
             server,

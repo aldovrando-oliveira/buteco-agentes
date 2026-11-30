@@ -276,6 +276,16 @@ Nenhuma tarefa de código começa antes deste grupo inteiro estar marcado.
   `McpServerUrlChangedCredentialKept`; os testes da #324 (`BearerToken`,
   `CustomHeader`) continuam verdes sem edição.
 
+- [x] 3.7 [apps/api] Gravado como comparado (fechamento, Parte 2, item 2): conferir o
+  que é gravado em `OAuthClientId`, `OAuthScope`, `OAuthAudience` e `OAuthTokenUrl`
+  contra a comparação do D6, pelo texto bruto da coluna.
+  **Feita em 30/11/2026:** o client id, o escopo e a audiência com espaço nas pontas
+  (inclusive tab e NBSP) são recusados com 400 no campo, no cadastro e na edição pelo
+  Admin, e a coluna fica com o valor de antes; a URL de token é gravada aparada pela
+  lista da lib (`AValueWithEdgeSpaces_IsRefused_AndTheColumnKeepsTheTrimmedValue`,
+  `TheTokenUrl_IsWrittenTrimmed_OnCreateAndUpdate`). Nada mudou no código; o D7
+  registra o que cada campo faz.
+
 ## 4. apps/api — cliente do endpoint de token
 
 - [x] 4.1 [apps/api] `McpOAuthResource`: `resource` canônico da URL do MCP (D3),
@@ -480,6 +490,14 @@ fica para o grupo 12.
 `McpOAuthTokenCacheTests` e `McpOAuthBearerHandlerTests` 20/20, `McpToolSetResolverOAuthTests` 8/8,
 `McpToolExecutionEndToEndTests` 7/7 (com o caso novo). A suíte inteira fica para o grupo 12.
 
+- [x] 8.10 [apps/workers] Repetição recusada (fechamento, Parte 2, item 1): depois da
+  repetição do 401, um 401 ou 403 descarta o token usado nela, sem segunda repetição
+  (D11, cenário "Repetição recusada descarta o token novo e não repete de novo").
+  **Feita em 30/11/2026:** `McpOAuthBearerHandler` e o caso de unidade
+  `ARefusedRetry_DiscardsTheNewToken_AndDoesNotRepeatAgain` (401 e 403): duas
+  requisições ao servidor, a recusa segue para o SDK, e a requisição seguinte sai com
+  outro token, pedido ao endpoint nesse momento.
+
 ## 9. tests/ — acordo api ↔ workers
 
 - [x] 9.1 [tests] `CrossAppFakeOAuthTokenEndpoint`: decodifica o Basic e o
@@ -642,6 +660,20 @@ com a mensagem, e **no componente indicado**. Só depois manter a correção.
 - [x] 13.17 [apps/api, apps/workers] `invalid_client` separado: todo 4xx como
   `TokenRequestRejected`.
   **Demonstrado (30/11/2026):** `13.17-api`: reprova `InvalidClient_IsOAuthClientRejected_WithoutTheDescription` com "Assert.Equal() Failure: Values differ"; `13.17-wrk`: reprova `Failures_HaveTheReasonOfTheApi` com "Assert.Equal() Failure: Strings differ". Restaurado, sem defeito no `git diff`.
+
+- [x] 13.29 [apps/workers] Repetição recusada sai do cache: sem o descarte depois da
+  repetição.
+  **Demonstrado (30/11/2026):** `13.29`: reprova `ARefusedRetry_DiscardsTheNewToken_AndDoesNotRepeatAgain`
+  (os dois casos, 401 e 403) com "Assert.Equal() Failure: Values differ" (a requisição
+  seguinte não pede token ao endpoint). Restaurado, sem defeito no `git diff`.
+- [x] 13.30 [apps/api] Gravado como comparado: aceitar espaço nas pontas do client id;
+  gravar a URL de token sem aparar.
+  **Demonstrado (30/11/2026):** `13.30a` (client id sem a regra das pontas): reprova
+  `AValueWithEdgeSpaces_IsRefused_AndTheColumnKeepsTheTrimmedValue` nos 4 casos do client
+  id, com "Assert.Equal() Failure: Values differ"; `13.30b` (URL de token sem aparar):
+  reprova `TheTokenUrl_IsWrittenTrimmed_OnCreateAndUpdate` com "Sequence contains no
+  elements" (o cadastro com a URL não aparada recebe 400, e não há linha). Restaurado,
+  sem defeito no `git diff`.
 
 ## 14. Fechamento
 

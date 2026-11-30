@@ -352,7 +352,9 @@ feita com token obtido assim:
 - num `401` com token obtido para aquela mesma requisição, SHALL descartar o
   token, se ainda for o da entrada, e SHALL NOT repetir a requisição;
 - num `403`, SHALL descartar o token, se ainda for o da entrada ou o guardado na
-  sessão, e SHALL NOT repetir a requisição.
+  sessão, e SHALL NOT repetir a requisição;
+- num `401` ou `403` à repetição, SHALL descartar o token usado nela, que é
+  recém-obtido, se ainda for o da entrada, e SHALL NOT repetir de novo.
 
 Quando não houver repetição, a resposta SHALL seguir para o SDK.
 
@@ -368,6 +370,13 @@ Quando não houver repetição, a resposta SHALL seguir para o SDK.
 - **THEN** o servidor recebe essa requisição uma única vez, o servidor MCP é
   excluído do conjunto daquela execução, e a resolução seguinte pede um token novo
   em vez de reenviar o recusado
+
+#### Scenario: Repetição recusada descarta o token novo e não repete de novo
+- **WHEN** o servidor MCP responde 401 a uma requisição feita com o token do
+  cache, e responde 401 ou 403 também à repetição, feita com o token novo
+- **THEN** o servidor recebe a requisição duas vezes, a recusa segue para o SDK, e
+  a requisição seguinte ao mesmo servidor sai com outro token, pedido nesse
+  momento
 
 #### Scenario: 401 atrasado não derruba o token novo
 - **WHEN** um 401 chega para um token que já foi trocado no cache por outra

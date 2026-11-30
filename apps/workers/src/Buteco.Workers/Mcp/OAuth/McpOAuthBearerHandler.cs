@@ -13,7 +13,8 @@ namespace Buteco.Workers.Mcp.OAuth;
 /// requisição uma vez, com uma mensagem nova que copia método, URI, headers (menos Authorization) e
 /// o mesmo <c>Content</c> (reenviável, tarefa 1.3);</item>
 /// <item>401 com token obtido para esta mesma requisição: descarta, sem repetir;</item>
-/// <item>403: descarta, sem repetir.</item>
+/// <item>403: descarta, sem repetir;</item>
+/// <item>401 ou 403 na repetição: descarta o token usado nela, sem segunda repetição.</item>
 /// </list>
 ///
 /// O token sem <c>expires_in</c> não entra no cache: fica só aqui, até o primeiro 401 ou o fim da
@@ -65,7 +66,16 @@ public sealed class McpOAuthBearerHandler(McpServer server, McpOAuthConfiguratio
 
         retry.Headers.Authorization = new AuthenticationHeaderValue("Bearer", newToken);
         response.Dispose();
-        return await base.SendAsync(retry, cancellationToken);
+        var retried = await base.SendAsync(retry, cancellationToken);
+
+        // O token da repetição é recém-obtido: recusado, sai do cache como qualquer token novo
+        // recusado (D11), e a resposta segue sem nova tentativa.
+        if (retried.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            Discard(newToken);
+        }
+
+        return retried;
     }
 
     private async Task<(string Token, Source Source)> ObtainAsync(CancellationToken cancellationToken)
