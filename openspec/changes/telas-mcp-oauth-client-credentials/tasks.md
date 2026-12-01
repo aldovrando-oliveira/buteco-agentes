@@ -266,6 +266,16 @@ regra 7 do `PROTOTIPO.md`). Ambiente: `apps/frontend` do worktree contra a `apps
 (com `TZ=America/Sao_Paulo`), com um servidor de cada tipo cadastrado; nenhuma suíte rodando
 durante a conferência.
 
+**Ambiente desta rodada (30/11/2026):** `apps/api` deste worktree (o mesmo código do `main`
+`f288f11`) com `TZ=America/Sao_Paulo`, contra um banco **separado** criado para a conferência,
+`buteco_agents_conferencia_310` no Postgres local (de `template0`, porque o `template1` tem a
+colação desatualizada), com as migrations aplicadas por `dotnet ef database update`; o banco de
+dev `buteco_agents` estava em `20261102053419_AddUserAccessLinks`, sem a migration da #161, e não
+foi tocado. Login com o primeiro Admin do bootstrap de desenvolvimento, e o cadastro da verificação
+em 2 etapas com o código calculado do segredo, como `docs/development.md` descreve. `apps/frontend`
+do worktree pelo `vite`. Chrome, janela 1502 × 812. O banco da conferência fica na máquina, para o
+dono decidir.
+
 **Evidência:** para cada estado, uma captura por esquema em
 `rascunhos/conferencia/<quadro>-<estado>-<claro|escuro>.png`, e uma linha nesta tarefa com a data,
 o estado, o resultado ("confere" ou a diferença) e, na diferença, a correção ou a divergência
@@ -280,17 +290,58 @@ registrada no `design.md`.
     client id mudados (três itens); Admin com o secret digitado (aviso some);
   - `modo` Editar × `tipoSalvo` `BearerToken`, `CustomHeader` e `None`, trocando para OAuth; e
     `OAuthClientCredentials` trocando para cada um dos outros três.
+  **Parcial.** Conferidos, sem diferença de texto contra o protótipo: `Criar` com OAuth e os
+  padrões (`main-criar-oauth-topo-claro.jpg`, `main-criar-oauth-basic-resource-claro.jpg`); Corpo do
+  pedido e `resource` desligado, com a barreira da DP3 (`main-criar-dp3-barreira-corpo-sem-resource-claro.jpg`);
+  `Editar` × Admin × OAuth salvo: URL de token mudada, com o aviso e a nota do teste desabilitado
+  (`main-editar-admin-url-de-token-aviso-escuro.jpg`, `main-editar-admin-teste-desabilitado-escuro.jpg`),
+  e o secret digitado, com o aviso sumindo e o teste habilitado
+  (`main-editar-admin-secret-digitado-aviso-some-escuro.jpg`). A caixa do token usa
+  `--buteco-surface-subtle`, mais escura no claro que o `#faf9f8` do quadro: é a superfície da caixa
+  do `CustomHeader` e do cabeçalho de tabela (precedente P11 da #168), confere.
+  **Não conferidos nesta rodada, para a homologação:** `papel` Operador (o banco da conferência só
+  tem o Admin do bootstrap; criar um Operador exige convite, senha pelo link e o cadastro da
+  verificação em 2 etapas dele); Url do servidor e client id mudados, três itens; `tipoSalvo`
+  `BearerToken`, `CustomHeader` e `None` trocando para OAuth, e OAuth trocando para os outros. Todos
+  cobertos pelos testes dos grupos 6 e 7, com os textos inteiros.
 - [ ] 11.2 [apps/frontend] Quadro `Erros`: o formulário do Operador com os erros da URL de token, do
   client id, do secret e do escopo (os de formato provocados pelo 400 real da API); e o bloco Admin
   com o 400 no campo do secret (provocado com uma sessão Admin cujo papel gravado foi rebaixado).
-- [ ] 11.3 [apps/frontend] Quadro `Testes`: os dez resultados, provocados contra endpoints de token
+  **Não conferido, para a homologação:** o formulário do Operador (sem Operador no ambiente) e o
+  bloco Admin com o 400 (exige rebaixar o papel gravado de um Admin com a sessão aberta). A barreira
+  de obrigatoriedade apareceu na 11.1, com a mensagem do campo da URL de token. Cobertos pelos
+  testes do grupo 6 (`McpServerEditPage.test`, 400 da API no campo do secret).
+- [x] 11.3 [apps/frontend] Quadro `Testes`: os dez resultados, provocados contra endpoints de token
   de teste locais ou com servidores de exemplo, no formulário e no detalhe; o que não for
   provocável no ambiente é registrado como tal, com o motivo.
-- [ ] 11.4 [apps/frontend] Quadro `Detalhe`: card completo; opcionais em branco com `resource`
+  **Parcial.** Provocados e conferidos: `TokenEndpointBlocked` (URL de token `169.254.169.254`,
+  `testes-TokenEndpointBlocked-claro.jpg`); `TokenEndpointUnavailable` por rede (`127.0.0.1:9`,
+  "a conexão com o servidor não foi estabelecida", `testes-TokenEndpointUnavailable-rede-claro.jpg`)
+  e por DNS (`auth.invalid`, no re-teste do detalhe, `detalhe-retest-TokenEndpointUnavailable-dns-escuro.jpg`);
+  `TokenRequestRejected` (`testes-TokenRequestRejected-claro.jpg`). **Atenção:** este último saiu
+  porque `auth.exemplo.com`, o exemplo do protótipo, **resolve na internet e respondeu 400**; o
+  pedido levou o client id de exemplo e um secret de teste gerado na hora, sem valor real. Depois
+  disso, só `.invalid` e endereços locais. **Não provocáveis no ambiente local, para a
+  homologação:** sucesso, `OAuthClientRejected`, `TokenResponseInvalid`, `AccessTokenRejected`,
+  `HostUnreachable` e `RedirectRefused` do servidor MCP de um servidor OAuth, e o
+  `TokenRequestRejected` com a frase do `resource`: exigem um servidor de autorização e um servidor
+  MCP que respondam de propósito, e a guarda de destino recusa endereço privado para o servidor MCP.
+  Os textos dos seis motivos estão nos testes do grupo 4.
+- [x] 11.4 [apps/frontend] Quadro `Detalhe`: card completo; opcionais em branco com `resource`
   desligado; a coluna da listagem com os quatro tipos.
-- [ ] 11.5 [apps/frontend] Largura: o formulário na largura do ponto de corte da 1.3, um pixel
+  **Feita:** card completo com opcionais vazios e `resource` desligado
+  (`detalhe-oauth-opcionais-vazios-claro.jpg`; escopo preenchido, audiência "Nenhuma (o pedido de
+  token vai sem audience)", "Não enviado", "Corpo do pedido", "Client secret" mascarado), no claro
+  e no escuro (`detalhe-retest-…-escuro.jpg`), e a coluna da listagem com "OAuth (client
+  credentials)" (`detalhe-lista-coluna-autenticacao-claro.jpg`). O caso com escopo e audiência
+  vazios ao mesmo tempo e os quatro tipos na lista ficam nos testes do grupo 8.
+- [x] 11.5 [apps/frontend] Largura: o formulário na largura do ponto de corte da 1.3, um pixel
   acima e um abaixo, sem título quebrado nem cartão órfão.
 
+  **Feita:** com a largura do contêiner dos cartões forçada no navegador: 479px, uma coluna;
+  480px e 481px, duas, nos dois grupos de cartões (tipo e forma de autenticação). Em 480px, o
+  título ocupa 174px no cartão sem marca e 172px no marcado (a previsão da 1.3 era 171,67), em uma
+  linha, sem transbordar; nenhum cartão órfão.
 ## 12. Regressão e suítes
 
 - [ ] 12.1 [apps/frontend] Suíte completa do frontend (`npx vitest run`), com o número medido e a
