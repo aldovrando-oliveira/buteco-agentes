@@ -344,15 +344,20 @@ registrada no `design.md`.
   linha, sem transbordar; nenhum cartão órfão.
 ## 12. Regressão e suítes
 
-- [ ] 12.1 [apps/frontend] Suíte completa do frontend (`npx vitest run`), com o número medido e a
+- [x] 12.1 [apps/frontend] Suíte completa do frontend (`npx vitest run`), com o número medido e a
   carga da máquina conferida antes; número de suíte nunca de memória.
-- [ ] 12.2 [apps/frontend] `npx tsc -b` e `npm run lint` sem erro.
-- [ ] 12.3 [scripts] `python3 -B -m unittest discover -s scripts/tests`, com o número medido.
-- [ ] 12.4 [todos] Escopo: `git diff --stat origin/main...HEAD -- . ':!apps/frontend' ':!openspec'
+  **30/11/2026:** `npx vitest run`: **2970/2970 em 211 arquivos**, 211 s, carga da máquina 2,6 no início. Linha de base, antes do código: 2865/2865 em 208 arquivos. Diferença: +105 casos, +3 arquivos (`oauthRebind.test.ts`, `oauthResource.test.ts`, `OAuthTokenFlowPreview.test.tsx`).
+- [x] 12.2 [apps/frontend] `npx tsc -b` e `npm run lint` sem erro.
+  **30/11/2026:** `npx tsc -b` sem erro; `npm run lint` sem erro (igual à linha de base).
+- [x] 12.3 [scripts] `python3 -B -m unittest discover -s scripts/tests`, com o número medido.
+  **30/11/2026:** 12 de 12 (igual à linha de base).
+- [x] 12.4 [todos] Escopo: `git diff --stat origin/main...HEAD -- . ':!apps/frontend' ':!openspec'
   ':!*.md'` sai vazio, e `git diff --stat origin/main...HEAD -- apps/frontend/src/features/mcp-servers/utils/urlChanged.ts`
   também (D6). As suítes de `apps/api` e `apps/workers` não mudam e não rodam.
-- [ ] 12.5 [todos] `openspec validate telas-mcp-oauth-client-credentials --strict`.
+  **30/11/2026:** os dois `git diff --stat` saem vazios.
+- [x] 12.5 [todos] `openspec validate telas-mcp-oauth-client-credentials --strict`.
 
+  **30/11/2026:** válida; 10 requisitos e 105 cenários no delta.
 ## 13. Fechamento (só com autorização do dono, em mensagem própria)
 
 - [ ] 13.1 [docs] Grupo 9 escrito antes do archive.

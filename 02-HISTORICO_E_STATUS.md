@@ -20129,6 +20129,12 @@ A OpenAI foi medida contra o gateway compatível do ambiente local: o `GET {Base
 
 **O que a implementação mediu:** o ponto de corte das duas colunas, 480px (o título "Token em header customizado" mede 169,02px, o mesmo de 18/10/2026); o `Radio.Group` do Mantine 9.4.2 é um `div` com `role="radiogroup"` e `aria-labelledby`, e não `fieldset`/`legend`.
 
+**Suítes, uma de cada vez:** `apps/frontend` 2970 de 2970 em 211 arquivos (linha de base 2865 em 208), `tsc -b` e `eslint` sem erro, `scripts/tests` 12 de 12. `apps/api` e `apps/workers` não mudam e não rodaram; o `git diff` fora de `apps/frontend`, `openspec/` e documentos sai vazio.
+
+**Guardas (convenção 15):** 16, com 18 defeitos reintroduzidos, todos reprovando no componente indicado (`tasks.md`, grupo 10).
+
+**Conferência visual:** parcial nesta rodada, contra um banco local separado; o Operador, as trocas de tipo e os resultados que exigem servidor de autorização e servidor MCP de verdade ficam para a homologação (`tasks.md`, grupo 11).
+
 **Divergências da implementação (convenção 9),** só de forma: os seis campos opcionais no tipo `McpServer`, porque as fixtures de outros testes não têm as chaves; a função do `resource` num utilitário próprio, para o teste de acordo; o código das edições por papel e do teste no mesmo commit do formulário.
 
 ### Para as próximas
