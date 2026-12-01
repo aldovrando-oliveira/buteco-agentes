@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MantineProvider } from '@mantine/core';
@@ -7,12 +7,19 @@ import { MemoryRouter } from 'react-router';
 import { theme } from '../../../theme';
 import { AgentListPage } from './AgentListPage';
 import { listAgents } from '../api/agentsApi';
+import { listProviders } from '../api/providersApi';
+import type { ProviderCatalogEntry } from '../types/agent';
 import type { Agent } from '../types/agent';
 import { signInAsRole } from '../../../test/authFakes';
 
 vi.mock('../api/agentsApi', () => ({
   listAgents: vi.fn(),
 }));
+
+vi.mock('../api/providersApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api/providersApi')>();
+  return { ...actual, listProviders: vi.fn() };
+});
 
 const agent: Agent = {
   id: '11111111-1111-1111-1111-111111111111',
@@ -47,6 +54,9 @@ function renderPage() {
 describe('AgentListPage', () => {
   beforeEach(() => {
     vi.mocked(listAgents).mockReset();
+    // `GET /providers` para o selo; sem resposta de teste, uma lista sem provedor: nenhum selo.
+    vi.mocked(listProviders).mockReset();
+    vi.mocked(listProviders).mockResolvedValue([]);
   });
 
   it('exibe um indicador de carregamento enquanto a lista não chega', () => {
@@ -247,5 +257,68 @@ describe('AgentListPage por papel', () => {
     renderPage();
 
     expect(await screen.findByRole('link', { name: 'Novo agente' })).toBeInTheDocument();
+  });
+});
+
+// Spec `agent-catalog-ui`, "Indicador de modelo não habilitado na lista e no detalhe" (change
+// telas-curadoria-modelos; quadro `AgenteModeloRetirado`, `tela=lista`).
+describe('AgentListPage — modelo não habilitado', () => {
+  const PROVIDERS: ProviderCatalogEntry[] = [
+    { id: 'anthropic', models: ['claude-haiku-4-5', 'claude-sonnet-5'] },
+    { id: 'openai', models: ['gpt-5.6-sol'] },
+  ];
+  const retirado: Agent = { ...agent, id: 'a-varejo', name: 'Atendimento Varejo', provider: 'anthropic', model: 'claude-opus-5' };
+  const habilitado: Agent = { ...agent, id: 'a-pedidos', name: 'Triagem de Pedidos' };
+  const semChave: Agent = { ...agent, id: 'a-gemini', name: 'Gemini', provider: 'gemini', model: 'gemini-3.6-flash' };
+  const legado: Agent = { ...agent, id: 'a-cobranca', name: 'Cobrança', provider: null, model: null, isActive: false };
+  const linhaDe = async (nome: string) => (await screen.findByRole('link', { name: nome })).closest('tr')!;
+
+  beforeEach(() => {
+    vi.mocked(listAgents).mockResolvedValue([retirado, habilitado, semChave, legado]);
+  });
+
+  it('o selo antes do estado, só no agente com o modelo fora da lista do provedor', async () => {
+    vi.mocked(listProviders).mockResolvedValue(PROVIDERS);
+
+    renderPage();
+
+    const varejo = await linhaDe('Atendimento Varejo');
+    const selo = await within(varejo).findByText('Modelo não habilitado');
+    const estados = [...varejo.querySelectorAll('.mantine-Badge-root')].map((b) => b.textContent);
+    expect(estados).toEqual(['Modelo não habilitado', 'Ativo']);
+    expect(selo).toBeInTheDocument();
+    expect(within(await linhaDe('Triagem de Pedidos')).queryByText('Modelo não habilitado')).not.toBeInTheDocument();
+  });
+
+  it('NEGATIVO: provedor fora de GET /providers, e os dois selos não convivem', async () => {
+    vi.mocked(listProviders).mockResolvedValue(PROVIDERS);
+
+    renderPage();
+
+    await within(await linhaDe('Atendimento Varejo')).findByText('Modelo não habilitado');
+    expect(within(await linhaDe('Gemini')).queryByText('Modelo não habilitado')).not.toBeInTheDocument();
+    const cobranca = await linhaDe('Cobrança');
+    expect(within(cobranca).getByText('Precisa de reconfiguração')).toBeInTheDocument();
+    expect(within(cobranca).queryByText('Modelo não habilitado')).not.toBeInTheDocument();
+  });
+
+  it('NEGATIVO: com GET /providers em voo, a lista aparece e nenhum selo', async () => {
+    vi.mocked(listProviders).mockReturnValue(new Promise(() => {}));
+
+    renderPage();
+
+    await linhaDe('Atendimento Varejo');
+    expect(screen.queryByText('Modelo não habilitado')).not.toBeInTheDocument();
+  });
+
+  it('NEGATIVO: com GET /providers em falha, a lista aparece e nenhum selo', async () => {
+    vi.mocked(listProviders).mockRejectedValue(new Error('500'));
+
+    renderPage();
+
+    await linhaDe('Atendimento Varejo');
+    await waitFor(() => expect(listProviders).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByText('Modelo não habilitado')).not.toBeInTheDocument();
   });
 });

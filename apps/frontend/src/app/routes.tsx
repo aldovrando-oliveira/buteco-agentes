@@ -33,6 +33,7 @@ import { AccountPage } from '../features/account/pages/AccountPage';
 import { UsersPage } from '../features/users/pages/UsersPage';
 import { UserDetailPage } from '../features/users/pages/UserDetailPage';
 import { IdentityPage } from '../features/identity/pages/IdentityPage';
+import { ModelsPage } from '../features/models/pages/ModelsPage';
 
 // A árvore de rotas mora aqui, e não em router.tsx, porque router.tsx cria
 // o browser router no escopo do módulo — importá-lo tem efeito colateral
@@ -81,6 +82,9 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
           <Route path="applications/new" element={<ApplicationCreatePage />} />
           <Route path="applications/:id" element={<ApplicationDetailPage />} />
           <Route path="applications/:id/edit" element={<ApplicationEditPage />} />
+          {/* A curadoria de modelos por provedor, só do Admin, como as quatro rotas de
+              `/providers/models` e `/providers/{provider}/*` no apps/api (#296, #297). */}
+          <Route path="models" element={<ModelsPage />} />
         </Route>
         <Route path="agents">
           <Route index element={<AgentListPage />} />

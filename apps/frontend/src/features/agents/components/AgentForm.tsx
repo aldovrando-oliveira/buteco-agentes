@@ -1,4 +1,5 @@
 import {
+  Alert,
   Button,
   Group,
   Paper,
@@ -22,6 +23,11 @@ interface AgentFormProps {
   submitting?: boolean;
   initialValues?: CreateAgentInput;
   submitLabel?: string;
+  /**
+   * Aviso no topo do formulário, vindo da página: na edição, o do modelo retirado da curadoria
+   * (design.md da change telas-curadoria-modelos, D6). O formulário só o mostra.
+   */
+  notice?: string;
 }
 
 interface SelectOption {
@@ -33,9 +39,11 @@ interface SelectOption {
 const SKILL_NAME_REQUIRED = 'O nome da skill é obrigatório.';
 
 // Injeta uma opção sintética desabilitada quando o valor atual não consta
-// nas opções disponíveis (provider/model removido do ambiente depois do
-// cadastro do agente) — informativo, mas não re-selecionável. Ver Decision
-// 2 do design.md da change frontend-selecao-provider-modelo.
+// nas opções disponíveis — informativo, mas não re-selecionável. Ver Decision
+// 2 do design.md da change frontend-selecao-provider-modelo. Duas causas, desde
+// a #296: o provedor saiu do ambiente (sem chave, some de `GET /providers`), ou
+// o modelo foi retirado da lista curada do provedor pelo Admin (o quadro
+// `AgenteModeloRetirado`, `tela=formulario`; change telas-curadoria-modelos, D6).
 function withStaleOption(options: SelectOption[], currentValue: string): SelectOption[] {
   if (currentValue && !options.some((option) => option.value === currentValue)) {
     return [
@@ -91,6 +99,7 @@ export function AgentForm({
   submitting,
   initialValues,
   submitLabel = 'Criar agente',
+  notice,
 }: AgentFormProps) {
   const form = useForm<AgentFormValues>({
     initialValues: toFormValues(initialValues),
@@ -132,6 +141,11 @@ export function AgentForm({
     <form onSubmit={form.onSubmit(handleSubmit)}>
       <Paper withBorder radius="md" p="lg">
         <Stack>
+          {notice && (
+            <Alert color="yellow" role="status" data-testid="form-notice">
+              {notice}
+            </Alert>
+          )}
           <TextInput
             label="Nome"
             placeholder="Nome do agente"

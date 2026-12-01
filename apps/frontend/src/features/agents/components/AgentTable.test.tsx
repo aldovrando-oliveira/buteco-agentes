@@ -49,8 +49,9 @@ const longDescription =
   'candidato e encaminha para o recrutador responsável os perfis aprovados na etapa inicial.';
 
 // Larguras do design D2, escritas aqui e não lidas do componente: se o teste lesse
-// a mesma fonte que o AgentTable, não testaria a fonte (convenção 15).
-const expectedColumnWidths = ['38%', '18%', '13%', '17%', '14%'];
+// a mesma fonte que o AgentTable, não testaria a fonte (convenção 15). Agente 38% → 32% e
+// Estado 14% → 20% na change telas-curadoria-modelos (CV-1), para o selo caber inteiro.
+const expectedColumnWidths = ['32%', '18%', '13%', '17%', '20%'];
 
 function renderTable(agents: Agent[]) {
   return render(
@@ -216,5 +217,67 @@ describe('AgentTable', () => {
     expect(screen.getAllByRole('columnheader').map((header) => header.style.width)).toEqual(
       expectedColumnWidths,
     );
+  });
+});
+
+// Change telas-curadoria-modelos, D6: o selo vem por prop, calculado pela página.
+describe('AgentTable — modelo não habilitado', () => {
+  it('mostra o selo antes do estado para os ids recebidos, e só para eles', () => {
+    const outro = { ...activeAgent, id: 'outro', name: 'Outro' };
+    render(
+      <MantineProvider theme={theme}>
+        <MemoryRouter>
+          <AgentTable agents={[activeAgent, outro]} modelNotEnabledIds={new Set([activeAgent.id])} />
+        </MemoryRouter>
+      </MantineProvider>,
+    );
+
+    const linha = screen.getByRole('link', { name: activeAgent.name }).closest('tr')!;
+    expect([...linha.querySelectorAll('.mantine-Badge-root')].map((b) => b.textContent)).toEqual([
+      'Modelo não habilitado',
+      'Ativo',
+    ]);
+    expect(screen.getAllByText('Modelo não habilitado')).toHaveLength(1);
+  });
+
+  it('sem a prop, nenhum selo', () => {
+    renderTable([activeAgent]);
+
+    expect(screen.queryByText('Modelo não habilitado')).not.toBeInTheDocument();
+  });
+});
+
+// Change telas-curadoria-modelos, CV-1: nenhum selo da coluna Estado corta o texto. O Badge do
+// Mantine corta o rótulo com reticências pela altura fixa e pelo `nowrap` do CSS dele, que o jsdom
+// não aplica; o teste afirma o estilo que desfaz isso em cada selo da célula (a conferência visual,
+// em 1280 px e numa largura menor, está no design.md).
+describe('AgentTable — selo inteiro na coluna Estado', () => {
+  it('cada selo da célula deixa o rótulo quebrar em vez de cortar', () => {
+    const semModelo = { ...activeAgent, id: 'sem', name: 'Sem modelo', provider: null, model: null };
+    render(
+      <MantineProvider theme={theme}>
+        <MemoryRouter>
+          <AgentTable agents={[semModelo, inactiveAgent]} modelNotEnabledIds={new Set([inactiveAgent.id])} />
+        </MemoryRouter>
+      </MantineProvider>,
+    );
+
+    const selos = screen
+      .getAllByRole('row')
+      .slice(1)
+      .flatMap((linha) => [...linha.querySelectorAll<HTMLElement>('.mantine-Badge-root')]);
+    expect(selos.map((selo) => selo.textContent)).toEqual([
+      'Precisa de reconfiguração',
+      'Ativo',
+      'Modelo não habilitado',
+      'Inativo',
+    ]);
+    for (const selo of selos) {
+      expect(selo).toHaveStyle({ height: 'auto', maxWidth: '100%' });
+      expect(selo.querySelector('.mantine-Badge-label')).toHaveStyle({
+        whiteSpace: 'normal',
+        overflow: 'visible',
+      });
+    }
   });
 });

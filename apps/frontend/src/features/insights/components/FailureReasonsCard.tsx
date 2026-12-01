@@ -18,7 +18,7 @@ import { rejectionReasonLabel } from '../utils/rejectionReasonLabels';
 //
 // **A #51 fechou a L1.** `apps/api` passa a gravar o motivo de toda recusa feita
 // antes de qualquer execução, e a rota serve `rejectionsByReason` — vocabulário
-// fechado de quatro valores, ordenado por contagem — mais
+// fechado (quatro valores na #51; cinco desde a #296, com `ModelNotEnabled`), ordenado por contagem — mais
 // `rejectedAtEntryCount`. O `caveat` `rejection-reason-not-collected` saiu dos dois
 // handlers, porque código de parcialidade que sobrevive à lacuna afirma limitação
 // que não há.

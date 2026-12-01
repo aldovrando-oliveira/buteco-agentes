@@ -51,6 +51,23 @@ o versionamento segue
     rótulo do tipo vazio, não consegue salvá-lo na edição (400 nos campos OAuth) e mostra os seis motivos
     novos sem a explicação. A execução não é afetada.
 
+- **Telas da curadoria de modelos por provedor** (#297). Só `apps/frontend`; as rotas são as da #296.
+  - página **"Modelos"** (`/models`), só para o Admin, com o item no menu logo abaixo de "Agentes": um cartão por
+    provedor com o selo da chave, os modelos habilitados e a contagem de agentes que usam cada um; o painel das opções
+    que o fornecedor lista, com busca por id e por nome e o texto do critério escolhido pelo `filter`; habilitar; e
+    retirar com a confirmação na própria linha, sem senha. Depois de habilitar e de retirar, a tela relê a lista e
+    mostra a ordem do servidor;
+  - a falha do fornecedor é dita pelo `code` e pelo `vendorStatus` (a chave recusada, a lista que não existe no
+    endereço, outro status com o número, a resposta fora do contrato, o fornecedor que não respondeu), nunca pelo texto
+    do servidor, e não esconde nem trava a lista habilitada. A lista vazia do fornecedor é dita como resposta, e não
+    como erro;
+  - no provedor sem chave, "Habilitar modelo" desabilitado, "Retirar" disponível, e os textos de retirar sem afirmar
+    que os agentes "passam a recusar" (eles já recusam pela chave);
+  - agente com modelo retirado: o selo **"Modelo não habilitado"** na lista e no cabeçalho do detalhe, o aviso no
+    cartão Modelo e no topo da edição, com o modelo atual como "(indisponível)". Sem indicador enquanto
+    `GET /providers` não responde, e para provedor sem chave;
+  - no Insights, o motivo de recusa `ModelNotEnabled` com o rótulo "Modelo não habilitado para o provedor";
+  - roteiro de homologação em `docs/deployment.md`, "Telas da curadoria de modelos (#297)".
 - **Modelos por provedor de LLM curados no painel, a partir da listagem do fornecedor** (#296, backend). `apps/api`
   e `apps/workers`; as telas são a #297.
   - a lista de modelos habilitados de cada provedor fica na tabela `llm_enabled_models` do `apps/api`, e não mais no
@@ -105,6 +122,13 @@ o versionamento segue
   bloqueia o teste de conexão até a credencial ser informada. Servidores já salvos mantêm a
   credencial que têm, e nada é migrado. Só `apps/api` e `apps/frontend`.
 
+- **As opções de provedor e modelo do formulário de agente deixam de ficar em cache até recarregar a página** (#297).
+  `GET /providers` era guardado para sempre no painel, porque a lista só mudava reiniciando o `apps/api`; desde a #296
+  ela muda a cada habilitar e retirar. Agora é relida ao voltar à tela e invalidada pela curadoria, e a lista e o
+  detalhe de agente passam a lê-la também, para o selo.
+- **Os selos da coluna Estado da lista de agentes deixam de cortar o texto** (#297). A coluna passa de 14% para 20% e
+  a do agente, de 38% para 32%, com a grade ainda fixa da #287; o "Precisa de reconfiguração" saía cortado com
+  reticências já em 1280 px. Em tela mais estreita, o selo quebra o texto em duas linhas em vez de cortar.
 - **Os testes do `rt-inbox` esperam uma condição durável, e não o `taskId` do registro de despacho**
   (#309, Refs #176). Só testes, em `tests/InboxOrchestratorRoundTrip.Tests`. Doze casos esperavam o
   `taskId` no registro de despacho do inbox, que só existe por ~50–140 ms entre a gravação e o

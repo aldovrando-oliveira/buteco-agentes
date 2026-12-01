@@ -298,3 +298,26 @@ describe('AgentForm', () => {
     expect(staleModelOption).toHaveAttribute('data-combobox-disabled', 'true');
   });
 });
+
+// Change telas-curadoria-modelos, D6: o aviso vem da página e o formulário só o mostra.
+describe('AgentForm — aviso', () => {
+  it('mostra o aviso recebido no topo', () => {
+    render(
+      <MantineProvider theme={theme}>
+        <AgentForm onSubmit={vi.fn()} onCancel={vi.fn()} providers={defaultProviders} notice="aviso do topo" />
+      </MantineProvider>,
+    );
+
+    expect(screen.getByTestId('form-notice')).toHaveTextContent('aviso do topo');
+  });
+
+  it('sem aviso (a criação), nada no topo', () => {
+    render(
+      <MantineProvider theme={theme}>
+        <AgentForm onSubmit={vi.fn()} onCancel={vi.fn()} providers={defaultProviders} />
+      </MantineProvider>,
+    );
+
+    expect(screen.queryByTestId('form-notice')).not.toBeInTheDocument();
+  });
+});

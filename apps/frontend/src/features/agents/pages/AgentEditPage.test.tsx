@@ -250,3 +250,79 @@ describe('AgentEditPage', () => {
     );
   });
 });
+
+// Spec `agent-catalog-ui`, "Aviso de modelo retirado no formulário de edição" (change
+// telas-curadoria-modelos; quadro `AgenteModeloRetirado`, `tela=formulario` e `formulario-erro`).
+// `defaultProviders` traz a Anthropic com `claude-opus-5` e `claude-sonnet-5`.
+describe('AgentEditPage — modelo retirado', () => {
+  const AVISO =
+    'O modelo atual deste agente foi retirado da lista de habilitados. Escolha um modelo habilitado para salvar; enquanto isso, o agente recusa novas tarefas.';
+  const retirado: Agent = { ...agent, provider: 'anthropic', model: 'claude-haiku-4-5' };
+  const modelo = () => screen.getByRole('combobox', { name: /modelo/i });
+
+  it('o aviso no topo e o modelo atual como "(indisponível)", desabilitado', async () => {
+    vi.mocked(getAgent).mockResolvedValue(retirado);
+    const user = userEvent.setup();
+
+    renderPage(retirado.id);
+
+    expect(await screen.findByTestId('form-notice')).toHaveTextContent(AVISO);
+    expect(modelo()).toHaveValue('claude-haiku-4-5 (indisponível)');
+    await user.click(modelo());
+    expect(screen.getByRole('option', { name: 'claude-haiku-4-5 (indisponível)' })).toHaveAttribute(
+      'data-combobox-disabled',
+      'true',
+    );
+    expect(screen.getByRole('option', { name: 'claude-opus-5' })).toBeInTheDocument();
+  });
+
+  it('formulario-erro: salvar sem trocar mostra no campo o erro do servidor', async () => {
+    vi.mocked(getAgent).mockResolvedValue(retirado);
+    vi.mocked(updateAgent).mockRejectedValue(
+      new ApiError(400, 'One or more validation errors occurred.', {
+        status: 400,
+        errors: { model: ['O modelo informado não está disponível para o provedor.'] },
+      }),
+    );
+    const user = userEvent.setup();
+
+    renderPage(retirado.id);
+
+    await screen.findByTestId('form-notice');
+    await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
+
+    expect(await screen.findByText('O modelo informado não está disponível para o provedor.')).toBeInTheDocument();
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it('o aviso depende do agente gravado, e não do valor em edição', async () => {
+    vi.mocked(getAgent).mockResolvedValue(retirado);
+    const user = userEvent.setup();
+
+    renderPage(retirado.id);
+
+    await screen.findByTestId('form-notice');
+    await user.click(modelo());
+    await user.click(screen.getByRole('option', { name: 'claude-opus-5' }));
+    expect(modelo()).toHaveValue('claude-opus-5');
+    expect(screen.getByTestId('form-notice')).toHaveTextContent(AVISO);
+  });
+
+  it('NEGATIVO: sem aviso com o modelo habilitado', async () => {
+    vi.mocked(getAgent).mockResolvedValue(agent);
+
+    renderPage(agent.id);
+
+    await screen.findByLabelText(/nome/i);
+    expect(screen.queryByTestId('form-notice')).not.toBeInTheDocument();
+  });
+
+  it('NEGATIVO: sem aviso com o provedor fora de GET /providers', async () => {
+    vi.mocked(getAgent).mockResolvedValue({ ...agent, provider: 'gemini', model: 'gemini-3.6-flash' });
+
+    renderPage(agent.id);
+
+    await screen.findByLabelText(/nome/i);
+    expect(screen.queryByTestId('form-notice')).not.toBeInTheDocument();
+  });
+});

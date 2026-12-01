@@ -11,6 +11,8 @@ import type { CreateAgentInput } from '../types/agent';
 import { AccessDenied } from '../../../components/feedback/AccessDenied';
 import { is403 } from '../../../utils/failureNotice';
 import { notifyFailure } from '../../../utils/notifyFailure';
+import { modelNotEnabled } from '../utils/modelAvailability';
+import { MODEL_NOT_ENABLED_FORM } from '../utils/modelAvailabilityTexts';
 
 function fieldErrorsFrom(error: unknown): Record<string, string> | undefined {
   if (error instanceof ApiError && error.status === 400 && error.problem?.errors) {
@@ -109,6 +111,9 @@ export function AgentEditPage() {
         }}
         submitLabel="Salvar alterações"
         providers={providersQuery.data ?? []}
+        // Sobre o agente GRAVADO, e não sobre o valor em edição: o aviso diz o estado do agente
+        // até ele ser salvo com um modelo habilitado (D6).
+        notice={modelNotEnabled(data, providersQuery.data) ? MODEL_NOT_ENABLED_FORM : undefined}
       />
     </Stack>
   );

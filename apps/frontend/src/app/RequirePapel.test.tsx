@@ -22,6 +22,7 @@ const TABELA: Array<{ rota: string; entram: PapelDeTeste[] }> = [
   { rota: '/applications/new', entram: ['admin'] },
   { rota: '/applications/a1', entram: ['admin'] },
   { rota: '/applications/a1/edit', entram: ['admin'] },
+  { rota: '/models', entram: ['admin'] },
   { rota: '/agents/new', entram: ['admin', 'operador'] },
   { rota: '/agents/a1/edit', entram: ['admin', 'operador'] },
   { rota: '/mcp-servers/new', entram: ['admin', 'operador'] },
@@ -137,6 +138,24 @@ describe('guarda de rota por papel', () => {
     renderAt('/applications');
 
     await vi.waitFor(() => expect(urls.some((u) => u.includes('/applications/'))).toBe(true));
+    expect(screen.queryByText('Você não tem acesso a esta página.')).not.toBeInTheDocument();
+  });
+
+  // Spec `panel-roles`, "Operador e Leitor na curadoria de modelos" (change
+  // telas-curadoria-modelos, R8): nenhuma chamada à lista curada nem ao fornecedor.
+  it.each(['operador', 'leitor'] as const)('%s na curadoria de modelos', async (papel) => {
+    signInAsRole(papel);
+    renderAt('/models');
+
+    expect(await screen.findByText('Você não tem acesso a esta página.')).toBeInTheDocument();
+    expect(urls.filter((u) => u.includes('/providers'))).toEqual([]);
+  });
+
+  it('Admin na curadoria de modelos', async () => {
+    signInAsRole('admin');
+    renderAt('/models');
+
+    await vi.waitFor(() => expect(urls.some((u) => u.endsWith('/providers/models'))).toBe(true));
     expect(screen.queryByText('Você não tem acesso a esta página.')).not.toBeInTheDocument();
   });
 

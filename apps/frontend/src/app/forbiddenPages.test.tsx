@@ -55,6 +55,7 @@ describe('O 403 na carga da página', () => {
     ['/users', 'Não foi possível carregar os usuários agora.'],
     ['/users/u1', 'Não foi possível carregar o usuário agora.'],
     ['/identity', 'Não foi possível carregar os dados do emissor agora.'],
+    ['/models', 'Não foi possível carregar os modelos agora.'],
   ])('%s mostra o acesso negado, e não o erro de carga', async (rota, erroDeCarga) => {
     renderAt(rota);
 

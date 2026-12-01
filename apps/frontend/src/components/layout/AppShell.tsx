@@ -14,6 +14,7 @@ import {
   BookOpen,
   Bot,
   ChartColumn,
+  Layers,
   LayoutGrid,
   LogOut,
   MessagesSquare,
@@ -31,12 +32,16 @@ import { logout, usePapel, useSession } from '../../auth/session';
 import { permissoes, rotuloDoPapel } from '../../auth/roles';
 import { userInitials } from './userInitials';
 
-const navItems = [
+const navItems: { to: string; label: string; icon: typeof Bot; soAdmin?: boolean }[] = [
   // Aponta para /inventory, e NÃO para '/', embora a raiz redirecione para cá:
   // o `active` abaixo é `startsWith(to)`, e com `to="/"` este item ficaria
   // permanentemente ativo em toda rota do painel (design.md, D1).
   { to: '/inventory', label: 'Inventário', icon: LayoutGrid },
   { to: '/agents', label: 'Agentes', icon: Bot },
+  // Logo abaixo de Agentes, só para o Admin, no grupo principal e não na seção "Acesso" (decisão
+  // do dono da #296; design.md da change telas-curadoria-modelos, D2). O ícone é o Layers do
+  // lucide-react, o mesmo desenho de camadas do quadro `ModelosProvedores`.
+  { to: '/models', label: 'Modelos', icon: Layers, soAdmin: true },
   { to: '/mcp-servers', label: 'Servidores MCP', icon: Server },
   // Terceira posição, antes de Canais, como no protótipo. O ícone é BookOpen do
   // lucide-react, e não o placeholder de letra "K" do protótipo nem o Tabler que
@@ -129,7 +134,8 @@ export function AppShell() {
         </MantineAppShell.Section>
 
         <MantineAppShell.Section grow component={ScrollArea} p="xs">
-          {navItems.map(navItem)}
+          {/* O item "só do Admin" usa o mesmo predicado da seção "Acesso": decisão de instalação. */}
+          {navItems.filter((item) => !item.soAdmin || permissoes(papel).gerirAcesso).map(navItem)}
           {/* O rótulo da seção, como o `.navsec` do quadro: não é link nem item de
               navegação, e nunca fica ativo. O tom é o `dimmed`, o mesmo do `SectionLabel`.
               Só para o Admin; o papel desconhecido vale Leitor. */}

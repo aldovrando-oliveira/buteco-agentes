@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createElement, type PropsWithChildren } from 'react';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useProvidersQuery } from './useProviders';
+import { PROVIDERS_KEY, useProvidersQuery } from './useProviders';
 import type { ProviderCatalogEntry } from '../types/agent';
 
 const providers: ProviderCatalogEntry[] = [
@@ -47,5 +47,26 @@ describe('useProvidersQuery', () => {
     const { result } = renderHook(() => useProvidersQuery(), { wrapper: Wrapper });
 
     await waitFor(() => expect(result.current.isError).toBe(true));
+  });
+
+  // Spec `agent-catalog-ui`, "Tela montada de novo relê os provedores" (change
+  // telas-curadoria-modelos, D5, R1; guarda 9.1). A `Infinity` da change frontend-selecao-provider-modelo
+  // supunha uma lista que só muda com reinício, e a #296 desfez a premissa.
+  it('remontar com a consulta obsoleta chama GET /providers de novo', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => jsonResponse(providers));
+    vi.stubGlobal('fetch', fetchMock);
+    const { Wrapper } = createWrapper();
+
+    const primeiro = renderHook(() => useProvidersQuery(), { wrapper: Wrapper });
+    await waitFor(() => expect(primeiro.result.current.isSuccess).toBe(true));
+    primeiro.unmount();
+
+    const segundo = renderHook(() => useProvidersQuery(), { wrapper: Wrapper });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(segundo.result.current.isFetching).toBe(false));
+  });
+
+  it('a chave é PROVIDERS_KEY, a que a curadoria invalida', () => {
+    expect(PROVIDERS_KEY).toEqual(['providers']);
   });
 });
