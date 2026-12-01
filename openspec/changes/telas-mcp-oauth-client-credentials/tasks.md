@@ -281,7 +281,7 @@ dono decidir.
 o estado, o resultado ("confere" ou a diferença) e, na diferença, a correção ou a divergência
 registrada no `design.md`.
 
-- [ ] 11.1 [apps/frontend] Quadro `Main`, nos estados dos ajustes:
+- [x] 11.1 [apps/frontend] **Parcial por decisão do dono (30/11/2026):** o conferido e o que foi para a homologação estão abaixo; a lista de homologação é `rascunhos/HOMOLOGACAO-310.md`. Quadro `Main`, nos estados dos ajustes:
   - `modo` Criar: tipo OAuth com os padrões; Basic e Corpo; `resource` ligado e desligado (caixa);
     `resultadoDoTeste` em cada um dos oito valores (Sucesso e os sete de falha), com os textos do
     quadro `Testes`;
@@ -304,7 +304,7 @@ registrada no `design.md`.
   verificação em 2 etapas dele); Url do servidor e client id mudados, três itens; `tipoSalvo`
   `BearerToken`, `CustomHeader` e `None` trocando para OAuth, e OAuth trocando para os outros. Todos
   cobertos pelos testes dos grupos 6 e 7, com os textos inteiros.
-- [ ] 11.2 [apps/frontend] Quadro `Erros`: o formulário do Operador com os erros da URL de token, do
+- [x] 11.2 [apps/frontend] **Parcial por decisão do dono (30/11/2026):** o conferido e o que foi para a homologação estão abaixo; a lista de homologação é `rascunhos/HOMOLOGACAO-310.md`. Quadro `Erros`: o formulário do Operador com os erros da URL de token, do
   client id, do secret e do escopo (os de formato provocados pelo 400 real da API); e o bloco Admin
   com o 400 no campo do secret (provocado com uma sessão Admin cujo papel gravado foi rebaixado).
   **Não conferido, para a homologação:** o formulário do Operador (sem Operador no ambiente) e o
@@ -360,7 +360,7 @@ registrada no `design.md`.
   **30/11/2026:** válida; 10 requisitos e 105 cenários no delta.
 ## 13. Fechamento (só com autorização do dono, em mensagem própria)
 
-- [ ] 13.1 [docs] Grupo 9 escrito antes do archive.
+- [x] 13.1 [docs] Grupo 9 escrito antes do archive. **Conferido em 30/11/2026 contra o código final** (`apps/frontend` sem mudança desde `e61ebec`): o `02-HISTORICO_E_STATUS.md` registra a #310 entregue, a janela da #161 fechada, as DP1 a DP3 e a DP1-a, a conferência parcial com o que foi para a homologação, e a linha da 9.4; o `CHANGELOG.md` só em `[Unreleased]`. `scripts/check-docs.py`: OK.
 - [ ] 13.2 [docs] Archive com sync das specs.
 - [ ] 13.3 [git] Push da branch `feat/310-mcp-oauth-tela` e PR com `Closes #310`, sem etapa de
   versão; a issue vai para In review.

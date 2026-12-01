@@ -20133,7 +20133,9 @@ A OpenAI foi medida contra o gateway compatível do ambiente local: o `GET {Base
 
 **Guardas (convenção 15):** 16, com 18 defeitos reintroduzidos, todos reprovando no componente indicado (`tasks.md`, grupo 10).
 
-**Conferência visual:** parcial nesta rodada, contra um banco local separado; o Operador, as trocas de tipo e os resultados que exigem servidor de autorização e servidor MCP de verdade ficam para a homologação (`tasks.md`, grupo 11).
+**Conferência visual:** parcial, aceita pelo dono em 30/11/2026, contra um banco local separado (apagado no fechamento). Foram para a homologação: o papel Operador nos quadros `Main` e `Erros`, o bloco do Admin com o 400 da API, o aviso com três itens, as trocas de tipo nos dois sentidos, e os resultados que pedem servidor de autorização e servidor MCP de verdade; a lista vai no corpo do PR. Na conferência, um teste de conexão foi a um host de exemplo que resolve na internet, sem dado real; a regra passou a ser só `.invalid`, `.test` ou endereço local. A suíte do frontend tem duas chamadas de rede fora dos clientes simulados, fora desta change (#332).
+
+**Janela da #161 fechada:** o painel conhece o tipo `OAuthClientCredentials`, os seis campos e os seis motivos de falha.
 
 **Divergências da implementação (convenção 9),** só de forma: os seis campos opcionais no tipo `McpServer`, porque as fixtures de outros testes não têm as chaves; a função do `resource` num utilitário próprio, para o teste de acordo; o código das edições por papel e do teste no mesmo commit do formulário.
 

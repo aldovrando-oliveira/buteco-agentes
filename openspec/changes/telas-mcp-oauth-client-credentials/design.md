@@ -620,6 +620,25 @@ como concordantes: letras, dígitos, `-._~:/?#[]@!$&'()*+,;=`, `{`, `}`, `^` e c
 `|` e sem barra invertida**; fora disso, e com a Url vazia ou inválida, mostra
 `<url do servidor MCP>`. Os casos de discordância ficam no teste afirmando o marcador.
 
+### Decisões do dono no fechamento (30/11/2026)
+
+- **Conferência visual parcial aceita.** O que não foi conferido vai para a homologação, como na
+  #316: o papel Operador nos quadros `Main` e `Erros`; o bloco do Admin com o 400 da API; o aviso com
+  três itens; as trocas de tipo nos dois sentidos; e os resultados que pedem servidor de autorização
+  e servidor MCP de verdade (sucesso, `OAuthClientRejected`, `TokenResponseInvalid`,
+  `AccessTokenRejected`, `HostUnreachable` e `RedirectRefused` num servidor OAuth, e a frase do
+  `resource`). Todos têm teste com o texto inteiro. Lista em `rascunhos/HOMOLOGACAO-310.md`, também
+  no corpo do PR. Ajuste achado na homologação vira bug, em issue própria.
+- **DP1-a aceita:** nos quatro casos de discordância, a caixa mostra o marcador.
+- **As divergências de forma do apply aceitas** (D2, a tarefa 1.2, o utilitário do `resource`, o
+  código das tarefas 6.1 e 7.1 no commit do grupo 5, o G16).
+- **Requisição que saiu da máquina:** na conferência, um teste de conexão foi a
+  `auth.exemplo.com`, que resolve na internet, com o client id de exemplo e um secret gerado na hora;
+  sem dado real, nada a revogar. Regra a partir daqui: conferência manual só com hosts `.invalid`,
+  `.test` ou endereços locais. Medido no fechamento: a suíte do frontend, com uma sentinela no
+  `fetch` real, tem 24 chamadas fora dos clientes simulados, nenhuma para a internet e nenhuma em
+  arquivo desta change (`EntrarPage.test.tsx` e `router.test.tsx`; #332).
+
 ## Open Questions
 
 1. ~~DP1, DP2 e DP3.~~ **Fechadas pelo dono em 30/11/2026** ("Decisões do dono", acima).
