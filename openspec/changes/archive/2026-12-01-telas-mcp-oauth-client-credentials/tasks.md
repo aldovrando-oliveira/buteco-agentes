@@ -362,5 +362,6 @@ registrada no `design.md`.
 
 - [x] 13.1 [docs] Grupo 9 escrito antes do archive. **Conferido em 30/11/2026 contra o código final** (`apps/frontend` sem mudança desde `e61ebec`): o `02-HISTORICO_E_STATUS.md` registra a #310 entregue, a janela da #161 fechada, as DP1 a DP3 e a DP1-a, a conferência parcial com o que foi para a homologação, e a linha da 9.4; o `CHANGELOG.md` só em `[Unreleased]`. `scripts/check-docs.py`: OK.
 - [x] 13.2 [docs] Archive com sync das specs. **Feito:** `openspec archive` arquivou a change como `2026-12-01-telas-mcp-oauth-client-credentials` (a data do relógio na hora do archive), com `mcp-server-catalog-ui` atualizada (+6, ~4, -0). Spec viva antes e depois: 10 → 16 requisitos, 92 → 136 cenários; nenhum cenário vivo sumiu (44 novos); as 28 linhas trocadas são as do `diff` da tarefa 0.5. `openspec validate --specs --strict`: 105 de 105.
-- [ ] 13.3 [git] Push da branch `feat/310-mcp-oauth-tela` e PR com `Closes #310`, sem etapa de
+- [x] 13.3 [git] Push da branch `feat/310-mcp-oauth-tela` e PR com `Closes #310`, sem etapa de
   versão; a issue vai para In review.
+  **Feito em 30/11/2026:** push de `feat/310-mcp-oauth-tela` e o PR #333 para a `main`, com `Closes #310` (nenhuma outra issue em `Closes`); a #310 passou a In review. Sem merge.
