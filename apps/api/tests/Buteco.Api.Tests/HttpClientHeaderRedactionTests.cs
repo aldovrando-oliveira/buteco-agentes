@@ -1,4 +1,5 @@
 using Buteco.Api.McpServers.Connectivity;
+using Buteco.Api.McpServers.OAuth;
 using Buteco.Api.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
@@ -35,5 +36,17 @@ public class HttpClientHeaderRedactionTests(ApiFactoryFixture factory) : IClassF
             .Get(McpConnectionTester.HttpClientName);
 
         Assert.True(options.ShouldRedactHeaderValue(headerName));
+    }
+
+    // O client do pedido de token do tipo OAuth leva o secret no Basic (change
+    // mcp-autenticacao-oauth-client-credentials, D10; tarefa 10.1).
+    [Fact]
+    public void McpOAuthTokenClient_RedactsAuthorizationInLogs()
+    {
+        var options = factory.Services
+            .GetRequiredService<IOptionsMonitor<HttpClientFactoryOptions>>()
+            .Get(McpOAuthTokenClient.HttpClientName);
+
+        Assert.True(options.ShouldRedactHeaderValue("Authorization"));
     }
 }

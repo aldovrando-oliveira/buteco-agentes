@@ -3,6 +3,7 @@ using System.Net;
 using Buteco.Api.Identity.Keys;
 using Buteco.Api.Infrastructure;
 using Buteco.Api.McpServers.Connectivity;
+using Buteco.Api.McpServers.OAuth;
 using Buteco.OutboundDestinations;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -59,6 +60,11 @@ public class McpDestinationFixture : WebApplicationFactory<Program>, IAsyncLifet
                     : new ValueTask<IPAddress[]>(System.Net.Dns.GetHostAddressesAsync(host, cancellationToken)));
 
             services.AddHttpClient(McpConnectionTester.HttpClientName).AddHttpMessageHandler(() => new VersionSpyHandler.Forwarder(VersionSpy));
+
+            // O endpoint de token do tipo OAuth (change mcp-autenticacao-oauth-client-credentials,
+            // 5.7 e 5.8): o host TokenHost responde antes do handler primário, que continua o de
+            // produção (a guarda de destino). Qualquer outro host passa pela guarda.
+            services.AddHttpClient(McpOAuthTokenClient.HttpClientName).AddHttpMessageHandler(() => new TokenShortCircuit());
         });
     }
 
@@ -112,4 +118,16 @@ public sealed class VersionSpyHandler
             return base.SendAsync(request, cancellationToken);
         }
     }
+}
+
+/// <summary>Responde um token Bearer para o host <see cref="Host"/>, e entrega o resto ao handler primário.</summary>
+public sealed class TokenShortCircuit : DelegatingHandler
+{
+    public const string Host = "token-falso.teste";
+    public const string Token = "token-do-destino";
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        request.RequestUri!.Host == Host
+            ? Task.FromResult(FakeOAuthTokenEndpointHandler.Json(System.Net.HttpStatusCode.OK, $$"""{"access_token":"{{Token}}","token_type":"Bearer","expires_in":3600}"""))
+            : base.SendAsync(request, cancellationToken);
 }

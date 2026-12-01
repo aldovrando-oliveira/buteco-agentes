@@ -10,4 +10,5 @@ public sealed record CreateMcpServerCommand(
     string Url,
     McpServerAuthType AuthType,
     string? Credential,
-    string? AuthHeaderName) : ICommand<McpServerResponse>;
+    string? AuthHeaderName,
+    McpOAuthSettings? OAuth = null) : ICommand<McpServerResponse>;

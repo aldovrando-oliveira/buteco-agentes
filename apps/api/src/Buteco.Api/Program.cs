@@ -27,6 +27,7 @@ using Buteco.Api.KnowledgeSync.Connectors;
 using Buteco.Api.KnowledgeSync.Endpoints;
 using Buteco.Api.McpServers.Connectivity;
 using Buteco.Api.McpServers.Endpoints;
+using Buteco.Api.McpServers.OAuth;
 using Buteco.Api.McpServers.Security;
 using Buteco.Api.Messaging;
 using Buteco.Api.Options;
@@ -134,6 +135,20 @@ builder.Services.AddHttpClient(McpConnectionTester.HttpClientName)
     .ConfigurePrimaryHttpMessageHandler(services => GuardedConnect.CreateHandler(
         services.GetRequiredService<IOptions<DestinationPolicyOptions>>().Value,
         services.GetService<DestinationResolver>()));
+// O pedido de token do tipo OAuthClientCredentials (change mcp-autenticacao-oauth-client-credentials,
+// D8): client próprio, com a mesma guarda de destino e as mesmas opções, sem proxy e sem seguir
+// redirect (um 307 reenviaria o secret do corpo). ConnectTimeout de 5 s, e o prazo TOTAL de 5 s é
+// do McpOAuthTokenClient (CancelAfter), por isso o Timeout do HttpClient é infinito.
+builder.Services.AddHttpClient(McpOAuthTokenClient.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
+    .ConfigurePrimaryHttpMessageHandler(services =>
+    {
+        var handler = GuardedConnect.CreateHandler(
+            services.GetRequiredService<IOptions<DestinationPolicyOptions>>().Value,
+            services.GetService<DestinationResolver>());
+        handler.ConnectTimeout = McpOAuthTokenClient.Deadline;
+        return handler;
+    });
+builder.Services.AddSingleton<McpOAuthTokenClient>();
 
 // Validação de pasta de base sincronizada no apps/connectors (design.md da change
 // criacao-base-sincronizada, D1, D2 e D4). Registrado SEMPRE, e opcional por

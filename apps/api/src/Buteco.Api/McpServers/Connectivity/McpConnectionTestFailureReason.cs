@@ -27,4 +27,21 @@ public enum McpConnectionTestFailureReason
     // (D8, D9). Antes saía como HostUnreachable, que a tela explica como "a URL não
     // respondeu" (convenção 13).
     UnexpectedResponse,
+
+    // Os seis motivos do tipo OAuthClientCredentials (change
+    // mcp-autenticacao-oauth-client-credentials, D12). Os cinco primeiros são falhas do pedido de
+    // token, e com eles nenhuma requisição chega ao servidor MCP.
+    //
+    // A guarda de destino recusou o endereço da URL de token antes de qualquer socket.
+    TokenEndpointBlocked,
+    // O endpoint de token não respondeu, não respondeu em 5 s, ou respondeu 408, 429 ou 5xx.
+    TokenEndpointUnavailable,
+    // O servidor de autorização recusou o cliente: invalid_client, ou 401 sem código.
+    OAuthClientRejected,
+    // O servidor de autorização recusou o pedido (os demais 4xx, exceto 408 e 429).
+    TokenRequestRejected,
+    // O endpoint respondeu sem um token utilizável (2xx inválido, ou 3xx não seguido).
+    TokenResponseInvalid,
+    // O token foi obtido, e o servidor MCP respondeu 401 ou 403 a ele.
+    AccessTokenRejected,
 }

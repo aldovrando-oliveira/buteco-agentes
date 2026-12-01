@@ -7,6 +7,7 @@ using Buteco.Workers.Agents;
 using Buteco.Workers.Infrastructure;
 using Buteco.Workers.Knowledge.Execution;
 using Buteco.Workers.Mcp;
+using Buteco.Workers.Mcp.OAuth;
 using Buteco.Workers.Mcp.Security;
 using Buteco.Workers.Messaging;
 using Buteco.Workers.Notifications;
@@ -119,6 +120,58 @@ public class McpToolExecutionEndToEndTests(WorkerInfrastructureFixture fixture) 
         Assert.NotEmpty(received);
         Assert.All(received, headers => Assert.Equal("SEGREDO-ponta-a-ponta", headers["X-API-TOKEN"]));
         Assert.All(received, headers => Assert.False(headers.ContainsKey("Authorization")));
+    }
+
+    // O tipo OAuthClientCredentials de ponta a ponta (change
+    // mcp-autenticacao-oauth-client-credentials, 8.8): o token obtido no endpoint de token vai em
+    // toda requisição ao servidor MCP, a task chega a completed, e o secret não sai para o servidor.
+    [Fact]
+    public async Task RoundTrip_OAuthServer_ToolCallReachesTheServer_WithTheObtainedToken()
+    {
+        var agentId = Guid.NewGuid();
+        var contextId = Guid.NewGuid().ToString("N");
+        var serverUrl = UniqueServerUrl();
+        var handler = new FakeMcpServerHttpMessageHandler();
+        handler.ConfigureServer(serverUrl, new FakeMcpServerConfig
+        {
+            AvailableTools = [new FakeMcpTool("search")],
+            Authorize = (_, bearer) => bearer == "TOKEN-ponta-a-ponta" ? null : HttpStatusCode.Unauthorized,
+            ToolCallResult = _ => "3 chamados abertos",
+        });
+        var tokenEndpoint = new FakeOAuthTokenEndpointHandler
+        {
+            Respond = _ => FakeOAuthTokenEndpointHandler.Json(HttpStatusCode.OK, """{"access_token":"TOKEN-ponta-a-ponta","token_type":"Bearer","expires_in":3600}"""),
+        };
+
+        await SeedAgentAsync(agentId);
+        var mcpServerId = await SeedOAuthServerAsync("Suporte", serverUrl, "SEGREDO-oauth-ponta-a-ponta", "https://auth.example.com/oauth/token");
+        await SeedAgentMcpServerAsync(agentId, mcpServerId, ["search"]);
+
+        var chatClient = BuildToolCallingChatClientMock("Suporte__search", toolCallCount: 1, out var finalResponseTextCapture);
+
+        using var host = BuildHost(chatClient.Object, handler, tokenEndpoint);
+        await host.StartAsync();
+
+        A2ATaskRecord record;
+        try
+        {
+            record = await RunTurnAsync(agentId, contextId, "Quantos chamados estão abertos?");
+        }
+        finally
+        {
+            await host.StopAsync();
+        }
+
+        Assert.Equal(nameof(TaskState.Completed), record.State);
+        Assert.Contains("3 chamados abertos", finalResponseTextCapture());
+        Assert.Equal(1, handler.CountRequests(serverUrl, "tools/call"));
+        Assert.Equal(1, tokenEndpoint.RequestCount);
+        Assert.Equal("SEGREDO-oauth-ponta-a-ponta", tokenEndpoint.Requests[0].BasicClientSecret);
+
+        var received = handler.HeadersReceivedBy(serverUrl);
+        Assert.NotEmpty(received);
+        Assert.All(received, headers => Assert.Equal("Bearer TOKEN-ponta-a-ponta", headers["Authorization"]));
+        Assert.All(received, headers => Assert.DoesNotContain(headers.Values, value => value.Contains("SEGREDO-oauth-ponta-a-ponta", StringComparison.Ordinal)));
     }
 
     [Fact]
@@ -327,7 +380,7 @@ public class McpToolExecutionEndToEndTests(WorkerInfrastructureFixture fixture) 
 
     private static string UniqueServerUrl() => $"https://fake-mcp-{Guid.NewGuid():N}.test/mcp";
 
-    private IHost BuildHost(IChatClient chatClient, FakeMcpServerHttpMessageHandler mcpHandler)
+    private IHost BuildHost(IChatClient chatClient, FakeMcpServerHttpMessageHandler mcpHandler, FakeOAuthTokenEndpointHandler? tokenEndpoint = null)
     {
         var builder = Host.CreateApplicationBuilder();
 
@@ -351,6 +404,13 @@ public class McpToolExecutionEndToEndTests(WorkerInfrastructureFixture fixture) 
         builder.Services.AddSingleton<IMcpCredentialCipher, AesGcmMcpCredentialCipher>();
         builder.Services.AddHttpClient(McpTransportFactory.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => mcpHandler);
+        // O tipo OAuthClientCredentials (change mcp-autenticacao-oauth-client-credentials, 8.8): o
+        // mesmo registro do Program.cs, com o endpoint de token falso no lugar do handler primário.
+        builder.Services.AddSingleton<McpOAuthTokenSchedule>();
+        builder.Services.AddSingleton<McpOAuthTokenClient>();
+        builder.Services.AddSingleton<McpOAuthTokenCache>();
+        builder.Services.AddHttpClient(McpOAuthTokenClient.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => (HttpMessageHandler?)tokenEndpoint ?? new FakeOAuthTokenEndpointHandler());
         builder.Services.AddSingleton<McpTransportFactory>();
         builder.Services.AddSingleton<IMcpToolSetResolver, McpToolSetResolver>();
         builder.Services.AddSingleton<IAgentDelegationToolSetResolver, NullAgentDelegationToolSetResolver>();
@@ -394,6 +454,20 @@ public class McpToolExecutionEndToEndTests(WorkerInfrastructureFixture fixture) 
             $"""
              INSERT INTO mcp_servers ("Id", "Name", "Description", "Url", "AuthType", "EncryptedCredential", "AuthHeaderName", "IsActive", "CreatedAt", "UpdatedAt")
              VALUES ({id}, {name}, {""}, {url}, {authType}, {encryptedCredential}, {authHeaderName}, {isActive}, {now}, {now})
+             """);
+        return id;
+    }
+
+    private async Task<Guid> SeedOAuthServerAsync(string name, string url, string secret, string tokenUrl)
+    {
+        var encryptedCredential = new AesGcmMcpCredentialCipher(Microsoft.Extensions.Options.Options.Create(new McpCryptoOptions { CredentialEncryptionKey = EncryptionKey })).Encrypt(secret);
+        var id = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        await using var dbContext = CreateDbContext();
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"""
+             INSERT INTO mcp_servers ("Id", "Name", "Description", "Url", "AuthType", "EncryptedCredential", "OAuthTokenUrl", "OAuthClientId", "OAuthClientAuthMethod", "OAuthSendResource", "IsActive", "CreatedAt", "UpdatedAt")
+             VALUES ({id}, {name}, {""}, {url}, {"OAuthClientCredentials"}, {encryptedCredential}, {tokenUrl}, {"cliente-e2e"}, {"ClientSecretBasic"}, {true}, {true}, {now}, {now})
              """);
         return id;
     }

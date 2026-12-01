@@ -17,6 +17,30 @@ o versionamento segue
 
 ### Added
 
+- **Servidor MCP com autenticação OAuth 2.0 client credentials** (#161, backend; a tela é a #310).
+  `apps/api` e `apps/workers`, com migração aditiva de seis colunas anuláveis em `mcp_servers`:
+  - o tipo `OAuthClientCredentials`: URL de token (só https), client id, escopo, audiência, envio do
+    parâmetro `resource` (ligado por padrão) e a forma de autenticação do cliente (Basic, o padrão, ou no
+    corpo), com o `client_secret` cifrado como as outras credenciais. A plataforma pede o token ao
+    endpoint configurado, sem discovery, e o envia em `Authorization: Bearer`;
+  - o pedido de token passa pela mesma guarda de destino das conexões MCP, sem proxy e sem seguir
+    redirect, com prazo total de 5 s;
+  - o teste de conexão, a descoberta e o vínculo pedem um token novo a cada conexão; a execução guarda um
+    token por servidor em memória, renova antes de vencer, faz um pedido só por servidor sob concorrência,
+    espera 10 s depois de uma falha, e troca o token quando o servidor MCP responde 401 ou 403 (com uma
+    repetição só, e o token da repetição recusada também sai do cache);
+  - seis motivos novos no teste de conexão (`TokenEndpointBlocked`, `TokenEndpointUnavailable`,
+    `OAuthClientRejected`, `TokenRequestRejected`, `TokenResponseInvalid`, `AccessTokenRejected`): é
+    contrato com o frontend, e até a #310 o painel mostra o código e a mensagem sem a explicação. A
+    mensagem cita o host, o status e o código de erro registrado, nunca a descrição do servidor de
+    autorização, o secret ou o token;
+  - na edição, mudar a Url do servidor, a URL de token ou o client id com o secret em branco mantém o
+    secret para o Admin (pelo papel gravado, com registro no log) e responde 400 para os demais, a regra
+    da #324;
+  - até a tela da #310, o tipo novo só é criado pela API, e o painel mostra um servidor desse tipo com o
+    rótulo do tipo vazio, não consegue salvá-lo na edição (400 nos campos OAuth) e mostra os seis motivos
+    novos sem a explicação. A execução não é afetada.
+
 - **Modelos por provedor de LLM curados no painel, a partir da listagem do fornecedor** (#296, backend). `apps/api`
   e `apps/workers`; as telas são a #297.
   - a lista de modelos habilitados de cada provedor fica na tabela `llm_enabled_models` do `apps/api`, e não mais no

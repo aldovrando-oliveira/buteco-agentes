@@ -161,6 +161,28 @@ SELECT "Id", "Name" FROM mcp_servers WHERE "AuthType" = 'CustomHeader';
 SQL
 ```
 
+**Deploy do tipo OAuth client credentials (#161):** a migração
+`AddMcpServerOAuthClientCredentials` é aditiva (seis colunas anuláveis, sem default
+nem backfill) e roda no passo de migração de sempre; `apps/api` e `apps/workers`
+sobem juntos no passo 4. Sem variável de ambiente nova. Até a tela da #310, o tipo
+novo só é criado pela API.
+
+**Rollback com servidores OAuth client credentials (#161):** só do `apps/workers`,
+para uma versão com a tolerância acima, é seguro: o servidor do tipo novo sai da
+execução com um aviso, os demais continuam, e as colunas novas são ignoradas. Só do
+`apps/api`, não: o `apps/api` antigo lança ao materializar a linha, e a listagem de
+servidores MCP falha. **Antes, converta ou remova os servidores do tipo novo**:
+
+```
+docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T postgres \
+  sh -c 'psql -U "$POSTGRES_USER" -d buteco_agents -tA' <<'SQL'
+SELECT "Id", "Name" FROM mcp_servers WHERE "AuthType" = 'OAuthClientCredentials';
+SQL
+```
+
+O `Down` da migração `AddMcpServerOAuthClientCredentials` remove as seis colunas e só
+roda junto com o rollback dos dois apps, depois da conversão.
+
 Do `apps/workers` desta versão em diante, um `AuthType` desconhecido exclui só
 aquele servidor da execução, com um aviso no log: rollbacks **só do
 `apps/workers`** para versões que já têm essa tolerância são seguros para tipos

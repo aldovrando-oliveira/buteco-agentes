@@ -1,0 +1,1004 @@
+## ADDED Requirements
+
+### Requirement: Validação da configuração OAuth client credentials
+
+Quando o tipo de autenticação for `OAuthClientCredentials`, `apps/api` SHALL
+validar, no cadastro, na atualização e no teste de configuração não salva,
+**antes** de qualquer pedido ao endpoint de token e de qualquer conexão ao
+servidor MCP, e SHALL recusar com HTTP 400 no campo indicado:
+
+- `oauthTokenUrl` ausente, que não seja URI absoluta, cujo esquema não seja
+  `https`, com userinfo ou com fragmento. Uma query SHALL ser aceita;
+- `oauthClientId` ausente, vazio, com caractere fora de `0x20`–`0x7E`, ou com
+  espaço no início ou no fim;
+- `credential` com caractere fora de `0x20`–`0x7E` ou com espaço no início ou no
+  fim; e `credential` ausente ou vazia no cadastro e no teste não salvo;
+- `oauthScope` presente que não seja uma lista de um ou mais termos de
+  caracteres `0x21`, `0x23`–`0x5B` ou `0x5D`–`0x7E`, separados por um único
+  espaço, sem espaço nas pontas;
+- `oauthClientAuthMethod` presente que não seja o nome de um método definido
+  (`ClientSecretBasic` ou `ClientSecretPost`), sem diferenciar maiúsculas de
+  minúsculas;
+- `oauthAudience` presente vazio, com caractere fora de `0x20`–`0x7E`, ou com
+  espaço no início ou no fim;
+- `oauthSendResource` presente que não seja booleano JSON.
+
+A resposta de erro SHALL NOT conter o valor da credencial em nenhum campo. As
+mensagens de `oauthTokenUrl`, `oauthClientId`, `credential` e `oauthScope` SHALL
+ser as do protótipo aprovado (`design/PROTOTIPO.md`), entre elas "A URL de token
+precisa começar com https://." para esquema que não seja `https`.
+
+#### Scenario: URL de token http é rejeitada
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "OAuthClientCredentials"`, `oauthTokenUrl: "http://auth.example.com/token"`,
+  `oauthClientId` e uma credencial
+- **THEN** a API responde com HTTP 400 no campo `oauthTokenUrl` com a mensagem
+  "A URL de token precisa começar com https://.", e não cria nenhum registro
+
+#### Scenario: URL de token com userinfo é rejeitada sem ecoar o valor
+- **WHEN** um cliente envia `POST /mcp-servers/test` com `authType:
+  "OAuthClientCredentials"` e `oauthTokenUrl:
+  "https://cliente:segredo@auth.example.com/token"`
+- **THEN** a API responde com HTTP 400 no campo `oauthTokenUrl`, o texto bruto da
+  resposta não contém `segredo`, e nenhum pedido é feito
+
+#### Scenario: URL de token com fragmento é rejeitada
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "OAuthClientCredentials"` e `oauthTokenUrl:
+  "https://auth.example.com/token#x"`
+- **THEN** a API responde com HTTP 400 no campo `oauthTokenUrl`
+
+#### Scenario: URL de token com query é aceita
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "OAuthClientCredentials"`, `oauthTokenUrl:
+  "https://auth.example.com/token?tenant=t1"`, `oauthClientId` e uma credencial
+- **THEN** a API cria o registro com HTTP 201 e `oauthTokenUrl` igual ao
+  informado
+
+#### Scenario: Sem client id é rejeitado
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "OAuthClientCredentials"`, `oauthTokenUrl`, uma credencial e sem
+  `oauthClientId`
+- **THEN** a API responde com HTTP 400 no campo `oauthClientId`
+
+#### Scenario: Secret com quebra de linha é rejeitado sem ecoar o valor
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "OAuthClientCredentials"`, os campos OAuth e uma credencial que contém `\r\n`
+- **THEN** a API responde com HTTP 400 no campo `credential`, e o texto bruto da
+  resposta não contém a credencial
+
+#### Scenario: Scope com espaço duplo é rejeitado
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "OAuthClientCredentials"`, os campos obrigatórios e `oauthScope:
+  "mcp:read  mcp:write"`
+- **THEN** a API responde com HTTP 400 no campo `oauthScope`
+
+#### Scenario: Método de autenticação desconhecido é rejeitado
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "OAuthClientCredentials"`, os campos obrigatórios e `oauthClientAuthMethod:
+  "PrivateKeyJwt"`
+- **THEN** a API responde com HTTP 400 no campo `oauthClientAuthMethod`
+
+#### Scenario: audience com espaço na ponta é rejeitada
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "OAuthClientCredentials"`, os campos obrigatórios e `oauthAudience: " api"`
+- **THEN** a API responde com HTTP 400 no campo `oauthAudience`
+
+#### Scenario: Envio do resource que não é booleano é rejeitado
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "OAuthClientCredentials"`, os campos obrigatórios e `oauthSendResource: "sim"`
+- **THEN** a API responde com HTTP 400 no campo `oauthSendResource`
+
+#### Scenario: Método de autenticação sem diferenciar caixa
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "OAuthClientCredentials"`, os campos obrigatórios e `oauthClientAuthMethod:
+  "clientsecretpost"`
+- **THEN** a API cria o registro com `oauthClientAuthMethod: "ClientSecretPost"`
+
+### Requirement: Motivos de falha do teste de conexão com OAuth client credentials
+
+`apps/api` SHALL reportar a falha de conexão de um servidor
+`OAuthClientCredentials` no teste de configuração não salva, no re-teste de
+servidor salvo, na descoberta de tools e na validação do vínculo de agente, e
+SHALL usar um destes motivos, que trafegam como string em
+`failureReason`:
+
+- `TokenEndpointBlocked`: a guarda de destino recusou o endereço da URL de token,
+  e nenhuma requisição foi feita;
+- `TokenEndpointUnavailable`: o endpoint de token não respondeu, não respondeu
+  em 5 segundos, ou respondeu 408, 429 ou 5xx;
+- `OAuthClientRejected`: o endpoint de token respondeu 4xx (exceto 408 e 429)
+  com `error` `invalid_client`, ou 401 sem `error`;
+- `TokenRequestRejected`: o endpoint de token respondeu os demais 4xx (exceto 408
+  e 429);
+- `TokenResponseInvalid`: o endpoint de token respondeu 3xx, ou 2xx sem um token
+  utilizável;
+- `AccessTokenRejected`: o token foi obtido, e o servidor MCP respondeu 401 ou
+  403.
+
+Com falha do token, nenhuma requisição SHALL ser feita à URL do servidor MCP. A
+mensagem de `TokenEndpointBlocked` SHALL ser "O destino da URL de token não é
+permitido nesta instalação. Nenhuma requisição foi feita.", sem o endereço; a dos
+outros quatro motivos do token SHALL terminar com "Nenhuma requisição foi feita ao
+servidor MCP.". `DestinationBlocked` SHALL valer para o tipo novo só quando o
+destino recusado é o da `Url` do servidor MCP.
+`CredentialRejected` SHALL NOT ser usado para esse tipo. `HostUnreachable`,
+`CredentialDecryptionFailed` e `Unknown` SHALL continuar valendo para ele com o
+significado de hoje, referentes ao servidor MCP e à credencial persistida. A
+mensagem de cada falha SHALL seguir a capability `mcp-oauth-client-credentials`
+e SHALL NOT conter o secret nem o access token.
+
+#### Scenario: Endpoint de token inalcançável
+- **WHEN** um cliente envia `POST /mcp-servers/test` com a configuração OAuth
+  cujo endpoint de token recusa a conexão
+- **THEN** a API responde com HTTP 200, falha com motivo
+  `TokenEndpointUnavailable`, e nenhuma requisição é feita à URL do servidor MCP
+
+#### Scenario: URL de token bloqueada no teste de conexão
+- **WHEN** um cliente envia `POST /mcp-servers/test` com a configuração OAuth cuja
+  URL de token resolve para `169.254.169.254`
+- **THEN** a API responde com HTTP 200, falha com motivo `TokenEndpointBlocked` e a
+  mensagem "O destino da URL de token não é permitido nesta instalação. Nenhuma
+  requisição foi feita.", nenhuma conexão é aberta ao endereço, nenhuma requisição é
+  feita à URL do servidor MCP, e o texto bruto da resposta não contém
+  `169.254.169.254` nem `DestinationBlocked`
+
+#### Scenario: Cliente recusado pelo endpoint de token
+- **WHEN** um cliente envia `POST /mcp-servers/{id}/test` para um servidor OAuth
+  cujo endpoint de token responde 401 com `invalid_client`
+- **THEN** a API responde com HTTP 200, falha com motivo `OAuthClientRejected`,
+  e a mensagem cita `invalid_client` e termina com "Nenhuma requisição foi feita
+  ao servidor MCP."
+
+#### Scenario: Pedido recusado pelo endpoint de token
+- **WHEN** um cliente envia `POST /mcp-servers/test` com a configuração OAuth cujo
+  endpoint de token responde 400 com `invalid_scope`
+- **THEN** a API responde com HTTP 200 e falha com motivo `TokenRequestRejected`,
+  com a mensagem citando `invalid_scope`
+
+#### Scenario: Limite de emissão no teste de conexão
+- **WHEN** um cliente envia `POST /mcp-servers/{id}/test` para um servidor OAuth
+  cujo endpoint de token responde 429
+- **THEN** a API responde com HTTP 200 e falha com motivo
+  `TokenEndpointUnavailable`, com a mensagem "Não foi possível obter o token em
+  `<host>`: HTTP 429. Nenhuma requisição foi feita ao servidor MCP.", sem repetir
+  o pedido
+
+#### Scenario: Resposta de token inutilizável
+- **WHEN** um cliente envia `POST /mcp-servers/test` com a configuração OAuth
+  cujo endpoint de token responde 200 sem `access_token`
+- **THEN** a API responde com HTTP 200 e falha com motivo `TokenResponseInvalid`
+
+#### Scenario: Servidor MCP recusa o token obtido
+- **WHEN** um cliente envia `POST /mcp-servers/test` com a configuração OAuth
+  cujo endpoint de token emite um token e cujo servidor MCP responde 401 a ele
+- **THEN** a API responde com HTTP 200 e falha com motivo `AccessTokenRejected`,
+  com a mensagem "O servidor MCP recusou o token obtido (HTTP 401).", e não com
+  `CredentialRejected`
+
+#### Scenario: Servidor MCP inalcançável com token obtido
+- **WHEN** um cliente envia `POST /mcp-servers/test` com a configuração OAuth
+  cujo endpoint de token emite um token e cuja URL de servidor MCP recusa a
+  conexão
+- **THEN** a API responde com HTTP 200 e falha com motivo `HostUnreachable`
+
+#### Scenario: Falha do token no vínculo de agente
+- **WHEN** um cliente envia `PUT /agents/{id}/mcp-servers` vinculando um
+  servidor OAuth cujo endpoint de token responde `invalid_client`
+- **THEN** a API responde com HTTP 502, e o `detail` não contém o secret
+
+## MODIFIED Requirements
+
+### Requirement: Cadastro de servidor MCP
+O sistema SHALL permitir, via `apps/api`, cadastrar um servidor MCP remoto
+(HTTP) informando nome, descrição, URL, tipo de autenticação (`None`,
+`BearerToken`, `CustomHeader` ou `OAuthClientCredentials`) e, quando o tipo de
+autenticação não for `None`, uma credencial. Quando o tipo for `CustomHeader`, o cadastro SHALL
+exigir também o nome do header em que a credencial é enviada
+(`authHeaderName`). A credencial SHALL ser criptografada antes de ser
+persistida e nunca SHALL ser incluída em nenhuma resposta da API. O nome do
+header é configuração, não segredo: SHALL ser persistido em claro e devolvido
+nas respostas.
+
+Quando o tipo for `OAuthClientCredentials`, a credencial é o `client_secret`, e
+o cadastro SHALL exigir também a URL do endpoint de token (`oauthTokenUrl`) e o
+`client_id` (`oauthClientId`), e SHALL aceitar o escopo (`oauthScope`), o método
+de autenticação do cliente (`oauthClientAuthMethod`, `ClientSecretBasic` quando
+ausente), a audiência (`oauthAudience`) e o envio do `resource`
+(`oauthSendResource`, `true` quando ausente). Esses seis campos são configuração,
+não segredo: SHALL ser persistidos em claro e devolvidos nas respostas. Em qualquer outro tipo, eles
+SHALL ser ignorados e ficar nulos.
+
+#### Scenario: Criar servidor MCP sem autenticação
+- **WHEN** um cliente envia `POST /mcp-servers` com nome, descrição, URL e
+  `authType: "None"`, sem credencial
+- **THEN** a API cria o registro e responde com o servidor criado, incluindo
+  um identificador único gerado pelo sistema, sem nenhum campo de credencial
+  na resposta e com `authHeaderName: null`
+
+#### Scenario: Criar servidor MCP com autenticação por token
+- **WHEN** um cliente envia `POST /mcp-servers` com nome, descrição, URL,
+  `authType: "BearerToken"` e uma credencial não vazia
+- **THEN** a API cria o registro, persiste a credencial de forma
+  criptografada, e responde com o servidor criado sem incluir a credencial
+  em nenhum campo da resposta, com `authHeaderName: null`
+
+#### Scenario: Criar servidor MCP com token em header customizado
+- **WHEN** um cliente envia `POST /mcp-servers` com nome, descrição, URL,
+  `authType: "CustomHeader"`, `authHeaderName: "X-API-TOKEN"` e uma
+  credencial não vazia
+- **THEN** a API cria o registro, persiste a credencial de forma
+  criptografada e o nome do header em claro, e responde com HTTP 201,
+  `authType: "CustomHeader"` e `authHeaderName: "X-API-TOKEN"`, sem incluir a
+  credencial em nenhum campo da resposta
+
+#### Scenario: authHeaderName informado com tipo que não é CustomHeader é ignorado
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "BearerToken"`, uma credencial não vazia e `authHeaderName: "X-API-TOKEN"`
+- **THEN** a API cria o registro com `authHeaderName` nulo, e responde com
+  `authHeaderName: null`
+
+#### Scenario: Criar servidor MCP sem nome ou sem URL é rejeitado
+- **WHEN** um cliente envia `POST /mcp-servers` sem nome ou sem URL
+- **THEN** a API responde com erro de validação (HTTP 400) e não cria
+  nenhum registro
+
+#### Scenario: Criar servidor MCP com BearerToken sem credencial é rejeitado
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "BearerToken"` e sem credencial (ou credencial vazia)
+- **THEN** a API responde com erro de validação (HTTP 400) e não cria
+  nenhum registro
+
+#### Scenario: Criar servidor MCP com CustomHeader sem credencial é rejeitado
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "CustomHeader"`, `authHeaderName: "X-API-TOKEN"` e sem credencial (ou
+  credencial vazia)
+- **THEN** a API responde com erro de validação (HTTP 400) no campo
+  `credential` e não cria nenhum registro
+
+#### Scenario: Criar servidor MCP com CustomHeader sem nome de header é rejeitado
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "CustomHeader"`, uma credencial não vazia e sem `authHeaderName` (ou com
+  ele vazio ou só com espaços)
+- **THEN** a API responde com erro de validação (HTTP 400) no campo
+  `authHeaderName` e não cria nenhum registro
+
+#### Scenario: Criar servidor MCP com OAuth client credentials
+- **WHEN** um cliente envia `POST /mcp-servers` com nome, descrição, URL,
+  `authType: "OAuthClientCredentials"`, `oauthTokenUrl:
+  "https://auth.example.com/oauth/token"`, `oauthClientId: "buteco"`,
+  `oauthScope: "mcp:read"` e uma credencial não vazia
+- **THEN** a API cria o registro com HTTP 201, persiste a credencial de forma
+  criptografada e os seis campos em claro, e responde com os seis campos,
+  `oauthClientAuthMethod: "ClientSecretBasic"`, `oauthAudience: null`,
+  `oauthSendResource: true` e `authHeaderName: null`, sem incluir a credencial em
+  nenhum campo da resposta
+
+#### Scenario: Criar servidor MCP com OAuth sem scope
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "OAuthClientCredentials"`, `oauthTokenUrl`, `oauthClientId`, uma credencial e
+  sem `oauthScope`
+- **THEN** a API cria o registro com HTTP 201 e responde com `oauthScope: null`
+
+#### Scenario: Criar servidor MCP com OAuth sem credencial é rejeitado
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "OAuthClientCredentials"`, `oauthTokenUrl`, `oauthClientId` e sem credencial
+- **THEN** a API responde com erro de validação (HTTP 400) no campo
+  `credential` e não cria nenhum registro
+
+#### Scenario: Campos OAuth com outro tipo são ignorados
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType: "BearerToken"`,
+  uma credencial e `oauthTokenUrl`, `oauthClientId` preenchidos
+- **THEN** a API cria o registro e responde com os seis campos OAuth nulos
+
+### Requirement: Listagem de servidores MCP
+O sistema SHALL permitir, via `apps/api`, listar todos os servidores MCP
+cadastrados, incluindo servidores inativos, sem incluir a credencial de
+nenhum deles na resposta.
+
+#### Scenario: Lista retorna todos os servidores cadastrados
+- **WHEN** um cliente envia `GET /mcp-servers` e existem servidores MCP
+  cadastrados
+- **THEN** a API responde com a lista de todos os servidores, incluindo id,
+  nome, descrição, URL, `authType`, `authHeaderName`, os seis campos OAuth
+  (`oauthTokenUrl`, `oauthClientId`, `oauthScope`, `oauthClientAuthMethod`,
+  `oauthAudience`, `oauthSendResource`) e `isActive` de cada um,
+  sem nenhum campo de credencial
+
+#### Scenario: Lista inclui servidores inativos
+- **WHEN** um cliente envia `GET /mcp-servers` e existe pelo menos um
+  servidor desativado (`isActive = false`)
+- **THEN** a API inclui esse servidor na resposta normalmente, com
+  `isActive` refletindo `false`
+
+### Requirement: Consulta de servidor MCP por id
+O sistema SHALL permitir, via `apps/api`, consultar um servidor MCP
+específico pelo seu identificador, incluindo servidores inativos, sem
+incluir a credencial na resposta.
+
+#### Scenario: Consulta de servidor existente retorna dados completos
+- **WHEN** um cliente envia `GET /mcp-servers/{id}` para um id existente
+- **THEN** a API responde com HTTP 200 e os dados completos do servidor
+  (nome, descrição, URL, `authType`, `authHeaderName`, os seis campos OAuth,
+  `isActive`), sem
+  nenhum campo de credencial
+
+#### Scenario: Consulta de servidor com header customizado devolve o nome do header
+- **WHEN** um cliente envia `GET /mcp-servers/{id}` para um servidor
+  cadastrado com `authType: "CustomHeader"` e `authHeaderName: "X-API-TOKEN"`
+- **THEN** a API responde com `authHeaderName: "X-API-TOKEN"`, e o texto
+  bruto da resposta não contém o valor da credencial
+
+#### Scenario: Consulta de servidor inexistente retorna 404
+- **WHEN** um cliente envia `GET /mcp-servers/{id}` para um id que não
+  existe
+- **THEN** a API responde com HTTP 404
+
+#### Scenario: Consulta de servidor inativo retorna normalmente
+- **WHEN** um cliente envia `GET /mcp-servers/{id}` para um id de servidor
+  desativado
+- **THEN** a API responde com HTTP 200 e `isActive: false`, sem tratar isso
+  como não encontrado
+
+#### Scenario: Consulta de servidor OAuth devolve a configuração sem o secret
+- **WHEN** um cliente envia `GET /mcp-servers/{id}` para um servidor cadastrado
+  com `authType: "OAuthClientCredentials"`
+- **THEN** a API responde com os seis campos OAuth como foram gravados, e o texto
+  bruto da resposta não contém o valor da credencial
+
+### Requirement: Atualização de servidor MCP
+O sistema SHALL permitir, via `apps/api`, atualizar nome, descrição, URL,
+tipo de autenticação, nome do header, configuração OAuth e credencial de um
+servidor MCP já cadastrado, com a mesma validação usada no cadastro. A credencial
+persistida está vinculada ao tipo de autenticação para o qual foi informada:
+
+- quando a atualização não incluir uma nova credencial e o tipo de
+  autenticação **não mudar**, a credencial anteriormente persistida SHALL ser
+  mantida, salvo nos casos dos dois itens seguintes;
+- quando o tipo de autenticação não mudar, exigir credencial (`BearerToken` ou
+  `CustomHeader`), a atualização não incluir uma nova credencial, e a URL informada
+  for diferente da URL persistida, a credencial anteriormente persistida SHALL NOT
+  ser reaproveitada, e a atualização SHALL ser recusada com HTTP 400 no campo
+  `credential`, sem alterar o registro persistido, **salvo quando quem chama é um
+  Admin pelo papel gravado**: o usuário do `sub` do token, ativo, com papel
+  gravado Admin no momento da requisição (o critério das rotas de Admin da
+  capability `route-roles`, e não o claim `role` do token). Nesse caso, a credencial
+  anteriormente persistida SHALL ser mantida, a atualização SHALL ser aplicada, e
+  o `apps/api` SHALL registrar em log, com nível `Information`, o id do servidor, o
+  id do usuário e a origem (esquema, host e porta) da URL anterior e da nova, e
+  SHALL NOT registrar o caminho, a query nem a credencial. Um token cujo `sub` não
+  é usuário ativo SHALL seguir a regra de quem não é Admin. As duas URLs SHALL ser
+  comparadas como texto, em comparação ordinal, depois de remover das pontas os
+  caracteres U+0009 a U+000D, U+0020, U+00A0, U+1680, U+2000 a U+200A, U+2028,
+  U+2029, U+202F, U+205F e U+3000, sem nenhuma outra normalização: caixa, porta,
+  barra final, caminho e query contam. A mensagem de erro SHALL dizer que a Url do
+  servidor MCP mudou. Quando o tipo também mudar, vale o item da troca de tipo, com
+  a mensagem dele, para qualquer papel. A Url informada SHALL ser gravada sem esses mesmos caracteres das
+  pontas, e é o valor gravado que a conexão usa;
+- quando o tipo continuar `OAuthClientCredentials` e a `oauthTokenUrl` ou o
+  `oauthClientId` informados forem diferentes dos persistidos, pela mesma comparação
+  de texto do item anterior, ou quando a URL do servidor MCP for diferente da
+  persistida, pela mesma comparação, a credencial anteriormente persistida SHALL NOT
+  ser reaproveitada, e a atualização SHALL ser recusada com HTTP 400 no campo
+  `credential`, com a mensagem "Informe o client secret de novo: o secret salvo não é reaproveitado com outra Url de servidor, outra URL de token ou outro cliente.", sem alterar o registro persistido, **salvo
+  quando quem chama é um Admin pelo papel gravado**, pelo mesmo critério do item
+  anterior. Nesse caso, a credencial SHALL ser mantida para os três campos, a
+  atualização SHALL ser aplicada, e o `apps/api` SHALL registrar em log, com nível
+  `Information`, o id do servidor, o id do usuário, quais dos três campos mudaram e,
+  para cada um que mudou, a origem anterior e a nova (da URL do servidor MCP e da
+  `oauthTokenUrl`) ou o `oauthClientId` anterior e o novo, e SHALL NOT registrar o
+  caminho nem a query de nenhuma das duas URLs, nem a credencial. A
+  `oauthTokenUrl` SHALL ser gravada sem os mesmos caracteres das pontas. Mudar só
+  `oauthScope`, `oauthClientAuthMethod`, `oauthAudience` ou `oauthSendResource` SHALL
+  manter a credencial;
+- quando a atualização mudar o tipo de autenticação entre dois tipos que
+  exigem credencial (`BearerToken`, `CustomHeader` e `OAuthClientCredentials`,
+  em qualquer sentido), a
+  credencial anteriormente persistida SHALL NOT ser reaproveitada, e a
+  atualização SHALL exigir uma credencial nova;
+- quando a atualização transicionar o tipo de autenticação para `None`, a
+  credencial anteriormente persistida SHALL ser removida, não permanecendo
+  armazenada de forma cifrada sem uso.
+
+O nome do header SHALL ser persistido só quando o tipo resultante for
+`CustomHeader`. Em qualquer outro tipo resultante, ele SHALL ficar nulo. Como
+é configuração devolvida na resposta, o nome do header não segue a regra
+"deixe em branco para manter": em `CustomHeader` ele é obrigatório em toda
+atualização. Pelo mesmo motivo, os campos OAuth SHALL ser persistidos só quando
+o tipo resultante for `OAuthClientCredentials`, ficam nulos em qualquer outro
+tipo resultante, e `oauthTokenUrl` e `oauthClientId` são obrigatórios em toda
+atualização desse tipo.
+
+Quando a atualização for rejeitada por falta de credencial, o registro
+persistido SHALL continuar exatamente como estava.
+
+#### Scenario: Atualizar servidor MCP com sucesso
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` com nome, descrição,
+  URL e `authType` válidos para um id existente
+- **THEN** a API atualiza o registro e responde com HTTP 200 e o servidor
+  atualizado, sem incluir credencial na resposta
+
+#### Scenario: Atualizar servidor MCP trocando a credencial
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` com uma nova credencial
+  para um servidor com `authType: "BearerToken"`
+- **THEN** a API substitui a credencial criptografada persistida pela nova,
+  e uma chamada subsequente ao teste de conexão desse servidor usa a nova
+  credencial
+
+#### Scenario: Atualizar servidor com header customizado sem credencial mantém o segredo
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` com `authType:
+  "CustomHeader"`, `authHeaderName: "X-Outro-Token"` e sem credencial, para um
+  servidor que já era `CustomHeader` com credencial persistida
+- **THEN** a API responde com HTTP 200 e `authHeaderName: "X-Outro-Token"`,
+  e uma chamada subsequente ao teste de conexão desse servidor envia a
+  credencial anteriormente persistida no header `X-Outro-Token`
+
+#### Scenario: Trocar de BearerToken para CustomHeader sem credencial nova é rejeitado
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` com `authType:
+  "CustomHeader"`, `authHeaderName: "X-API-TOKEN"` e sem credencial, para um
+  servidor com `authType: "BearerToken"` e credencial persistida
+- **THEN** a API responde com erro de validação (HTTP 400) no campo
+  `credential` e o registro persistido continua `BearerToken` com a
+  credencial anterior
+
+#### Scenario: Trocar de CustomHeader para BearerToken sem credencial nova é rejeitado
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` com `authType:
+  "BearerToken"` e sem credencial, para um servidor com `authType:
+  "CustomHeader"` e credencial persistida
+- **THEN** a API responde com erro de validação (HTTP 400) no campo
+  `credential` e o registro persistido continua `CustomHeader`, com o mesmo
+  `authHeaderName` e a credencial anterior
+
+#### Scenario: Trocar de BearerToken para CustomHeader com credencial nova
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` com `authType:
+  "CustomHeader"`, `authHeaderName: "X-API-TOKEN"` e uma credencial nova,
+  para um servidor com `authType: "BearerToken"`
+- **THEN** a API responde com HTTP 200, `authType: "CustomHeader"` e
+  `authHeaderName: "X-API-TOKEN"`, e a credencial persistida passa a ser a
+  nova
+
+#### Scenario: Trocar de CustomHeader para BearerToken com credencial nova limpa o nome do header
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` com `authType:
+  "BearerToken"` e uma credencial nova, para um servidor com `authType:
+  "CustomHeader"`
+- **THEN** a API responde com HTTP 200, `authType: "BearerToken"` e
+  `authHeaderName: null`
+
+#### Scenario: Atualizar servidor MCP sem nome ou sem URL é rejeitado
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` sem nome ou sem URL
+- **THEN** a API responde com erro de validação (HTTP 400) e não altera o
+  registro existente
+
+#### Scenario: Atualizar servidor MCP inexistente retorna 404
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um id que não
+  existe
+- **THEN** a API responde com HTTP 404 e não cria nenhum registro
+
+#### Scenario: Atualizar servidor MCP transicionando para sem autenticação limpa a credencial
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` com `authType: "None"`
+  para um servidor que tinha `authType: "BearerToken"` e uma credencial
+  persistida
+- **THEN** a API atualiza o registro e a credencial anteriormente
+  persistida deixa de existir, não permanecendo armazenada de forma
+  cifrada sem uso
+
+#### Scenario: Transicionar de CustomHeader para sem autenticação limpa credencial e nome do header
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` com `authType: "None"`
+  para um servidor que tinha `authType: "CustomHeader"`, nome de header e
+  credencial persistidos
+- **THEN** a API atualiza o registro, a credencial anteriormente persistida
+  deixa de existir, e `authHeaderName` passa a ser nulo
+
+#### Scenario: Trocar a URL sem credencial nova é rejeitado
+- **WHEN** um Operador envia `PUT /mcp-servers/{id}` para um servidor
+  `BearerToken` com URL `https://mcp.exemplo.com/mcp` e credencial persistida,
+  com o mesmo `authType`, a URL `https://outro.exemplo.com/mcp` e sem credencial
+- **THEN** a API responde com erro de validação (HTTP 400) no campo `credential`,
+  com a mensagem "A Url do servidor MCP mudou. Informe a credencial de novo: a
+  credencial salva não é reaproveitada com outra Url.", e o registro persistido
+  continua com a URL e a credencial anteriores
+
+#### Scenario: Trocar só o caminho sem credencial nova é rejeitado
+- **WHEN** um Operador envia `PUT /mcp-servers/{id}` para um servidor
+  `CustomHeader` com URL `https://mcp.exemplo.com/mcp`, com a URL
+  `https://mcp.exemplo.com/v2/mcp` e sem credencial
+- **THEN** a API responde HTTP 400 no campo `credential`, e o registro persistido
+  continua com a URL e a credencial anteriores
+
+#### Scenario: Porta padrão explícita e caixa do host contam como mudança
+- **WHEN** um Operador envia `PUT /mcp-servers/{id}` para um servidor
+  `BearerToken` com URL `https://mcp.exemplo.com/mcp`, com a URL
+  `https://MCP.Exemplo.com:443/mcp` e sem credencial
+- **THEN** a API responde HTTP 400 no campo `credential`
+
+#### Scenario: URL igual com espaço nas pontas mantém a credencial
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor
+  `BearerToken` com URL `https://mcp.exemplo.com/mcp`, com a URL
+  ` https://mcp.exemplo.com/mcp ` e sem credencial
+- **THEN** a API responde com HTTP 200, e uma chamada subsequente ao teste de
+  conexão desse servidor usa a credencial anteriormente persistida
+
+#### Scenario: Trocar a URL com credencial nova salva normalmente
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor
+  `BearerToken`, com outra URL e uma credencial nova
+- **THEN** a API responde com HTTP 200, e a credencial persistida passa a ser a
+  nova
+
+#### Scenario: Trocar o tipo e a URL juntos sem credencial
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor
+  `BearerToken` com credencial persistida, com `authType: "CustomHeader"`,
+  `authHeaderName: "X-API-TOKEN"`, outra URL e sem credencial
+- **THEN** a API responde HTTP 400 no campo `credential` com a mensagem da troca de
+  tipo, "A credencial é obrigatória para o tipo de autenticação informado.", e o
+  registro persistido continua `BearerToken` com a URL e a credencial anteriores
+
+#### Scenario: Servidor sem autenticação troca de URL sem credencial
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor `None`, com
+  outra URL e `authType: "None"`
+- **THEN** a API responde com HTTP 200
+
+#### Scenario: Url com espaço Unicode nas pontas mantém a credencial e é gravada aparada
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor `BearerToken` com
+  URL `https://mcp.exemplo.com/mcp` e credencial persistida, com a mesma URL seguida de
+  um U+00A0 e sem credencial
+- **THEN** a API responde com HTTP 200, a credencial persistida é mantida, e a URL
+  persistida é `https://mcp.exemplo.com/mcp`, sem o U+00A0
+
+#### Scenario: U+FEFF no início da Url é recusado pelo formato
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` com uma URL que começa com U+FEFF
+- **THEN** a API responde com erro de validação (HTTP 400) no campo `url`, e o registro
+  persistido não muda
+
+#### Scenario: Admin troca a URL mantendo a credencial
+- **WHEN** um Admin, pelo papel gravado, envia `PUT /mcp-servers/{id}` para um
+  servidor `BearerToken` com URL `https://mcp.exemplo.com/mcp` e credencial
+  persistida, com o mesmo `authType`, a URL `https://outro.exemplo.com/mcp` e sem
+  credencial
+- **THEN** a API responde com HTTP 200, a URL persistida passa a ser
+  `https://outro.exemplo.com/mcp`, e uma chamada subsequente ao teste de conexão
+  desse servidor usa a credencial anteriormente persistida nessa URL
+
+#### Scenario: Admin troca a URL com header customizado mantendo o token
+- **WHEN** um Admin, pelo papel gravado, envia `PUT /mcp-servers/{id}` para um
+  servidor `CustomHeader` com outra URL, o mesmo `authHeaderName` e sem credencial
+- **THEN** a API responde com HTTP 200, e o token anteriormente persistido é
+  mantido
+
+#### Scenario: A troca mantida deixa registro no log
+- **WHEN** um Admin, pelo papel gravado, troca a URL de um servidor `BearerToken`
+  de `https://mcp.exemplo.com/mcp` para `https://outro.exemplo.com/caminho-sentinela/mcp?k=sentinela`
+  sem credencial
+- **THEN** o log do `apps/api` tem uma linha `Information` com o id do servidor, o
+  id do usuário, `https://mcp.exemplo.com` e `https://outro.exemplo.com`, e nenhuma
+  linha contém `caminho-sentinela`, `k=sentinela` nem a credencial
+
+#### Scenario: Admin rebaixado com o token ainda admin é recusado
+- **WHEN** um usuário rebaixado de Admin a Operador, com o access token emitido
+  antes do rebaixamento e ainda no prazo, envia `PUT /mcp-servers/{id}` com o mesmo
+  `authType`, outra URL e sem credencial
+- **THEN** a API responde HTTP 400 no campo `credential`, com a mensagem de que a
+  Url do servidor MCP mudou, e o registro persistido não muda
+
+#### Scenario: Token sem usuário segue a regra de quem não é Admin
+- **WHEN** um token do painel com `role` `admin` e um `sub` que não é usuário envia
+  `PUT /mcp-servers/{id}` com o mesmo `authType`, outra URL e sem credencial
+- **THEN** a API responde HTTP 400 no campo `credential`, e o registro persistido
+  não muda
+
+#### Scenario: Admin trocando o tipo continua obrigado a informar a credencial
+- **WHEN** um Admin, pelo papel gravado, envia `PUT /mcp-servers/{id}` para um
+  servidor `BearerToken`, com `authType: "CustomHeader"`, `authHeaderName:
+  "X-API-TOKEN"`, outra URL e sem credencial
+- **THEN** a API responde HTTP 400 no campo `credential` com a mensagem da troca de
+  tipo, e o registro persistido continua `BearerToken` com a URL e a credencial
+  anteriores
+
+#### Scenario: Atualizar servidor OAuth trocando o scope sem secret mantém o segredo
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` com `authType:
+  "OAuthClientCredentials"`, a mesma `oauthTokenUrl`, o mesmo `oauthClientId`,
+  `oauthScope: "mcp:write"` e sem credencial, para um servidor OAuth com
+  credencial persistida
+- **THEN** a API responde com HTTP 200 e `oauthScope: "mcp:write"`, e um re-teste
+  subsequente envia ao endpoint de token o secret anteriormente persistido
+
+#### Scenario: Ligar a audience e desligar o resource sem secret mantém o segredo
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor OAuth, com a
+  mesma `oauthTokenUrl` e o mesmo `oauthClientId`, `oauthAudience:
+  "https://api.exemplo.com"`, `oauthSendResource: false` e sem credencial
+- **THEN** a API responde com HTTP 200 com os dois campos novos, e um re-teste
+  subsequente envia ao endpoint de token o secret anteriormente persistido, com
+  `audience` e sem `resource`
+
+#### Scenario: Trocar a URL de token sem secret novo é rejeitado
+- **WHEN** um Operador envia `PUT /mcp-servers/{id}` com `authType:
+  "OAuthClientCredentials"`, uma `oauthTokenUrl` diferente da persistida, o mesmo
+  `oauthClientId` e sem credencial
+- **THEN** a API responde com erro de validação (HTTP 400) no campo
+  `credential`, e o registro persistido continua com a URL de token e a
+  credencial anteriores
+
+#### Scenario: Trocar o client id sem secret novo é rejeitado
+- **WHEN** um Operador envia `PUT /mcp-servers/{id}` com `authType:
+  "OAuthClientCredentials"`, a mesma `oauthTokenUrl`, um `oauthClientId`
+  diferente do persistido e sem credencial
+- **THEN** a API responde com erro de validação (HTTP 400) no campo
+  `credential`, e o registro persistido continua com o `oauthClientId` e a
+  credencial anteriores
+
+#### Scenario: Trocar a URL do servidor MCP sem secret novo é rejeitado
+- **WHEN** um Operador envia `PUT /mcp-servers/{id}` para um servidor OAuth com URL
+  `https://mcp.exemplo.com/mcp`, com a mesma `oauthTokenUrl`, o mesmo
+  `oauthClientId`, a URL `https://outro.exemplo.com/mcp` e sem credencial
+- **THEN** a API responde com erro de validação (HTTP 400) no campo `credential`,
+  e o registro persistido continua com a URL e a credencial anteriores
+
+#### Scenario: Trocar só o caminho da URL do servidor MCP sem secret novo é rejeitado
+- **WHEN** um Operador envia `PUT /mcp-servers/{id}` para um servidor OAuth com URL
+  `https://mcp.exemplo.com/mcp`, com a URL `https://mcp.exemplo.com/v2/mcp`, a
+  mesma configuração OAuth e sem credencial
+- **THEN** a API responde com erro de validação (HTTP 400) no campo `credential`,
+  com a mensagem "Informe o client secret de novo: o secret salvo não é reaproveitado com outra Url de servidor, outra URL de token ou outro cliente.", e o registro persistido
+  continua com a URL e a credencial anteriores
+
+#### Scenario: URL do servidor MCP igual com espaço nas pontas mantém o segredo
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor OAuth com URL
+  `https://mcp.exemplo.com/mcp`, com a URL ` https://mcp.exemplo.com/mcp `, a mesma
+  configuração OAuth e sem credencial
+- **THEN** a API responde com HTTP 200, e um re-teste subsequente envia ao endpoint
+  de token o secret anteriormente persistido
+
+#### Scenario: Trocar a URL de token com secret novo
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` com `authType:
+  "OAuthClientCredentials"`, uma `oauthTokenUrl` nova e uma credencial nova
+- **THEN** a API responde com HTTP 200 e a `oauthTokenUrl` nova, e um re-teste
+  subsequente envia a credencial nova ao endpoint de token novo
+
+#### Scenario: Trocar de BearerToken para OAuth sem secret é rejeitado
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` com `authType:
+  "OAuthClientCredentials"`, `oauthTokenUrl`, `oauthClientId` e sem credencial,
+  para um servidor `BearerToken` com credencial persistida
+- **THEN** a API responde com erro de validação (HTTP 400) no campo
+  `credential`, e o registro persistido continua `BearerToken` com a credencial
+  anterior
+
+#### Scenario: Trocar de OAuth para CustomHeader com credencial limpa os campos OAuth
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` com `authType:
+  "CustomHeader"`, `authHeaderName: "X-API-TOKEN"` e uma credencial nova, para
+  um servidor `OAuthClientCredentials`
+- **THEN** a API responde com HTTP 200, `authType: "CustomHeader"` e os seis
+  campos OAuth nulos
+
+#### Scenario: Transicionar de OAuth para sem autenticação limpa credencial e configuração
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` com `authType: "None"` para
+  um servidor `OAuthClientCredentials`
+- **THEN** a API atualiza o registro, a credencial deixa de existir, e os seis
+  campos OAuth passam a ser nulos
+
+#### Scenario: URL de token com espaço Unicode nas pontas é gravada aparada e mantém o secret
+- **WHEN** um cliente envia `PUT /mcp-servers/{id}` para um servidor OAuth, com a
+  mesma `oauthTokenUrl` seguida de um U+00A0, o mesmo `oauthClientId` e sem credencial
+- **THEN** a API responde com HTTP 200, a credencial persistida é mantida, e a
+  `oauthTokenUrl` persistida não tem o U+00A0
+
+#### Scenario: Admin troca a URL de token mantendo o secret
+- **WHEN** um Admin, pelo papel gravado, envia `PUT /mcp-servers/{id}` para um
+  servidor OAuth com credencial persistida, com uma `oauthTokenUrl` diferente da
+  persistida, o mesmo `oauthClientId`, a mesma URL e sem credencial
+- **THEN** a API responde com HTTP 200 e a `oauthTokenUrl` nova, e um re-teste
+  subsequente envia ao endpoint de token novo o secret anteriormente persistido
+
+#### Scenario: Admin troca o client id e a URL do servidor MCP mantendo o secret
+- **WHEN** um Admin, pelo papel gravado, envia `PUT /mcp-servers/{id}` para um
+  servidor OAuth com credencial persistida, com um `oauthClientId` diferente, a URL
+  `https://outro.exemplo.com/mcp`, a mesma `oauthTokenUrl` e sem credencial
+- **THEN** a API responde com HTTP 200, e um re-teste subsequente pede o token com o
+  `oauthClientId` novo e o secret anteriormente persistido, e conecta na URL nova
+
+#### Scenario: A troca OAuth mantida deixa registro no log, campo a campo
+- **WHEN** um Admin, pelo papel gravado, troca num servidor OAuth a `oauthTokenUrl`
+  de `https://auth.exemplo.com/oauth/token` para
+  `https://auth2.exemplo.com/caminho-sentinela/token?tenant=sentinela` e o
+  `oauthClientId` de `cliente-a` para `cliente-b`, com a mesma URL e sem credencial
+- **THEN** o log do `apps/api` tem uma linha `Information` com o id do servidor, o
+  id do usuário, a URL de token e o client id entre os campos que mudaram,
+  `https://auth.exemplo.com`, `https://auth2.exemplo.com`, `cliente-a` e
+  `cliente-b`, e nenhuma linha contém `caminho-sentinela`, `tenant=sentinela` nem a
+  credencial
+
+#### Scenario: Troca mantida num servidor OAuth escreve uma linha só
+- **WHEN** um Admin, pelo papel gravado, troca só a URL de um servidor OAuth, sem
+  credencial
+- **THEN** o log do `apps/api` tem exatamente uma linha da troca, a do evento
+  `McpServerOAuthTargetChangedSecretKept`, e nenhuma linha
+  `McpServerUrlChangedCredentialKept`
+
+#### Scenario: Admin rebaixado trocando a URL de token de um servidor OAuth é recusado
+- **WHEN** um usuário rebaixado de Admin a Operador, com o access token emitido
+  antes do rebaixamento e ainda no prazo, envia `PUT /mcp-servers/{id}` para um
+  servidor OAuth com outra `oauthTokenUrl` e sem credencial
+- **THEN** a API responde HTTP 400 no campo `credential`, e o registro persistido
+  não muda
+
+### Requirement: Teste de configuração de servidor MCP não salva
+O sistema SHALL permitir, via `apps/api`, testar uma configuração de
+servidor MCP ainda não persistida, executando um handshake real do
+protocolo MCP (mensagem `initialize`) contra a URL informada, sem exigir
+que um `McpServer` correspondente já exista.
+
+#### Scenario: Teste de configuração não salva com handshake bem-sucedido
+- **WHEN** um cliente envia `POST /mcp-servers/test` com uma URL, tipo de
+  autenticação e credencial (quando aplicável) que apontam para um servidor
+  MCP acessível e que aceita a credencial informada
+- **THEN** a API responde com HTTP 200 e um resultado indicando sucesso,
+  sem persistir nenhum registro novo em `McpServer`
+
+#### Scenario: Teste de configuração não salva com host inalcançável
+- **WHEN** um cliente envia `POST /mcp-servers/test` com uma URL que não
+  responde (host inalcançável, conexão recusada ou timeout)
+- **THEN** a API responde com HTTP 200 e um resultado indicando falha, com
+  um motivo que identifica problema de conectividade, sem persistir nenhum
+  registro novo em `McpServer`
+
+#### Scenario: Teste de configuração não salva com credencial rejeitada
+- **WHEN** um cliente envia `POST /mcp-servers/test` com uma URL alcançável
+  cujo servidor MCP rejeita a credencial informada (HTTP 401 ou 403 durante
+  o handshake)
+- **THEN** a API responde com HTTP 200 e um resultado indicando falha, com
+  um motivo que identifica rejeição de credencial, sem persistir nenhum
+  registro novo em `McpServer`
+
+#### Scenario: Teste não salvo com OAuth obtém o token e o envia como Bearer
+- **WHEN** um cliente envia `POST /mcp-servers/test` com `authType:
+  "OAuthClientCredentials"`, `oauthTokenUrl`, `oauthClientId` e uma credencial,
+  cujo endpoint de token emite o token `abc` e cujo servidor MCP só aceita
+  `Authorization: Bearer abc`
+- **THEN** a API responde com HTTP 200 e um resultado indicando sucesso, sem
+  persistir nenhum registro novo em `McpServer`
+
+#### Scenario: Teste não salvo com OAuth sem credencial é rejeitado sem conectar
+- **WHEN** um cliente envia `POST /mcp-servers/test` com `authType:
+  "OAuthClientCredentials"`, `oauthTokenUrl`, `oauthClientId` e sem credencial
+- **THEN** a API responde com HTTP 400 no campo `credential`, sem nenhum pedido
+  ao endpoint de token nem requisição à URL do servidor MCP
+
+### Requirement: Teste de conexão de servidor MCP salvo
+O sistema SHALL permitir, via `apps/api`, re-testar a conexão de um
+`McpServer` já cadastrado usando a URL, tipo de autenticação e credencial
+atualmente persistidos, executando o mesmo handshake real do protocolo MCP.
+Quando a credencial persistida não puder ser decifrada com a chave de
+criptografia atualmente configurada, o sistema SHALL reportar isso como um
+resultado de falha do teste, com um motivo distinto de credencial rejeitada
+pelo próprio servidor MCP, sem tentar nenhuma conexão de rede.
+
+#### Scenario: Re-teste de servidor MCP salvo com sucesso
+- **WHEN** um cliente envia `POST /mcp-servers/{id}/test` para um
+  `McpServer` cuja configuração persistida aponta para um servidor MCP
+  acessível que aceita a credencial persistida
+- **THEN** a API responde com HTTP 200 e um resultado indicando sucesso
+
+#### Scenario: Re-teste de servidor MCP salvo inexistente retorna 404
+- **WHEN** um cliente envia `POST /mcp-servers/{id}/test` para um id que
+  não existe
+- **THEN** a API responde com HTTP 404
+
+#### Scenario: Re-teste de servidor MCP inativo é permitido
+- **WHEN** um cliente envia `POST /mcp-servers/{id}/test` para um
+  `McpServer` com `isActive: false`
+- **THEN** a API executa o teste normalmente e responde com o resultado do
+  handshake, sem bloquear a operação por causa do estado inativo
+
+#### Scenario: Falha ao decifrar a credencial persistida é reportada como falha do teste
+- **WHEN** um cliente envia `POST /mcp-servers/{id}/test` para um
+  `McpServer` cuja credencial persistida não pode ser decifrada com a chave
+  de criptografia atualmente configurada (ex.: a chave foi rotacionada
+  desde que a credencial foi salva)
+- **THEN** a API responde com HTTP 200 e um resultado indicando falha, com
+  um motivo que identifica falha de decifragem local, distinto de
+  credencial rejeitada pelo servidor MCP, sem tentar nenhuma conexão de
+  rede e sem retornar erro 500
+
+#### Scenario: Re-teste de servidor OAuth salvo usa a configuração persistida
+- **WHEN** um cliente envia `POST /mcp-servers/{id}/test` para um servidor
+  `OAuthClientCredentials` salvo, cujo endpoint de token aceita o `client_id` e
+  o secret persistidos e cujo servidor MCP aceita o token emitido
+- **THEN** a API responde com HTTP 200 e um resultado indicando sucesso, e o
+  endpoint de token recebeu o `client_id`, o secret, o `scope` e o `resource`
+  persistidos
+
+#### Scenario: Secret OAuth que não decifra não chega ao endpoint de token
+- **WHEN** um cliente envia `POST /mcp-servers/{id}/test` para um servidor
+  `OAuthClientCredentials` cuja credencial persistida não decifra com a chave
+  atual
+- **THEN** a API responde com HTTP 200 e o motivo `CredentialDecryptionFailed`,
+  sem nenhum pedido ao endpoint de token
+
+### Requirement: Descoberta de tools de um servidor MCP cadastrado
+O sistema SHALL permitir, via `apps/api`, consultar a lista atual de tools
+oferecidas por um `McpServer` cadastrado, executando um handshake real do
+protocolo MCP (`tools/list`) contra a URL, tipo de autenticação e credencial
+persistidos do servidor. O resultado SHALL refletir o estado atual do
+servidor no momento da chamada, sem nenhum catálogo de tools persistido ou
+cacheado em `apps/api`.
+
+#### Scenario: Descoberta de tools com handshake bem-sucedido
+- **WHEN** um cliente envia `GET /mcp-servers/{id}/tools` para um
+  `McpServer` cadastrado, acessível, cujo servidor MCP responde ao
+  `tools/list`
+- **THEN** a API responde com HTTP 200 e a lista de tools atualmente
+  oferecidas pelo servidor (nome e descrição de cada uma)
+
+#### Scenario: Descoberta de tools de servidor MCP inexistente retorna 404
+- **WHEN** um cliente envia `GET /mcp-servers/{id}/tools` para um `id` que
+  não corresponde a nenhum `McpServer` cadastrado
+- **THEN** a API responde com HTTP 404
+
+#### Scenario: Descoberta de tools com host inalcançável
+- **WHEN** um cliente envia `GET /mcp-servers/{id}/tools` para um
+  `McpServer` cuja URL persistida não responde (host inalcançável, conexão
+  recusada ou timeout)
+- **THEN** a API responde com um resultado indicando falha, com um motivo
+  que identifica problema de conectividade, sem expor nenhuma lista de
+  tools
+
+#### Scenario: Descoberta de tools com credencial rejeitada
+- **WHEN** um cliente envia `GET /mcp-servers/{id}/tools` para um
+  `McpServer` cujo servidor MCP rejeita a credencial persistida (HTTP 401 ou
+  403 durante o handshake)
+- **THEN** a API responde com um resultado indicando falha, com um motivo
+  que identifica rejeição de credencial, sem expor nenhuma lista de tools
+
+#### Scenario: Descoberta de tools de servidor MCP inativo é permitida
+- **WHEN** um cliente envia `GET /mcp-servers/{id}/tools` para um
+  `McpServer` com `isActive: false`
+- **THEN** a API executa o handshake normalmente e responde com a lista de
+  tools (ou o motivo de falha, conforme os cenários acima), sem bloquear a
+  operação por causa do estado inativo
+
+#### Scenario: Descoberta de tools de servidor OAuth salvo
+- **WHEN** um cliente envia `GET /mcp-servers/{id}/tools` para um servidor
+  `OAuthClientCredentials` salvo, cujo servidor MCP só aceita o token emitido
+  pelo endpoint de token configurado
+- **THEN** a API responde com HTTP 200 e a lista de tools do servidor
+
+#### Scenario: Descoberta de tools com falha do token
+- **WHEN** um cliente envia `GET /mcp-servers/{id}/tools` para um servidor
+  `OAuthClientCredentials` cujo endpoint de token responde `invalid_client`
+- **THEN** a API responde com um resultado indicando falha, com o motivo
+  `TokenRequestRejected`, sem nenhuma requisição à URL do servidor MCP e sem
+  expor nenhuma lista de tools
+
+### Requirement: Formato de fio do tipo de autenticação e do nome do header
+O tipo de autenticação SHALL trafegar no JSON de `apps/api` e ser gravado na
+coluna `AuthType` de `mcp_servers` como o nome do membro em string,
+exatamente `"None"`, `"BearerToken"`, `"CustomHeader"` ou
+`"OAuthClientCredentials"`, nunca como ordinal. O nome do header SHALL trafegar
+no JSON como a propriedade `authHeaderName` (string ou `null`) e ser gravado na
+coluna `AuthHeaderName`, exatamente como foi informado.
+
+Os campos OAuth SHALL trafegar no JSON com estes nomes exatos, fixados e não
+derivados de política de nomes: `oauthTokenUrl`, `oauthClientId`, `oauthScope`,
+`oauthClientAuthMethod` e `oauthAudience` (string ou `null`) e
+`oauthSendResource` (booleano ou `null`). Eles SHALL ser gravados nas colunas
+`OAuthTokenUrl`, `OAuthClientId`, `OAuthScope`, `OAuthClientAuthMethod`,
+`OAuthAudience` e `OAuthSendResource`. O
+método de autenticação do cliente SHALL trafegar e ser gravado como o nome do
+membro em string, exatamente `"ClientSecretBasic"` ou `"ClientSecretPost"`.
+
+#### Scenario: O tipo novo vai para o fio e para o banco como string
+- **WHEN** um servidor é cadastrado com `authType: "CustomHeader"` e
+  `authHeaderName: "X-API-TOKEN"`
+- **THEN** o texto bruto da resposta contém `"authType":"CustomHeader"` e
+  `"authHeaderName":"X-API-TOKEN"`, e a coluna `AuthType` da linha gravada
+  contém a string `CustomHeader`
+
+#### Scenario: O tipo OAuth e os campos novos vão para o fio com o nome fixado
+- **WHEN** um servidor é cadastrado com `authType: "OAuthClientCredentials"` e
+  os campos OAuth
+- **THEN** o texto bruto da resposta contém `"authType":"OAuthClientCredentials"`,
+  `"oauthTokenUrl":`, `"oauthClientId":`, `"oauthScope":` e
+  `"oauthClientAuthMethod":"ClientSecretBasic"`, `"oauthAudience":` e
+  `"oauthSendResource":true`, e não contém `"oAuthTokenUrl"` nem
+  `"oAuthClientId"`, e as colunas `AuthType` e `OAuthClientAuthMethod` da
+  linha gravada contêm as strings `OAuthClientCredentials` e `ClientSecretBasic`
+
+### Requirement: Validação do tipo de autenticação por nome de membro
+`apps/api` SHALL aceitar em `authType` apenas o nome de um tipo definido
+(`None`, `BearerToken`, `CustomHeader` ou `OAuthClientCredentials`), sem diferenciar maiúsculas de
+minúsculas, no cadastro, na atualização e no teste de configuração não
+salva. Valor numérico, combinação separada por vírgula ou nome não definido
+SHALL ser recusado com HTTP 400 no campo `authType`. A mensagem de erro SHALL
+listar os valores aceitos a partir dos tipos definidos, não de um texto fixo.
+
+#### Scenario: authType numérico é rejeitado
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType: "2"`
+- **THEN** a API responde com HTTP 400 no campo `authType` e não cria
+  nenhum registro
+
+#### Scenario: authType que é combinação de nomes é rejeitado
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType:
+  "None,BearerToken"`
+- **THEN** a API responde com HTTP 400 no campo `authType` e não cria
+  nenhum registro
+
+#### Scenario: A mensagem de valores aceitos inclui o tipo novo
+- **WHEN** um cliente envia `POST /mcp-servers` com `authType: "Basic"`
+- **THEN** a API responde com HTTP 400, e a mensagem do campo `authType`
+  cita `None`, `BearerToken`, `CustomHeader` e `OAuthClientCredentials`
+
+### Requirement: Envio da credencial conforme o tipo de autenticação nas conexões de apps/api
+`apps/api` SHALL enviar a credencial conforme o tipo de autenticação em toda
+conexão a um servidor MCP (teste de configuração não salva, re-teste de
+servidor salvo e descoberta de tools): em `BearerToken`, no header
+`Authorization` com o valor `Bearer <credencial>`; em `CustomHeader`, no
+header de nome `authHeaderName` com a credencial como valor, sem nenhum
+prefixo e sem enviar `Authorization`; em `OAuthClientCredentials`, no header
+`Authorization` com o valor `Bearer <access token>`, com o token obtido no
+endpoint de token naquela conexão (capability `mcp-oauth-client-credentials`);
+em `None`, sem nenhum dos dois.
+
+Quando a conexão parte de um registro salvo (re-teste, descoberta de tools e
+validação do vínculo de agente) e o tipo é `CustomHeader`, `apps/api` SHALL
+recusar, antes de qualquer requisição à URL, um nome de header persistido
+ausente ou que o .NET recuse como header de requisição. O resultado SHALL ser
+uma falha com motivo `Unknown`, cuja mensagem cita o nome do header e SHALL
+NOT conter o valor da credencial.
+
+Quando a conexão parte de um registro salvo e o tipo é `OAuthClientCredentials`,
+`apps/api` SHALL recusar, antes de qualquer pedido ao endpoint de token, uma
+linha cuja `OAuthTokenUrl` não seja URI absoluta `https` sem userinfo e sem
+fragmento, cujo `OAuthClientId` esteja ausente ou cujo `OAuthClientAuthMethod`
+não seja um método conhecido. O resultado SHALL ser uma falha com motivo
+`Unknown`, cuja mensagem nomeia o campo, diz que nenhuma requisição foi feita e
+SHALL NOT conter o valor da credencial. `TokenRequestRejected` SHALL NOT ser usado
+nesse caso, porque nenhum pedido chegou ao servidor de autorização.
+
+#### Scenario: Teste não salvo com header customizado envia o token no header configurado
+- **WHEN** um cliente envia `POST /mcp-servers/test` com `authType:
+  "CustomHeader"`, `authHeaderName: "X-API-TOKEN"` e a credencial `abc`,
+  para um servidor MCP que só aceita requisições com `X-API-TOKEN: abc`
+- **THEN** a API responde com HTTP 200 e um resultado indicando sucesso, e
+  as requisições recebidas pelo servidor não têm header `Authorization`
+
+#### Scenario: Header customizado recusado pelo servidor é credencial rejeitada
+- **WHEN** um cliente envia `POST /mcp-servers/test` com `authType:
+  "CustomHeader"`, `authHeaderName: "X-API-TOKEN"` e uma credencial que o
+  servidor MCP recusa com HTTP 401
+- **THEN** a API responde com HTTP 200 e um resultado indicando falha, com o
+  motivo de credencial rejeitada
+
+#### Scenario: Descoberta de tools de servidor salvo com header customizado
+- **WHEN** um cliente envia `GET /mcp-servers/{id}/tools` para um servidor
+  salvo com `authType: "CustomHeader"`, cujo servidor MCP só aceita o header
+  configurado com a credencial persistida
+- **THEN** a API responde com HTTP 200 e a lista de tools do servidor
+
+#### Scenario: Nome de header recusado em servidor salvo não vaza o segredo
+- **WHEN** um servidor tem, gravado por SQL direto, `AuthType`
+  `CustomHeader`, `AuthHeaderName` `Content-Type` e uma credencial cifrada que
+  decifra para um valor conhecido, e um cliente envia `GET
+  /mcp-servers/{id}/tools` e `POST /mcp-servers/{id}/test` para ele
+- **THEN** as duas respostas indicam falha com motivo `Unknown`, nenhuma
+  requisição é feita à URL do servidor, e o texto bruto de nenhuma das duas
+  respostas contém a credencial
+
+#### Scenario: BearerToken continua enviando Authorization Bearer
+- **WHEN** um cliente envia `POST /mcp-servers/test` com `authType:
+  "BearerToken"` e a credencial `abc`, para um servidor MCP que só aceita
+  `Authorization: Bearer abc`
+- **THEN** a API responde com HTTP 200 e um resultado indicando sucesso
+
+#### Scenario: OAuth envia o token obtido como Bearer e não envia o secret ao servidor MCP
+- **WHEN** um cliente envia `POST /mcp-servers/test` com `authType:
+  "OAuthClientCredentials"` e a credencial `segredo`, cujo endpoint de token
+  emite o token `abc`
+- **THEN** toda requisição recebida pelo servidor MCP tem `Authorization: Bearer
+  abc`, e nenhuma delas contém `segredo`
+
+#### Scenario: Linha OAuth salva com URL de token http não pede token
+- **WHEN** um servidor tem, gravado por SQL direto, `AuthType`
+  `OAuthClientCredentials` e `OAuthTokenUrl` `http://auth.example.com/token`, e um
+  cliente envia `POST /mcp-servers/{id}/test` para ele
+- **THEN** a resposta indica falha com motivo `Unknown`, a mensagem cita
+  `oauthTokenUrl`, e nenhum pedido é feito ao endpoint de token nem à URL do
+  servidor MCP
+

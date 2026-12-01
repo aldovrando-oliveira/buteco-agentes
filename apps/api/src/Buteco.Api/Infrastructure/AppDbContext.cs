@@ -181,6 +181,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(mcpServer => mcpServer.AuthType).IsRequired().HasConversion<string>();
             entity.Property(mcpServer => mcpServer.EncryptedCredential).IsRequired(false);
             entity.Property(mcpServer => mcpServer.AuthHeaderName).IsRequired(false);
+            // Configuração do tipo OAuthClientCredentials (change
+            // mcp-autenticacao-oauth-client-credentials, D4): seis colunas anuláveis, nulas em todo
+            // outro tipo. O método vai como o NOME do membro, como o AuthType.
+            entity.Property(mcpServer => mcpServer.OAuthTokenUrl).IsRequired(false);
+            entity.Property(mcpServer => mcpServer.OAuthClientId).IsRequired(false);
+            entity.Property(mcpServer => mcpServer.OAuthScope).IsRequired(false);
+            entity.Property(mcpServer => mcpServer.OAuthClientAuthMethod).IsRequired(false).HasConversion<string>();
+            entity.Property(mcpServer => mcpServer.OAuthAudience).IsRequired(false);
+            entity.Property(mcpServer => mcpServer.OAuthSendResource).IsRequired(false);
             entity.Property(mcpServer => mcpServer.IsActive).IsRequired().HasDefaultValue(true);
             entity.Property(mcpServer => mcpServer.CreatedAt).IsRequired();
             entity.Property(mcpServer => mcpServer.UpdatedAt).IsRequired();

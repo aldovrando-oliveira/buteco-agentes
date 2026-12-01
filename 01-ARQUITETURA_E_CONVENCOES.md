@@ -43,7 +43,7 @@ jsonb por vínculo), `DelegatesTo` (via `AgentDelegation`, **unidirecional**
 — A→B não implica B→A) e `KnowledgeBases` (via `AgentKnowledgeBase`).
 
 **`McpServer`** (`apps/api`): `Name`, `Description`, `Url`, `AuthType`
-(`None`/`BearerToken`/`CustomHeader`), `EncryptedCredential` (AES-GCM) e
+(`None`/`BearerToken`/`CustomHeader`/`OAuthClientCredentials`), `EncryptedCredential` (AES-GCM) e
 `AuthHeaderName` (em claro, só no `CustomHeader`: o nome do header em que a
 credencial vai crua, sem `Authorization`). A credencial está vinculada ao tipo e à
 URL para os quais foi informada: trocar entre `BearerToken` e `CustomHeader` exige
@@ -53,7 +53,16 @@ espaços das pontas (`mcp-edicao-servidor-url`, #316), **salvo para o Admin pelo
 gravado** (relido do banco na requisição, não o claim do token), que troca a `Url`
 mantendo a credencial, com uma linha `Information` no log do `apps/api` (quem e as
 origens anterior e nova, sem caminho nem query). Token sem usuário e usuário inativo
-seguem a regra geral (`mcp-url-credencial-por-papel`, #324).
+seguem a regra geral (`mcp-url-credencial-por-papel`, #324). O tipo
+`OAuthClientCredentials` (`mcp-autenticacao-oauth-client-credentials`, #161) guarda a
+configuração em seis colunas anuláveis, nulas nos outros tipos (`OAuthTokenUrl`,
+`OAuthClientId`, `OAuthScope`, `OAuthClientAuthMethod`, `OAuthAudience`,
+`OAuthSendResource`), em claro e devolvidas pela API, e o `client_secret` em
+`EncryptedCredential`, como os outros tipos. Na edição, a mesma regra por papel vale
+para os três campos de destino (a `Url`, a URL de token e o client id): o Admin pelo
+papel gravado mantém o secret, com o evento `McpServerOAuthTargetChangedSecretKept`
+no log; os demais recebem 400. O token nunca é gravado: o `apps/api` pede um novo a
+cada conexão, e o `apps/workers` o guarda só em memória, por servidor.
 
 **`Channel`** (`apps/inbox`): `ChannelType` (string aberta, validada em
 runtime contra adapters efetivamente registrados via DI — não enum

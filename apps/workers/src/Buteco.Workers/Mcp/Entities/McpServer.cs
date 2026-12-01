@@ -35,6 +35,21 @@ public class McpServer
     // reconferida (ver McpToolSetResolver).
     public string? AuthHeaderName { get; private set; }
 
+    // Espelho das seis colunas do tipo OAuthClientCredentials (change
+    // mcp-autenticacao-oauth-client-credentials, D4), nulas nos outros tipos. O método é lido com
+    // conversor tolerante: valor desconhecido vira nulo, e a revalidação do D7 exclui o servidor.
+    public string? OAuthTokenUrl { get; private set; }
+
+    public string? OAuthClientId { get; private set; }
+
+    public string? OAuthScope { get; private set; }
+
+    public McpOAuthClientAuthMethod? OAuthClientAuthMethod { get; private set; }
+
+    public string? OAuthAudience { get; private set; }
+
+    public bool? OAuthSendResource { get; private set; }
+
     public bool IsActive { get; private set; }
 
     public DateTimeOffset CreatedAt { get; private set; }

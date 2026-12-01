@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Resultados do teste de conexão com OAuth</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2a6ecb}a:hover{color:#1e4d92}
+.cap{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#686d74;margin:0 0 6px 0}
+.al{display:flex;flex-direction:column;gap:6px;font-size:12px;line-height:1.45;border-radius:7px;padding:10px 12px}
+.bad{color:#b02a1f;background:#fdeceb}
+.ok{color:#1a7a49;background:#e9f6ee}
+.row{display:flex;gap:8px;align-items:flex-start}
+.code{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace;font-size:11px;background:#fff;border-radius:4px;padding:1px 6px;color:#191a1c;flex-shrink:0}
+.tx{color:#191a1c}
+.dim{font-size:11px;color:#686d74}
+</style>
+</helmet>
+<div style="width: 720px; height: 2120px; box-sizing: border-box; padding: 28px; background: #f6f5f3; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 13px; color: #191a1c; display: flex; flex-direction: column; gap: 18px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 600">Testar conexão — tipo OAuth</h2>
+
+<section>
+<p class="cap">Sucesso</p>
+<div class="al ok" role="status">
+<div style="font-weight: 600">Conexão bem-sucedida</div>
+<div class="tx">O token foi obtido e a conexão com o servidor MCP foi estabelecida.</div>
+<div class="dim">testado às 21:14:03 · resultado não é persistido</div>
+</div>
+</section>
+
+<section>
+<p class="cap">A URL de token aponta para um destino que a instalação não acessa</p>
+<div class="al bad" role="alert">
+<div style="font-weight: 600">Falha na conexão</div>
+<div class="row"><code class="code">TokenEndpointBlocked</code><span class="tx">URL de token bloqueada — a URL de token aponta para um endereço que esta instalação não acessa. Use o endereço do servidor de autorização que a plataforma pode alcançar.</span></div>
+<div class="dim">O destino da URL de token não é permitido nesta instalação. Nenhuma requisição foi feita.</div>
+<div class="dim">testado às 21:14:03 · resultado não é persistido</div>
+</div>
+</section>
+<section>
+<p class="cap">O endpoint de token respondeu com erro do servidor</p>
+<div class="al bad" role="alert">
+<div style="font-weight: 600">Falha na conexão</div>
+<div class="row"><code class="code">TokenEndpointUnavailable</code><span class="tx">Endpoint de token indisponível: a URL de token não respondeu ou respondeu com erro do servidor. Verifique o endereço e se o servidor de autorização está no ar.</span></div>
+<div class="dim">Não foi possível obter o token em auth.exemplo.com: HTTP 429. Nenhuma requisição foi feita ao servidor MCP.</div>
+<div class="dim">testado às 21:14:03 · resultado não é persistido</div>
+</div>
+</section>
+<section>
+<p class="cap">O endpoint de token não foi alcançado</p>
+<div class="al bad" role="alert">
+<div style="font-weight: 600">Falha na conexão</div>
+<div class="row"><code class="code">TokenEndpointUnavailable</code><span class="tx">Endpoint de token indisponível: a URL de token não respondeu ou respondeu com erro do servidor. Verifique o endereço e se o servidor de autorização está no ar.</span></div>
+<div class="dim">Não foi possível obter o token em auth.exemplo.com: o nome do servidor não foi encontrado (DNS). Nenhuma requisição foi feita ao servidor MCP.</div>
+<div class="dim">testado às 21:14:03 · resultado não é persistido</div>
+</div>
+</section>
+<section>
+<p class="cap">O servidor de autorização recusou o cliente</p>
+<div class="al bad" role="alert">
+<div style="font-weight: 600">Falha na conexão</div>
+<div class="row"><code class="code">OAuthClientRejected</code><span class="tx">Cliente recusado: o servidor de autorização não aceitou o client id e o secret. Confira os dois e a forma de autenticação do cliente.</span></div>
+<div class="dim">O servidor de autorização auth.exemplo.com recusou o cliente (401, invalid_client). Nenhuma requisição foi feita ao servidor MCP.</div>
+<div class="dim">testado às 21:14:03 · resultado não é persistido</div>
+</div>
+</section>
+<section>
+<p class="cap">O servidor de autorização recusou o pedido</p>
+<div class="al bad" role="alert">
+<div style="font-weight: 600">Falha na conexão</div>
+<div class="row"><code class="code">TokenRequestRejected</code><span class="tx">Pedido de token recusado pelo servidor de autorização. Confira o escopo, a audiência e o envio do parâmetro resource.</span></div>
+<div class="dim">O servidor de autorização auth.exemplo.com recusou o pedido de token (400, invalid_scope). Nenhuma requisição foi feita ao servidor MCP.</div>
+<div class="dim">testado às 21:14:03 · resultado não é persistido</div>
+</div>
+</section>
+<section>
+<p class="cap">O mesmo motivo, quando o erro aponta o resource</p>
+<div class="al bad" role="alert">
+<div style="font-weight: 600">Falha na conexão</div>
+<div class="row"><code class="code">TokenRequestRejected</code><span class="tx">Pedido de token recusado pelo servidor de autorização. Confira o escopo, a audiência e o envio do parâmetro resource.</span></div>
+<div class="dim">O servidor de autorização auth.exemplo.com recusou o pedido de token (400, invalid_target). Se o servidor de autorização não aceita o parâmetro resource, desligue o envio dele. Nenhuma requisição foi feita ao servidor MCP.</div>
+<div class="dim">testado às 21:14:03 · resultado não é persistido</div>
+</div>
+</section>
+<section>
+<p class="cap">O servidor de autorização respondeu sem um token utilizável</p>
+<div class="al bad" role="alert">
+<div style="font-weight: 600">Falha na conexão</div>
+<div class="row"><code class="code">TokenResponseInvalid</code><span class="tx">Resposta de token inválida: o servidor de autorização respondeu, mas sem um token que a plataforma possa usar. Confira se a URL de token é mesmo o endpoint de token do serviço.</span></div>
+<div class="dim">A resposta do endpoint de token auth.exemplo.com não pode ser usada: resposta sem access_token. Nenhuma requisição foi feita ao servidor MCP.</div>
+<div class="dim">testado às 21:14:03 · resultado não é persistido</div>
+</div>
+</section>
+<section>
+<p class="cap">O servidor MCP recusou o token obtido</p>
+<div class="al bad" role="alert">
+<div style="font-weight: 600">Falha na conexão</div>
+<div class="row"><code class="code">AccessTokenRejected</code><span class="tx">Token recusado pelo servidor MCP: o token foi obtido, e o servidor MCP não o aceitou. Confira o escopo, a audiência e se o cliente tem acesso a este servidor.</span></div>
+<div class="dim">O servidor MCP recusou o token obtido (HTTP 401).</div>
+<div class="dim">testado às 21:14:03 · resultado não é persistido</div>
+</div>
+</section>
+<section>
+<p class="cap">Já existem e continuam valendo — o servidor MCP não foi alcançado</p>
+<div class="al bad" role="alert">
+<div style="font-weight: 600">Falha na conexão</div>
+<div class="row"><code class="code">HostUnreachable</code><span class="tx">Host inalcançável — a URL não respondeu. Verifique o endereço e se o servidor está no ar.</span></div>
+<div class="dim">A conexão com o servidor não foi estabelecida.</div>
+<div class="dim">testado às 21:14:03 · resultado não é persistido</div>
+</div>
+</section>
+<section>
+<p class="cap">Já existem e continuam valendo — o servidor MCP respondeu com redirecionamento</p>
+<div class="al bad" role="alert">
+<div style="font-weight: 600">Falha na conexão</div>
+<div class="row"><code class="code">RedirectRefused</code><span class="tx">Redirecionamento recusado — o servidor respondeu com um redirecionamento, que não é seguido. Cadastre a URL final do servidor MCP.</span></div>
+<div class="dim">O servidor MCP respondeu com HTTP 307, um redirecionamento, que não é seguido. Cadastre a URL final do servidor.</div>
+<div class="dim">testado às 21:14:03 · resultado não é persistido</div>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":2120}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

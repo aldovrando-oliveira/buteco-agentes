@@ -10,11 +10,16 @@ using ApiCipher = Buteco.Api.McpServers.Security.AesGcmMcpCredentialCipher;
 using ApiCryptoOptions = Buteco.Api.McpServers.Security.McpCryptoOptions;
 using ApiDbContext = Buteco.Api.Infrastructure.AppDbContext;
 using ApiMcpServer = Buteco.Api.McpServers.Entities.McpServer;
+using ApiAuthMethod = Buteco.Api.McpServers.Entities.McpOAuthClientAuthMethod;
+using ApiOAuthSettings = Buteco.Api.McpServers.Entities.McpOAuthSettings;
 using WorkerCipher = Buteco.Workers.Mcp.Security.AesGcmMcpCredentialCipher;
 using WorkerCryptoOptions = Buteco.Workers.Mcp.Security.McpCryptoOptions;
 using WorkerDbContext = Buteco.Workers.Infrastructure.AppDbContext;
 using WorkerResolver = Buteco.Workers.Mcp.McpToolSetResolver;
 using WorkerTransportFactory = Buteco.Workers.Mcp.McpTransportFactory;
+using WorkerTokenCache = Buteco.Workers.Mcp.OAuth.McpOAuthTokenCache;
+using WorkerTokenClient = Buteco.Workers.Mcp.OAuth.McpOAuthTokenClient;
+using WorkerTokenSchedule = Buteco.Workers.Mcp.OAuth.McpOAuthTokenSchedule;
 
 namespace CrossAppTaskStoreCompatibility.Tests;
 
@@ -136,6 +141,86 @@ public class McpServerCrossAppCompatibilityTests : IAsyncLifetime
         Assert.All(received, headers => Assert.False(headers.ContainsKey("Authorization")));
     }
 
+    // Tarefa 9.3: os campos OAuth gravados pelo apps/api são lidos pelo apps/workers com os mesmos
+    // valores, e o método pelo NOME (o conversor tolerante leria um nome que faltasse como null).
+    [Fact]
+    public async Task OAuthRowWrittenByApi_IsReadByWorkersWithTheSameValues()
+    {
+        Guid id;
+        using (var scope = _apiScopeFactory.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<ApiDbContext>();
+            var server = new ApiMcpServer(
+                "Servidor OAuth Lido",
+                "Descrição",
+                "https://mcp.example.com/mcp",
+                ApiAuthType.OAuthClientCredentials,
+                ApiCipher().Encrypt("SEGREDO-oauth"),
+                oauth: new ApiOAuthSettings("https://auth.example.com/token?tenant=t1", "cliente-acordo", "mcp:read mcp:write", ApiAuthMethod.ClientSecretPost, "https://api.exemplo.com", false));
+            dbContext.McpServers.Add(server);
+            await dbContext.SaveChangesAsync();
+            id = server.Id;
+        }
+
+        await using var workerContext = CreateWorkerContext();
+        var read = await workerContext.McpServers.AsNoTracking().SingleAsync(server => server.Id == id);
+
+        Assert.Equal("OAuthClientCredentials", read.AuthType?.ToString());
+        Assert.Equal("https://auth.example.com/token?tenant=t1", read.OAuthTokenUrl);
+        Assert.Equal("cliente-acordo", read.OAuthClientId);
+        Assert.Equal("mcp:read mcp:write", read.OAuthScope);
+        Assert.Equal("ClientSecretPost", read.OAuthClientAuthMethod?.ToString());
+        Assert.Equal("https://api.exemplo.com", read.OAuthAudience);
+        Assert.False(read.OAuthSendResource);
+    }
+
+    // Tarefas 9.1 a 9.3 (convenção 11): a linha OAuth gravada pelo AppDbContext e pela cifra do
+    // apps/api é resolvida pelo McpToolSetResolver real com a cifra do apps/workers; o endpoint de
+    // token falso confere o pedido como um servidor faria, e o servidor MCP só aceita o token emitido.
+    [Fact]
+    public async Task OAuthRowWrittenByApi_IsResolvedByWorkers_WithTheTokenFromTheEndpoint()
+    {
+        Guid agentId;
+        using (var scope = _apiScopeFactory.CreateScope())
+        {
+            var dbContext = scope.ServiceProvider.GetRequiredService<ApiDbContext>();
+            var agent = new ApiAgent("Agente OAuth cruzado", "Instruções.", "openai", "gpt-5.6-sol", null, []);
+            var server = new ApiMcpServer(
+                "Servidor OAuth Cruzado",
+                "Descrição",
+                "https://mcp-oauth-cruzado.example.com/mcp?api_key=k",
+                ApiAuthType.OAuthClientCredentials,
+                ApiCipher().Encrypt("SEGREDO oauth: cruzado"),
+                oauth: new ApiOAuthSettings("https://auth-cruzado.example.com/token", "cliente:cruzado", "mcp:read", ApiAuthMethod.ClientSecretBasic, null, true));
+            dbContext.Agents.Add(agent);
+            dbContext.McpServers.Add(server);
+            dbContext.AgentMcpServers.Add(new ApiAgentMcpServer(agent.Id, server.Id, ["search"]));
+            await dbContext.SaveChangesAsync();
+            agentId = agent.Id;
+        }
+
+        var tokenEndpoint = new CrossAppFakeOAuthTokenEndpoint("cliente:cruzado", "SEGREDO oauth: cruzado", "mcp:read", "https://mcp-oauth-cruzado.example.com/mcp");
+        var mcp = new CrossAppFakeMcpServerHandler(["search"], bearer => bearer is not null && tokenEndpoint.Issued.Contains(bearer));
+        var schedule = new WorkerTokenSchedule();
+        var cache = new WorkerTokenCache(new WorkerTokenClient(new SingleClientHttpClientFactory(new HttpClient(tokenEndpoint)), TimeProvider.System, schedule), schedule, TimeProvider.System);
+        var resolver = new WorkerResolver(
+            new WorkerCipher(Microsoft.Extensions.Options.Options.Create(new WorkerCryptoOptions { CredentialEncryptionKey = EncryptionKey })),
+            new WorkerTransportFactory(new SingleClientHttpClientFactory(new HttpClient(mcp)), new FixedHandlerFactory(mcp), cache),
+            NullLogger<WorkerResolver>.Instance);
+
+        await using var workerContext = CreateWorkerContext();
+        await using (var toolSet = await resolver.ResolveAsync(workerContext, agentId, CancellationToken.None))
+        {
+            Assert.Single(toolSet.Tools);
+        }
+
+        Assert.Empty(tokenEndpoint.Refusals);
+        var token = Assert.Single(tokenEndpoint.Issued);
+        Assert.NotEmpty(mcp.ReceivedHeaders);
+        Assert.All(mcp.ReceivedHeaders, headers => Assert.Equal($"Bearer {token}", headers["Authorization"]));
+        Assert.All(mcp.ReceivedHeaders, headers => Assert.DoesNotContain(headers.Values, value => value.Contains("SEGREDO", StringComparison.Ordinal)));
+    }
+
     private static ApiCipher ApiCipher() =>
         new(Microsoft.Extensions.Options.Options.Create(new ApiCryptoOptions { CredentialEncryptionKey = EncryptionKey }));
 
@@ -145,5 +230,17 @@ public class McpServerCrossAppCompatibilityTests : IAsyncLifetime
     private sealed class SingleClientHttpClientFactory(HttpClient client) : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => client;
+    }
+
+    private sealed class FixedHandlerFactory(HttpMessageHandler inner) : IHttpMessageHandlerFactory
+    {
+        public HttpMessageHandler CreateHandler(string name) => new NonDisposing(inner);
+
+        private sealed class NonDisposing(HttpMessageHandler inner) : DelegatingHandler(inner)
+        {
+            protected override void Dispose(bool disposing)
+            {
+            }
+        }
     }
 }

@@ -16,4 +16,10 @@ public enum McpServerAuthType
     // leitura das linhas já gravadas — e o espelho em apps/workers precisa ter o
     // mesmo nome (teste de acordo em tests/CrossAppTaskStoreCompatibility.Tests).
     CustomHeader,
+
+    // Token obtido pela plataforma no endpoint de token configurado (OAuth 2.0 client
+    // credentials) e enviado em Authorization: Bearer (change
+    // mcp-autenticacao-oauth-client-credentials, D1). O nome do membro é o mesmo contrato do
+    // CustomHeader: JSON, coluna AuthType e o espelho em apps/workers.
+    OAuthClientCredentials,
 }

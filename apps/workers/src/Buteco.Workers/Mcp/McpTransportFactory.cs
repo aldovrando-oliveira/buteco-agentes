@@ -1,5 +1,6 @@
 using Buteco.Workers.Http;
 using Buteco.Workers.Mcp.Entities;
+using Buteco.Workers.Mcp.OAuth;
 using Buteco.OutboundDestinations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -19,8 +20,18 @@ namespace Buteco.Workers.Mcp;
 /// implementa nenhum fluxo que dependa de mensagens iniciadas pelo servidor
 /// (sampling, elicitation, notificações), só chamada de tool por
 /// requisição/resposta.
+/// <para>
+/// O tipo OAuthClientCredentials (change mcp-autenticacao-oauth-client-credentials, D5): um
+/// <c>HttpClient</c> por servidor, sobre o handler do client nomeado, embrulhado pelo
+/// <c>McpOAuthBearerHandler</c> daquele servidor, com <c>ownsHttpClient: true</c>. O descarte do
+/// transporte descarta só o embrulho (tarefa 1.1). Os outros tipos não mudam. As duas dependências
+/// do tipo novo são opcionais para os testes que montam a fábrica só com o client nomeado.
+/// </para>
 /// </summary>
-public sealed class McpTransportFactory(IHttpClientFactory httpClientFactory)
+public sealed class McpTransportFactory(
+    IHttpClientFactory httpClientFactory,
+    IHttpMessageHandlerFactory? handlerFactory = null,
+    McpOAuthTokenCache? tokenCache = null)
 {
     public const string HttpClientName = "McpToolExecution";
 
@@ -51,6 +62,21 @@ public sealed class McpTransportFactory(IHttpClientFactory httpClientFactory)
         // Program.cs liga a seção; sem ela valem os padrões da lib. Um DestinationResolver
         // registrado (só em teste) substitui o DNS.
         services.AddOptions<DestinationPolicyOptions>();
+
+        // O pedido de token do tipo OAuth (change mcp-autenticacao-oauth-client-credentials, D8):
+        // client próprio, com a mesma guarda, sem proxy e sem redirect (um 307 reenviaria o secret
+        // do corpo), o mesmo ConnectTimeout e Timeout infinito: o prazo total de 5 s é do
+        // McpOAuthTokenClient. Sem o handler do token: ele é do client do MCP.
+        services.AddHttpClient(McpOAuthTokenClient.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigurePrimaryHttpMessageHandler(provider =>
+            {
+                var handler = GuardedConnect.CreateHandler(
+                    provider.GetRequiredService<IOptions<DestinationPolicyOptions>>().Value,
+                    provider.GetService<DestinationResolver>());
+                handler.ConnectTimeout = OutboundConnectTimeout.Value;
+                return handler;
+            });
+
         services.AddHttpClient(HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(provider =>
             {
@@ -64,13 +90,12 @@ public sealed class McpTransportFactory(IHttpClientFactory httpClientFactory)
     }
 
     // DUPLICAÇÃO REGISTRADA, NÃO EXTRAÍDA (D6 da change
-    // mcp-autenticacao-header-customizado): a montagem do header de autenticação
-    // abaixo é a mesma de McpConnectionTester.BuildTransport em apps/api, e com o
-    // CustomHeader passou de um tipo para dois. Não vai para libs/: os dois lados
-    // têm diferenças deliberadas (o HttpClient nomeado com PooledConnectionLifetime
-    // só aqui; OwnsSession = false só lá), e a #161 (OAuth client credentials) muda
-    // a forma da montagem — o token passa a ser obtido e renovado. Gatilho para
-    // reavaliar: a #161 entregar a terceira variante.
+    // mcp-autenticacao-header-customizado; D14 da change
+    // mcp-autenticacao-oauth-client-credentials): a montagem do header de BearerToken e de
+    // CustomHeader abaixo é a mesma de McpConnectionTester.BuildTransport em apps/api. O
+    // gatilho daquela change (a #161 entregar a terceira variante) foi respondido no D14: o tipo
+    // OAuth NÃO é a mesma montagem nos dois lados (lá, um token fixo em AdditionalHeaders; aqui,
+    // um DelegatingHandler por servidor que renova e repete), então não há o que extrair.
     public HttpClientTransport BuildTransport(string url, McpServerAuthType authType, string? credential, string? authHeaderName, string transportName)
     {
         var transportOptions = new HttpClientTransportOptions
@@ -98,6 +123,29 @@ public sealed class McpTransportFactory(IHttpClientFactory httpClientFactory)
 
         var httpClient = httpClientFactory.CreateClient(HttpClientName);
         return new HttpClientTransport(transportOptions, httpClient, ownsHttpClient: false);
+    }
+
+    /// <summary>
+    /// O transporte de um servidor OAuthClientCredentials (D5): sem Authorization em
+    /// AdditionalHeaders (combinar os dois duplicaria o header, V1), com o embrulho do servidor.
+    /// </summary>
+    public HttpClientTransport BuildOAuthTransport(McpServer server, string url, McpOAuthConfiguration configuration, string clientSecret, string transportName)
+    {
+        if (handlerFactory is null || tokenCache is null)
+        {
+            throw new InvalidOperationException("O transporte OAuth exige o IHttpMessageHandlerFactory e o McpOAuthTokenCache registrados.");
+        }
+
+        var transportOptions = new HttpClientTransportOptions
+        {
+            Endpoint = new Uri(url),
+            Name = transportName,
+            EnableStandaloneGetStream = false,
+        };
+
+        var inner = handlerFactory.CreateHandler(HttpClientName);
+        var httpClient = new HttpClient(new McpOAuthBearerHandler(server, configuration, clientSecret, tokenCache) { InnerHandler = inner }, disposeHandler: true);
+        return new HttpClientTransport(transportOptions, httpClient, ownsHttpClient: true);
     }
 
     // Bug em produção: fixar McpClientOptions.ProtocolVersion (ex.:

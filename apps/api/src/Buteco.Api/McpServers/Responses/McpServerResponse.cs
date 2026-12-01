@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Buteco.Api.McpServers.Entities;
 
 namespace Buteco.Api.McpServers.Responses;
@@ -18,7 +19,15 @@ public sealed record McpServerResponse(
     string? AuthHeaderName,
     bool IsActive,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt,
+    // Configuração do tipo OAuthClientCredentials, em claro e nula nos demais tipos; o secret
+    // nunca volta (change mcp-autenticacao-oauth-client-credentials, D1 e D4).
+    [property: JsonPropertyName("oauthTokenUrl")] string? OAuthTokenUrl = null,
+    [property: JsonPropertyName("oauthClientId")] string? OAuthClientId = null,
+    [property: JsonPropertyName("oauthScope")] string? OAuthScope = null,
+    [property: JsonPropertyName("oauthClientAuthMethod")] McpOAuthClientAuthMethod? OAuthClientAuthMethod = null,
+    [property: JsonPropertyName("oauthAudience")] string? OAuthAudience = null,
+    [property: JsonPropertyName("oauthSendResource")] bool? OAuthSendResource = null)
 {
     public static McpServerResponse FromEntity(McpServer mcpServer) => new(
         mcpServer.Id,
@@ -29,5 +38,11 @@ public sealed record McpServerResponse(
         mcpServer.AuthHeaderName,
         mcpServer.IsActive,
         mcpServer.CreatedAt,
-        mcpServer.UpdatedAt);
+        mcpServer.UpdatedAt,
+        mcpServer.OAuthTokenUrl,
+        mcpServer.OAuthClientId,
+        mcpServer.OAuthScope,
+        mcpServer.OAuthClientAuthMethod,
+        mcpServer.OAuthAudience,
+        mcpServer.OAuthSendResource);
 }

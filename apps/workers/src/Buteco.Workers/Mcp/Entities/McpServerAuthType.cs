@@ -17,4 +17,9 @@ public enum McpServerAuthType
     // tests/CrossAppTaskStoreCompatibility.Tests lê, por este contexto, cada
     // valor gravado pelo de apps/api e compara o NOME.
     CustomHeader,
+
+    // Espelho do OAuthClientCredentials do apps/api (change
+    // mcp-autenticacao-oauth-client-credentials, D1): o token é obtido no endpoint de token e
+    // enviado em Authorization: Bearer por um DelegatingHandler por servidor (D5).
+    OAuthClientCredentials,
 }

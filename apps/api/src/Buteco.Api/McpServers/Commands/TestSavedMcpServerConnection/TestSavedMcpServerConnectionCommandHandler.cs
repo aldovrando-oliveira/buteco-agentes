@@ -41,7 +41,7 @@ public sealed class TestSavedMcpServerConnectionCommandHandler(
             }
         }
 
-        var result = await connectionTester.TestAsync(mcpServer.Url, mcpServer.AuthType, credential, mcpServer.AuthHeaderName, cancellationToken);
+        var result = await connectionTester.TestAsync(mcpServer.Url, McpAuthConfiguration.FromSaved(mcpServer, credential), cancellationToken);
 
         return TestSavedMcpServerConnectionResult.Completed(result);
     }
