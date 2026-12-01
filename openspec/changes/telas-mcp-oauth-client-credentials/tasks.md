@@ -114,23 +114,30 @@ Nenhuma tarefa dos grupos 1 a 13 começa antes deste grupo inteiro estar marcado
 
 ## 5. apps/frontend — formulário, criação (D3, D4, D5, D10)
 
-- [ ] 5.1 [apps/frontend] `McpServerForm.tsx`: estado com os seis campos pelos nomes de fio e os
+- [x] 5.1 [apps/frontend] `McpServerForm.tsx`: estado com os seis campos pelos nomes de fio e os
   defaults; `authTypeOrder` com o quarto tipo e `cardsColumns` de uma ou duas colunas (número da
   1.3); os campos na ordem do protótipo com os textos M11 a M33; o secret no `PasswordField` com
   rótulo, placeholder e descrição do OAuth; obrigatoriedade local com M13, M15 e M19; o envio com
   as regras de D4; `testErrorFields` com os seis.
-- [ ] 5.2 [apps/frontend] `OAuthTokenFlowPreview.tsx` (novo): a caixa de D10, com o valor do
+- [x] 5.2 [apps/frontend] `OAuthTokenFlowPreview.tsx` (novo): a caixa de D10, com o valor do
   `resource` conforme a decisão da DP1, e o comentário de afirmação sobre outro app com o gatilho.
-- [ ] 5.3 [apps/frontend] `McpServerForm.tsx:502-514`: reescrever o comentário da caixa do
+- [x] 5.3 [apps/frontend] `McpServerForm.tsx:502-514`: reescrever o comentário da caixa do
   `CustomHeader` sem a cláusula sobre a #161 (V3, D10).
-- [ ] 5.4 [apps/frontend] `OAuthTokenFlowPreview.test.tsx` (novo): os cenários do requisito "Caixa
+- [x] 5.4 [apps/frontend] `OAuthTokenFlowPreview.test.tsx` (novo): os cenários do requisito "Caixa
   de como o token OAuth é obtido e enviado" (Basic com `resource`, corpo sem `resource`, `resource`
   com caixa e porta conforme a DP1, nenhum segredo renderizado).
-- [ ] 5.5 [apps/frontend] `McpServerForm.test.tsx`, criação: quatro cartões; campos e ordem com os
+- [x] 5.5 [apps/frontend] `McpServerForm.test.tsx`, criação: quatro cartões; campos e ordem com os
   padrões; corpo do cadastro com os seis campos; escopo e audiência em branco ausentes (G5); corpo
   do pedido e `resource` desligado; obrigatórios com os três textos; 400 em `oauthTokenUrl` e em
   `oauthScope` no campo; campos OAuth fora do envio com outro tipo e de volta ao reselecionar.
   Os testes de hoje continuam sem linha removida; caso que mude é listado aqui com o motivo.
+  **Feita:** 11 casos novos no `McpServerForm.test.tsx`, 7 no `OAuthTokenFlowPreview.test.tsx` e
+  21 no `oauthResource.test.ts` (novo: `utils/oauthResource.ts`, a função do `resource` separada do
+  componente para o teste de acordo com a API, DP1). **Nenhuma linha removida nem alterada** nos
+  testes de hoje (`git diff` do arquivo só com `+`); o caso "oferece os três tipos…" continua como
+  está e passa (ele não afirma a ausência do quarto). O código das tarefas 6.1 e 7.1 entrou no
+  mesmo commit do 5.1, porque o formulário foi reescrito de uma vez; os testes de cada grupo vêm em
+  commits próprios.
 
 ## 6. apps/frontend — formulário, edição por papel e troca de tipo (D6, D7)
 
