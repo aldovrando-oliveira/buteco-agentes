@@ -164,8 +164,8 @@ SQL
 **Deploy do tipo OAuth client credentials (#161):** a migração
 `AddMcpServerOAuthClientCredentials` é aditiva (seis colunas anuláveis, sem default
 nem backfill) e roda no passo de migração de sempre; `apps/api` e `apps/workers`
-sobem juntos no passo 4. Sem variável de ambiente nova. Até a tela da #310, o tipo
-novo só é criado pela API.
+sobem juntos no passo 4. Sem variável de ambiente nova. Desde a #310, o painel cria
+e edita o tipo.
 
 **Rollback com servidores OAuth client credentials (#161):** só do `apps/workers`,
 para uma versão com a tolerância acima, é seguro: o servidor do tipo novo sai da
@@ -319,6 +319,114 @@ servidor. O mesmo problema apareceu duas vezes na máquina de desenvolvimento
   organização está permitido para a unidade organizacional do dono da pasta e,
   em Drive Compartilhado, se a opção de membros externos está ligada. Registre o
   resultado na #114.
+
+### Atualizar da 1.0.0 para a 1.1.0
+
+A sequência é a do redeploy acima (build, `stop inbox`, `run --rm migrator`, `up -d`). O que
+a 1.1.0 pede a mais está aqui; o detalhe de cada ponto, nas seções citadas.
+
+**Antes do deploy**
+
+1. **Obrigatório: o censo e o re-teste dos servidores MCP cadastrados** (tarefa 9.1 da change
+   `mcp-destino-das-requisicoes`; decisão do dono de 01/12/2026: antes do deploy em produção).
+   A política de destino muda o que conecta ("Política de destino das conexões a servidores
+   MCP (#320)", em §3).
+
+   a. **O censo**, pela consulta de leitura do D12 do design da change, no banco do `apps/api`:
+
+   ```
+   docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T postgres \
+     sh -c 'psql -U "$POSTGRES_USER" -d buteco_agents' <<'SQL'
+   SELECT "Id", "Name", "IsActive", "Url",
+          CASE
+            WHEN "Url" ~ '^[\s   -     　]|[\s   -     　]$'
+                                                                         THEN 'espaço nas pontas (aparado na leitura, D15)'
+            WHEN "Url" !~* '^https?://[^/?#]'                          THEN 'fora do formato: esquema'
+            WHEN "Url" ~* '^https?://[^/?#]*@'                          THEN 'fora do formato: usuário e senha'
+            WHEN lower(host) IN ('localhost', '[::1]')
+              OR host ~ '^127\.'                                        THEN 'loopback (recusado por padrão)'
+            WHEN host ~ '^(0\.|169\.254\.|192\.0\.0\.|22[4-9]\.|2[3-5][0-9]\.)'
+              OR host IN ('100.100.100.200', '168.63.129.16')
+              OR lower(host) ~ '^\[(fe[89ab]|ff|fd00:ec2::254|2001:0?:|::ffff:|64:ff9b::|2002:)'
+                                                                         THEN 'host literal em faixa sempre bloqueada (ou IPv6 a classificar à mão)'
+            WHEN host ~ '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.)'
+              OR lower(host) ~ '^\[(f[cd]|fe[c-f]|64:ff9b:1:)'          THEN 'rede privada (permitida por padrão)'
+            ELSE 'nome ou IP público'
+          END AS categoria
+   FROM (
+     SELECT *, substring("Url" from '^[A-Za-z][A-Za-z0-9+.-]*://(?:[^@/?#]*@)?(\[[^]]*\]|[^:/?#]*)') AS host
+     FROM mcp_servers
+   ) s
+   ORDER BY categoria, "Name";
+   SQL
+   ```
+
+   b. **O re-teste de cada servidor ativo na homologação, com a build da 1.1.0.** Ele pega o
+   que a consulta não vê: um nome que resolve para endereço recusado, as formas decimal,
+   hexadecimal e octal de IPv4, e um servidor que só funciona por redirecionamento.
+
+   **O que fazer com cada caso:**
+   - **`localhost` ou loopback:** num contêiner, `localhost` é o próprio app. Trocar a Url pelo
+     nome do serviço na rede do compose (que é rede privada, permitida por padrão) antes do
+     deploy. Ligar o loopback (`Mcp__Destinations__AllowLoopback`) exige editar o compose
+     (abaixo, em "No deploy").
+   - **Redirecionamento** (`RedirectRefused` no re-teste): cadastrar a URL final, para a qual o
+     servidor redireciona.
+   - **Só alcançado por proxy de saída:** as conexões a servidores MCP ignoram `HTTP_PROXY` e
+     `HTTPS_PROXY`, e não há contorno nesta versão. O servidor sai da execução: avisar quem usa
+     os agentes vinculados a ele, ou adiar o deploy.
+   - **Faixa sempre bloqueada** (metadados de nuvem, link-local, multicast, reservados) ou
+     `DestinationBlocked` no re-teste: não há opção que libere. Corrigir a Url ou desativar o
+     servidor.
+   - **Fora do formato:** corrigir a Url (http ou https, sem usuário e senha); a credencial vai
+     nos campos de autenticação. **Espaço nas pontas:** nada a fazer, é aparado na leitura.
+
+   Registrar o resultado no `02`, com a data e a contagem por categoria.
+
+**No deploy**
+
+- **Migrations novas**, todas aditivas, aplicadas pelo `migrator` no passo 3:
+  - `AddLlmEnabledModels` (`apps/api` e o espelho do `apps/workers`): a tabela
+    `llm_enabled_models`, com a carga dos nove modelos de antes e de todo par
+    `provider`/`model` em uso;
+  - `AddMcpServerOAuthClientCredentials` (`apps/api` e o espelho do `apps/workers`): seis
+    colunas anuláveis em `mcp_servers`.
+- **`api`, `workers` e `frontend` mudam de comportamento**; `inbox` e `connectors` não têm
+  mudança de código, mas a imagem muda pela versão (o `Directory.Build.props`), e o `up -d`
+  do passo 4 os recria também. `api` e `workers` sobem juntos.
+- **Configuração:** nenhuma variável obrigatória nova.
+  - `Mcp__Destinations__AllowLoopback` (padrão `false`) e
+    `Mcp__Destinations__AllowPrivateNetwork` (padrão `true`) **valem pelo padrão em
+    produção**: o `docker-compose.prod.yml` não as repassa ao `api` nem ao `workers`, e pô-las
+    no `.env.prod` não chega aos contêineres. Mudá-las exige editar o compose, com o mesmo
+    valor nos dois serviços ([#336](https://github.com/aldovrando-oliveira/buteco-agentes/issues/336)).
+  - O `api` passa a usar `OPENAI_BASE_URL` (que o compose já entregava) e as chaves dos
+    provedores para a listagem da curadoria, só quando o Admin a abre.
+
+**Depois do deploy**
+
+1. O re-teste dos servidores MCP ativos pelo painel, e a aba de tools de um agente que use
+   servidor MCP.
+2. O roteiro de homologação de "Telas da curadoria de modelos (#297)", em §3, com a
+   conferência da Anthropic e do Gemini (bloco 3, #301).
+3. **Os advisories, pelo dono, só depois de confirmada a implantação**, sem publicar nada antes:
+   - `GHSA-42ww-gjh2-q7x8` (#316): a versão corrigida passa de `1.0.1`, o plano original, a
+     `1.1.0`; antes de publicar, rever a seção "Correção proposta" para não citar achado ainda
+     não publicado, com o texto aprovado pelo dono (tarefa 8.7 da change
+     `mcp-edicao-servidor-url`);
+   - `GHSA-3j3v-pm5v-5jqv` (#320): a versão corrigida é a `1.1.0` (tarefa 9.2 da change
+     `mcp-destino-das-requisicoes`);
+   - depois da publicação, a linha do `CHANGELOG` que cita os advisories entra sob a `[1.1.0]`,
+     num PR do dono (a tarefa 8.8 da #316 dizia `1.0.1`).
+
+**Voltar à 1.0.0**
+
+- **Servidores MCP do tipo OAuth client credentials:** converter ou remover antes de voltar o
+  `api` ("Rollback com servidores OAuth client credentials (#161)", acima). Voltar só o
+  `workers` é seguro.
+- **Curadoria:** a 1.0.0 ignora a tabela e volta ao catálogo fixo; o `Down` da migration a
+  remove, e as habilitações feitas depois do deploy se perdem.
+- Os `Down` só rodam junto com o rollback dos dois apps.
 
 ## 3. Variáveis por processo
 

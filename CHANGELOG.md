@@ -15,6 +15,8 @@ o versionamento segue
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
 ### Added
 
 - **A tela do tipo OAuth 2.0 client credentials** (#310). `apps/frontend`:
@@ -24,8 +26,7 @@ o versionamento segue
   - na edição, mudar a Url, a URL de token ou o client id avisa o que mudou: o Admin pode manter o secret salvo, e
     o Operador informa o secret de novo;
   - o teste de conexão leva a configuração OAuth e explica os seis motivos novos de falha; o detalhe e a listagem
-    mostram o tipo e a configuração, com o secret sempre mascarado. Fecha a janela da #161 (rótulo vazio, edição
-    que não salvava e motivos sem explicação).
+    mostram o tipo e a configuração, com o secret sempre mascarado.
 
 - **Servidor MCP com autenticação OAuth 2.0 client credentials** (#161, backend; a tela é a #310).
   `apps/api` e `apps/workers`, com migração aditiva de seis colunas anuláveis em `mcp_servers`:
@@ -40,16 +41,12 @@ o versionamento segue
     espera 10 s depois de uma falha, e troca o token quando o servidor MCP responde 401 ou 403 (com uma
     repetição só, e o token da repetição recusada também sai do cache);
   - seis motivos novos no teste de conexão (`TokenEndpointBlocked`, `TokenEndpointUnavailable`,
-    `OAuthClientRejected`, `TokenRequestRejected`, `TokenResponseInvalid`, `AccessTokenRejected`): é
-    contrato com o frontend, e até a #310 o painel mostra o código e a mensagem sem a explicação. A
-    mensagem cita o host, o status e o código de erro registrado, nunca a descrição do servidor de
-    autorização, o secret ou o token;
+    `OAuthClientRejected`, `TokenRequestRejected`, `TokenResponseInvalid`, `AccessTokenRejected`), que são
+    contrato com o frontend. A mensagem cita o host, o status e o código de erro registrado, nunca a
+    descrição do servidor de autorização, o secret ou o token;
   - na edição, mudar a Url do servidor, a URL de token ou o client id com o secret em branco mantém o
     secret para o Admin (pelo papel gravado, com registro no log) e responde 400 para os demais, a regra
-    da #324;
-  - até a tela da #310, o tipo novo só é criado pela API, e o painel mostra um servidor desse tipo com o
-    rótulo do tipo vazio, não consegue salvá-lo na edição (400 nos campos OAuth) e mostra os seis motivos
-    novos sem a explicação. A execução não é afetada.
+    da #324.
 
 - **Telas da curadoria de modelos por provedor** (#297). Só `apps/frontend`; as rotas são as da #296.
   - página **"Modelos"** (`/models`), só para o Admin, com o item no menu logo abaixo de "Agentes": um cartão por
@@ -68,6 +65,7 @@ o versionamento segue
     `GET /providers` não responde, e para provedor sem chave;
   - no Insights, o motivo de recusa `ModelNotEnabled` com o rótulo "Modelo não habilitado para o provedor";
   - roteiro de homologação em `docs/deployment.md`, "Telas da curadoria de modelos (#297)".
+
 - **Modelos por provedor de LLM curados no painel, a partir da listagem do fornecedor** (#296, backend). `apps/api`
   e `apps/workers`; as telas são a #297.
   - a lista de modelos habilitados de cada provedor fica na tabela `llm_enabled_models` do `apps/api`, e não mais no
@@ -120,24 +118,22 @@ o versionamento segue
   servidor `BearerToken` ou `CustomHeader`, mudar a Url sem informar a credencial responde 400 em
   `credential`; a Url é comparada inteira, só sem os espaços das pontas. O formulário avisa e
   bloqueia o teste de conexão até a credencial ser informada. Servidores já salvos mantêm a
-  credencial que têm, e nada é migrado. Só `apps/api` e `apps/frontend`.
+  credencial que têm, e nada é migrado. Só `apps/api` e `apps/frontend`. Desde a #324, o Admin
+  pode trocar a Url mantendo a credencial (entrada acima).
+
+- **Agente cujo modelo saiu da lista recusa novas tarefas** (#296): o `SendMessage` é recusado sem publicar job, com o
+  motivo novo `ModelNotEnabled` na métrica de recusa, e a delegação recusa o Source e o Target com modelo não
+  habilitado. A edição de um agente que mantém um modelo retirado responde `400` no campo `model`. `GET /providers`
+  passa a vir da lista curada, com a mesma forma; um provedor com chave e sem modelo habilitado aparece com
+  `models: []`. Para quem integra pela A2A, a resposta é o mesmo `TASK_STATE_REJECTED` das outras recusas, sem campo
+  novo; no deploy, nenhum agente muda de comportamento, porque a migration habilita todo modelo em uso.
 
 - **As opções de provedor e modelo do formulário de agente deixam de ficar em cache até recarregar a página** (#297).
   `GET /providers` era guardado para sempre no painel, porque a lista só mudava reiniciando o `apps/api`; desde a #296
   ela muda a cada habilitar e retirar. Agora é relida ao voltar à tela e invalidada pela curadoria, e a lista e o
   detalhe de agente passam a lê-la também, para o selo.
-- **Os selos da coluna Estado da lista de agentes deixam de cortar o texto** (#297). A coluna passa de 14% para 20% e
-  a do agente, de 38% para 32%, com a grade ainda fixa da #287; o "Precisa de reconfiguração" saía cortado com
-  reticências já em 1280 px. Em tela mais estreita, o selo quebra o texto em duas linhas em vez de cortar.
-- **Os testes do `rt-inbox` esperam uma condição durável, e não o `taskId` do registro de despacho**
-  (#309, Refs #176). Só testes, em `tests/InboxOrchestratorRoundTrip.Tests`. Doze casos esperavam o
-  `taskId` no registro de despacho do inbox, que só existe por ~50–140 ms entre a gravação e o
-  fechamento pelo push, e reprovavam por tempo quando a task terminava dentro de uma consulta. Agora
-  cada um espera primeiro a task do agente em estado final em `a2a_tasks` (ou, na sentinela do
-  `Source3`, a resposta entregue) e só depois a ausência do registro, com `Assert.Single` e a lista
-  das tasks na mensagem. Nenhum caso saiu e nenhum código de produção mudou.
 
-- **A seleção dos testes das rodadas intermediárias de uma change sai do diff** (#307). Um script
+- **Só processo: a seleção dos testes das rodadas intermediárias de uma change sai do diff** (#307). Um script
   novo, `scripts/selecionar-testes.py`, imprime o que rodar e por quê a partir do diff contra o
   `origin/main`: a suíte inteira de cada app .NET tocado e os projetos de `tests/` que dependem
   dele, `related` ou o Vitest inteiro no frontend, regra própria para o `nginx.conf` e para a versão
@@ -145,23 +141,37 @@ o versionamento segue
   planeja; a baseline e o fechamento continuam completos. Os testes do script entram no checklist
   antes do PR.
 
-- **`KnowledgeBaseCatalogTests` com um host derivado por classe nos casos de cadastro sincronizado**
+- **Só testes: `KnowledgeBaseCatalogTests` com um host derivado por classe nos casos de cadastro sincronizado**
   (#303). Só testes do `apps/api`: os casos que falam com o connectors falso compartilham um host
   por valor de `clientTimeout`, guardado na fixture, com o estado do duplo reposto a cada caso, e
   requisição deixada em andamento por um caso reprova (no fim dele ou no seguinte, com o nome dele).
   A classe sozinha caiu de 71–73 s para 10 s, e a suíte de 462–464 s para 372–411 s, com 6 threads.
 
-- **Suíte do `apps/api` com o paralelismo limitado a 6 coleções do xUnit** (#302). Só testes: um
+- **Só testes: suíte do `apps/api` com o paralelismo limitado a 6 coleções do xUnit** (#302). Um
   `xunit.runner.json` no `Buteco.Api.Tests`, com as mensagens de diagnóstico ligadas, para o `.trx`
   de toda execução registrar as threads efetivas. Com o padrão (12 nesta máquina), a suíte saía
   inconclusiva em 5 de 12 rodadas; com 6, em 0 de 8, com a mesma duração. O valor é provisório, com
   gatilho de recalibração; a regra de registrar as rodadas entrou na convenção 19.
 
-- **Agente cujo modelo saiu da lista recusa novas tarefas** (#296): o `SendMessage` é recusado sem publicar job, com o
-  motivo novo `ModelNotEnabled` na métrica de recusa (o Insights o mostra como o próprio texto até a #297), e a
-  delegação recusa o Source e o Target com modelo não habilitado. A edição de um agente que mantém um modelo retirado
-  responde `400` no campo `model`. `GET /providers` passa a vir da lista curada, com a mesma forma; um provedor com
-  chave e sem modelo habilitado aparece com `models: []`.
+### Fixed
+
+- **Os selos da coluna Estado da lista de agentes deixam de cortar o texto** (#297). A coluna passa de 14% para 20% e
+  a do agente, de 38% para 32%, com a grade ainda fixa da #287; o "Precisa de reconfiguração" saía cortado com
+  reticências já em 1280 px. Em tela mais estreita, o selo quebra o texto em duas linhas em vez de cortar.
+
+- **Só testes: os testes do `rt-inbox` esperam uma condição durável, e não o `taskId` do registro de despacho**
+  (#309, Refs #176). Em `tests/InboxOrchestratorRoundTrip.Tests`. Doze casos esperavam o
+  `taskId` no registro de despacho do inbox, que só existe por ~50–140 ms entre a gravação e o
+  fechamento pelo push, e reprovavam por tempo quando a task terminava dentro de uma consulta. Agora
+  cada um espera primeiro a task do agente em estado final em `a2a_tasks` (ou, na sentinela do
+  `Source3`, a resposta entregue) e só depois a ausência do registro, com `Assert.Single` e a lista
+  das tasks na mensagem. Nenhum caso saiu e nenhum código de produção mudou.
+
+- **Só processo: a seleção de testes conhece a suíte da `libs/OutboundDestinations` e o leitor cruzado dela**
+  (#326). Os testes de `scripts/tests` reprovavam na `main` depois da #320: a expectativa do
+  `scripts/selecionar-testes.py` não tinha o projeto `Buteco.OutboundDestinations.Tests`, e mudar só o
+  `urlChanged.ts` do frontend não rodava o teste da lib que lê esse arquivo. As duas regras entraram, com os
+  leitores em `LEITURAS_CRUZADAS`. Nenhum código de produção mudou.
 
 ## [1.0.0] - 2026-11-19
 
@@ -2084,5 +2094,6 @@ o versionamento segue
   nas rotas autenticadas, e qualquer outro recebe `403`. As rotas anônimas
   (`/health`, webhooks de canal, push notification) não mudam.
 
-[Unreleased]: https://github.com/aldovrando-oliveira/buteco-agentes/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/aldovrando-oliveira/buteco-agentes/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/aldovrando-oliveira/buteco-agentes/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/aldovrando-oliveira/buteco-agentes/releases/tag/v1.0.0

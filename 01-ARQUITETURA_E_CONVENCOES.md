@@ -2809,7 +2809,7 @@ de propor algo nesta base:
     mesma versão na tag.
 
     - **SemVer, a partir da 1.0.0.** **Patch** para correção; **minor** para
-      funcionalidade compatível (a M4 será a 1.1.0); **major** para quebra de
+      funcionalidade compatível (a M4 será uma minor); **major** para quebra de
       contrato com quem integra: a API A2A, os tokens e as rotas públicas.
     - **O PR de release muda três coisas juntas, no mesmo commit:**
       - o `CHANGELOG.md`: o `[Unreleased]` vira `[X.Y.Z] - AAAA-MM-DD`, um
