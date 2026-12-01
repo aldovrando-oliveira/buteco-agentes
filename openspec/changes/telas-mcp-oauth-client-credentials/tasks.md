@@ -104,10 +104,10 @@ Nenhuma tarefa dos grupos 1 a 13 começa antes deste grupo inteiro estar marcado
 
 ## 4. apps/frontend — resultado do teste (D2, D8)
 
-- [ ] 4.1 [apps/frontend] `ConnectionTestResultAlert.tsx`: as seis orientações (T4 a T9), a prop
+- [x] 4.1 [apps/frontend] `ConnectionTestResultAlert.tsx`: as seis orientações (T4 a T9), a prop
   `authType` com o sucesso T2 só para OAuth, e a explicação neutra de hoje para motivo
   desconhecido.
-- [ ] 4.2 [apps/frontend] `ConnectionTestResultAlert.test.tsx`: cada um dos seis motivos com o texto
+- [x] 4.2 [apps/frontend] `ConnectionTestResultAlert.test.tsx`: cada um dos seis motivos com o texto
   inteiro e a `message` como detalhe (G2); motivo `MotivoFuturo` com a explicação neutra, o código
   cru e a mensagem, e sem a orientação de nenhum outro motivo (G3); sucesso OAuth com T2 e
   sucesso `BearerToken` sem "O token foi obtido" (G13).
