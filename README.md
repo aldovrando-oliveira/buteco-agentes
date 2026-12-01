@@ -11,7 +11,7 @@ systems can discover and invoke it over an open protocol instead of a
 proprietary API.
 
 > **Status: [v1.1.0](https://github.com/aldovrando-oliveira/buteco-agentes/releases/tag/v1.1.0).**
-> Running in production, with a single version across all components. See the [changelog](CHANGELOG.md) for what is built and
+> The latest release, with a single version across all components. See the [changelog](CHANGELOG.md) for what is built and
 > [open items](#project-status) for what is not.
 
 > **Language note.** This README, the license and the security policy are in
