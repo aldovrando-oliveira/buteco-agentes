@@ -24,6 +24,9 @@ import { AccessDenied } from '../../../components/feedback/AccessDenied';
 import { is403 } from '../../../utils/failureNotice';
 import { notifyFailure } from '../../../utils/notifyFailure';
 import { usePermissoes } from '../../../auth/session';
+import { useProvidersQuery } from '../api/useProviders';
+import { modelNotEnabled } from '../utils/modelAvailability';
+import { MODEL_NOT_ENABLED_BADGE } from '../utils/modelAvailabilityTexts';
 
 const OVERVIEW_TAB = 'visao-geral';
 const TOOLS_TAB = 'ferramentas';
@@ -88,6 +91,9 @@ export function AgentDetailPage() {
 
   const { data, isLoading, error } = useAgentQuery(id!);
   const agentsQuery = useAgentsQuery();
+  // Para o selo e o aviso de modelo não habilitado, sem segurar a página (design.md da change
+  // telas-curadoria-modelos, D5): enquanto não responde, nenhum dos dois aparece.
+  const providersQuery = useProvidersQuery();
   const mcpServersQuery = useMcpServersQuery({ enabled: activeTab === TOOLS_TAB });
   // Catálogo de bases buscado só com a aba de conhecimento ativa, no mesmo
   // molde acima. São 100+ bases declaradas pelo handoff, e é uma requisição que
@@ -206,6 +212,7 @@ export function AgentDetailPage() {
   }
 
   const needsReconfiguration = data.provider === null || data.model === null;
+  const isModelNotEnabled = modelNotEnabled(data, providersQuery.data);
 
   return (
     <Stack gap="md" pb={80}>
@@ -216,6 +223,7 @@ export function AgentDetailPage() {
         status={
           <>
             {needsReconfiguration && <Badge color="yellow">Precisa de reconfiguração</Badge>}
+            {isModelNotEnabled && <Badge color="yellow">{MODEL_NOT_ENABLED_BADGE}</Badge>}
             <Badge color={data.isActive ? 'green' : 'gray'}>
               {data.isActive ? 'Ativo' : 'Inativo'}
             </Badge>
@@ -275,7 +283,11 @@ export function AgentDetailPage() {
         </Tabs.List>
 
         <Tabs.Panel value={OVERVIEW_TAB} pt="md">
-          <AgentOverviewTab agent={data} applicationsCard={<AgentApplicationsCard estado={aplicacoes} />} />
+          <AgentOverviewTab
+            agent={data}
+            modelNotEnabled={isModelNotEnabled}
+            applicationsCard={<AgentApplicationsCard estado={aplicacoes} />}
+          />
         </Tabs.Panel>
 
         <Tabs.Panel value={TOOLS_TAB} pt="md">

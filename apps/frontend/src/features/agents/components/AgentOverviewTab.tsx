@@ -6,6 +6,7 @@ import { AgentA2ACard } from './AgentA2ACard';
 import { AgentSkillsCard } from './AgentSkillsCard';
 import type { ReactNode } from 'react';
 import type { Agent } from '../types/agent';
+import { MODEL_NOT_ENABLED_DETAIL } from '../utils/modelAvailabilityTexts';
 
 interface AgentOverviewTabProps {
   agent: Agent;
@@ -14,6 +15,11 @@ interface AgentOverviewTabProps {
    * A2A". Vem pronto da página, que tem o QueryClient: este componente continua só de apresentação.
    */
   applicationsCard?: ReactNode;
+  /**
+   * O agente tem modelo não habilitado, calculado pela página (design.md da change
+   * telas-curadoria-modelos, D5 e D6). Ausente vale `false`: sem saber, não se afirma.
+   */
+  modelNotEnabled?: boolean;
 }
 
 function DefinitionRow({ label, value }: { label: string; value: string }) {
@@ -34,7 +40,7 @@ function DefinitionRow({ label, value }: { label: string; value: string }) {
 // da página, e o resumo textual de servidores MCP saiu porque a aba de
 // ferramentas mostra a mesma informação com mais precisão (Decision 7 do
 // design.md da change frontend-agente-detalhe-abas).
-export function AgentOverviewTab({ agent, applicationsCard }: AgentOverviewTabProps) {
+export function AgentOverviewTab({ agent, applicationsCard, modelNotEnabled = false }: AgentOverviewTabProps) {
   const needsReconfiguration = agent.provider === null || agent.model === null;
 
   return (
@@ -75,6 +81,11 @@ export function AgentOverviewTab({ agent, applicationsCard }: AgentOverviewTabPr
                 <Alert color="yellow" data-testid="reconfiguration-callout">
                   Este agente foi criado antes do multi-provedor. Escolha provedor e modelo em
                   Editar.
+                </Alert>
+              )}
+              {modelNotEnabled && (
+                <Alert color="yellow" role="status" data-testid="model-not-enabled-callout">
+                  {MODEL_NOT_ENABLED_DETAIL}
                 </Alert>
               )}
             </Stack>

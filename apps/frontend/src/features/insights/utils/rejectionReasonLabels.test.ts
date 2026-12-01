@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { KNOWN_REJECTION_REASONS, rejectionReasonLabel } from './rejectionReasonLabels';
 
 describe('rejectionReasonLabel', () => {
-  it('cobre os QUATRO motivos de RejectionMetricsValues.Reason', () => {
+  it('cobre os CINCO motivos de RejectionMetricsValues.Reason', () => {
     // O número é contrato com `apps/api`, e a ORDEM é a de `Reason.All` — que é
     // a lista que o guarda de lá usa para afirmar que nenhum outro valor aparece
     // na coluna. Se um motivo entrar lá e não aqui, este caso não pega; o caso do
@@ -12,7 +12,25 @@ describe('rejectionReasonLabel', () => {
       'AgentInactive',
       'ProviderOrModelMissing',
       'ProviderNotConfigured',
+      'ModelNotEnabled',
     ]);
+  });
+
+  it('o rótulo de ModelNotEnabled é o LITERAL do quadro AgenteModeloRetirado', () => {
+    // `tela=insights` do quadro (#297): ele decide só o rótulo do motivo novo.
+    expect(rejectionReasonLabel('ModelNotEnabled')).toEqual({
+      text: 'Modelo não habilitado para o provedor',
+      unknown: false,
+    });
+  });
+
+  it('ModelNotEnabled e ProviderNotConfigured NÃO compartilham rótulo', () => {
+    // As duas recusas se resolvem de formas diferentes: pôr a chave no ambiente, ou editar o
+    // agente para um modelo habilitado. A ordem no apps/api é "chave antes de modelo" (D7 da
+    // #296), e um rótulo só apagaria a distinção que ela fez.
+    expect(rejectionReasonLabel('ModelNotEnabled').text).not.toBe(
+      rejectionReasonLabel('ProviderNotConfigured').text,
+    );
   });
 
   it.each(KNOWN_REJECTION_REASONS)('%s tem rótulo de operador em português', (reason) => {
@@ -50,7 +68,7 @@ describe('rejectionReasonLabel', () => {
     expect(label).toEqual({ text: 'QuotaExceeded', unknown: true });
   });
 
-  it('NEGATIVO: o desconhecido não pega o rótulo de nenhum dos quatro', () => {
+  it('NEGATIVO: o desconhecido não pega o rótulo de nenhum dos cinco', () => {
     // A pior das duas alternativas erradas: omitir quebra a soma sem sintoma,
     // mas cair no rótulo de outro faz a tela AFIRMAR uma causa errada — e é a
     // convenção 13, que prefere não afirmar nada a afirmar o que não se sabe.

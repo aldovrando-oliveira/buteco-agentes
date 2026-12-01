@@ -239,6 +239,30 @@ describe('FailureReasonsCard', () => {
     expect(linha).toHaveAttribute('data-unknown-reason', 'true');
   });
 
+  // Spec `system-insights-ui`, "Rótulo do motivo de recusa por modelo não habilitado" (change
+  // telas-curadoria-modelos, D7; quadro `AgenteModeloRetirado`, `tela=insights`).
+  it('ModelNotEnabled aparece com o rótulo do quadro, e não como valor cru', () => {
+    renderCard(
+      errorsFixture({
+        rejectedAtEntryCount: 14,
+        rejectionsByReason: [
+          { reason: 'ModelNotEnabled', count: 12 },
+          { reason: 'ProviderNotConfigured', count: 2 },
+        ],
+      }),
+    );
+
+    const linha = screen.getByTestId('motivo-recusa-ModelNotEnabled');
+    expect(linha).toHaveTextContent('Modelo não habilitado para o provedor');
+    expect(linha).not.toHaveTextContent('ModelNotEnabled');
+    // NEGATIVO: não é apresentado como desconhecido.
+    expect(linha).not.toHaveAttribute('data-unknown-reason');
+    expect(screen.getByTestId('motivo-recusa-ModelNotEnabled-contagem')).toHaveTextContent('12');
+    expect(screen.getByTestId('motivo-recusa-ProviderNotConfigured')).toHaveTextContent(
+      'Provedor sem chave configurada no ambiente',
+    );
+  });
+
   it('NEGATIVO: o motivo desconhecido NÃO é omitido, e a soma continua fechando', () => {
     // O modo de falha mais caro dos dois: omitir faz a soma deixar de fechar com
     // `rejectedAtEntryCount` SEM NENHUM SINTOMA, porque ninguém soma à mão.
@@ -262,7 +286,7 @@ describe('FailureReasonsCard', () => {
     expect(conhecida + desconhecida).toBe(9);
   });
 
-  it('NEGATIVO: o motivo desconhecido não pega o rótulo de nenhum dos quatro', () => {
+  it('NEGATIVO: o motivo desconhecido não pega o rótulo de nenhum dos conhecidos', () => {
     renderCard(
       errorsFixture({
         rejectedAtEntryCount: 4,

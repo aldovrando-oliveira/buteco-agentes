@@ -8,6 +8,7 @@ import { notifications } from '@mantine/notifications';
 import { theme } from '../../../theme';
 import { AgentDetailPage } from './AgentDetailPage';
 import { ApiError, activateAgent, deactivateAgent, getAgent, listAgents } from '../api/agentsApi';
+import { listProviders } from '../api/providersApi';
 import { listMcpServers, listMcpServerTools } from '../../mcp-servers/api/mcpServersApi';
 import { listKnowledgeBases } from '../../knowledge-bases/api/knowledgeBasesApi';
 import { getAgentInsights } from '../../insights/api/insightsApi';
@@ -28,6 +29,11 @@ vi.mock('../api/agentsApi', async (importOriginal) => {
     activateAgent: vi.fn(),
     deactivateAgent: vi.fn(),
   };
+});
+
+vi.mock('../api/providersApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api/providersApi')>();
+  return { ...actual, listProviders: vi.fn() };
 });
 
 vi.mock('../../mcp-servers/api/mcpServersApi', async (importOriginal) => {
@@ -140,6 +146,9 @@ function tab(name: RegExp) {
 
 describe('AgentDetailPage', () => {
   beforeEach(() => {
+    // `GET /providers` para o selo; por padrão, sem provedor: nenhum selo (change telas-curadoria-modelos).
+    vi.mocked(listProviders).mockReset();
+    vi.mocked(listProviders).mockResolvedValue([]);
     vi.mocked(getAgent).mockReset();
     vi.mocked(listAgents).mockReset();
     vi.mocked(listAgents).mockResolvedValue([activeAgent]);
@@ -960,5 +969,63 @@ describe('AgentDetailPage — aplicações com acesso', () => {
       'Desativar este agente afeta 1 aplicação ativa: as tasks que ela abrir nele passam a terminar recusadas.',
     );
     expect(countAgentApplications).not.toHaveBeenCalled();
+  });
+});
+
+// Spec `agent-catalog-ui`, "Indicador de modelo não habilitado na lista e no detalhe" (change
+// telas-curadoria-modelos; quadro `AgenteModeloRetirado`, `tela=detalhe`).
+describe('AgentDetailPage — modelo não habilitado', () => {
+  const retirado: Agent = { ...activeAgent, provider: 'anthropic', model: 'claude-opus-5' };
+  const AVISO =
+    'O modelo deste agente não está mais habilitado para o provedor. Ele recusa novas tarefas até um modelo habilitado ser escolhido em Editar.';
+
+  beforeEach(() => {
+    vi.mocked(getAgent).mockReset();
+    vi.mocked(getAgent).mockResolvedValue(retirado);
+    vi.mocked(listAgents).mockReset();
+    vi.mocked(listAgents).mockResolvedValue([retirado]);
+    vi.mocked(listProviders).mockReset();
+  });
+
+  it('o selo no cabeçalho e o aviso no cartão Modelo', async () => {
+    vi.mocked(listProviders).mockResolvedValue([{ id: 'anthropic', models: ['claude-haiku-4-5'] }]);
+
+    renderPage(retirado.id);
+
+    expect(await screen.findByText('Modelo não habilitado')).toBeInTheDocument();
+    expect(await screen.findByTestId('model-not-enabled-callout')).toHaveTextContent(AVISO);
+  });
+
+  it('sem selo nem aviso com o modelo habilitado', async () => {
+    vi.mocked(listProviders).mockResolvedValue([{ id: 'anthropic', models: ['claude-opus-5'] }]);
+
+    renderPage(retirado.id);
+
+    await screen.findByRole('heading', { name: retirado.name });
+    await waitFor(() => expect(listProviders).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByText('Modelo não habilitado')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('model-not-enabled-callout')).not.toBeInTheDocument();
+  });
+
+  it('NEGATIVO: com GET /providers em voo, o detalhe aparece sem selo nem aviso', async () => {
+    vi.mocked(listProviders).mockReturnValue(new Promise(() => {}));
+
+    renderPage(retirado.id);
+
+    expect(await screen.findByRole('heading', { name: retirado.name })).toBeInTheDocument();
+    expect(screen.queryByText('Modelo não habilitado')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('model-not-enabled-callout')).not.toBeInTheDocument();
+  });
+
+  it('NEGATIVO: provedor fora de GET /providers (sem chave): nenhum indicador', async () => {
+    vi.mocked(listProviders).mockResolvedValue([{ id: 'openai', models: ['gpt-5.6-sol'] }]);
+
+    renderPage(retirado.id);
+
+    await screen.findByRole('heading', { name: retirado.name });
+    await waitFor(() => expect(listProviders).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByText('Modelo não habilitado')).not.toBeInTheDocument();
   });
 });

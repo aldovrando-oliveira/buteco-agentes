@@ -127,6 +127,7 @@ describe('AppShell', () => {
     for (const label of [
       'Inventário',
       'Agentes',
+      'Modelos',
       'Servidores MCP',
       'Conhecimento',
       'Canais',
@@ -142,9 +143,10 @@ describe('AppShell', () => {
       expect(icon).toHaveAttribute('aria-hidden', 'true');
     }
 
-    // 9 desde "Aplicações externas" na seção Acesso (change aplicacoes-externas-painel; eram 8
-    // desde Usuários e Identidade, change usuarios-convites-identidade-painel).
-    expect(container.querySelectorAll('a svg')).toHaveLength(9);
+    // 10 desde "Modelos" para o Admin (change telas-curadoria-modelos); eram 9 desde "Aplicações
+    // externas" na seção Acesso (change aplicacoes-externas-painel) e 8 desde Usuários e
+    // Identidade (change usuarios-convites-identidade-painel).
+    expect(container.querySelectorAll('a svg')).toHaveLength(10);
   });
 
   it.each([
@@ -304,6 +306,52 @@ describe('AppShell', () => {
 
   // O bloco do nome leva a Minha conta (spec `frontend-app-shell`; design.md da change
   // minha-conta-painel, D1), sem item de menu.
+  // Spec `frontend-app-shell`, "Item Modelos na navegação principal, só para o Admin" (#297).
+  describe('item Modelos', () => {
+    const navegacaoPrincipal = (container: HTMLElement) =>
+      [...container.querySelectorAll('a.mantine-NavLink-root')]
+        .map((a) => a.textContent)
+        .filter((t) => !['Usuários', 'Aplicações externas', 'Identidade'].includes(t ?? ''));
+
+    it('Modelos abaixo de Agentes para o Admin, apontando para /models', () => {
+      const { container } = renderAppShell();
+
+      expect(navegacaoPrincipal(container)).toEqual([
+        'Inventário',
+        'Agentes',
+        'Modelos',
+        'Servidores MCP',
+        'Conhecimento',
+        'Canais',
+        'Insights',
+      ]);
+      expect(screen.getByRole('link', { name: 'Modelos' })).toHaveAttribute('href', '/models');
+    });
+
+    it.each(['operador', 'leitor', null] as const)('sem o item Modelos para o papel %s', (papel) => {
+      if (papel === null) signInForTest('token-de-teste', null);
+      else signInAsRole(papel);
+      const { container } = renderAppShell();
+
+      expect(screen.queryByRole('link', { name: 'Modelos' })).not.toBeInTheDocument();
+      expect(navegacaoPrincipal(container)).toEqual([
+        'Inventário',
+        'Agentes',
+        'Servidores MCP',
+        'Conhecimento',
+        'Canais',
+        'Insights',
+      ]);
+    });
+
+    it('em /models, o item Modelos fica ativo, e Agentes não', () => {
+      renderAppShell('/models');
+
+      expect(screen.getByRole('link', { name: 'Modelos' })).toHaveAttribute('data-active', 'true');
+      expect(screen.getByRole('link', { name: 'Agentes' })).not.toHaveAttribute('data-active');
+    });
+  });
+
   describe('seção Acesso', () => {
     it('depois de Insights vêm o rótulo Acesso e os links Usuários, Aplicações externas e Identidade', () => {
       renderAppShell();

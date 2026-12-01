@@ -1,7 +1,9 @@
 // VOCABULÁRIO DE MOTIVO DE RECUSA → RÓTULO DE OPERADOR.
 //
-// Os quatro valores vêm de `RejectionMetricsValues.Reason` (`apps/api`), lidos do
-// código em 27/09/2026 — não de memória. São vocabulário FECHADO gravado em
+// Os cinco valores vêm de `RejectionMetricsValues.Reason` (`apps/api`), lidos do
+// código em 27/09/2026 — não de memória — e relidos em 25/11/2026 em `00e5afc`
+// (`RejectionMetricsValues.cs:68-75`), quando a #296 acrescentou `ModelNotEnabled`
+// em quinto e a #297 lhe deu rótulo. São vocabulário FECHADO gravado em
 // `task_rejections` como texto, nunca como ordinal (convenção 12), e é por isso
 // que a tela pode mapeá-los por string.
 //
@@ -71,11 +73,15 @@
 import type { PhaseLabel } from './failurePhaseLabels';
 
 /**
- * Os QUATRO motivos de `RejectionMetricsValues.Reason`.
+ * Os CINCO motivos de `RejectionMetricsValues.Reason`, na ordem de `Reason.All`.
+ *
+ * O rótulo de `ModelNotEnabled` é o do quadro `AgenteModeloRetirado.dc.html`
+ * (`tela=insights`; change telas-curadoria-modelos, D7): o agente tem provedor com
+ * chave e um modelo que o Admin retirou da lista curada.
  *
  * O rótulo de `ProviderOrModelMissing` é o do próprio protótipo — o
  * `Main.dc.html` escreve *"Agente sem provider ou modelo configurado"* na linha de
- * recusa do card de Motivos. Os outros três o artboard não desenha, porque ele foi
+ * recusa do card de Motivos. Os outros três da primeira leva o artboard não desenha, porque ele foi
  * feito quando a recusa era um número sem motivo.
  *
  * `AgentNotFound` e `AgentInactive` são separados de propósito, e a distinção é de
@@ -90,6 +96,7 @@ const REJECTION_REASON_LABELS: Record<string, string> = {
   AgentInactive: 'Agente inativo',
   ProviderOrModelMissing: 'Agente sem provider ou modelo configurado',
   ProviderNotConfigured: 'Provedor sem chave configurada no ambiente',
+  ModelNotEnabled: 'Modelo não habilitado para o provedor',
 };
 
 function lookup(dictionary: Record<string, string>, value: string): PhaseLabel {

@@ -3,9 +3,16 @@ import { SectionedCard } from '../../../components/data/SectionedCard';
 import { SectionLabel } from '../../../components/data/SectionLabel';
 import { Link } from 'react-router';
 import type { Agent } from '../types/agent';
+import { MODEL_NOT_ENABLED_BADGE } from '../utils/modelAvailabilityTexts';
 
 interface AgentTableProps {
   agents: Agent[];
+  /**
+   * Os ids dos agentes com modelo não habilitado, calculados pela página com a regra de
+   * `utils/modelAvailability.ts` (design.md da change telas-curadoria-modelos, D5 e D6). Vazio
+   * enquanto `GET /providers` não respondeu: o selo só aparece quando se sabe.
+   */
+  modelNotEnabledIds?: ReadonlySet<string>;
 }
 
 // Resumo do vínculo com servidores MCP daquele agente. Sai de
@@ -51,11 +58,26 @@ function ToolsCell({ agent }: { agent: Agent }) {
   );
 }
 
+// Os selos da coluna Estado nunca cortam o texto (change telas-curadoria-modelos, CV-1). O Badge
+// do Mantine tem altura fixa e corta o rótulo com reticências; aqui a altura acompanha o texto, o
+// rótulo quebra quando a célula é mais estreita que ele, e dois selos já vão um por linha pelo
+// `Group`. Na largura comum (1280 px) cada selo cabe numa linha e nada muda de aspecto.
+const STATUS_BADGE_STYLES = {
+  root: {
+    height: 'auto',
+    minHeight: 'var(--badge-height)',
+    maxWidth: '100%',
+    paddingBlock: 2,
+    lineHeight: 1.3,
+  },
+  label: { whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip' },
+} as const;
+
 // Faixa no cabeçalho e rótulos de coluna em maiúsculas com espaçamento entre
 // letras. O divisor entre as linhas já vinha de graça: o Mantine liga
 // withRowBorders por padrão e usa a mesma cor de borda da identidade visual
 // (design.md da change frontend-acabamento-telas, D1).
-export function AgentTable({ agents }: AgentTableProps) {
+export function AgentTable({ agents, modelNotEnabledIds }: AgentTableProps) {
   return (
     <SectionedCard>
       {/* Layout fixo, com largura em cada coluna (#287). No layout automático, o
@@ -63,11 +85,14 @@ export function AgentTable({ agents }: AgentTableProps) {
           truncate da descrição fazia a coluna crescer até a linha inteira em vez
           de cortar, e o `overflow: hidden` do SectionedCard escondia as outras
           quatro colunas, sem rolagem. Com a largura fixa, o conteúdo não mexe na
-          grade e o truncate corta. Mesmo mecanismo do KnowledgeBaseTable. */}
+          grade e o truncate corta. Mesmo mecanismo do KnowledgeBaseTable.
+          Agente 38% → 32% e Estado 14% → 20% na change telas-curadoria-modelos (CV-1): em
+          14%, a 1280 px, o "Precisa de reconfiguração" já saía cortado, e o selo
+          "Modelo não habilitado" também cortaria. A grade continua fixa. */}
       <Table layout="fixed">
         <Table.Thead bg="var(--buteco-surface-subtle)">
           <Table.Tr>
-            <Table.Th w="38%">
+            <Table.Th w="32%">
               <SectionLabel>Agente</SectionLabel>
             </Table.Th>
             <Table.Th w="18%">
@@ -79,7 +104,7 @@ export function AgentTable({ agents }: AgentTableProps) {
             <Table.Th w="17%">
               <SectionLabel>Delega para</SectionLabel>
             </Table.Th>
-            <Table.Th w="14%">
+            <Table.Th w="20%">
               <SectionLabel>Estado</SectionLabel>
             </Table.Th>
           </Table.Tr>
@@ -128,9 +153,19 @@ export function AgentTable({ agents }: AgentTableProps) {
                 <Table.Td>
                   <Group gap="xs">
                     {needsReconfiguration && (
-                      <Badge color="yellow">Precisa de reconfiguração</Badge>
+                      <Badge color="yellow" styles={STATUS_BADGE_STYLES}>
+                        Precisa de reconfiguração
+                      </Badge>
                     )}
-                    <Badge color={agent.isActive ? 'green' : 'gray'}>
+                    {/* No padrão do "Precisa de reconfiguração", antes do estado (quadro
+                        `AgenteModeloRetirado`, `tela=lista`). Os dois nunca convivem: a regra
+                        exige provedor e modelo. */}
+                    {modelNotEnabledIds?.has(agent.id) && (
+                      <Badge color="yellow" styles={STATUS_BADGE_STYLES}>
+                        {MODEL_NOT_ENABLED_BADGE}
+                      </Badge>
+                    )}
+                    <Badge color={agent.isActive ? 'green' : 'gray'} styles={STATUS_BADGE_STYLES}>
                       {agent.isActive ? 'Ativo' : 'Inativo'}
                     </Badge>
                   </Group>

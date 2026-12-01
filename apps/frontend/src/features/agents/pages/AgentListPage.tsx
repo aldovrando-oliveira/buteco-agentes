@@ -12,6 +12,8 @@ import {
 } from '@mantine/core';
 import { Link } from 'react-router';
 import { useAgentsQuery } from '../api/useAgents';
+import { useProvidersQuery } from '../api/useProviders';
+import { modelNotEnabled } from '../utils/modelAvailability';
 import { AgentTable } from '../components/AgentTable';
 import { matchesSearch } from '../../../utils/searchText';
 import type { Agent } from '../types/agent';
@@ -43,6 +45,10 @@ export function AgentListPage() {
   // O que o papel da sessão pode (spec `panel-roles`; change papeis-no-painel, D2).
   const pode = usePermissoes();
   const { data, isLoading, isError, error } = useAgentsQuery();
+  // `GET /providers` para o selo "Modelo não habilitado" (design.md da change
+  // telas-curadoria-modelos, D5). A página NÃO espera por ele: a lista aparece com `GET /agents`,
+  // e o selo quando os provedores chegam. Em voo ou em falha, nenhum selo (convenção 13).
+  const providersQuery = useProvidersQuery();
   // Busca e filtro são estado de componente, não parâmetro de rota: um
   // termo em digitação encheria o histórico de navegação a cada tecla, e
   // ninguém compartilha uma lista filtrada por um prefixo (Decision 3 do
@@ -53,6 +59,10 @@ export function AgentListPage() {
   const agents = data ?? [];
   const visible = agents.filter(
     (agent) => matchesSearch(search, agent.name, agent.description) && matchesStatus(agent, status),
+  );
+
+  const modelNotEnabledIds = new Set(
+    agents.filter((agent) => modelNotEnabled(agent, providersQuery.data)).map((agent) => agent.id),
   );
 
   const hasAgents = agents.length > 0;
@@ -131,7 +141,7 @@ export function AgentListPage() {
           (Decision 6 do design.md). */}
       {showNoMatches && <Text c="dimmed">Nenhum agente corresponde à busca.</Text>}
 
-      {visible.length > 0 && <AgentTable agents={visible} />}
+      {visible.length > 0 && <AgentTable agents={visible} modelNotEnabledIds={modelNotEnabledIds} />}
     </Stack>
   );
 }

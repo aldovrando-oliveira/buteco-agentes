@@ -450,7 +450,9 @@ curl -s -X POST "$API/providers/gemini/models" -H "Authorization: Bearer $TOKEN"
 ```
 
 O agente do passo 4 se cadastra pelo painel, e a mensagem vai pelo canal ou pela rota A2A, como em
-qualquer agente. Por último, a chave fora do log:
+qualquer agente. **Desde a #297 a mesma conferência se faz pela tela "Modelos"** (bloco 3 do roteiro
+de "Telas da curadoria de modelos (#297)", abaixo); os `curl` continuam valendo para ler o JSON
+bruto. Por último, a chave fora do log:
 
 ```
 docker compose -f docker-compose.prod.yml logs api | grep -c -F "$GEMINI_API_KEY"     # 0
@@ -462,6 +464,137 @@ chave**. Nenhum agente em execução é afetado: a listagem só roda quando o Ad
 habilita um modelo, nunca no boot, em `GET /providers`, na retirada, na validação de agente nem no
 caminho de uma mensagem, e os modelos já habilitados continuam valendo. O resultado vai na #301 e
 no `02-HISTORICO_E_STATUS.md`.
+
+### Telas da curadoria de modelos (#297)
+
+**O que muda:** o painel ganha o item **"Modelos"** no menu, logo abaixo de "Agentes", só para o
+Admin (`/models`): um cartão por provedor com os modelos habilitados e a contagem de agentes que
+usam cada um, o painel das opções que o fornecedor lista (com busca), habilitar, e retirar com a
+confirmação na própria linha, sem senha. Nos agentes, o selo **"Modelo não habilitado"** na lista e
+no cabeçalho do detalhe, o aviso no cartão Modelo e no topo de Editar. No Insights, o motivo de
+recusa `ModelNotEnabled` aparece como **"Modelo não habilitado para o provedor"**. E as opções de
+provedor e modelo do formulário de agente deixam de ficar em cache até recarregar a página: habilitar
+e retirar aparecem no formulário na mesma sessão. **Só o `frontend` muda**: as rotas da #296 servem
+tudo, sem migration e sem variável nova.
+
+**Deploy:** o "Redeploy só do frontend" acima. A #296 precisa estar no ar antes: sem as rotas de
+curadoria, a página mostra o erro de carga.
+
+**Voltar atrás:** seguro, só a imagem do `frontend`. A lista curada fica no banco e continua
+valendo; o Admin volta aos `curl` de `docs/development.md`, o selo e os avisos somem, e o Insights
+volta a mostrar `ModelNotEnabled` como texto cru.
+
+#### Roteiro de homologação (pelo dono, depois do deploy)
+
+O que olhar em cada passo está depois da seta. Anote no `02` o que divergir, e abra issue para o que
+pedir correção (convenção 23: a change arquivada não se reabre).
+
+**1. Habilitar e retirar pela tela, e o efeito no formulário de agente**
+
+1. Entrar como **Admin**. → "Modelos" aparece no menu entre "Agentes" e "Servidores MCP".
+2. Abrir "Modelos". → um cartão por provedor, na ordem OpenAI, Anthropic, Gemini; o selo "Chave
+   configurada" ou "Sem chave no ambiente" bate com o `.env.prod`; "Agentes que usam" mostra
+   "Nenhum", "1 agente" ou "N agentes".
+3. No cartão de um provedor com chave, **"Habilitar modelo"**. → o painel "Modelos que … lista para
+   a chave deste ambiente" abre dentro do cartão, com "Consultando o fornecedor… Pode levar até 30
+   segundos." e depois a lista; os já habilitados com o selo "Habilitado".
+4. Buscar por parte do id ou do nome (sem acento e sem caixa) e **habilitar** um modelo que nenhum
+   agente usa. → faixa verde "<id> habilitado. Já pode ser escolhido no formulário de agente."; o
+   modelo entra na tabela na posição que o servidor devolve; no painel, a linha passa a "Habilitado".
+5. Sem recarregar, **Agentes → Novo agente**, escolher o provedor. → o modelo habilitado está entre
+   as opções de Modelo.
+6. Voltar a "Modelos", **Retirar** o mesmo modelo. → a linha fica em confirmação com "Nenhum agente
+   usa este modelo. Ele deixa de aparecer no formulário de agente."; "Retirar modelo" → faixa
+   "<id> retirado."; com o painel aberto, a linha dele volta a "Habilitar".
+7. Sem recarregar, **Novo agente** de novo. → o modelo retirado não está mais nas opções.
+8. Entrar como **Operador** (e como Leitor). → sem o item "Modelos"; `/models` digitado mostra
+   "Você não tem acesso a esta página.".
+
+**2. Retirar um modelo em uso, a recusa e a volta**
+
+1. Escolher um agente **ativo** cujo modelo está habilitado e que atende um canal (ou que você chama
+   pela rota A2A). Anotar o provedor, o modelo e a contagem em "Agentes que usam".
+2. Em "Modelos", **Retirar** esse modelo. → a confirmação diz "N agentes usam este modelo e passam a
+   recusar novas tarefas até serem editados para um modelo habilitado." (a contagem inclui agentes
+   inativos); confirmar → "<id> retirado. N agentes passam a recusar novas tarefas."
+3. **Agentes.** → o selo "Modelo não habilitado" antes de "Ativo" na linha do agente, inteiro, sem
+   reticências, um selo por linha na coluna Estado; um agente sem provedor mostra o "Precisa de
+   reconfiguração" também inteiro. Numa janela estreita, o selo quebra o texto em duas linhas em vez
+   de cortar, e a descrição longa do agente continua cortando sem esconder as outras colunas.
+4. **Detalhe do agente.** → o mesmo selo no cabeçalho, e no cartão Modelo: "O modelo deste agente
+   não está mais habilitado para o provedor. Ele recusa novas tarefas até um modelo habilitado ser
+   escolhido em Editar."
+5. **Editar.** → no topo: "O modelo atual deste agente foi retirado da lista de habilitados. Escolha
+   um modelo habilitado para salvar; enquanto isso, o agente recusa novas tarefas."; o campo Modelo
+   mostra "<id> (indisponível)", que não pode ser escolhido de novo. **Salvar sem trocar** → o campo
+   mostra "O modelo informado não está disponível para o provedor." Cancelar.
+6. Mandar uma mensagem ao agente (canal ou A2A). → a task volta `TASK_STATE_REJECTED`, sem execução.
+7. **Insights**, período de hoje. → nos motivos de recusa, "Modelo não habilitado para o provedor"
+   com a contagem, e não o texto `ModelNotEnabled`.
+8. **Editar** o agente para um modelo habilitado e salvar. → o selo e o aviso somem; a mensagem
+   seguinte é aceita e chega a `TASK_STATE_COMPLETED`.
+9. Opcional: habilitar de novo o modelo retirado. → ele volta pela tela só se o fornecedor ainda o
+   listar.
+
+**3. A conferência real da Anthropic e do Gemini (#301), pela tela**
+
+Pré-requisito: `ANTHROPIC_API_KEY` e `GEMINI_API_KEY` no `.env.prod`, nos dois processos (`api` e
+`workers`), e o stack reiniciado depois de pô-las.
+
+1. **Anthropic → Habilitar modelo.** → o texto do critério é "Só os modelos que a Anthropic mantém
+   ativos. Os descontinuados não são oferecidos para habilitar."; os ids e os nomes batem com o
+   console da Anthropic, e nenhum modelo descontinuado aparece.
+2. **Gemini → Habilitar modelo.** → o critério é "Só os modelos que o Gemini declara aceitar geração
+   de conteúdo. Isso não garante que o modelo converse: alguns geram imagem ou áudio."; os ids vêm
+   **sem** o prefixo `models/`.
+3. A quantidade de cada lista bate com a do console (o `jq '.models | length'` da seção da #296 dá o
+   número exato).
+4. Se o painel mostrar falha, o texto diz qual foi, pelo status que o `api` recebeu do fornecedor:
+
+   | o painel diz | o que aconteceu |
+   |---|---|
+   | "O fornecedor recusou a consulta. Confira a chave deste provedor…" | o fornecedor respondeu `401` ou `403`: chave inválida, sem permissão ou do projeto errado |
+   | "O fornecedor não publica a lista de modelos neste endereço…" | `404` na listagem |
+   | "O fornecedor respondeu com erro (resposta N)…" | outro status, com o número |
+   | "O fornecedor respondeu de um jeito que o painel não reconhece…" | `200` fora do contrato (na Anthropic, um item sem `lifecycle`) ou mais de 10 páginas |
+   | "O fornecedor não respondeu…" | sem resposta em 30 s, ou erro de conexão |
+
+   Qualquer um deles é divergência do contrato da #296: issue de correção, com a resposta real
+   (o `curl` da seção da #296) gravada fora do repositório e **sem a chave**.
+5. **Habilitar um modelo do Gemini**, cadastrar um agente com ele e mandar uma mensagem. → a task
+   chega a `TASK_STATE_COMPLETED`: o id sem prefixo é o que o `workers` aceita.
+6. A chave fora do log: os dois `grep -c` da seção da #296 dão `0`.
+
+O resultado vai na #301 e no `02-HISTORICO_E_STATUS.md`.
+
+**4. O gateway compatível com OpenAI que lista vazio**
+
+Com o `OpenAI__BaseUrl` apontando para o gateway medido em 19/11/2026, que responde `200` com a
+lista vazia:
+
+1. **OpenAI → Habilitar modelo.** → o painel mostra "O fornecedor respondeu e não listou nenhum
+   modelo para a chave deste ambiente. Isso acontece com gateways compatíveis que não publicam a
+   lista de modelos. Sem a lista, não há modelo novo para habilitar; os já habilitados continuam
+   valendo." **Sem** aviso vermelho, **sem** "Tentar de novo" e sem busca: é a resposta que chegou,
+   não uma falha.
+2. A tabela da OpenAI continua com os modelos da carga inicial e os que foram habilitados antes, e
+   "Retirar" funciona.
+3. **O que isso significa para a curadoria:** nesse ambiente **não há modelo novo para habilitar pela
+   tela**, porque o `api` só grava o que o fornecedor lista no momento (nem a tela nem o `curl`
+   habilitam um id digitado: `422 model-not-listed`). Os já habilitados valem e podem ser
+   retirados, mas **um modelo retirado não volta pela tela** enquanto o gateway não listar. Antes de
+   retirar um modelo da OpenAI nesse ambiente, conferir que ele não vai ser preciso de novo. A saída é
+   o gateway expor o `/models`; se ele passar a responder `404`, o painel mostra "O fornecedor não
+   publica a lista de modelos neste endereço…", com o mesmo efeito.
+4. Registrar no `02` o que a tela mostrou e se o gateway mudou.
+
+**Estados que só se veem com o backend real** (a suíte cobre todos com respostas falsas; a tela
+real, só a homologação): a espera de até 30 s com o fornecedor lento; o `409` com a página aberta
+(tirar a chave do ambiente e reiniciar o `api` com a página "Modelos" aberta, e então habilitar:
+o cartão passa a "Sem chave no ambiente" e o painel fecha); o `404 model-not-enabled` (dois Admins
+retirando o mesmo modelo: o segundo vê "<id> retirado.", sem contagem); o `422 model-not-listed`
+(o fornecedor deixa de listar um modelo entre abrir o painel e habilitar); e o `403` de quem foi
+rebaixado com a página aberta.
 
 ### Provedores federados (#189)
 

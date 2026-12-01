@@ -101,3 +101,25 @@ describe('AgentOverviewTab', () => {
     expect(screen.getByText('Nenhuma skill declarada.')).toBeInTheDocument();
   });
 });
+
+// Change telas-curadoria-modelos, D6 (quadro `AgenteModeloRetirado`, `tela=detalhe`).
+describe('AgentOverviewTab — modelo não habilitado', () => {
+  it('o aviso no cartão Modelo, com o texto do quadro', () => {
+    render(
+      <MantineProvider theme={theme}>
+        <AgentOverviewTab agent={{ ...baseAgent, provider: 'anthropic', model: 'claude-opus-5' }} modelNotEnabled />
+      </MantineProvider>,
+    );
+
+    expect(screen.getByTestId('model-not-enabled-callout')).toHaveTextContent(
+      'O modelo deste agente não está mais habilitado para o provedor. Ele recusa novas tarefas até um modelo habilitado ser escolhido em Editar.',
+    );
+    expect(screen.queryByTestId('reconfiguration-callout')).not.toBeInTheDocument();
+  });
+
+  it('sem a prop, nenhum aviso', () => {
+    renderTab();
+
+    expect(screen.queryByTestId('model-not-enabled-callout')).not.toBeInTheDocument();
+  });
+});
