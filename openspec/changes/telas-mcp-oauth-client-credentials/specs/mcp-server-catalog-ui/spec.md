@@ -653,7 +653,9 @@ do pedido", `&scope=` com os termos do escopo unidos por `+` quando há escopo, 
 quando há audiência e `&resource=` só com a caixa do `resource` marcada; e "2. E envia o token
 obtido em cada requisição ao servidor MCP", com `Authorization: Bearer <token obtido>`. O valor
 do `resource` SHALL ser a Url do servidor MCP como a API o envia: sem query e sem fragmento,
-com esquema e host em minúsculas e sem a porta padrão (ou `<url do servidor MCP>`). Abaixo, a
+com esquema e host em minúsculas e sem a porta padrão. Com a Url vazia ou inválida, ou com um
+caractere em que o cálculo do navegador e o da API discordam (fora do ASCII, `%`, `|` ou barra
+invertida antes da query), a caixa SHALL mostrar `<url do servidor MCP>` no lugar do valor. Abaixo, a
 nota "O parâmetro resource é a Url do servidor MCP, sem a query." (ou "O parâmetro resource não
 é enviado.", com a caixa desmarcada), seguida de "O token não é digitado nem gravado no banco.
 Na execução dos agentes ele fica em memória: é renovado antes de vencer quando o servidor de
@@ -679,6 +681,14 @@ pede um token novo.". O secret e o token SHALL NOT aparecer na caixa.
 #### Scenario: resource com esquema e host como a API envia
 - **WHEN** a Url digitada é `HTTPS://MCP.Exemplo.com:443/mcp`
 - **THEN** o `resource` da caixa é `https://mcp.exemplo.com/mcp`
+
+#### Scenario: Url sem caminho ganha a barra, como na API
+- **WHEN** a Url digitada é `https://mcp.exemplo.com`
+- **THEN** o `resource` da caixa é `https://mcp.exemplo.com/`
+
+#### Scenario: Caso em que o navegador e a API discordam mostra o marcador
+- **WHEN** a Url digitada tem `%7E` no caminho
+- **THEN** a caixa mostra `resource=<url do servidor MCP>`
 
 #### Scenario: Sem caixa OAuth nos outros tipos
 - **WHEN** o tipo selecionado é `None`, `BearerToken` ou `CustomHeader`

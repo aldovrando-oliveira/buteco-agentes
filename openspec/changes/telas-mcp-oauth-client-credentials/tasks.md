@@ -13,20 +13,28 @@ Nenhuma tarefa dos grupos 1 a 13 começa antes deste grupo inteiro estar marcado
   com `shasum -a 256`. **Cumprida em 30/11/2026:** os cinco batem (`design.md`, V1).
 - [x] 0.2 [docs] **A #161 mesclada.** `origin/main` em `f288f11` (merge do PR #331), base deste
   worktree (`git merge-base HEAD origin/main` = `f288f1169f41f014a5f3630d02f344fdb9f78c97`).
-- [ ] 0.3 [docs] **Divergências do protótipo decididas pelo dono:** DP1 (valor do `resource` na
+- [x] 0.3 [docs] **Divergências do protótipo decididas pelo dono:** DP1 (valor do `resource` na
   caixa), DP2 (alerta de resumo ao salvar) e DP3 (barreira antes do teste), em `design.md`. Se
   alguma pedir versão nova do protótipo: copiar os quadros novos, conferir os sha256, refazer a
   conferência frase a frase (V6) e ajustar o delta antes de marcar.
-- [ ] 0.4 [docs] **Questões abertas 2 e 3 respondidas pelo dono** (`design.md`, "Open
+  **Cumprida em 30/11/2026:** DP1 (b), DP2 sem o alerta, DP3 a primeira opção; sem versão nova do
+  protótipo (`design.md`, "Decisões do dono"). Delta ajustado no requisito da caixa (marcador nos
+  casos de discordância, DP1-a, e dois cenários).
+- [x] 0.4 [docs] **Questões abertas 2 e 3 respondidas pelo dono** (`design.md`, "Open
   Questions"). Se a 3 virar issue de API, registrar o número aqui.
-- [ ] 0.5 [docs] **Delta sobre a spec viva.** Para os quatro requisitos MODIFIED, o `diff` entre a
+  **Cumprida em 30/11/2026:** 2, sem aviso novo; 3, manter, sem issue.
+- [x] 0.5 [docs] **Delta sobre a spec viva.** Para os quatro requisitos MODIFIED, o `diff` entre a
   spec viva e o delta mostra só o que esta change acrescenta. **Medido em 30/11/2026, sobre
   `f288f11`:** linhas trocadas (`<` / `>`): Cadastro 9/12, Detalhe 3/7, Edição 10/14, Teste inline
   6/17; toda linha trocada mantém o texto vivo e acrescenta o tipo OAuth, salvo "três opções" →
   "quatro opções" no cenário do seletor; nenhuma regra nem cenário vivo removido. Diff completo em
   `rascunhos/diff-requisitos-modificados.txt`. Para marcar: refazer o `diff` sobre a `main` do dia
   do apply e conferir que a spec viva não mudou desde `f288f11`.
-- [ ] 0.6 [docs] **Aprovação do dono a esta proposta.**
+  **Refeita em 30/11/2026, no apply:** `origin/main` continua em `f288f11` (sem rebase); a spec viva
+  `mcp-server-catalog-ui` é a mesma (`git diff f288f11 origin/main` vazio). Os quatro MODIFIED não
+  mudaram com as decisões; o diff continua o registrado acima.
+- [x] 0.6 [docs] **Aprovação do dono a esta proposta.** **Aprovada em 30/11/2026**, com as decisões
+  da 0.3 e da 0.4.
 
 ## 1. Verificações que a implementação reconfere antes de codificar
 
@@ -144,6 +152,11 @@ Nenhuma tarefa dos grupos 1 a 13 começa antes deste grupo inteiro estar marcado
 - [ ] 9.1 [docs] `02-HISTORICO_E_STATUS.md`: a #310 entregue, a janela da #161 fechada, e as
   decisões das DP e das questões.
 - [ ] 9.2 [docs] `CHANGELOG.md`, `[Unreleased]`: a tela do tipo OAuth. Nenhuma etapa de versão.
+- [ ] 9.4 [docs] `02-HISTORICO_E_STATUS.md`, entrada da correção da #316: logo abaixo da linha que
+  afirmava uma versão de correção "sozinha logo depois do merge", acrescentar uma linha datada:
+  não houve essa versão, as correções estão na `main` sem versão fechada, e fechamento de versão
+  só acontece por pedido explícito do dono. Sem apagar o histórico. Outras frases do mesmo tipo em
+  documento vivo, se houver, tratadas igual e listadas aqui.
 - [ ] 9.3 [docs] `01-ARQUITETURA_E_CONVENCOES.md`: só se a implementação mostrar algo que a casa
   precise registrar; senão, registrar aqui "sem mudança".
 

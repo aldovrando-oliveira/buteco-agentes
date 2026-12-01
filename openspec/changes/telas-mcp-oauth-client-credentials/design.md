@@ -430,8 +430,8 @@ de enviar; só não são enviados. Defaults: `oauthClientAuthMethod: 'ClientSecr
   `<url de token>`); a linha `Authorization: Basic ••••••••` só com Basic; o corpo com
   `grant_type=client_credentials`, `client_id` (ou `<client id>`) e `client_secret=••••••••` só no
   modo corpo, `scope` com os termos unidos por `+`, `audience` se preenchida e `resource` só com a
-  caixa marcada. O secret e o token nunca entram. **O valor do `resource` e a codificação do corpo
-  dependem da DP1.**
+  caixa marcada. O secret e o token nunca entram. O valor do `resource` segue a DP1 (b) e a
+  regra do DP1-a; o corpo aparece sem a codificação de formulário (só o espaço do escopo vira `+`).
 - **Comentário da caixa do `CustomHeader`:** reescrito sem a cláusula "ou a #161 trocar a forma
   (token obtido e renovado)", que supunha mudança no tipo existente (V3). O gatilho fica: "a montagem
   do header mudar em qualquer dos dois apps".
@@ -567,20 +567,61 @@ igual aqui e não se repete.
 
 | # | quadro | o protótipo | o sistema | proposta | estado |
 |---|---|---|---|---|---|
-| **DP1** | Main (caixa) | o `resource` da linha do corpo é a Url como digitada, sem query e sem fragmento (`Main.dc.html:324`), e os valores aparecem sem percent-encoding (só o espaço do escopo vira `+`) | a API envia `scheme://host[:porta]/path` com esquema e host em minúsculas e sem a porta padrão (`McpOAuthResource.cs:11-15`, `UriComponents.SchemeAndServer`), e o corpo inteiro em `application/x-www-form-urlencoded` (`McpOAuthTokenClient.cs:110`) | (a) caixa como no protótipo; ou (b) a tela calcula o `resource` como a API (minúsculas e sem porta padrão, com o `URL` do navegador), mantendo os valores legíveis sem percent-encoding. Recomendação: **(b)**, porque a linha mostra um valor que, com `HTTPS://MCP.Exemplo.com:443/mcp`, não é o enviado (convenção 13), e nenhuma frase muda | **para o dono** |
-| **DP2** | Main, Erros | alerta de resumo "Corrija os campos destacados antes de salvar." no topo | nenhum formulário do painel tem resumo; os erros ficam nos campos | seguir o precedente P4 da #168: sem o alerta de resumo | **para o dono** (o protótipo foi aprovado depois do precedente) |
-| **DP3** | Main | testar com URL de token inválida ou vazia, ou client id vazio: alerta "Corrija a URL de token e o client id antes de testar. Nenhuma requisição foi feita." (o quadro valida o formato no cliente) | a tela não valida formato (regra 4 do `PROTOTIPO.md`); o 400 do teste vai aos campos com "Corrija os campos destacados antes de testar. Nenhuma conexão foi tentada." (`McpServerForm.tsx:576-578`); a barreira local do `CustomHeader` põe "Informe … antes de testar." no campo, sem alerta (precedente P6 da #168) | barreira local só de obrigatoriedade (URL de token e client id vazios), com as mensagens M13 e M15 nos campos e o alerta do protótipo; formato pelo 400, com o alerta de hoje. Alternativa: seguir o P6 (sem o alerta do protótipo). Recomendação: **a primeira**, que usa o texto aprovado e só no caso em que ele é verdadeiro | **para o dono** |
+| **DP1** | Main (caixa) | o `resource` da linha do corpo é a Url como digitada, sem query e sem fragmento (`Main.dc.html:324`), e os valores aparecem sem percent-encoding (só o espaço do escopo vira `+`) | a API envia `scheme://host[:porta]/path` com esquema e host em minúsculas e sem a porta padrão (`McpOAuthResource.cs:11-15`, `UriComponents.SchemeAndServer`), e o corpo inteiro em `application/x-www-form-urlencoded` (`McpOAuthTokenClient.cs:110`) | (a) caixa como no protótipo; ou (b) a tela calcula o `resource` como a API (minúsculas e sem porta padrão, com o `URL` do navegador), mantendo os valores legíveis sem percent-encoding. Recomendação: **(b)**, porque a linha mostra um valor que, com `HTTPS://MCP.Exemplo.com:443/mcp`, não é o enviado (convenção 13), e nenhuma frase muda | **decidida (b)**, 30/11/2026 |
+| **DP2** | Main, Erros | alerta de resumo "Corrija os campos destacados antes de salvar." no topo | nenhum formulário do painel tem resumo; os erros ficam nos campos | seguir o precedente P4 da #168: sem o alerta de resumo | **decidida: sem o alerta**, 30/11/2026 |
+| **DP3** | Main | testar com URL de token inválida ou vazia, ou client id vazio: alerta "Corrija a URL de token e o client id antes de testar. Nenhuma requisição foi feita." (o quadro valida o formato no cliente) | a tela não valida formato (regra 4 do `PROTOTIPO.md`); o 400 do teste vai aos campos com "Corrija os campos destacados antes de testar. Nenhuma conexão foi tentada." (`McpServerForm.tsx:576-578`); a barreira local do `CustomHeader` põe "Informe … antes de testar." no campo, sem alerta (precedente P6 da #168) | barreira local só de obrigatoriedade (URL de token e client id vazios), com as mensagens M13 e M15 nos campos e o alerta do protótipo; formato pelo 400, com o alerta de hoje. Alternativa: seguir o P6 (sem o alerta do protótipo). Recomendação: **a primeira**, que usa o texto aprovado e só no caso em que ele é verdadeiro | **decidida: a primeira**, 30/11/2026 |
 | DP4 | Main | validação do formato da URL de token ao digitar (`checkTokenUrl`) | só pelo 400 | já decidida: regra 4 do `PROTOTIPO.md` | fechada |
 | DP5 | Main | comparação da Url com `url.trim() !== savedUrl` | `urlChanged`, para os três campos | já decidida: precedente da #324 ("Divergências do protótipo", última linha) | fechada |
 | DP6 | Detalhe | tabela com três colunas | as cinco colunas de hoje, com o rótulo novo | o quadro recorta a coluna (D-8) | fechada |
 
+### Decisões do dono (30/11/2026)
+
+Nenhuma versão nova do protótipo: as três divergências ficam registradas como decididas.
+
+- **DP1: opção (b).** A caixa mostra o `resource` como a API o envia (esquema e host em
+  minúsculas, sem a porta padrão, sem query e sem fragmento), com os valores legíveis, sem a
+  codificação de formulário. Como passa a haver uma segunda implementação da regra, o acordo é
+  testado com os **mesmos** casos de `apps/api/tests/Buteco.Api.Tests/McpOAuthResourceAndRedactionTests.cs:11-17`,
+  mais os casos de borda pedidos. Onde o `URL` do navegador dá resultado diferente da API, a caixa
+  mostra o marcador `<url do servidor MCP>`, e o caso fica registrado (DP1-a, abaixo).
+- **DP2: sem o alerta de resumo.** Os erros ficam nos campos (precedente P4 da #168).
+- **DP3: a primeira opção.** Barreira local só para URL de token ou client id vazios, com as
+  mensagens nos campos e o alerta do protótipo; valor malformado segue para a API, e o 400 volta aos
+  campos com o alerta de hoje.
+- **Questão 2:** sem aviso novo na ida de OAuth para outro tipo; os avisos de hoje continuam
+  verdadeiros.
+- **Questão 3:** a mensagem "A audience…" da API fica; sem issue.
+- **Tarefa nova 9.4:** a linha sobre uma versão de correção em `02-HISTORICO_E_STATUS.md` recebe,
+  logo abaixo, a nota datada de que ela não aconteceu.
+- **Proposta aprovada** (tarefa 0.6), com estas decisões.
+
+**DP1-a. Onde o `URL` do navegador e a API discordam** (medido em 30/11/2026: a API com `dotnet fsi`
+chamando `Uri.GetComponents(SchemeAndServer | Path, UriEscaped)`, como `McpOAuthResource.From`; o
+navegador com o `URL` do Node, que segue o mesmo padrão WHATWG):
+
+| Url digitada (antes da query) | API | `URL` (origin + pathname) |
+|---|---|---|
+| host com caractere fora do ASCII (`mcpção.example.com`) | o host como digitado | o host em punycode |
+| `%7E` no caminho | `~` | `%7E` |
+| `|` no caminho | `%7C` | `|` |
+| barra invertida | exceção | `/` |
+
+Concordam nos quatro casos da API e em: Url sem caminho (`https://mcp.example.com` → `/` no fim),
+porta 80 explícita em http, porta `0443`, caminho com acentos (percent-encoding UTF-8 igual), espaço
+no caminho, IPv6, ponto no fim do host, segmentos `.` e `..`, `{`, `}`, `^`, crase, apóstrofo,
+`[`/`]`, `%2f`, userinfo. **Regra da tela, sem regra inventada:** a caixa calcula o `resource` pelo
+`URL` só quando a Url (aparada, até o primeiro `?` ou `#`) tem apenas os caracteres ASCII medidos
+como concordantes: letras, dígitos, `-._~:/?#[]@!$&'()*+,;=`, `{`, `}`, `^` e crase, **sem `%`, sem
+`|` e sem barra invertida**; fora disso, e com a Url vazia ou inválida, mostra
+`<url do servidor MCP>`. Os casos de discordância ficam no teste afirmando o marcador.
+
 ## Open Questions
 
-1. **DP1, DP2 e DP3** (acima): o dono decide se fica como proposto ou se sai versão nova do protótipo.
-2. **A ida de OAuth para outro tipo apaga também a configuração OAuth** (URL de token, client id,
+1. ~~DP1, DP2 e DP3.~~ **Fechadas pelo dono em 30/11/2026** ("Decisões do dono", acima).
+2. ~~A ida de OAuth para outro tipo~~ **Fechada em 30/11/2026: sem aviso novo.** **A ida de OAuth para outro tipo apaga também a configuração OAuth** (URL de token, client id,
    escopo, audiência, método, `resource`; `McpServer.cs:157-166`), e os avisos de hoje (M9, M10) só
    falam da credencial. Nenhum deles fica falso. Avisar também da configuração exige frase nova, que
    só o protótipo dá. Proposta: não avisar nesta change.
-3. **A mensagem do 400 de `oauthAudience`** diz "A audience …" (`McpOAuthRules.cs:25`), e o rótulo da
+3. ~~A mensagem do 400 de `oauthAudience`~~ **Fechada em 30/11/2026: manter, sem issue.** **A mensagem do 400 de `oauthAudience`** diz "A audience …" (`McpOAuthRules.cs:25`), e o rótulo da
    tela é "Audiência". A tela mostra o texto da API, como em todo 400. Mudar é change de backend, fora
    deste escopo. Proposta: manter e, se o dono quiser, abrir issue para a API.
