@@ -10,9 +10,8 @@ also a first-class [A2A](https://a2a-protocol.org/latest/) endpoint, so other
 systems can discover and invoke it over an open protocol instead of a
 proprietary API.
 
-> **Status: [v1.0.0](https://github.com/aldovrando-oliveira/buteco-agentes/releases/tag/v1.0.0).**
-> The first version, running in production, with a single version across all
-> components. See the [changelog](CHANGELOG.md) for what is built and
+> **Status: [v1.1.0](https://github.com/aldovrando-oliveira/buteco-agentes/releases/tag/v1.1.0).**
+> Running in production, with a single version across all components. See the [changelog](CHANGELOG.md) for what is built and
 > [open items](#project-status) for what is not.
 
 > **Language note.** This README, the license and the security policy are in
