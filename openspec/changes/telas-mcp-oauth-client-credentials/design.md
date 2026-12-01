@@ -444,7 +444,8 @@ de enviar; só não são enviados. Defaults: `oauthClientAuthMethod: 'ClientSecr
 
 - Secret no `PasswordField` (spec `frontend-password-field`: `aria-invalid` com erro; o
   `PasswordInput` direto é barrado por lint e por guarda).
-- Tipos e forma de autenticação em `Radio.Group` com rótulo (legend) e `RadioCardOption`, o
+- Tipos e forma de autenticação em `Radio.Group` com rótulo (um `div` com `role="radiogroup"` e
+  `aria-labelledby` para o rótulo, no Mantine 9.4.2; tarefa 1.2) e `RadioCardOption`, o
   componente real (regra 3 do `PROTOTIPO.md`); o `resource` no `Checkbox` do Mantine, com rótulo e
   descrição ligados ao controle.
 - Erros: o Mantine liga a mensagem ao campo por `aria-describedby` e marca `aria-invalid`, que é o

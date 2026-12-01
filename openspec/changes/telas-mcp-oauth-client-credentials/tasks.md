@@ -38,15 +38,34 @@ Nenhuma tarefa dos grupos 1 a 13 começa antes deste grupo inteiro estar marcado
 
 ## 1. Verificações que a implementação reconfere antes de codificar
 
-- [ ] 1.1 [apps/frontend] Reler as linhas citadas no `design.md` (V2, V3, V5) na `main` do dia; linha
+- [x] 1.1 [apps/frontend] Reler as linhas citadas no `design.md` (V2, V3, V5) na `main` do dia; linha
   que mudou é registrada aqui antes de seguir (convenção 6).
-- [ ] 1.2 [apps/frontend] Conferir no pacote instalado que `Checkbox` do Mantine liga a descrição ao
+  **Feita em 30/11/2026:** `origin/main` continua em `f288f11`, a base da proposta; nenhuma linha
+  citada mudou. Achado: `McpServerEditPage.tsx`, `McpServerForm.tsx` e os utilitários estão como
+  descritos no V3.
+- [x] 1.2 [apps/frontend] Conferir no pacote instalado que `Checkbox` do Mantine liga a descrição ao
   `<input>` por `aria-describedby` e que `Radio.Group` com `label` renderiza `fieldset`/`legend`;
   registrar o arquivo e a linha do pacote.
-- [ ] 1.3 [apps/frontend] **Medir o ponto de corte das duas colunas** (D4): container do formulário,
+  **Feita em 30/11/2026, `@mantine/core` 9.4.2:** o `Checkbox` liga a descrição e o erro ao
+  `<input>` por `aria-describedby` (`esm/components/Checkbox/Checkbox.mjs:68-72`, aplicado em
+  `:129`). O `Radio.Group` **não** renderiza `fieldset`/`legend`: o rótulo sai num `div`
+  (`labelElement: "div"`, `esm/components/Radio/RadioGroup/RadioGroup.mjs:33`) e o grupo é um `div`
+  com `role="radiogroup"` e `aria-labelledby` apontando para o rótulo
+  (`esm/utils/InputsGroupFieldset/InputsGroupFieldset.mjs:9-13`). A semântica de grupo rotulado é a
+  mesma; o D11 do `design.md` foi corrigido para dizer isso (convenção 9, sem mudança visível).
+- [x] 1.3 [apps/frontend] **Medir o ponto de corte das duas colunas** (D4): container do formulário,
   pior caso de título marcado ("Token em header customizado" e "Header Authorization: Basic"), fonte
   e borda do `RadioCardOption`; registrar a largura útil e o comprimento do título, e o número
   escolhido, no comentário de `cardsColumns` e aqui.
+  **Medida em 30/11/2026** no Chrome, com o `ibm-plex-sans-latin-600-normal.woff2` do
+  `@fontsource` instalado, 12px, peso 600: "Nenhuma" 53,86; "Bearer Token" 73,41; "Token em header
+  customizado" **169,02** (o mesmo número da medição de 18/10/2026, o que confere o método); "OAuth
+  (client credentials)" 142,36; "Header Authorization: Basic" 155,97; "Corpo do pedido" 91,11. A
+  sobra do cartão (bordas de 2px, padding 14, indicador e gap 10) é a da medição de 18/10: 760px em
+  três colunas davam 245,33 de cartão para 183 de largura útil, ou seja 62,33px. Em duas colunas com
+  espaçamento 12: largura útil = (W − 12) / 2 − 62,33 ≥ 169,02 ⇒ W ≥ 474,7px. **Corte escolhido:
+  `480px`** (171,67px úteis para 169,02 no pior caso). A largura real é conferida no navegador na
+  11.5.
 
 ## 2. apps/frontend — tipos, cliente e rótulos (D2, D5)
 
