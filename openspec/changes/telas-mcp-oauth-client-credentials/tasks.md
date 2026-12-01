@@ -194,17 +194,26 @@ Nenhuma tarefa dos grupos 1 a 13 começa antes deste grupo inteiro estar marcado
 
 ## 9. Documentação
 
-- [ ] 9.1 [docs] `02-HISTORICO_E_STATUS.md`: a #310 entregue, a janela da #161 fechada, e as
+- [x] 9.1 [docs] `02-HISTORICO_E_STATUS.md`: a #310 entregue, a janela da #161 fechada, e as
   decisões das DP e das questões.
-- [ ] 9.2 [docs] `CHANGELOG.md`, `[Unreleased]`: a tela do tipo OAuth. Nenhuma etapa de versão.
-- [ ] 9.4 [docs] `02-HISTORICO_E_STATUS.md`, entrada da correção da #316: logo abaixo da linha que
+  **Feita:** seção nova no fim do `02-HISTORICO_E_STATUS.md`; os números das suítes entram no
+  fechamento do grupo 12.
+- [x] 9.2 [docs] `CHANGELOG.md`, `[Unreleased]`: a tela do tipo OAuth. Nenhuma etapa de versão.
+  **Feita:** entrada em `[Unreleased]` / `Added`. Nenhuma etapa de versão.
+- [x] 9.4 [docs] `02-HISTORICO_E_STATUS.md`, entrada da correção da #316: logo abaixo da linha que
   afirmava uma versão de correção "sozinha logo depois do merge", acrescentar uma linha datada:
   não houve essa versão, as correções estão na `main` sem versão fechada, e fechamento de versão
   só acontece por pedido explícito do dono. Sem apagar o histórico. Outras frases do mesmo tipo em
   documento vivo, se houver, tratadas igual e listadas aqui.
-- [ ] 9.3 [docs] `01-ARQUITETURA_E_CONVENCOES.md`: só se a implementação mostrar algo que a casa
+  **Feita:** linha datada logo abaixo, sem apagar o histórico. Inventário de outras frases do mesmo
+  tipo em documento vivo (`git grep -n -i '1\.0\.1\|release/1\.0' origin/main`, fora do lock do npm e
+  do archive): só mais uma, em `01-ARQUITETURA_E_CONVENCOES.md:2861`, que relata uma medição feita
+  com a `<Version>` (o props com outro número para ver a DLL acompanhar), não um plano de versão;
+  relatada, sem mudança.
+- [x] 9.3 [docs] `01-ARQUITETURA_E_CONVENCOES.md`: só se a implementação mostrar algo que a casa
   precise registrar; senão, registrar aqui "sem mudança".
 
+  **Feita:** sem mudança. `scripts/check-docs.py`: "Integridade da documentação: OK".
 ## 10. Demonstração de que cada guarda reprova (convenção 15)
 
 Para cada linha da tabela do `design.md`: reintroduzir o defeito, rodar o guarda, registrar aqui se

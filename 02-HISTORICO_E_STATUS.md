@@ -20026,6 +20026,7 @@ A OpenAI foi medida contra o gateway compatível do ambiente local: o `GET {Base
 
 - **Comparação de texto entre a tela e a API usa uma lista de espaço explícita, a mesma nos dois lados.** `Trim()` e `trim()` divergem em U+0085 e U+FEFF, e o guarda do `trim` só reprova no caractere em que cada lado diverge.
 - **A `1.0.1` sai sozinha logo depois do merge** (D8 da change); o advisory é publicado pelo dono depois da implantação, com a seção "Correção proposta" revista antes.
+  *(Correção de 30/11/2026: essa versão não aconteceu. As correções desta change e das seguintes estão na `main`, sem versão fechada; fechamento de versão só acontece por pedido explícito do dono.)*
 - **A #161 refaz o delta de `mcp-server-catalog` sobre a spec viva** depois do merge (tarefa 0.6 dela) e marca o portão 0.5 com o commit do merge.
 
 ## `mcp-destino-das-requisicoes` — Conexões a servidores MCP seguem uma política de destino (#320, #317, #318)
@@ -20117,3 +20118,20 @@ A OpenAI foi medida contra o gateway compatível do ambiente local: o `GET {Base
 - **Um token recém-obtido e recusado sai do cache em qualquer ponto do fluxo**, inclusive na repetição: a regra vale para o token, não para a posição da requisição.
 - **Campo comparado sem as pontas precisa ser gravado sem elas, ou recusado com elas**; o teste confere a coluna pelo texto bruto.
 - **Resposta de terceiro lida inteira precisa de tamanho máximo**, e o limite é contrato quando cria mensagem: decide-se no design, não no fechamento (#330).
+
+## `telas-mcp-oauth-client-credentials` — A tela do tipo OAuth client credentials (#310)
+
+**Change proposta e implementada em 30/11/2026**, na branch `feat/310-mcp-oauth-tela`, num worktree próprio a partir de `f288f11` (merge do PR #331, a #161). Só `apps/frontend`, com o protótipo aprovado `1796015944-5763` como requisito de entrada. Fecha a janela que a #161 deixou: rótulo vazio, edição que não salvava e motivos sem explicação.
+
+**O que entra:** o cartão "OAuth (client credentials)" entre os quatro tipos, agora em duas colunas; os campos na ordem do protótipo (URL de token, Client ID, Client secret, Escopo, Audiência, a forma de autenticação do cliente em dois cartões e o envio do `resource`), com Basic e o `resource` ligados por padrão; a caixa "como o token é obtido e enviado", em dois passos; a edição por papel com o aviso composto ("Mudou a URL de token e o client id."), em que o Admin mantém o secret e o Operador o informa de novo; o teste de conexão salvo e não salvo com os seis campos; a orientação dos seis motivos novos, e o texto neutro para motivo desconhecido; a configuração OAuth em claro no detalhe, com o secret mascarado.
+
+**Decisões do dono (30/11/2026):** a caixa mostra o `resource` como a API o envia (DP1), e, onde o `URL` do navegador e o `Uri` do .NET discordam (host fora do ASCII, `%`, `|`, barra invertida), mostra o marcador, com a tabela de acordo copiada do teste da API; sem alerta de resumo ao salvar (DP2, precedente da #168); barreira local só para URL de token ou client id vazios, com o aviso do protótipo (DP3).
+
+**O que a implementação mediu:** o ponto de corte das duas colunas, 480px (o título "Token em header customizado" mede 169,02px, o mesmo de 18/10/2026); o `Radio.Group` do Mantine 9.4.2 é um `div` com `role="radiogroup"` e `aria-labelledby`, e não `fieldset`/`legend`.
+
+**Divergências da implementação (convenção 9),** só de forma: os seis campos opcionais no tipo `McpServer`, porque as fixtures de outros testes não têm as chaves; a função do `resource` num utilitário próprio, para o teste de acordo; o código das edições por papel e do teste no mesmo commit do formulário.
+
+### Para as próximas
+
+- **Segunda implementação de uma regra de outro app nasce com a tabela de casos do teste de lá**, copiada com o caminho, e o que não concorda vira marcador, não regra nova.
+
