@@ -165,7 +165,9 @@ export function McpServerDetailPage() {
         }
       />
 
-      <ConnectionTestResultAlert result={testResult} />
+      {/* O re-teste é sempre da configuração salva, então o tipo é o do servidor: com OAuth, o
+          sucesso diz que o token foi obtido (change telas-mcp-oauth-client-credentials, D8). */}
+      <ConnectionTestResultAlert result={testResult} authType={data.authType} />
 
       <Grid gap="md" align="start">
         <Grid.Col span={{ base: 12, md: 5 }}>

@@ -1,5 +1,5 @@
 import { Alert, Code, Group, Stack, Text } from '@mantine/core';
-import type { McpConnectionTestFailureReason } from '../types/mcpServer';
+import type { McpConnectionTestFailureReason, McpServerAuthType } from '../types/mcpServer';
 
 export interface ConnectionTestResult {
   success: boolean;
@@ -13,6 +13,9 @@ export interface ConnectionTestResult {
 
 interface ConnectionTestResultAlertProps {
   result: ConnectionTestResult | undefined;
+  // Tipo de autenticação do que foi testado: com OAuthClientCredentials, o sucesso diz que o token
+  // foi obtido (change telas-mcp-oauth-client-credentials, D8). Sem o tipo, o texto de sempre.
+  authType?: McpServerAuthType;
 }
 
 // A API devolve `failureReason` estruturado e uma `message` que concatena
@@ -35,18 +38,42 @@ const failureExplanations: Record<McpConnectionTestFailureReason, string> = {
     'Redirecionamento recusado — o servidor respondeu com um redirecionamento, que não é seguido. Cadastre a URL final do servidor MCP.',
   UnexpectedResponse:
     'Resposta inesperada — a Url respondeu, mas não aceitou a conexão MCP. Confira se ela é o endpoint MCP do servidor.',
+  // Os seis do tipo OAuth, do quadro `Testes` do protótipo aprovado 1796015944-5763 (change
+  // telas-mcp-oauth-client-credentials, T4 a T9). A linha de detalhe é a `message` da API.
+  TokenEndpointBlocked:
+    'URL de token bloqueada — a URL de token aponta para um endereço que esta instalação não acessa. Use o endereço do servidor de autorização que a plataforma pode alcançar.',
+  TokenEndpointUnavailable:
+    'Endpoint de token indisponível: a URL de token não respondeu ou respondeu com erro do servidor. Verifique o endereço e se o servidor de autorização está no ar.',
+  OAuthClientRejected:
+    'Cliente recusado: o servidor de autorização não aceitou o client id e o secret. Confira os dois e a forma de autenticação do cliente.',
+  TokenRequestRejected:
+    'Pedido de token recusado pelo servidor de autorização. Confira o escopo, a audiência e o envio do parâmetro resource.',
+  TokenResponseInvalid:
+    'Resposta de token inválida: o servidor de autorização respondeu, mas sem um token que a plataforma possa usar. Confira se a URL de token é mesmo o endpoint de token do serviço.',
+  AccessTokenRejected:
+    'Token recusado pelo servidor MCP: o token foi obtido, e o servidor MCP não o aceitou. Confira o escopo, a audiência e se o cliente tem acesso a este servidor.',
 };
 
-export function ConnectionTestResultAlert({ result }: ConnectionTestResultAlertProps) {
+// O texto do resultado sem motivo. Vale também para um motivo que esta tela não conhece (uma API
+// à frente do frontend): o `Record` exaustivo só protege em tempo de compilação, e o valor vem
+// da rede. Nunca a orientação de outro motivo (convenção 13; change
+// telas-mcp-oauth-client-credentials, D2).
+const NEUTRAL_FAILURE = 'Não foi possível conectar ao servidor MCP.';
+
+export function ConnectionTestResultAlert({ result, authType }: ConnectionTestResultAlertProps) {
   if (!result) {
     return null;
   }
 
+  // Com OAuth, um sucesso só existe depois de o token ter sido obtido (o teste da API pede o token
+  // antes de conectar e para na falha dele: McpConnectionTester.cs:108-129 em apps/api).
   const explanation = result.success
-    ? 'A conexão com o servidor MCP foi estabelecida.'
+    ? authType === 'OAuthClientCredentials'
+      ? 'O token foi obtido e a conexão com o servidor MCP foi estabelecida.'
+      : 'A conexão com o servidor MCP foi estabelecida.'
     : result.failureReason
-      ? failureExplanations[result.failureReason]
-      : 'Não foi possível conectar ao servidor MCP.';
+      ? (failureExplanations[result.failureReason] ?? NEUTRAL_FAILURE)
+      : NEUTRAL_FAILURE;
 
   const testedAtLabel = result.testedAt
     ? `testado às ${result.testedAt.toLocaleTimeString('pt-BR')}`

@@ -17,6 +17,16 @@ o versionamento segue
 
 ### Added
 
+- **A tela do tipo OAuth 2.0 client credentials** (#310). `apps/frontend`:
+  - o tipo "OAuth (client credentials)" no cadastro e na edição de servidor MCP, com os quatro tipos em duas
+    colunas, os campos de URL de token, client id, client secret, escopo, audiência, a forma de autenticação do
+    cliente e o envio do parâmetro `resource`, e a caixa de como o token é obtido e enviado;
+  - na edição, mudar a Url, a URL de token ou o client id avisa o que mudou: o Admin pode manter o secret salvo, e
+    o Operador informa o secret de novo;
+  - o teste de conexão leva a configuração OAuth e explica os seis motivos novos de falha; o detalhe e a listagem
+    mostram o tipo e a configuração, com o secret sempre mascarado. Fecha a janela da #161 (rótulo vazio, edição
+    que não salvava e motivos sem explicação).
+
 - **Servidor MCP com autenticação OAuth 2.0 client credentials** (#161, backend; a tela é a #310).
   `apps/api` e `apps/workers`, com migração aditiva de seis colunas anuláveis em `mcp_servers`:
   - o tipo `OAuthClientCredentials`: URL de token (só https), client id, escopo, audiência, envio do

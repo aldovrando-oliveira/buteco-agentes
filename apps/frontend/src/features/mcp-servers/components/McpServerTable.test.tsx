@@ -149,4 +149,23 @@ describe('McpServerTable', () => {
 
     expect(screen.getByText('Token em header customizado')).toBeInTheDocument();
   });
+
+  // Rótulo da decisão 1 do dono (protótipo da #161/#310), escrito aqui e não lido de
+  // authTypeLabels (change telas-mcp-oauth-client-credentials, G1).
+  it('exibe "OAuth (client credentials)" para servidor OAuthClientCredentials', () => {
+    renderTable([
+      {
+        ...activeServer,
+        authType: 'OAuthClientCredentials',
+        oauthTokenUrl: 'https://auth.exemplo.com/oauth/token',
+        oauthClientId: 'buteco-agentes',
+        oauthScope: null,
+        oauthClientAuthMethod: 'ClientSecretBasic',
+        oauthAudience: null,
+        oauthSendResource: true,
+      },
+    ]);
+
+    expect(screen.getByText('OAuth (client credentials)')).toBeInTheDocument();
+  });
 });

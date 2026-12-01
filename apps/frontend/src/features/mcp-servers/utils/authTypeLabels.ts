@@ -13,4 +13,6 @@ export const authTypeLabels: Record<McpServerAuthType, string> = {
   None: 'Nenhuma',
   BearerToken: 'Bearer Token',
   CustomHeader: 'Token em header customizado',
+  // Decisão 1 do dono (protótipo da #161/#310): o fio continua `OAuthClientCredentials`.
+  OAuthClientCredentials: 'OAuth (client credentials)',
 };

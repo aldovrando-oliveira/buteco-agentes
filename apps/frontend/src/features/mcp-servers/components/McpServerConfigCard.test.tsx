@@ -90,3 +90,115 @@ describe('McpServerConfigCard', () => {
     expect(screen.queryByText('Header')).not.toBeInTheDocument();
   });
 });
+
+// Tipo OAuth client credentials (change telas-mcp-oauth-client-credentials, D9, grupo 8, G14).
+// Rótulos e frases do quadro `Detalhe` do protótipo aprovado, escritos aqui.
+describe('McpServerConfigCard com OAuth client credentials', () => {
+  const oauthServer: McpServer = {
+    ...mcpServer,
+    url: 'https://mcp.exemplo.com/mcp',
+    authType: 'OAuthClientCredentials',
+    oauthTokenUrl: 'https://auth.exemplo.com/oauth/token',
+    oauthClientId: 'buteco-agentes',
+    oauthScope: 'mcp:tools',
+    oauthAudience: 'https://api.exemplo.com',
+    oauthSendResource: true,
+    oauthClientAuthMethod: 'ClientSecretBasic',
+  };
+
+  function rowLabels() {
+    return Array.from(document.querySelectorAll('p'))
+      .map((p) => p.textContent ?? '')
+      .filter((text) =>
+        [
+          'Url',
+          'Autenticação',
+          'URL de token',
+          'Client ID',
+          'Escopo',
+          'Audiência',
+          'Parâmetro resource',
+          'Autenticação do cliente',
+          'Client secret',
+          'Credencial',
+          'Criado em',
+          'Atualizado em',
+        ].includes(text),
+      );
+  }
+
+  it('mostra o rótulo, a configuração em claro e o secret mascarado, na ordem do protótipo', () => {
+    renderCard(oauthServer);
+
+    expect(rowLabels()).toEqual([
+      'Url',
+      'Autenticação',
+      'URL de token',
+      'Client ID',
+      'Escopo',
+      'Audiência',
+      'Parâmetro resource',
+      'Autenticação do cliente',
+      'Client secret',
+      'Criado em',
+      'Atualizado em',
+    ]);
+    expect(screen.getByText('OAuth (client credentials)')).toBeInTheDocument();
+    expect(screen.getByTestId('oauth-token-url-row')).toHaveTextContent(
+      'https://auth.exemplo.com/oauth/token',
+    );
+    expect(screen.getByTestId('oauth-client-id-row')).toHaveTextContent('buteco-agentes');
+    expect(screen.getByTestId('oauth-scope-row')).toHaveTextContent('mcp:tools');
+    expect(screen.getByTestId('oauth-audience-row')).toHaveTextContent('https://api.exemplo.com');
+    expect(screen.getByTestId('oauth-send-resource-row')).toHaveTextContent('Enviado');
+    expect(screen.getByTestId('oauth-client-auth-method-row')).toHaveTextContent(
+      'Header Authorization: Basic',
+    );
+    expect(screen.getByTestId('credential-row').textContent).toBe(
+      '•••••••• cifrado, nunca devolvido pela API',
+    );
+  });
+
+  it('opcionais em branco e resource desligado', () => {
+    renderCard({
+      ...oauthServer,
+      oauthScope: null,
+      oauthAudience: null,
+      oauthSendResource: false,
+      oauthClientAuthMethod: 'ClientSecretPost',
+    });
+
+    expect(screen.getByTestId('oauth-scope-row').textContent).toBe(
+      'Nenhum (o pedido de token vai sem escopo)',
+    );
+    expect(screen.getByTestId('oauth-audience-row').textContent).toBe(
+      'Nenhuma (o pedido de token vai sem audience)',
+    );
+    expect(screen.getByTestId('oauth-send-resource-row').textContent).toBe('Não enviado');
+    expect(screen.getByTestId('oauth-client-auth-method-row').textContent).toBe('Corpo do pedido');
+  });
+
+  it('campo que a API sempre grava e chegou nulo mostra o travessão', () => {
+    renderCard({ ...oauthServer, oauthClientAuthMethod: null, oauthSendResource: null });
+
+    expect(screen.getByTestId('oauth-client-auth-method-row').textContent).toBe('—');
+    expect(screen.getByTestId('oauth-send-resource-row').textContent).toBe('—');
+  });
+
+  it('o secret nunca é exibido, mesmo que um valor chegue no objeto (G14)', () => {
+    const { container } = renderCard({
+      ...oauthServer,
+      credential: 'sentinela-do-secret',
+    } as McpServer & { credential: string });
+
+    expect(container.textContent).not.toContain('sentinela-do-secret');
+  });
+
+  it('sem linhas OAuth nos outros tipos, e a linha da credencial se chama "Credencial"', () => {
+    renderCard(mcpServer);
+
+    expect(screen.queryByText('URL de token')).not.toBeInTheDocument();
+    expect(screen.queryByText('Client secret')).not.toBeInTheDocument();
+    expect(screen.getByText('Credencial')).toBeInTheDocument();
+  });
+});

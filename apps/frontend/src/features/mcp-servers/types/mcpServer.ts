@@ -1,4 +1,8 @@
-export type McpServerAuthType = 'None' | 'BearerToken' | 'CustomHeader';
+export type McpServerAuthType = 'None' | 'BearerToken' | 'CustomHeader' | 'OAuthClientCredentials';
+
+// A forma de autenticação do cliente no endpoint de token, pelo nome do membro da API
+// (McpOAuthClientAuthMethod em apps/api; change telas-mcp-oauth-client-credentials, D2).
+export type McpOAuthClientAuthMethod = 'ClientSecretBasic' | 'ClientSecretPost';
 
 export interface McpServer {
   id: string;
@@ -12,9 +16,29 @@ export interface McpServer {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  // Configuração do tipo OAuthClientCredentials, em claro e nula nos outros tipos
+  // (McpServerResponse.cs:25-30 em apps/api). Opcionais no tipo porque respostas e fixtures
+  // anteriores à #161 não têm as chaves; ausente e nulo são lidos igual (design.md, D2 e D9).
+  oauthTokenUrl?: string | null;
+  oauthClientId?: string | null;
+  oauthScope?: string | null;
+  oauthClientAuthMethod?: McpOAuthClientAuthMethod | null;
+  oauthAudience?: string | null;
+  oauthSendResource?: boolean | null;
 }
 
-export interface CreateMcpServerInput {
+// Os seis campos OAuth no pedido, com os nomes de fio fixados pela API (CreateMcpServerRequest.cs:
+// 16-21). Enviados só com OAuthClientCredentials; escopo e audiência em branco vão ausentes (D4).
+export interface McpOAuthInput {
+  oauthTokenUrl?: string;
+  oauthClientId?: string;
+  oauthScope?: string;
+  oauthClientAuthMethod?: McpOAuthClientAuthMethod;
+  oauthAudience?: string;
+  oauthSendResource?: boolean;
+}
+
+export interface CreateMcpServerInput extends McpOAuthInput {
   name: string;
   description: string;
   url: string;
@@ -26,7 +50,7 @@ export interface CreateMcpServerInput {
 
 export type UpdateMcpServerInput = CreateMcpServerInput;
 
-export interface TestMcpServerConfigInput {
+export interface TestMcpServerConfigInput extends McpOAuthInput {
   url: string;
   authType: McpServerAuthType;
   credential?: string;
@@ -41,7 +65,14 @@ export type McpConnectionTestFailureReason =
   | 'Unknown'
   | 'DestinationBlocked'
   | 'RedirectRefused'
-  | 'UnexpectedResponse';
+  | 'UnexpectedResponse'
+  // Os seis do tipo OAuthClientCredentials (McpConnectionTestFailureReason.cs:31-46 em apps/api).
+  | 'TokenEndpointBlocked'
+  | 'TokenEndpointUnavailable'
+  | 'OAuthClientRejected'
+  | 'TokenRequestRejected'
+  | 'TokenResponseInvalid'
+  | 'AccessTokenRejected';
 
 export interface McpConnectionTestResult {
   success: boolean;

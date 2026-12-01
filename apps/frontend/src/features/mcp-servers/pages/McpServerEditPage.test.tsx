@@ -438,3 +438,162 @@ describe('McpServerEditPage — troca da Url por papel', () => {
     expect(updateMcpServer).not.toHaveBeenCalled();
   });
 });
+
+// Tipo OAuth client credentials, com o papel pelo mecanismo real da sessão (signInAsRole), Admin
+// e Operador nos dois sentidos (change telas-mcp-oauth-client-credentials, 6.5 e G15).
+describe('McpServerEditPage — OAuth client credentials por papel', () => {
+  const oauthServer: McpServer = {
+    ...mcpServer,
+    url: 'https://mcp.exemplo.com/mcp',
+    authType: 'OAuthClientCredentials',
+    oauthTokenUrl: 'https://auth.exemplo.com/oauth/token',
+    oauthClientId: 'buteco-agentes',
+    oauthScope: 'mcp:tools',
+    oauthClientAuthMethod: 'ClientSecretBasic',
+    oauthAudience: null,
+    oauthSendResource: true,
+  };
+  const OTHER_TOKEN_URL = 'https://auth2.exemplo.com/oauth/token';
+  const API_SECRET_KEPT_ELSEWHERE =
+    'Informe o client secret de novo: o secret salvo não é reaproveitado com outra Url de servidor, outra URL de token ou outro cliente.';
+
+  beforeEach(() => {
+    vi.mocked(getMcpServer).mockReset();
+    vi.mocked(updateMcpServer).mockReset();
+    navigateMock.mockReset();
+  });
+
+  async function changeTokenUrl(user: ReturnType<typeof userEvent.setup>) {
+    const input = await screen.findByLabelText(/URL de token/);
+    await user.clear(input);
+    await user.type(input, OTHER_TOKEN_URL);
+  }
+
+  it('pré-preenche a configuração OAuth salva', async () => {
+    signInAsRole('operador');
+    vi.mocked(getMcpServer).mockResolvedValue(oauthServer);
+
+    renderPage(oauthServer.id);
+
+    expect(await screen.findByLabelText(/URL de token/)).toHaveValue(oauthServer.oauthTokenUrl);
+    expect(screen.getByLabelText(/Client ID/)).toHaveValue('buteco-agentes');
+    expect(screen.getByLabelText(/Escopo/)).toHaveValue('mcp:tools');
+    expect(screen.getByLabelText(/Audiência/)).toHaveValue('');
+  });
+
+  it.each([['admin'], ['operador']] as const)(
+    '%s sem mudar Url, URL de token nem client id: nenhum aviso, e o PUT sai sem credential',
+    async (papel) => {
+      signInAsRole(papel);
+      vi.mocked(getMcpServer).mockResolvedValue(oauthServer);
+      vi.mocked(updateMcpServer).mockResolvedValue(oauthServer);
+      const user = userEvent.setup();
+
+      renderPage(oauthServer.id);
+      await screen.findByLabelText(/URL de token/);
+      expect(screen.queryByTestId('url-change-warning')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('url-change-kept-warning')).not.toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
+
+      await waitFor(() =>
+        expect(updateMcpServer).toHaveBeenCalledWith(
+          oauthServer.id,
+          expect.objectContaining({
+            authType: 'OAuthClientCredentials',
+            oauthTokenUrl: oauthServer.oauthTokenUrl,
+            credential: undefined,
+          }),
+        ),
+      );
+    },
+  );
+
+  it('Admin muda a URL de token com o secret em branco: o PUT sai sem credential', async () => {
+    signInAsRole('admin');
+    vi.mocked(getMcpServer).mockResolvedValue(oauthServer);
+    vi.mocked(updateMcpServer).mockResolvedValue({
+      ...oauthServer,
+      oauthTokenUrl: OTHER_TOKEN_URL,
+    });
+    const user = userEvent.setup();
+
+    renderPage(oauthServer.id);
+    await changeTokenUrl(user);
+    expect(screen.getByTestId('url-change-kept-warning')).toHaveTextContent(
+      'Mudou a URL de token.',
+    );
+    await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
+
+    await waitFor(() =>
+      expect(updateMcpServer).toHaveBeenCalledWith(
+        oauthServer.id,
+        expect.objectContaining({ oauthTokenUrl: OTHER_TOKEN_URL, credential: undefined }),
+      ),
+    );
+    await waitFor(() =>
+      expect(navigateMock).toHaveBeenCalledWith(`/mcp-servers/${oauthServer.id}`),
+    );
+  });
+
+  it('Operador muda a URL de token com o secret em branco: aviso do Operador e nenhum PUT', async () => {
+    signInAsRole('operador');
+    vi.mocked(getMcpServer).mockResolvedValue(oauthServer);
+    const user = userEvent.setup();
+
+    renderPage(oauthServer.id);
+    await changeTokenUrl(user);
+    expect(screen.getByTestId('url-change-warning')).toHaveTextContent(
+      'Sem o secret, um Admin pode fazer esta troca mantendo o salvo.',
+    );
+    expect(screen.queryByTestId('url-change-kept-warning')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
+
+    expect(updateMcpServer).not.toHaveBeenCalled();
+    expect(
+      screen.getByText('Informe o client secret de novo para salvar esta alteração.'),
+    ).toBeInTheDocument();
+  });
+
+  it('Operador muda a URL de token e informa o secret: o PUT sai com o secret', async () => {
+    signInAsRole('operador');
+    vi.mocked(getMcpServer).mockResolvedValue(oauthServer);
+    vi.mocked(updateMcpServer).mockResolvedValue({
+      ...oauthServer,
+      oauthTokenUrl: OTHER_TOKEN_URL,
+    });
+    const user = userEvent.setup();
+
+    renderPage(oauthServer.id);
+    await changeTokenUrl(user);
+    await user.type(screen.getByLabelText(/Client secret/), 's3cr3t');
+    await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
+
+    await waitFor(() =>
+      expect(updateMcpServer).toHaveBeenCalledWith(
+        oauthServer.id,
+        expect.objectContaining({ oauthTokenUrl: OTHER_TOKEN_URL, credential: 's3cr3t' }),
+      ),
+    );
+  });
+
+  it('quando a API recusa a troca de quem a tela tratou como Admin, a mensagem vai ao campo do secret', async () => {
+    signInAsRole('admin');
+    vi.mocked(getMcpServer).mockResolvedValue(oauthServer);
+    vi.mocked(updateMcpServer).mockRejectedValue(
+      new ApiError(400, 'Validação falhou', {
+        title: 'Validação falhou',
+        status: 400,
+        errors: { credential: [API_SECRET_KEPT_ELSEWHERE] },
+      }),
+    );
+    const user = userEvent.setup();
+
+    renderPage(oauthServer.id);
+    await changeTokenUrl(user);
+    await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
+
+    await screen.findByText(API_SECRET_KEPT_ELSEWHERE);
+    expectErrorOnField(screen.getByLabelText(/Client secret/), API_SECRET_KEPT_ELSEWHERE);
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+});

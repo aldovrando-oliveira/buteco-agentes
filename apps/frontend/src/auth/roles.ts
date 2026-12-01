@@ -51,7 +51,9 @@ export interface Permissoes {
   usarConectores: boolean;
   /**
    * Trocar a Url de um servidor MCP mantendo a credencial salva: só o Admin (change
-   * mcp-url-credencial-por-papel, D4). A API decide pelo papel gravado; isto escolhe a tela.
+   * mcp-url-credencial-por-papel, D4). Com OAuthClientCredentials, vale também para a URL de
+   * token e o client id, que a API trata pela mesma política (change
+   * telas-mcp-oauth-client-credentials, D6). A API decide pelo papel gravado; isto escolhe a tela.
    */
   manterCredencialAoMudarUrl: boolean;
 }

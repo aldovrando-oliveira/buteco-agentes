@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Servidor MCP — formulário com OAuth</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#f6f5f3}
+a{color:#2a6ecb}a:hover{color:#1e4d92}
+.lbl{display:block;font-size:12px;font-weight:500;color:#191a1c;margin-bottom:4px}
+.ast{color:#cf3a2b;margin-left:2px}
+.desc{font-size:11px;color:#686d74;margin:0 0 5px 0;line-height:1.35}
+.inp{box-sizing:border-box;width:100%;height:36px;border:1px solid #e5e5e5;border-radius:7px;padding:0 11px;font:inherit;font-size:13px;color:#191a1c;background:#fff}
+.inp:focus{outline:none;border-color:#2a6ecb}
+.inp.bad{border-color:#cf3a2b;color:#b02a1f}
+.mono{font-family:'IBM Plex Mono',ui-monospace,Menlo,monospace}
+.err{font-size:11px;color:#cf3a2b;margin-top:5px;line-height:1.35}
+.warn{font-size:12px;color:#8a5a00;background:#fbf1de;border-radius:7px;padding:9px 12px;line-height:1.45}
+.btn{height:36px;padding:0 16px;border-radius:7px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; padding: 32px 24px 56px; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 13px; color: #191a1c; background: #f6f5f3">
+<div style="max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px">
+<a href="#" style="font-size: 12px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; width: fit-content">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>Servidores MCP</a>
+<h2 style="margin: 0; font-size: 17px; font-weight: 600; line-height: 1.35">{{pageTitle}}</h2>
+
+<form style="background: #ffffff; border: 1px solid #e5e5e5; border-radius: 9px; padding: 20px; display: flex; flex-direction: column; gap: 16px" onSubmit="{{onSubmit}}">
+<div>
+<label class="lbl" for="f-name">Nome<span class="ast">*</span></label>
+<input id="f-name" class="inp" placeholder="Nome do servidor MCP" value="{{name}}" onChange="{{onName}}">
+</div>
+<div>
+<label class="lbl" for="f-url">Url<span class="ast">*</span></label>
+<input id="f-url" class="inp mono" placeholder="https://mcp.exemplo.com/mcp" value="{{url}}" onChange="{{onUrl}}">
+</div>
+
+<div style="border-top: 1px solid #f1f1f1; margin: 2px 0 0; padding-top: 16px; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #686d74">Autenticação</div>
+
+<fieldset style="border: 0; margin: 0; padding: 0">
+<legend class="lbl" style="padding: 0">Tipo de autenticação<span class="ast">*</span></legend>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; margin-top: 2px">
+<sc-for list="{{types}}" as="t" hint-placeholder-count="4">
+<button type="button" aria-pressed="{{t.pressed}}" onClick="{{t.pick}}" style="{{t.cardStyle}}">
+<span style="{{t.dotStyle}}"></span>
+<span style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+<span style="font-size: 13px; font-weight: 600; color: #191a1c">{{t.label}}</span>
+<span style="font-size: 12px; color: #686d74; line-height: 1.4">{{t.desc}}</span>
+</span>
+</button>
+</sc-for>
+</div>
+</fieldset>
+
+<sc-if value="{{typeChangedToNone}}" hint-placeholder-val="{{ false }}">
+<div class="warn">Ao salvar, a credencial atual ({{savedLabel}}) é apagada. Ela não fica guardada sem uso.</div>
+</sc-if>
+
+<sc-if value="{{isCustom}}" hint-placeholder-val="{{ false }}">
+<div>
+<label class="lbl" for="f-header">Nome do header<span class="ast">*</span></label>
+<p class="desc">O header em que o serviço espera o token, como está na documentação dele.</p>
+<input id="f-header" class="inp mono" placeholder="X-API-TOKEN" value="{{headerName}}" onChange="{{onHeader}}" autocomplete="off" spellcheck="false">
+</div>
+</sc-if>
+
+<sc-if value="{{isOAuth}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div>
+<label class="lbl" for="f-token-url">URL de token<span class="ast">*</span></label>
+<p class="desc">O endpoint do servidor de autorização que emite o token, como está na documentação do serviço. Só https.</p>
+<input id="f-token-url" class="{{tokenUrlClass}}" placeholder="https://auth.exemplo.com/oauth/token" value="{{tokenUrl}}" onChange="{{onTokenUrl}}" autocomplete="off" spellcheck="false">
+<sc-if value="{{tokenUrlError}}" hint-placeholder-val="{{ false }}">
+<div class="err">{{tokenUrlError}}</div>
+</sc-if>
+</div>
+<div>
+<label class="lbl" for="f-client-id">Client ID<span class="ast">*</span></label>
+<p class="desc">O identificador do cliente emitido pelo serviço. Não é segredo: aparece no detalhe do servidor.</p>
+<input id="f-client-id" class="{{clientIdClass}}" placeholder="buteco-agentes" value="{{clientId}}" onChange="{{onClientId}}" autocomplete="off" spellcheck="false">
+<sc-if value="{{clientIdError}}" hint-placeholder-val="{{ false }}">
+<div class="err">{{clientIdError}}</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{needsCredential}}" hint-placeholder-val="{{ true }}">
+<div>
+<label class="lbl" for="f-cred">{{credLabel}}<sc-if value="{{credRequired}}" hint-placeholder-val="{{ true }}"><span class="ast">*</span></sc-if></label>
+<sc-if value="{{typeChanged}}" hint-placeholder-val="{{ false }}">
+<div class="warn" style="margin-bottom: 8px">O tipo mudou de {{savedLabel}} para {{currentLabel}}. Informe a credencial nova: a credencial salva era do tipo anterior e não é reaproveitada.</div>
+</sc-if>
+<sc-if value="{{rebindWarn}}" hint-placeholder-val="{{ false }}">
+<div class="warn" style="margin-bottom: 8px">{{rebindWarn}}</div>
+</sc-if>
+<p class="desc">{{credDesc}}</p>
+<input id="f-cred" class="{{credClass}}" type="password" placeholder="{{credPlaceholder}}" value="{{credential}}" onChange="{{onCred}}" autocomplete="off">
+<sc-if value="{{credError}}" hint-placeholder-val="{{ false }}">
+<div class="err">{{credError}}</div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isOAuth}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<div>
+<label class="lbl" for="f-scope">Escopo</label>
+<p class="desc">Opcional. Um ou mais escopos separados por espaço. Em branco, o pedido de token vai sem escopo.</p>
+<input id="f-scope" class="inp mono" placeholder="mcp:read mcp:tools" value="{{scope}}" onChange="{{onScope}}" autocomplete="off" spellcheck="false">
+</div>
+<div>
+<label class="lbl" for="f-aud">Audiência</label>
+<p class="desc">Opcional. Vai no parâmetro audience do pedido de token. Preencha se o servidor de autorização exigir.</p>
+<input id="f-aud" class="inp mono" placeholder="https://api.exemplo.com" value="{{audience}}" onChange="{{onAudience}}" autocomplete="off" spellcheck="false">
+</div>
+<fieldset style="border: 0; margin: 0; padding: 0">
+<legend class="lbl" style="padding: 0">Como o cliente se autentica no endpoint de token<span class="ast">*</span></legend>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; margin-top: 2px">
+<sc-for list="{{methods}}" as="m" hint-placeholder-count="2">
+<button type="button" aria-pressed="{{m.pressed}}" onClick="{{m.pick}}" style="{{m.cardStyle}}">
+<span style="{{m.dotStyle}}"></span>
+<span style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+<span style="font-size: 13px; font-weight: 600; color: #191a1c">{{m.label}}</span>
+<span style="font-size: 12px; color: #686d74; line-height: 1.4">{{m.desc}}</span>
+</span>
+</button>
+</sc-for>
+</div>
+</fieldset>
+<label style="display: flex; gap: 9px; align-items: flex-start; cursor: pointer; min-height: 44px">
+<input type="checkbox" checked="{{sendResource}}" onChange="{{onSendResource}}" style="width: 16px; height: 16px; margin: 1px 0 0; flex-shrink: 0; accent-color: #2a6ecb">
+<span style="display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 12px; font-weight: 500; color: #191a1c">Enviar o parâmetro resource no pedido de token</span>
+<span style="font-size: 11px; color: #686d74; line-height: 1.35">Ligado por padrão, como pede a especificação MCP. Desligue se o servidor de autorização recusar o parâmetro.</span>
+</span>
+</label>
+</div>
+</sc-if>
+
+<sc-if value="{{isCustom}}" hint-placeholder-val="{{ false }}">
+<div style="border: 1px solid #f1f1f1; background: #faf9f8; border-radius: 7px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px">
+<div style="font-size: 11px; color: #686d74">Como a credencial sai em cada requisição ao servidor</div>
+<div class="mono" style="font-size: 12px; color: #191a1c; word-break: break-all">{{customPreview}}</div>
+<div style="font-size: 11px; color: #686d74">O valor vai como foi digitado, sem prefixo. Authorization não é enviado.</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isOAuth}}" hint-placeholder-val="{{ true }}">
+<div style="border: 1px solid #f1f1f1; background: #faf9f8; border-radius: 7px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 5px">
+<div style="font-size: 11px; color: #686d74">1. A plataforma pede o token ao servidor de autorização</div>
+<div class="mono" style="font-size: 12px; color: #191a1c; word-break: break-all">{{reqLine}}</div>
+<sc-if value="{{basicLine}}" hint-placeholder-val="{{ true }}">
+<div class="mono" style="font-size: 12px; color: #191a1c; word-break: break-all">{{basicLine}}</div>
+</sc-if>
+<div class="mono" style="font-size: 12px; color: #191a1c; word-break: break-all">{{bodyLine}}</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 5px">
+<div style="font-size: 11px; color: #686d74">2. E envia o token obtido em cada requisição ao servidor MCP</div>
+<div class="mono" style="font-size: 12px; color: #191a1c">Authorization: Bearer &lt;token obtido&gt;</div>
+</div>
+<div style="font-size: 11px; color: #686d74; line-height: 1.45">{{resourceNote}} O token não é digitado nem gravado no banco. Na execução dos agentes ele fica em memória: é renovado antes de vencer quando o servidor de autorização informa a validade, e trocado quando o servidor MCP o recusa. Cada teste de conexão pede um token novo.</div>
+</div>
+</sc-if>
+</div>
+
+<sc-if value="{{testNote}}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 11px; color: #686d74; line-height: 1.4">{{testNote}}</div>
+</sc-if>
+
+<sc-if value="{{alert}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="{{alertStyle}}">
+<div style="font-weight: 600">{{alert.title}}</div>
+<div style="display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap">
+<sc-if value="{{alert.code}}" hint-placeholder-val="{{ false }}">
+<code class="mono" style="font-size: 11px; background: #ffffff; border-radius: 4px; padding: 1px 6px; color: #191a1c">{{alert.code}}</code>
+</sc-if>
+<span style="flex: 1 1 320px; color: #191a1c">{{alert.text}}</span>
+</div>
+<sc-if value="{{alert.detail}}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 11px; color: #686d74">{{alert.detail}}</div>
+</sc-if>
+<sc-if value="{{alert.foot}}" hint-placeholder-val="{{ false }}">
+<div style="font-size: 11px; color: #686d74">{{alert.foot}}</div>
+</sc-if>
+</div>
+</sc-if>
+
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<button type="submit" class="btn" style="background: #2a6ecb; color: #ffffff; border: 1px solid #2a6ecb">{{submitLabel}}</button>
+<button type="button" class="btn" style="background: #ffffff; color: #191a1c; border: 1px solid #e5e5e5">Cancelar</button>
+<button type="button" class="btn" style="background: #ffffff; color: #2a6ecb; border: 1px solid #2a6ecb" onClick="{{onTest}}" disabled="{{testDisabled}}">Testar conexão</button>
+</div>
+</form>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"modo":{"editor":"enum","options":["Criar","Editar"],"default":"Criar"},"papel":{"editor":"enum","options":["Admin","Operador"],"default":"Admin","section":"Edição"},"tipoSalvo":{"editor":"enum","options":["OAuthClientCredentials","BearerToken","CustomHeader","None"],"default":"OAuthClientCredentials","section":"Edição"},"resultadoDoTeste":{"editor":"enum","options":["Sucesso","URL de token bloqueada","Endpoint de token indisponível","Cliente recusado","Pedido de token recusado","Pedido recusado por causa do resource","Resposta de token inválida","Token recusado pelo servidor MCP"],"default":"Sucesso","section":"Teste de conexão (simulado)"},"$preview":{"width":1280,"height":1720}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {};
+  }
+
+  checkTokenUrl(value) {
+    var v = value.trim();
+    if (!v) return null;
+    if (!/^https:\/\//i.test(v)) return 'A URL de token precisa começar com https://.';
+    if (v.indexOf('#') >= 0) return 'A URL de token não pode ter fragmento (#).';
+    if (/^https:\/\/[^\/?]*@/i.test(v)) return 'A URL de token não pode ter usuário e senha. Informe o client id e o secret nos campos abaixo.';
+    return null;
+  }
+
+  testResult(kind, tokenUrl) {
+    var foot = 'testado agora · resultado não é persistido';
+    var endpoint = tokenUrl.trim() || 'https://auth.exemplo.com/oauth/token';
+    var none = ' Nenhuma requisição foi feita ao servidor MCP.';
+    var host = 'o endpoint de token';
+    try { host = new URL(endpoint).host; } catch (e) { host = 'auth.exemplo.com'; }
+    function fail(code, text, detail) { return { ok: false, title: 'Falha na conexão', code: code, text: text, detail: detail, foot: foot }; }
+    if (kind === 'URL de token bloqueada') return fail('TokenEndpointBlocked', 'URL de token bloqueada — a URL de token aponta para um endereço que esta instalação não acessa. Use o endereço do servidor de autorização que a plataforma pode alcançar.', 'O destino da URL de token não é permitido nesta instalação. Nenhuma requisição foi feita.');
+    if (kind === 'Endpoint de token indisponível') return fail('TokenEndpointUnavailable', 'Endpoint de token indisponível: a URL de token não respondeu ou respondeu com erro do servidor. Verifique o endereço e se o servidor de autorização está no ar.', 'Não foi possível obter o token em ' + host + ': HTTP 429.' + none);
+    if (kind === 'Cliente recusado') return fail('OAuthClientRejected', 'Cliente recusado: o servidor de autorização não aceitou o client id e o secret. Confira os dois e a forma de autenticação do cliente.', 'O servidor de autorização ' + host + ' recusou o cliente (401, invalid_client).' + none);
+    if (kind === 'Pedido de token recusado') return fail('TokenRequestRejected', 'Pedido de token recusado pelo servidor de autorização. Confira o escopo, a audiência e o envio do parâmetro resource.', 'O servidor de autorização ' + host + ' recusou o pedido de token (400, invalid_scope).' + none);
+    if (kind === 'Pedido recusado por causa do resource') return fail('TokenRequestRejected', 'Pedido de token recusado pelo servidor de autorização. Confira o escopo, a audiência e o envio do parâmetro resource.', 'O servidor de autorização ' + host + ' recusou o pedido de token (400, invalid_target). Se o servidor de autorização não aceita o parâmetro resource, desligue o envio dele.' + none);
+    if (kind === 'Resposta de token inválida') return fail('TokenResponseInvalid', 'Resposta de token inválida: o servidor de autorização respondeu, mas sem um token que a plataforma possa usar. Confira se a URL de token é mesmo o endpoint de token do serviço.', 'A resposta do endpoint de token ' + host + ' não pode ser usada: resposta sem access_token.' + none);
+    if (kind === 'Token recusado pelo servidor MCP') return fail('AccessTokenRejected', 'Token recusado pelo servidor MCP: o token foi obtido, e o servidor MCP não o aceitou. Confira o escopo, a audiência e se o cliente tem acesso a este servidor.', 'O servidor MCP recusou o token obtido (HTTP 401).');
+    return { ok: true, title: 'Conexão bem-sucedida', text: 'O token foi obtido e a conexão com o servidor MCP foi estabelecida (simulada no protótipo).', foot: foot };
+  }
+
+  renderVals() {
+    var self = this;
+    var s = this.state;
+    var OAUTH = 'OAuthClientCredentials';
+    var editing = (this.props.modo ?? 'Criar') === 'Editar';
+    var saved = this.props.tipoSalvo ?? OAUTH;
+    var labels = { None: 'Nenhuma', BearerToken: 'Bearer Token', CustomHeader: 'Token em header customizado', OAuthClientCredentials: 'OAuth (client credentials)' };
+    var defs = [
+      { id: 'None', desc: 'O servidor não exige credencial.' },
+      { id: 'BearerToken', desc: 'Envia o token em Authorization: Bearer.' },
+      { id: 'CustomHeader', desc: 'Envia o token no header que o serviço exige, como X-API-TOKEN.' },
+      { id: OAUTH, desc: 'Obtém o token com client id e secret e o envia em Authorization: Bearer.' }
+    ];
+    var type = s.type ?? (editing ? saved : OAUTH);
+    var reset = { submitted: false, alert: null };
+
+    function card(sel) {
+      return 'display:flex;gap:10px;align-items:flex-start;text-align:left;font:inherit;cursor:pointer;padding:12px;border-radius:9px;min-height:44px;' + (sel ? 'border:1px solid #2a6ecb;background:#eef3fb;' : 'border:1px solid #e5e5e5;background:#ffffff;');
+    }
+    function dot(sel) {
+      return 'flex-shrink:0;width:14px;height:14px;margin-top:2px;border-radius:50%;box-sizing:border-box;' + (sel ? 'border:4px solid #2a6ecb;background:#ffffff;' : 'border:1px solid #b5b4b2;background:#ffffff;');
+    }
+
+    var types = defs.map(function (d) {
+      var sel = d.id === type;
+      return { label: labels[d.id], desc: d.desc, pressed: sel ? 'true' : 'false', cardStyle: card(sel), dotStyle: dot(sel), pick: function () { self.setState(Object.assign({ type: d.id }, reset)); } };
+    });
+
+    var isNone = type === 'None';
+    var isCustom = type === 'CustomHeader';
+    var isOAuth = type === OAUTH;
+    var savedIsOAuth = editing && saved === OAUTH;
+    var typeChanged = editing && type !== saved;
+
+    var savedTokenUrl = savedIsOAuth ? 'https://auth.exemplo.com/oauth/token' : '';
+    var savedClientId = savedIsOAuth ? 'buteco-agentes' : '';
+    var name = s.name ?? (editing ? 'Ferramentas internas' : '');
+    var url = s.url ?? (editing ? 'https://mcp.exemplo.com/mcp' : '');
+    var headerName = s.headerName ?? (editing && saved === 'CustomHeader' ? 'X-API-TOKEN' : '');
+    var tokenUrl = s.tokenUrl ?? savedTokenUrl;
+    var clientId = s.clientId ?? savedClientId;
+    var scope = s.scope ?? (savedIsOAuth ? 'mcp:tools' : '');
+    var audience = s.audience ?? '';
+    var sendResource = s.sendResource ?? true;
+    var method = s.method ?? 'Basic';
+    var credential = s.credential ?? '';
+
+    var savedUrl = 'https://mcp.exemplo.com/mcp';
+    var both = savedIsOAuth && isOAuth;
+    var moved = [];
+    if (both && url.trim() !== savedUrl) moved.push('a Url do servidor MCP');
+    if (both && tokenUrl.trim() !== savedTokenUrl) moved.push('a URL de token');
+    if (both && clientId.trim() !== savedClientId) moved.push('o client id');
+    var secretRebind = moved.length > 0;
+    var movedList = moved.length > 1 ? moved.slice(0, -1).join(', ') + ' e ' + moved[moved.length - 1] : (moved[0] || '');
+    var secretRebindText = 'Mudou ' + movedList + '.';
+    var isAdmin = (this.props.papel ?? 'Admin') === 'Admin';
+    var rebindWarn = null;
+    if (secretRebind && isAdmin && !credential.trim()) rebindWarn = secretRebindText + ' Ao salvar, o client secret salvo passa a ser usado com os valores novos. Para usar outro secret, informe-o abaixo.';
+    else if (secretRebind && !isAdmin) rebindWarn = secretRebindText + ' Informe o client secret de novo: o secret salvo não é reaproveitado com outra Url de servidor, outra URL de token ou outro cliente. Sem o secret, um Admin pode fazer esta troca mantendo o salvo.';
+
+    var needsCredential = !isNone;
+    var credRequired = needsCredential && (!editing || typeChanged || (secretRebind && !isAdmin));
+    var keepsSaved = editing && !typeChanged && (!secretRebind || isAdmin);
+
+    var tokenUrlError = isOAuth ? this.checkTokenUrl(tokenUrl) : null;
+    if (isOAuth && !tokenUrlError && s.submitted && !tokenUrl.trim()) tokenUrlError = 'Informe a URL de token do servidor de autorização.';
+    var clientIdError = isOAuth && s.submitted && !clientId.trim() ? 'Informe o client id emitido pelo serviço.' : null;
+    var credWord = isOAuth ? 'client secret' : 'credencial';
+    var credError = null;
+    if (s.submitted && credRequired && !credential.trim()) credError = typeChanged ? 'Informe a credencial nova para o tipo ' + labels[type] + '.' : secretRebind ? 'Informe o client secret de novo para salvar esta alteração.' : (isOAuth ? 'O client secret é obrigatório para o tipo de autenticação informado.' : 'A credencial é obrigatória para o tipo de autenticação informado.');
+
+    var credLabel = isOAuth ? 'Client secret' : isCustom ? 'Token' : 'Credencial';
+    var credPlaceholder = keepsSaved ? 'Deixe em branco para manter ' + (isOAuth ? 'o client secret atual' : 'a credencial atual') : (isOAuth ? 'Client secret' : 'Credencial de acesso');
+    var credDesc = keepsSaved ? 'Deixe em branco para manter ' + (isOAuth ? 'o client secret atual.' : 'a credencial atual.') : (isOAuth ? 'Enviado cifrado (AES-GCM) e nunca retorna na API.' : 'Enviada cifrada (AES-GCM) e nunca retorna na API.');
+
+    var methods = [
+      { id: 'Basic', label: 'Header Authorization: Basic', desc: 'Padrão. O client id e o secret vão no header do pedido de token.' },
+      { id: 'Body', label: 'Corpo do pedido', desc: 'O client id e o secret vão como campos do formulário. Use se o serviço exigir.' }
+    ].map(function (m) {
+      var sel = m.id === method;
+      return { label: m.label, desc: m.desc, pressed: sel ? 'true' : 'false', cardStyle: card(sel), dotStyle: dot(sel), pick: function () { self.setState({ method: m.id, alert: null }); } };
+    });
+
+    var resource = url.trim().split('#')[0].split('?')[0] || '<url do servidor MCP>';
+    var shownClient = clientId.trim() || '<client id>';
+    var bodyLine = 'grant_type=client_credentials'
+      + (method === 'Body' ? '&client_id=' + shownClient + '&client_secret=••••••••' : '')
+      + (scope.trim() ? '&scope=' + scope.trim().split(/\s+/).join('+') : '')
+      + (audience.trim() ? '&audience=' + audience.trim() : '')
+      + (sendResource ? '&resource=' + resource : '');
+
+    var testDisabled = editing && needsCredential && (typeChanged || secretRebind) && !credential.trim();
+    var usesSaved = keepsSaved && needsCredential && !credential.trim();
+    var testNote = null;
+    if (testDisabled) testNote = !secretRebind ? 'Para testar o tipo novo, informe a credencial nova.' : isAdmin ? 'Com o client secret salvo, estas alterações só são testadas depois de salvar. Para testar agora, informe o client secret.' : 'Para testar esta alteração, informe o client secret.';
+    else if (usesSaved) testNote = 'Sem digitar ' + (isOAuth ? 'o client secret' : 'a credencial') + ', o teste usa a configuração salva deste servidor'
+      + (isOAuth ? ', inclusive o escopo, a audiência, o envio do resource e a forma de autenticação do cliente: uma alteração neles só é testada depois de salvar.' : isCustom ? ', inclusive o nome do header: uma alteração no nome só é testada depois de salvar.' : '.');
+
+    var missing = !name.trim() || !url.trim() || (credRequired && !credential.trim()) || (isCustom && !headerName.trim()) || (isOAuth && (!tokenUrl.trim() || !clientId.trim()));
+    var hasErrors = !!tokenUrlError || missing;
+
+    var alert = s.alert;
+    var alertStyle = 'display:flex;flex-direction:column;gap:6px;font-size:12px;line-height:1.45;border-radius:7px;padding:10px 12px;' + (alert && alert.ok ? 'color:#1a7a49;background:#e9f6ee' : 'color:#b02a1f;background:#fdeceb');
+
+    function setter(field) {
+      return function (e) { var o = { alert: null }; o[field] = e.target.value; self.setState(o); };
+    }
+
+    return {
+      pageTitle: editing ? 'Editar servidor MCP' : 'Novo servidor MCP',
+      submitLabel: editing ? 'Salvar alterações' : 'Cadastrar servidor',
+      types: types,
+      methods: methods,
+      isCustom: isCustom,
+      isOAuth: isOAuth,
+      needsCredential: needsCredential,
+      credRequired: credRequired,
+      typeChanged: typeChanged && needsCredential && saved !== 'None',
+      typeChangedToNone: typeChanged && isNone && saved !== 'None',
+      rebindWarn: rebindWarn,
+      savedLabel: labels[saved],
+      currentLabel: labels[type],
+      name: name, url: url, headerName: headerName, tokenUrl: tokenUrl, clientId: clientId, scope: scope, audience: audience, sendResource: sendResource, credential: credential,
+      resourceNote: sendResource ? 'O parâmetro resource é a Url do servidor MCP, sem a query.' : 'O parâmetro resource não é enviado.',
+      onAudience: setter('audience'),
+      onSendResource: function (e) { self.setState({ sendResource: e.target.checked, alert: null }); },
+      onName: setter('name'), onUrl: setter('url'), onHeader: setter('headerName'), onTokenUrl: setter('tokenUrl'), onClientId: setter('clientId'), onScope: setter('scope'), onCred: setter('credential'),
+      tokenUrlError: tokenUrlError,
+      tokenUrlClass: tokenUrlError ? 'inp mono bad' : 'inp mono',
+      clientIdError: clientIdError,
+      clientIdClass: clientIdError ? 'inp mono bad' : 'inp mono',
+      credError: credError,
+      credClass: credError ? 'inp bad' : 'inp',
+      credLabel: credLabel, credPlaceholder: credPlaceholder, credDesc: credDesc,
+      customPreview: (headerName.trim() || '<nome do header>') + ': ••••••••',
+      reqLine: 'POST ' + (tokenUrl.trim() || '<url de token>'),
+      basicLine: method === 'Basic' ? 'Authorization: Basic ••••••••' : null,
+      bodyLine: bodyLine,
+      testNote: testNote,
+      testDisabled: testDisabled,
+      alert: alert,
+      alertStyle: alertStyle,
+      onSubmit: function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        if (hasErrors) self.setState({ submitted: true, alert: { ok: false, title: 'Corrija os campos destacados antes de salvar.' } });
+        else self.setState({ submitted: true, alert: { ok: true, title: editing ? 'Alterações salvas (protótipo: nada é gravado).' : 'Servidor cadastrado (protótipo: nada é gravado).' } });
+      },
+      onTest: function () {
+        if (isOAuth && (tokenUrlError || !tokenUrl.trim() || !clientId.trim())) self.setState({ submitted: true, alert: { ok: false, title: 'Corrija a URL de token e o client id antes de testar. Nenhuma requisição foi feita.' } });
+        else if (isOAuth) self.setState({ alert: self.testResult(self.props.resultadoDoTeste ?? 'Sucesso', tokenUrl) });
+        else self.setState({ alert: { ok: true, title: 'Conexão bem-sucedida', text: 'A conexão com o servidor MCP foi estabelecida (simulada no protótipo).', foot: 'testado agora · resultado não é persistido' } });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -124,3 +124,109 @@ describe('ConnectionTestResultAlert', () => {
     },
   );
 });
+
+// Tipo OAuthClientCredentials (change telas-mcp-oauth-client-credentials, G2, G3 e G13). Os
+// textos vêm do quadro `Testes` do protótipo aprovado 1796015944-5763, escritos aqui, e as
+// mensagens são exemplos no formato real da API (McpOAuthTokenClient.cs em apps/api).
+describe('ConnectionTestResultAlert com OAuth client credentials', () => {
+  function renderWith(
+    result: ConnectionTestResult,
+    authType?: 'None' | 'BearerToken' | 'CustomHeader' | 'OAuthClientCredentials',
+  ) {
+    return render(
+      <MantineProvider theme={theme}>
+        <ConnectionTestResultAlert result={result} authType={authType} />
+      </MantineProvider>,
+    );
+  }
+
+  const cases: [string, string, string][] = [
+    [
+      'TokenEndpointBlocked',
+      'URL de token bloqueada — a URL de token aponta para um endereço que esta instalação não acessa. Use o endereço do servidor de autorização que a plataforma pode alcançar.',
+      'O destino da URL de token não é permitido nesta instalação. Nenhuma requisição foi feita.',
+    ],
+    [
+      'TokenEndpointUnavailable',
+      'Endpoint de token indisponível: a URL de token não respondeu ou respondeu com erro do servidor. Verifique o endereço e se o servidor de autorização está no ar.',
+      'Não foi possível obter o token em auth.exemplo.com: HTTP 429. Nenhuma requisição foi feita ao servidor MCP.',
+    ],
+    [
+      'OAuthClientRejected',
+      'Cliente recusado: o servidor de autorização não aceitou o client id e o secret. Confira os dois e a forma de autenticação do cliente.',
+      'O servidor de autorização auth.exemplo.com recusou o cliente (401, invalid_client). Nenhuma requisição foi feita ao servidor MCP.',
+    ],
+    [
+      'TokenRequestRejected',
+      'Pedido de token recusado pelo servidor de autorização. Confira o escopo, a audiência e o envio do parâmetro resource.',
+      'O servidor de autorização auth.exemplo.com recusou o pedido de token (400, invalid_target). Se o servidor de autorização não aceita o parâmetro resource, desligue o envio dele. Nenhuma requisição foi feita ao servidor MCP.',
+    ],
+    [
+      'TokenResponseInvalid',
+      'Resposta de token inválida: o servidor de autorização respondeu, mas sem um token que a plataforma possa usar. Confira se a URL de token é mesmo o endpoint de token do serviço.',
+      'A resposta do endpoint de token auth.exemplo.com não pode ser usada: resposta sem access_token. Nenhuma requisição foi feita ao servidor MCP.',
+    ],
+    [
+      'AccessTokenRejected',
+      'Token recusado pelo servidor MCP: o token foi obtido, e o servidor MCP não o aceitou. Confira o escopo, a audiência e se o cliente tem acesso a este servidor.',
+      'O servidor MCP recusou o token obtido (HTTP 401).',
+    ],
+  ];
+
+  it.each(cases)(
+    '%s: orientação do protótipo e a mensagem da API como detalhe',
+    (reason, text, message) => {
+      renderWith(
+        {
+          success: false,
+          failureReason: reason as ConnectionTestResult['failureReason'],
+          message,
+        },
+        'OAuthClientCredentials',
+      );
+
+      expect(screen.getByText('Falha na conexão')).toBeInTheDocument();
+      expect(screen.getByTestId('connection-test-failure-reason')).toHaveTextContent(reason);
+      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(screen.getByTestId('connection-test-api-message')).toHaveTextContent(message);
+      for (const [other, otherText] of cases) {
+        if (other !== reason) expect(screen.queryByText(otherText)).not.toBeInTheDocument();
+      }
+    },
+  );
+
+  it('motivo que a tela não conhece recebe a explicação neutra, o código cru e a mensagem', () => {
+    renderWith(
+      {
+        success: false,
+        failureReason: 'MotivoFuturo' as unknown as ConnectionTestResult['failureReason'],
+        message: 'Mensagem da API.',
+      },
+      'OAuthClientCredentials',
+    );
+
+    expect(screen.getByText('Não foi possível conectar ao servidor MCP.')).toBeInTheDocument();
+    expect(screen.getByTestId('connection-test-failure-reason')).toHaveTextContent('MotivoFuturo');
+    expect(screen.getByTestId('connection-test-api-message')).toHaveTextContent('Mensagem da API.');
+    for (const [, otherText] of cases) {
+      expect(screen.queryByText(otherText)).not.toBeInTheDocument();
+    }
+    expect(screen.queryByText(/Host inalcançável/)).not.toBeInTheDocument();
+  });
+
+  it('sucesso do OAuth diz que o token foi obtido', () => {
+    renderWith({ success: true, failureReason: null, message: null }, 'OAuthClientCredentials');
+
+    expect(screen.getByText('Conexão bem-sucedida')).toBeInTheDocument();
+    expect(
+      screen.getByText('O token foi obtido e a conexão com o servidor MCP foi estabelecida.'),
+    ).toBeInTheDocument();
+  });
+
+  it('sucesso dos outros tipos não fala de token', () => {
+    renderWith({ success: true, failureReason: null, message: null }, 'BearerToken');
+
+    expect(screen.getByText('A conexão com o servidor MCP foi estabelecida.')).toBeInTheDocument();
+    expect(screen.queryByText(/O token foi obtido/)).not.toBeInTheDocument();
+  });
+});
