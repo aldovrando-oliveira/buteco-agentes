@@ -166,13 +166,16 @@ Nenhuma tarefa dos grupos 1 a 13 começa antes deste grupo inteiro estar marcado
 
 ## 7. apps/frontend — teste de conexão no formulário (D8)
 
-- [ ] 7.1 [apps/frontend] `McpServerForm.tsx`: modo do teste com as entradas novas; notas M40, M41
+- [x] 7.1 [apps/frontend] `McpServerForm.tsx`: modo do teste com as entradas novas; notas M40, M41
   e M42; barreira antes do teste conforme a decisão da DP3; payload do teste com as regras de D4;
   a comparação do último teste com os seis campos; `authType` do que foi testado ao alerta.
-- [ ] 7.2 [apps/frontend] `McpServerForm.test.tsx`, teste: salvo com a nota; desabilitado para o
+- [x] 7.2 [apps/frontend] `McpServerForm.test.tsx`, teste: salvo com a nota; desabilitado para o
   Operador e para o Admin com as notas (sem requisição); não salvo com os campos OAuth; barrado
   sem URL de token; 400 em `oauthTokenUrl` no campo com o alerta de hoje e sem resultado (G12);
   mudar o escopo limpa o resultado (G11).
+  **Feita:** 8 casos no `McpServerForm.test.tsx`, mais a falha OAuth com a orientação e a mensagem.
+  O código do 7.1 entrou no commit do grupo 5. O arquivo tem 97 casos, 59 de antes sem linha
+  mudada.
 
 ## 8. apps/frontend — detalhe e card (D9)
 

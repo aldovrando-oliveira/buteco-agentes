@@ -1724,3 +1724,207 @@ describe('McpServerForm — OAuth client credentials, edição por papel', () =>
     expect(screen.queryByLabelText(/URL de token/)).not.toBeInTheDocument();
   });
 });
+
+// Tipo OAuth client credentials, teste de conexão no formulário (change
+// telas-mcp-oauth-client-credentials, grupo 7; DP3 decidida em 30/11/2026).
+describe('McpServerForm — OAuth client credentials, teste de conexão', () => {
+  beforeEach(() => {
+    vi.mocked(testUnsavedMcpServerConnection).mockReset();
+    vi.mocked(testSavedMcpServerConnection).mockReset();
+  });
+
+  const OAUTH = 'OAuth \\(client credentials\\)';
+  const SAVED = {
+    name: 'Ferramentas internas',
+    description: '',
+    url: 'https://mcp.exemplo.com/mcp',
+    authType: 'OAuthClientCredentials' as const,
+    oauthTokenUrl: 'https://auth.exemplo.com/oauth/token',
+    oauthClientId: 'buteco-agentes',
+    oauthScope: 'mcp:tools',
+    oauthClientAuthMethod: 'ClientSecretBasic' as const,
+    oauthSendResource: true,
+  };
+
+  function renderEdit(keepsCredentialOnUrlChange: boolean) {
+    return renderForm({
+      mode: 'edit',
+      mcpServerId: 'srv-1',
+      submitLabel: 'Salvar alterações',
+      keepsCredentialOnUrlChange,
+      initialValues: SAVED,
+    });
+  }
+
+  async function replace(user: ReturnType<typeof userEvent.setup>, input: HTMLElement, value: string) {
+    await user.clear(input);
+    await user.type(input, value);
+  }
+
+  async function fillCreate(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(screen.getByRole('textbox', { name: /^Url/ }), 'https://mcp.exemplo.com/mcp');
+    await selectAuthType(user, OAUTH);
+    await user.type(screen.getByLabelText(/URL de token/), 'https://auth.exemplo.com/oauth/token');
+    await user.type(screen.getByLabelText(/Client ID/), 'buteco-agentes');
+    await user.type(screen.getByLabelText(/Client secret/), 's3cr3t');
+  }
+
+  it('edição sem mudança e secret em branco: testa a configuração salva, com a nota', async () => {
+    vi.mocked(testSavedMcpServerConnection).mockResolvedValue({
+      success: true,
+      failureReason: null,
+      message: null,
+    });
+    const user = userEvent.setup();
+    renderEdit(false);
+
+    expect(screen.getByTestId('saved-credential-test-note').textContent).toBe(
+      'Sem digitar o client secret, o teste usa a configuração salva deste servidor, inclusive o escopo, a audiência, o envio do resource e a forma de autenticação do cliente: uma alteração neles só é testada depois de salvar.',
+    );
+    await user.click(screen.getByRole('button', { name: /testar conexão/i }));
+
+    expect(
+      await screen.findByText('O token foi obtido e a conexão com o servidor MCP foi estabelecida.'),
+    ).toBeInTheDocument();
+    expect(vi.mocked(testSavedMcpServerConnection).mock.calls[0][0]).toBe('srv-1');
+    expect(testUnsavedMcpServerConnection).not.toHaveBeenCalled();
+  });
+
+  it('Operador com a URL de token mudada e o secret em branco: teste desabilitado, com a nota, sem requisição', async () => {
+    const user = userEvent.setup();
+    renderEdit(false);
+    await replace(user, screen.getByLabelText(/URL de token/), 'https://auth2.exemplo.com/oauth/token');
+
+    const button = screen.getByRole('button', { name: /testar conexão/i });
+    expect(button).toBeDisabled();
+    expect(screen.getByTestId('blocked-test-note').textContent).toBe(
+      'Para testar esta alteração, informe o client secret.',
+    );
+    fireEvent.click(button);
+    expect(testSavedMcpServerConnection).not.toHaveBeenCalled();
+    expect(testUnsavedMcpServerConnection).not.toHaveBeenCalled();
+  });
+
+  it('Admin com o client id mudado e o secret em branco: teste desabilitado, com a nota do Admin', async () => {
+    const user = userEvent.setup();
+    renderEdit(true);
+    await replace(user, screen.getByLabelText(/Client ID/), 'outro-cliente');
+
+    expect(screen.getByRole('button', { name: /testar conexão/i })).toBeDisabled();
+    expect(screen.getByTestId('blocked-test-note').textContent).toBe(
+      'Com o client secret salvo, estas alterações só são testadas depois de salvar. Para testar agora, informe o client secret.',
+    );
+  });
+
+  it('cadastro: o teste não salvo leva os campos OAuth pelas regras de envio', async () => {
+    vi.mocked(testUnsavedMcpServerConnection).mockResolvedValue({
+      success: true,
+      failureReason: null,
+      message: null,
+    });
+    const user = userEvent.setup();
+    renderForm();
+    await fillCreate(user);
+    await user.click(screen.getByRole('button', { name: /testar conexão/i }));
+
+    expect(vi.mocked(testUnsavedMcpServerConnection).mock.calls[0][0]).toEqual({
+      url: 'https://mcp.exemplo.com/mcp',
+      authType: 'OAuthClientCredentials',
+      credential: 's3cr3t',
+      oauthTokenUrl: 'https://auth.exemplo.com/oauth/token',
+      oauthClientId: 'buteco-agentes',
+      oauthClientAuthMethod: 'ClientSecretBasic',
+      oauthSendResource: true,
+    });
+  });
+
+  it('testar sem URL de token é barrado: mensagem no campo e o aviso do protótipo, sem requisição', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await user.type(screen.getByRole('textbox', { name: /^Url/ }), 'https://mcp.exemplo.com/mcp');
+    await selectAuthType(user, OAUTH);
+    await user.type(screen.getByLabelText(/Client ID/), 'buteco-agentes');
+    await user.click(screen.getByRole('button', { name: /testar conexão/i }));
+
+    expect(screen.getByText('Informe a URL de token do servidor de autorização.')).toBeInTheDocument();
+    expect(screen.getByTestId('connection-test-oauth-missing').textContent).toBe(
+      'Corrija a URL de token e o client id antes de testar. Nenhuma requisição foi feita.',
+    );
+    expect(testUnsavedMcpServerConnection).not.toHaveBeenCalled();
+  });
+
+  it('URL de token malformada segue para a API, e o 400 volta ao campo com o aviso de hoje (G12)', async () => {
+    vi.mocked(testUnsavedMcpServerConnection).mockRejectedValue(
+      new ApiError(400, 'Validação falhou', {
+        title: 'Validação falhou',
+        status: 400,
+        errors: {
+          oauthTokenUrl: ['A URL de token precisa começar com https://.'],
+          oauthScope: [
+            'O escopo só pode ter caracteres visíveis, sem aspas nem barra invertida, separados por um espaço.',
+          ],
+        },
+      }),
+    );
+    const user = userEvent.setup();
+    renderForm();
+    await user.type(screen.getByRole('textbox', { name: /^Url/ }), 'https://mcp.exemplo.com/mcp');
+    await selectAuthType(user, OAUTH);
+    await user.type(screen.getByLabelText(/URL de token/), 'http://auth.interno.exemplo/oauth/token');
+    await user.type(screen.getByLabelText(/Client ID/), 'buteco-agentes');
+    await user.type(screen.getByLabelText(/Client secret/), 's3cr3t');
+    await user.click(screen.getByRole('button', { name: /testar conexão/i }));
+
+    expect(await screen.findByTestId('connection-test-invalid')).toHaveTextContent(
+      'Corrija os campos destacados antes de testar. Nenhuma conexão foi tentada.',
+    );
+    expect(screen.getByLabelText(/URL de token/)).toHaveAccessibleDescription(
+      /A URL de token precisa começar com https:\/\//,
+    );
+    expect(screen.getByLabelText(/Escopo/)).toHaveAccessibleDescription(
+      /O escopo só pode ter caracteres visíveis/,
+    );
+    expect(screen.getByTestId('connection-test-invalid')).not.toHaveTextContent('O escopo');
+    expect(screen.queryByTestId('connection-test-oauth-missing')).not.toBeInTheDocument();
+    expect(screen.queryByText('Falha na conexão')).not.toBeInTheDocument();
+  });
+
+  it('mudar o escopo depois de um teste limpa o resultado (G11)', async () => {
+    vi.mocked(testUnsavedMcpServerConnection).mockResolvedValue({
+      success: true,
+      failureReason: null,
+      message: null,
+    });
+    const user = userEvent.setup();
+    renderForm();
+    await fillCreate(user);
+    await user.click(screen.getByRole('button', { name: /testar conexão/i }));
+    expect(await screen.findByTestId('connection-test-result')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Escopo/), 'mcp:read');
+
+    expect(screen.queryByTestId('connection-test-result')).not.toBeInTheDocument();
+  });
+
+  it('falha OAuth no teste mostra a orientação e a mensagem da API', async () => {
+    vi.mocked(testUnsavedMcpServerConnection).mockResolvedValue({
+      success: false,
+      failureReason: 'OAuthClientRejected',
+      message:
+        'O servidor de autorização auth.exemplo.com recusou o cliente (401, invalid_client). Nenhuma requisição foi feita ao servidor MCP.',
+    });
+    const user = userEvent.setup();
+    renderForm();
+    await fillCreate(user);
+    await user.click(screen.getByRole('button', { name: /testar conexão/i }));
+
+    expect(
+      await screen.findByText(
+        'Cliente recusado: o servidor de autorização não aceitou o client id e o secret. Confira os dois e a forma de autenticação do cliente.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('connection-test-api-message')).toHaveTextContent(
+      'recusou o cliente (401, invalid_client)',
+    );
+  });
+});
