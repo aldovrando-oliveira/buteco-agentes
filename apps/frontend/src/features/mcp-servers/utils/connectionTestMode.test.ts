@@ -120,3 +120,55 @@ describe('connectionTestMode', () => {
     ).toBe('blocked');
   });
 });
+
+// Tipo OAuthClientCredentials (change telas-mcp-oauth-client-credentials, D8 e G10).
+describe('connectionTestMode com OAuth client credentials', () => {
+  const oauth = (overrides: Partial<ConnectionTestModeInput>) =>
+    editing({
+      savedAuthType: 'OAuthClientCredentials',
+      authType: 'OAuthClientCredentials',
+      savedTokenUrl: 'https://auth.exemplo.com/oauth/token',
+      tokenUrl: 'https://auth.exemplo.com/oauth/token',
+      savedClientId: 'buteco-agentes',
+      clientId: 'buteco-agentes',
+      ...overrides,
+    });
+
+  it('sem mudança e com o secret em branco, testa a configuração salva', () => {
+    expect(connectionTestMode(oauth({}))).toBe('saved');
+  });
+
+  it('só a URL de token mudou e o secret em branco: bloqueado', () => {
+    expect(connectionTestMode(oauth({ tokenUrl: 'https://auth2.exemplo.com/oauth/token' }))).toBe(
+      'blocked',
+    );
+  });
+
+  it('só o client id mudou e o secret em branco: bloqueado', () => {
+    expect(connectionTestMode(oauth({ clientId: 'outro' }))).toBe('blocked');
+  });
+
+  it('só a Url do servidor mudou e o secret em branco: bloqueado', () => {
+    expect(connectionTestMode(oauth({ url: 'https://mcp.exemplo.com/v2/mcp' }))).toBe('blocked');
+  });
+
+  it('com o secret digitado, testa o que está digitado', () => {
+    expect(connectionTestMode(oauth({ clientId: 'outro', credential: 's3cr3t' }))).toBe('unsaved');
+  });
+
+  it('espaço nas pontas da URL de token não bloqueia', () => {
+    expect(connectionTestMode(oauth({ tokenUrl: ' https://auth.exemplo.com/oauth/token ' }))).toBe(
+      'saved',
+    );
+  });
+
+  it('troca de Bearer para OAuth com o secret em branco: bloqueado', () => {
+    expect(
+      connectionTestMode(oauth({ savedAuthType: 'BearerToken', savedTokenUrl: '', savedClientId: '' })),
+    ).toBe('blocked');
+  });
+
+  it('no cadastro, sempre o que está digitado', () => {
+    expect(connectionTestMode(oauth({ isEditing: false }))).toBe('unsaved');
+  });
+});

@@ -89,17 +89,17 @@ Nenhuma tarefa dos grupos 1 a 13 começa antes deste grupo inteiro estar marcado
 
 ## 3. apps/frontend — utilitários (D6, D8)
 
-- [ ] 3.1 [apps/frontend] `utils/oauthRebind.ts` (novo): função pura com os três valores salvos e
+- [x] 3.1 [apps/frontend] `utils/oauthRebind.ts` (novo): função pura com os três valores salvos e
   os três digitados, devolvendo os itens mudados na ordem e a frase "Mudou `<lista>`.", com
   `urlChanged` para os três. Comentário: a regra é a de `McpServer.Differs` e a lista é a de
   `urlChanged.ts`, guardada pelo `EdgeSpaceListAgreementTests`.
-- [ ] 3.2 [apps/frontend] `utils/oauthRebind.test.ts` (novo): nenhum, um, dois ("e") e três
+- [x] 3.2 [apps/frontend] `utils/oauthRebind.test.ts` (novo): nenhum, um, dois ("e") e três
   itens (vírgula e "e"), em cada combinação; espaço U+0020 e U+00A0 nas pontas do client id não
   contam; U+FEFF conta (G8, G9).
-- [ ] 3.3 [apps/frontend] `utils/connectionTestMode.ts`: entradas da URL de token e do client id
+- [x] 3.3 [apps/frontend] `utils/connectionTestMode.ts`: entradas da URL de token e do client id
   salvos e digitados; com OAuth mantido, secret em branco e algum dos três mudado, `blocked`; sem
   mudança, `saved`; com secret, `unsaved`. Comentário de topo atualizado.
-- [ ] 3.4 [apps/frontend] `utils/connectionTestMode.test.ts`: os casos novos, inclusive "só a URL
+- [x] 3.4 [apps/frontend] `utils/connectionTestMode.test.ts`: os casos novos, inclusive "só a URL
   de token mudou" e "só o client id mudou" (G10), e os casos de hoje sem alteração.
 
 ## 4. apps/frontend — resultado do teste (D2, D8)

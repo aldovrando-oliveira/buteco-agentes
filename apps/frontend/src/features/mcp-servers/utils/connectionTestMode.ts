@@ -1,4 +1,5 @@
 import type { McpServerAuthType } from '../types/mcpServer';
+import { oauthRebind } from './oauthRebind';
 import { urlChanged } from './urlChanged';
 
 // Qual teste de conexão o formulário faz:
@@ -25,6 +26,13 @@ export interface ConnectionTestModeInput {
   // mcp-edicao-servidor-url, D5).
   savedUrl: string;
   url: string;
+  // Com OAuthClientCredentials, a URL de token e o client id salvos e digitados: com o tipo
+  // mantido e o secret em branco, mudar qualquer um dos dois também bloqueia, pela mesma regra
+  // da URL (change telas-mcp-oauth-client-credentials, D8). Opcionais: os outros tipos não os têm.
+  savedTokenUrl?: string;
+  tokenUrl?: string;
+  savedClientId?: string;
+  clientId?: string;
 }
 
 // Duas mudanças de comportamento em relação à regra anterior, que era "em
@@ -47,6 +55,10 @@ export function connectionTestMode({
   credential,
   savedUrl,
   url,
+  savedTokenUrl = '',
+  tokenUrl = '',
+  savedClientId = '',
+  clientId = '',
 }: ConnectionTestModeInput): ConnectionTestMode {
   if (!isEditing || !hasServerId || authType === 'None' || credential.trim()) {
     return 'unsaved';
@@ -54,6 +66,13 @@ export function connectionTestMode({
 
   if (authType !== savedAuthType) {
     return 'blocked';
+  }
+
+  if (authType === 'OAuthClientCredentials') {
+    return oauthRebind({ savedUrl, url, savedTokenUrl, tokenUrl, savedClientId, clientId }).items
+      .length > 0
+      ? 'blocked'
+      : 'saved';
   }
 
   return urlChanged(savedUrl, url) ? 'blocked' : 'saved';
