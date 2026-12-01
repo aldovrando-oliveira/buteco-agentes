@@ -1322,7 +1322,9 @@ describe('McpServerForm — OAuth client credentials, cadastro', () => {
       'Audiência',
       'Enviar o parâmetro resource no pedido de token',
     ]);
-    expect(screen.getByText('Como o cliente se autentica no endpoint de token')).toBeInTheDocument();
+    expect(
+      screen.getByText('Como o cliente se autentica no endpoint de token'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /^Header Authorization: Basic/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: /^Corpo do pedido/ })).not.toBeChecked();
     expect(
@@ -1405,20 +1407,27 @@ describe('McpServerForm — OAuth client credentials, cadastro', () => {
     await user.click(screen.getByRole('button', { name: /cadastrar servidor/i }));
 
     expect(onSubmit).not.toHaveBeenCalled();
-    expect(screen.getByText('Informe a URL de token do servidor de autorização.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Informe a URL de token do servidor de autorização.'),
+    ).toBeInTheDocument();
     expect(screen.getByText('Informe o client id emitido pelo serviço.')).toBeInTheDocument();
     expect(
       screen.getByText('O client secret é obrigatório para o tipo de autenticação informado.'),
     ).toBeInTheDocument();
     // DP2: sem alerta de resumo; os erros ficam nos campos.
-    expect(screen.queryByText('Corrija os campos destacados antes de salvar.')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Corrija os campos destacados antes de salvar.'),
+    ).not.toBeInTheDocument();
   });
 
   it('URL de token http é enviada: o formato não é validado no cliente', async () => {
     const user = userEvent.setup();
     const { onSubmit } = renderForm();
     await fillBasics(user);
-    await user.type(screen.getByLabelText(/URL de token/), 'http://auth.interno.exemplo/oauth/token');
+    await user.type(
+      screen.getByLabelText(/URL de token/),
+      'http://auth.interno.exemplo/oauth/token',
+    );
     await user.type(screen.getByLabelText(/Client ID/), 'buteco-agentes');
     await user.type(screen.getByLabelText(/Client secret/), 's3cr3t');
     await user.click(screen.getByRole('button', { name: /cadastrar servidor/i }));
@@ -1468,7 +1477,9 @@ describe('McpServerForm — OAuth client credentials, cadastro', () => {
     expect(Object.keys(sent).filter((key) => key.startsWith('oauth'))).toEqual([]);
 
     await selectAuthType(user, OAUTH);
-    expect(screen.getByLabelText(/URL de token/)).toHaveValue('https://auth.exemplo.com/oauth/token');
+    expect(screen.getByLabelText(/URL de token/)).toHaveValue(
+      'https://auth.exemplo.com/oauth/token',
+    );
     expect(screen.getByLabelText(/Client ID/)).toHaveValue('buteco-agentes');
   });
 
@@ -1536,7 +1547,11 @@ describe('McpServerForm — OAuth client credentials, edição por papel', () =>
     });
   }
 
-  async function replace(user: ReturnType<typeof userEvent.setup>, input: HTMLElement, value: string) {
+  async function replace(
+    user: ReturnType<typeof userEvent.setup>,
+    input: HTMLElement,
+    value: string,
+  ) {
     await user.clear(input);
     await user.type(input, value);
   }
@@ -1555,7 +1570,9 @@ describe('McpServerForm — OAuth client credentials, edição por papel', () =>
       oauthSendResource: false,
     });
 
-    expect(screen.getByLabelText(/URL de token/)).toHaveValue('https://auth.exemplo.com/oauth/token');
+    expect(screen.getByLabelText(/URL de token/)).toHaveValue(
+      'https://auth.exemplo.com/oauth/token',
+    );
     expect(screen.getByLabelText(/Client ID/)).toHaveValue('buteco-agentes');
     expect(screen.getByLabelText(/Escopo/)).toHaveValue('mcp:tools');
     expect(screen.getByLabelText(/Audiência/)).toHaveValue('https://api.exemplo.com');
@@ -1568,7 +1585,9 @@ describe('McpServerForm — OAuth client credentials, edição por papel', () =>
       'placeholder',
       'Deixe em branco para manter o client secret atual',
     );
-    expect(screen.getByText('Deixe em branco para manter o client secret atual.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Deixe em branco para manter o client secret atual.'),
+    ).toBeInTheDocument();
   });
 
   it('mudar só o escopo mantém o secret, sem aviso, e salva sem credential', async () => {
@@ -1581,13 +1600,20 @@ describe('McpServerForm — OAuth client credentials, edição por papel', () =>
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    expect(onSubmit.mock.calls[0][0]).toMatchObject({ oauthScope: 'mcp:read', credential: undefined });
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({
+      oauthScope: 'mcp:read',
+      credential: undefined,
+    });
   });
 
   it('Operador muda a URL de token e o client id: aviso composto, secret obrigatório, envio em branco barrado', async () => {
     const user = userEvent.setup();
     const { onSubmit } = renderEdit(false);
-    await replace(user, screen.getByLabelText(/URL de token/), 'https://auth2.exemplo.com/oauth/token');
+    await replace(
+      user,
+      screen.getByLabelText(/URL de token/),
+      'https://auth2.exemplo.com/oauth/token',
+    );
     await replace(user, screen.getByLabelText(/Client ID/), 'outro-cliente');
 
     expect(screen.getByTestId('url-change-warning').textContent).toBe(
@@ -1618,8 +1644,16 @@ describe('McpServerForm — OAuth client credentials, edição por papel', () =>
   it('três itens na lista: vírgula e "e"', async () => {
     const user = userEvent.setup();
     renderEdit(false);
-    await replace(user, screen.getByRole('textbox', { name: /^Url/ }), 'https://mcp.exemplo.com/v2/mcp');
-    await replace(user, screen.getByLabelText(/URL de token/), 'https://auth2.exemplo.com/oauth/token');
+    await replace(
+      user,
+      screen.getByRole('textbox', { name: /^Url/ }),
+      'https://mcp.exemplo.com/v2/mcp',
+    );
+    await replace(
+      user,
+      screen.getByLabelText(/URL de token/),
+      'https://auth2.exemplo.com/oauth/token',
+    );
     await replace(user, screen.getByLabelText(/Client ID/), 'outro-cliente');
 
     expect(screen.getByTestId('url-change-warning').textContent).toBe(
@@ -1630,7 +1664,11 @@ describe('McpServerForm — OAuth client credentials, edição por papel', () =>
   it('Admin muda a URL de token e salva em branco: aviso do Admin, secret opcional, sem credential', async () => {
     const user = userEvent.setup();
     const { onSubmit } = renderEdit(true);
-    await replace(user, screen.getByLabelText(/URL de token/), 'https://auth2.exemplo.com/oauth/token');
+    await replace(
+      user,
+      screen.getByLabelText(/URL de token/),
+      'https://auth2.exemplo.com/oauth/token',
+    );
 
     expect(screen.getByTestId('url-change-kept-warning').textContent).toBe(
       'Mudou a URL de token.' + ADMIN_TAIL,
@@ -1756,7 +1794,11 @@ describe('McpServerForm — OAuth client credentials, teste de conexão', () => 
     });
   }
 
-  async function replace(user: ReturnType<typeof userEvent.setup>, input: HTMLElement, value: string) {
+  async function replace(
+    user: ReturnType<typeof userEvent.setup>,
+    input: HTMLElement,
+    value: string,
+  ) {
     await user.clear(input);
     await user.type(input, value);
   }
@@ -1784,7 +1826,9 @@ describe('McpServerForm — OAuth client credentials, teste de conexão', () => 
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
     expect(
-      await screen.findByText('O token foi obtido e a conexão com o servidor MCP foi estabelecida.'),
+      await screen.findByText(
+        'O token foi obtido e a conexão com o servidor MCP foi estabelecida.',
+      ),
     ).toBeInTheDocument();
     expect(vi.mocked(testSavedMcpServerConnection).mock.calls[0][0]).toBe('srv-1');
     expect(testUnsavedMcpServerConnection).not.toHaveBeenCalled();
@@ -1793,7 +1837,11 @@ describe('McpServerForm — OAuth client credentials, teste de conexão', () => 
   it('Operador com a URL de token mudada e o secret em branco: teste desabilitado, com a nota, sem requisição', async () => {
     const user = userEvent.setup();
     renderEdit(false);
-    await replace(user, screen.getByLabelText(/URL de token/), 'https://auth2.exemplo.com/oauth/token');
+    await replace(
+      user,
+      screen.getByLabelText(/URL de token/),
+      'https://auth2.exemplo.com/oauth/token',
+    );
 
     const button = screen.getByRole('button', { name: /testar conexão/i });
     expect(button).toBeDisabled();
@@ -1846,7 +1894,9 @@ describe('McpServerForm — OAuth client credentials, teste de conexão', () => 
     await user.type(screen.getByLabelText(/Client ID/), 'buteco-agentes');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
-    expect(screen.getByText('Informe a URL de token do servidor de autorização.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Informe a URL de token do servidor de autorização.'),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('connection-test-oauth-missing').textContent).toBe(
       'Corrija a URL de token e o client id antes de testar. Nenhuma requisição foi feita.',
     );
@@ -1870,7 +1920,10 @@ describe('McpServerForm — OAuth client credentials, teste de conexão', () => 
     renderForm();
     await user.type(screen.getByRole('textbox', { name: /^Url/ }), 'https://mcp.exemplo.com/mcp');
     await selectAuthType(user, OAUTH);
-    await user.type(screen.getByLabelText(/URL de token/), 'http://auth.interno.exemplo/oauth/token');
+    await user.type(
+      screen.getByLabelText(/URL de token/),
+      'http://auth.interno.exemplo/oauth/token',
+    );
     await user.type(screen.getByLabelText(/Client ID/), 'buteco-agentes');
     await user.type(screen.getByLabelText(/Client secret/), 's3cr3t');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));

@@ -31,7 +31,10 @@ const agrees: [string, string][] = [
 // Casos em que o `URL` do navegador e a API discordam (design.md, DP1-a): a caixa mostra o
 // marcador em vez de afirmar um valor que não é o enviado.
 const disagrees: [string, string][] = [
-  ['host fora do ASCII (API: o host como digitado; URL: punycode)', 'https://mcpção.example.com/mcp'],
+  [
+    'host fora do ASCII (API: o host como digitado; URL: punycode)',
+    'https://mcpção.example.com/mcp',
+  ],
   ['%7E no caminho (API: ~; URL: %7E)', 'https://mcp.example.com/%7Emcp'],
   ['| no caminho (API: %7C; URL: |)', 'https://mcp.example.com/a|b'],
   ['barra invertida (API: exceção; URL: /)', 'https://mcp.example.com\\mcp'],

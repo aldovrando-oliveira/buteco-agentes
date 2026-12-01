@@ -511,12 +511,17 @@ describe('McpServerEditPage — OAuth client credentials por papel', () => {
   it('Admin muda a URL de token com o secret em branco: o PUT sai sem credential', async () => {
     signInAsRole('admin');
     vi.mocked(getMcpServer).mockResolvedValue(oauthServer);
-    vi.mocked(updateMcpServer).mockResolvedValue({ ...oauthServer, oauthTokenUrl: OTHER_TOKEN_URL });
+    vi.mocked(updateMcpServer).mockResolvedValue({
+      ...oauthServer,
+      oauthTokenUrl: OTHER_TOKEN_URL,
+    });
     const user = userEvent.setup();
 
     renderPage(oauthServer.id);
     await changeTokenUrl(user);
-    expect(screen.getByTestId('url-change-kept-warning')).toHaveTextContent('Mudou a URL de token.');
+    expect(screen.getByTestId('url-change-kept-warning')).toHaveTextContent(
+      'Mudou a URL de token.',
+    );
     await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
 
     await waitFor(() =>
@@ -525,7 +530,9 @@ describe('McpServerEditPage — OAuth client credentials por papel', () => {
         expect.objectContaining({ oauthTokenUrl: OTHER_TOKEN_URL, credential: undefined }),
       ),
     );
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith(`/mcp-servers/${oauthServer.id}`));
+    await waitFor(() =>
+      expect(navigateMock).toHaveBeenCalledWith(`/mcp-servers/${oauthServer.id}`),
+    );
   });
 
   it('Operador muda a URL de token com o secret em branco: aviso do Operador e nenhum PUT', async () => {
@@ -550,7 +557,10 @@ describe('McpServerEditPage — OAuth client credentials por papel', () => {
   it('Operador muda a URL de token e informa o secret: o PUT sai com o secret', async () => {
     signInAsRole('operador');
     vi.mocked(getMcpServer).mockResolvedValue(oauthServer);
-    vi.mocked(updateMcpServer).mockResolvedValue({ ...oauthServer, oauthTokenUrl: OTHER_TOKEN_URL });
+    vi.mocked(updateMcpServer).mockResolvedValue({
+      ...oauthServer,
+      oauthTokenUrl: OTHER_TOKEN_URL,
+    });
     const user = userEvent.setup();
 
     renderPage(oauthServer.id);

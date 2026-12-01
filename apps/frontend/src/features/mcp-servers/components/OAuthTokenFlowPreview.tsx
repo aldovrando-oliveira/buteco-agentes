@@ -86,8 +86,8 @@ export function OAuthTokenFlowPreview({
           {sendResource
             ? 'O parâmetro resource é a Url do servidor MCP, sem a query.'
             : 'O parâmetro resource não é enviado.'}{' '}
-          O token não é digitado nem gravado no banco. Na execução dos agentes ele fica em memória: é
-          renovado antes de vencer quando o servidor de autorização informa a validade, e trocado
+          O token não é digitado nem gravado no banco. Na execução dos agentes ele fica em memória:
+          é renovado antes de vencer quando o servidor de autorização informa a validade, e trocado
           quando o servidor MCP o recusa. Cada teste de conexão pede um token novo.
         </Text>
       </Stack>

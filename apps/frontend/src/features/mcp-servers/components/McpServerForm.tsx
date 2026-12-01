@@ -151,19 +151,22 @@ const authTypeOrder: McpServerAuthType[] = [
 // padding do cartão ou tema mudarem; medir de novo antes de mexer no número.
 const cardsColumns = { base: 1, '480px': 2 };
 
-const clientAuthMethodOptions: { value: McpOAuthClientAuthMethod; title: string; description: string }[] =
-  [
-    {
-      value: 'ClientSecretBasic',
-      title: 'Header Authorization: Basic',
-      description: 'Padrão. O client id e o secret vão no header do pedido de token.',
-    },
-    {
-      value: 'ClientSecretPost',
-      title: 'Corpo do pedido',
-      description: 'O client id e o secret vão como campos do formulário. Use se o serviço exigir.',
-    },
-  ];
+const clientAuthMethodOptions: {
+  value: McpOAuthClientAuthMethod;
+  title: string;
+  description: string;
+}[] = [
+  {
+    value: 'ClientSecretBasic',
+    title: 'Header Authorization: Basic',
+    description: 'Padrão. O client id e o secret vão no header do pedido de token.',
+  },
+  {
+    value: 'ClientSecretPost',
+    title: 'Corpo do pedido',
+    description: 'O client id e o secret vão como campos do formulário. Use se o serviço exigir.',
+  },
+];
 
 const monospaceInput = { input: { fontFamily: 'var(--mantine-font-family-monospace)' } };
 

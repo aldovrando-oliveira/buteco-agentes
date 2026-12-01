@@ -385,3 +385,77 @@ describe('McpServerDetailPage por papel', () => {
     expect(await screen.findByRole('button', { name: 'Testar conexão' })).toBeInTheDocument();
   });
 });
+
+// Re-teste de um servidor OAuth no detalhe (change telas-mcp-oauth-client-credentials, 8.3).
+describe('McpServerDetailPage — OAuth client credentials', () => {
+  const oauthServer = {
+    ...activeMcpServer,
+    authType: 'OAuthClientCredentials' as const,
+    oauthTokenUrl: 'https://auth.exemplo.com/oauth/token',
+    oauthClientId: 'buteco-agentes',
+    oauthScope: null,
+    oauthClientAuthMethod: 'ClientSecretBasic' as const,
+    oauthAudience: null,
+    oauthSendResource: true,
+  };
+
+  beforeEach(() => {
+    vi.mocked(getMcpServer).mockReset();
+    vi.mocked(testSavedMcpServerConnection).mockReset();
+    vi.mocked(listAgents).mockReset();
+    vi.mocked(listAgents).mockResolvedValue([]);
+  });
+
+  it('mostra o rótulo e a configuração OAuth no card', async () => {
+    vi.mocked(getMcpServer).mockResolvedValue(oauthServer);
+
+    renderPage(oauthServer.id);
+
+    expect(await screen.findByText('OAuth (client credentials)')).toBeInTheDocument();
+    expect(screen.getByTestId('oauth-token-url-row')).toHaveTextContent(oauthServer.oauthTokenUrl);
+  });
+
+  it('sucesso do re-teste diz que o token foi obtido', async () => {
+    vi.mocked(getMcpServer).mockResolvedValue(oauthServer);
+    vi.mocked(testSavedMcpServerConnection).mockResolvedValue({
+      success: true,
+      failureReason: null,
+      message: null,
+    });
+    const user = userEvent.setup();
+
+    renderPage(oauthServer.id);
+    await user.click(await screen.findByRole('button', { name: /testar conexão/i }));
+
+    expect(
+      await screen.findByText(
+        'O token foi obtido e a conexão com o servidor MCP foi estabelecida.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('URL de token bloqueada: a orientação e a mensagem da API', async () => {
+    vi.mocked(getMcpServer).mockResolvedValue(oauthServer);
+    vi.mocked(testSavedMcpServerConnection).mockResolvedValue({
+      success: false,
+      failureReason: 'TokenEndpointBlocked',
+      message:
+        'O destino da URL de token não é permitido nesta instalação. Nenhuma requisição foi feita.',
+    });
+    const user = userEvent.setup();
+
+    renderPage(oauthServer.id);
+    await user.click(await screen.findByRole('button', { name: /testar conexão/i }));
+
+    expect(
+      await screen.findByText(
+        'URL de token bloqueada — a URL de token aponta para um endereço que esta instalação não acessa. Use o endereço do servidor de autorização que a plataforma pode alcançar.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'O destino da URL de token não é permitido nesta instalação. Nenhuma requisição foi feita.',
+      ),
+    ).toBeInTheDocument();
+  });
+});

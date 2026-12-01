@@ -65,9 +65,11 @@ describe('mcpServersApi: campos OAuth no fio', () => {
 
   it('o cadastro envia os seis campos com os nomes de fio da API', async () => {
     const body = await bodyOf(() => createMcpServer(oauthInput));
-    expect(Object.keys(body).filter((key) => key.toLowerCase().startsWith('oauth')).sort()).toEqual(
-      [...OAUTH_WIRE_KEYS].sort(),
-    );
+    expect(
+      Object.keys(body)
+        .filter((key) => key.toLowerCase().startsWith('oauth'))
+        .sort(),
+    ).toEqual([...OAUTH_WIRE_KEYS].sort());
     expect(body).toMatchObject({
       authType: 'OAuthClientCredentials',
       oauthClientAuthMethod: 'ClientSecretPost',
@@ -81,7 +83,17 @@ describe('mcpServersApi: campos OAuth no fio', () => {
   });
 
   it('o teste não salvo envia os seis campos com os nomes de fio da API', async () => {
-    const { name: _name, description: _description, ...testInput } = oauthInput;
+    const testInput = {
+      url: oauthInput.url,
+      authType: oauthInput.authType,
+      credential: oauthInput.credential,
+      oauthTokenUrl: oauthInput.oauthTokenUrl,
+      oauthClientId: oauthInput.oauthClientId,
+      oauthScope: oauthInput.oauthScope,
+      oauthClientAuthMethod: oauthInput.oauthClientAuthMethod,
+      oauthAudience: oauthInput.oauthAudience,
+      oauthSendResource: oauthInput.oauthSendResource,
+    };
     const body = await bodyOf(() => testUnsavedMcpServerConnection(testInput));
     for (const key of OAUTH_WIRE_KEYS) expect(body).toHaveProperty(key);
   });

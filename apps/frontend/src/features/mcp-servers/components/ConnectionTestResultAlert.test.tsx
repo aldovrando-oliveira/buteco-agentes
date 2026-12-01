@@ -173,24 +173,27 @@ describe('ConnectionTestResultAlert com OAuth client credentials', () => {
     ],
   ];
 
-  it.each(cases)('%s: orientação do protótipo e a mensagem da API como detalhe', (reason, text, message) => {
-    renderWith(
-      {
-        success: false,
-        failureReason: reason as ConnectionTestResult['failureReason'],
-        message,
-      },
-      'OAuthClientCredentials',
-    );
+  it.each(cases)(
+    '%s: orientação do protótipo e a mensagem da API como detalhe',
+    (reason, text, message) => {
+      renderWith(
+        {
+          success: false,
+          failureReason: reason as ConnectionTestResult['failureReason'],
+          message,
+        },
+        'OAuthClientCredentials',
+      );
 
-    expect(screen.getByText('Falha na conexão')).toBeInTheDocument();
-    expect(screen.getByTestId('connection-test-failure-reason')).toHaveTextContent(reason);
-    expect(screen.getByText(text)).toBeInTheDocument();
-    expect(screen.getByTestId('connection-test-api-message')).toHaveTextContent(message);
-    for (const [other, otherText] of cases) {
-      if (other !== reason) expect(screen.queryByText(otherText)).not.toBeInTheDocument();
-    }
-  });
+      expect(screen.getByText('Falha na conexão')).toBeInTheDocument();
+      expect(screen.getByTestId('connection-test-failure-reason')).toHaveTextContent(reason);
+      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(screen.getByTestId('connection-test-api-message')).toHaveTextContent(message);
+      for (const [other, otherText] of cases) {
+        if (other !== reason) expect(screen.queryByText(otherText)).not.toBeInTheDocument();
+      }
+    },
+  );
 
   it('motivo que a tela não conhece recebe a explicação neutra, o código cru e a mensagem', () => {
     renderWith(

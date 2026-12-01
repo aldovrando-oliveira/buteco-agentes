@@ -174,18 +174,23 @@ Nenhuma tarefa dos grupos 1 a 13 começa antes deste grupo inteiro estar marcado
   sem URL de token; 400 em `oauthTokenUrl` no campo com o alerta de hoje e sem resultado (G12);
   mudar o escopo limpa o resultado (G11).
   **Feita:** 8 casos no `McpServerForm.test.tsx`, mais a falha OAuth com a orientação e a mensagem.
-  O código do 7.1 entrou no commit do grupo 5. O arquivo tem 97 casos, 59 de antes sem linha
+  O código do 7.1 entrou no commit do grupo 5. O arquivo tem 97 casos, 67 de antes sem linha
   mudada.
 
 ## 8. apps/frontend — detalhe e card (D9)
 
-- [ ] 8.1 [apps/frontend] `McpServerConfigCard.tsx`: as linhas OAuth na ordem, os três estados por
+- [x] 8.1 [apps/frontend] `McpServerConfigCard.tsx`: as linhas OAuth na ordem, os três estados por
   linha, a linha "Client secret".
-- [ ] 8.2 [apps/frontend] `McpServerConfigCard.test.tsx`: os cenários do requisito "Configuração
+- [x] 8.2 [apps/frontend] `McpServerConfigCard.test.tsx`: os cenários do requisito "Configuração
   OAuth no detalhe e rótulo do tipo", e a asserção negativa: um objeto com um campo `credential`
   sentinela não faz a sentinela aparecer (G14).
-- [ ] 8.3 [apps/frontend] `McpServerDetailPage.tsx` e o teste: o re-teste passa o `authType` do
+- [x] 8.3 [apps/frontend] `McpServerDetailPage.tsx` e o teste: o re-teste passa o `authType` do
   servidor ao alerta; sucesso OAuth com T2 e `TokenEndpointBlocked` com a orientação e a mensagem.
+  **Feita:** 5 casos no `McpServerConfigCard.test.tsx` e 3 no `McpServerDetailPage.test.tsx`.
+  `prettier` aplicado só aos arquivos tocados que já estavam formatados na `main` (o
+  `agentUsage.ts`, que não estava, não foi tocado). Nos testes de hoje, a única linha "removida" do
+  diff é o `import` de `mcpServersApi.test.ts`, estendido com os símbolos novos; nenhuma asserção
+  mudou.
 
 ## 9. Documentação
 

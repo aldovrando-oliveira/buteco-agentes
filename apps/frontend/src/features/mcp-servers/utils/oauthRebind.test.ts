@@ -26,7 +26,10 @@ describe('oauthRebind', () => {
     [{ url: OTHER_URL }, 'Mudou a Url do servidor MCP.'],
     [{ tokenUrl: OTHER_TOKEN_URL }, 'Mudou a URL de token.'],
     [{ clientId: OTHER_CLIENT }, 'Mudou o client id.'],
-    [{ url: OTHER_URL, tokenUrl: OTHER_TOKEN_URL }, 'Mudou a Url do servidor MCP e a URL de token.'],
+    [
+      { url: OTHER_URL, tokenUrl: OTHER_TOKEN_URL },
+      'Mudou a Url do servidor MCP e a URL de token.',
+    ],
     [{ url: OTHER_URL, clientId: OTHER_CLIENT }, 'Mudou a Url do servidor MCP e o client id.'],
     [{ tokenUrl: OTHER_TOKEN_URL, clientId: OTHER_CLIENT }, 'Mudou a URL de token e o client id.'],
     [
@@ -50,9 +53,7 @@ describe('oauthRebind', () => {
   // O trim() nativo do navegador remove o U+FEFF, e o Trim() do .NET o mantém: a API conta
   // como mudança. Trocar `urlChanged` por trim() reprova este caso (G9).
   it('U+FEFF no fim do client id conta como mudança, como na API', () => {
-    expect(oauthRebind({ ...SAVED, clientId: 'buteco-agentes﻿' }).text).toBe(
-      'Mudou o client id.',
-    );
+    expect(oauthRebind({ ...SAVED, clientId: 'buteco-agentes﻿' }).text).toBe('Mudou o client id.');
   });
 
   it('caixa diferente no client id conta como mudança', () => {

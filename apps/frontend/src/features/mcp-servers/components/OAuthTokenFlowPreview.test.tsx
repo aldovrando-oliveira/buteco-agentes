@@ -30,16 +30,24 @@ describe('OAuthTokenFlowPreview', () => {
   it('Basic e resource: o pedido, o header Basic mascarado, o corpo e a nota', () => {
     renderPreview();
 
-    expect(screen.getByText('1. A plataforma pede o token ao servidor de autorização')).toBeInTheDocument();
+    expect(
+      screen.getByText('1. A plataforma pede o token ao servidor de autorização'),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('oauth-preview-request')).toHaveTextContent(
       'POST https://auth.exemplo.com/oauth/token',
     );
-    expect(screen.getByTestId('oauth-preview-basic')).toHaveTextContent('Authorization: Basic ••••••••');
+    expect(screen.getByTestId('oauth-preview-basic')).toHaveTextContent(
+      'Authorization: Basic ••••••••',
+    );
     expect(screen.getByTestId('oauth-preview-body').textContent).toBe(
       'grant_type=client_credentials&scope=mcp:read+mcp:tools&resource=https://mcp.exemplo.com/mcp',
     );
-    expect(screen.getByText('2. E envia o token obtido em cada requisição ao servidor MCP')).toBeInTheDocument();
-    expect(screen.getByTestId('oauth-preview-bearer')).toHaveTextContent('Authorization: Bearer <token obtido>');
+    expect(
+      screen.getByText('2. E envia o token obtido em cada requisição ao servidor MCP'),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('oauth-preview-bearer')).toHaveTextContent(
+      'Authorization: Bearer <token obtido>',
+    );
     expect(screen.getByTestId('oauth-preview-note').textContent).toBe(
       'O parâmetro resource é a Url do servidor MCP, sem a query. O token não é digitado nem gravado no banco. Na execução dos agentes ele fica em memória: é renovado antes de vencer quando o servidor de autorização informa a validade, e trocado quando o servidor MCP o recusa. Cada teste de conexão pede um token novo.',
     );
@@ -88,7 +96,13 @@ describe('OAuthTokenFlowPreview', () => {
     );
     unmount();
 
-    renderPreview({ url: '', tokenUrl: '', clientId: '', scope: '', clientAuthMethod: 'ClientSecretPost' });
+    renderPreview({
+      url: '',
+      tokenUrl: '',
+      clientId: '',
+      scope: '',
+      clientAuthMethod: 'ClientSecretPost',
+    });
     expect(screen.getByTestId('oauth-preview-request')).toHaveTextContent('POST <url de token>');
     expect(screen.getByTestId('oauth-preview-body').textContent).toBe(
       'grant_type=client_credentials&client_id=<client id>&client_secret=••••••••&resource=<url do servidor MCP>',

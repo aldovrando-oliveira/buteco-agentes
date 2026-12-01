@@ -164,7 +164,9 @@ describe('connectionTestMode com OAuth client credentials', () => {
 
   it('troca de Bearer para OAuth com o secret em branco: bloqueado', () => {
     expect(
-      connectionTestMode(oauth({ savedAuthType: 'BearerToken', savedTokenUrl: '', savedClientId: '' })),
+      connectionTestMode(
+        oauth({ savedAuthType: 'BearerToken', savedTokenUrl: '', savedClientId: '' }),
+      ),
     ).toBe('blocked');
   });
 
