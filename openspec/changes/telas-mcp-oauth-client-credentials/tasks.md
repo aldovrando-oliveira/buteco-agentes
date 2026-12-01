@@ -219,21 +219,44 @@ Nenhuma tarefa dos grupos 1 a 13 começa antes deste grupo inteiro estar marcado
 Para cada linha da tabela do `design.md`: reintroduzir o defeito, rodar o guarda, registrar aqui se
 reprovou, com a mensagem e a contagem, **no componente indicado**. Só depois manter a correção.
 
-- [ ] 10.1 [apps/frontend] G1 rótulo: `tsc` e `McpServerTable.test`.
-- [ ] 10.2 [apps/frontend] G2 seis orientações: `ConnectionTestResultAlert.test`.
-- [ ] 10.3 [apps/frontend] G3 motivo desconhecido: `ConnectionTestResultAlert.test`.
-- [ ] 10.4 [apps/frontend] G4 nomes de fio: `mcpServersApi.test` e `McpServerForm.test`.
-- [ ] 10.5 [apps/frontend] G5 opcional em branco: `McpServerForm.test`.
-- [ ] 10.6 [apps/frontend] G6 aviso do Admin some: `McpServerForm.test`.
-- [ ] 10.7 [apps/frontend] G7 Operador obrigado: `McpServerForm.test` e `McpServerEditPage.test`.
-- [ ] 10.8 [apps/frontend] G8 lista com "e": `oauthRebind.test`.
-- [ ] 10.9 [apps/frontend] G9 comparação da API (`trim()` nativo): `oauthRebind.test`.
-- [ ] 10.10 [apps/frontend] G10 teste bloqueado: `connectionTestMode.test`.
-- [ ] 10.11 [apps/frontend] G11 resultado some: `McpServerForm.test`.
-- [ ] 10.12 [apps/frontend] G12 400 no campo: `McpServerForm.test`.
-- [ ] 10.13 [apps/frontend] G13 sucesso só do OAuth: `ConnectionTestResultAlert.test`.
-- [ ] 10.14 [apps/frontend] G14 secret nunca exibido: `McpServerConfigCard.test`.
-- [ ] 10.15 [apps/frontend] G15 papel real: `McpServerEditPage.test`.
+- [x] 10.1 [apps/frontend] G1 rótulo: `tsc` e `McpServerTable.test`.
+  Defeito: tirar `OAuthClientCredentials` de `authTypeLabels`. **Reprovou:** `tsc -b` com TS2741 em `authTypeLabels.ts(12,14)`; e `McpServerTable.test` 1 de 9 ("Unable to find an element with the text: OAuth (client credentials)").
+- [x] 10.2 [apps/frontend] G2 seis orientações: `ConnectionTestResultAlert.test`.
+  Defeito: a chave `OAuthClientRejected` renomeada no `Record` (com o `tsc` fora). **Reprovou:** 1 de 22, o caso `OAuthClientRejected` ("Unable to find an element with the text: Cliente recusado: …").
+- [x] 10.3 [apps/frontend] G3 motivo desconhecido: `ConnectionTestResultAlert.test`.
+  Defeito: sem o `?? NEUTRAL_FAILURE`. **Reprovou:** 1 de 22, "motivo que a tela não conhece…" ("Unable to find … Não foi possível conectar ao servidor MCP.").
+- [x] 10.4 [apps/frontend] G4 nomes de fio: `mcpServersApi.test` e `McpServerForm.test`.
+  Defeito no formulário: `oAuthTokenUrl` no `oauthPayload`. **Reprovou:** `McpServerForm.test` 3 de 97 (cadastro, Admin salva em branco, teste não salvo: "expected … to deeply equal …"). Defeito no cliente da API (G4b): o `POST` troca a chave por `oAuthTokenUrl`. **Reprovou:** `mcpServersApi.test` 1 de 5 ("expected [ 'oAuthTokenUrl', … ] to deeply equal [ 'oauthAudience', … ]").
+- [x] 10.5 [apps/frontend] G5 opcional em branco: `McpServerForm.test`.
+  Defeito: `oauthScope` sempre enviado. **Reprovou:** 2 de 97 ("expected … to not have property \"oauthScope\""; e o corpo do teste não salvo com 8 chaves em vez de 7).
+- [x] 10.6 [apps/frontend] G6 aviso do Admin some: `McpServerForm.test`.
+  Defeito: o aviso do Admin sem a condição do secret em branco. **Reprovou:** 2 de 97, o caso OAuth (G6) e o da #324 ("expect(element).not.toBeInTheDocument()").
+- [x] 10.7 [apps/frontend] G7 Operador obrigado: `McpServerForm.test` e `McpServerEditPage.test`.
+  Defeito: a obrigatoriedade do Operador devolvendo `null` com OAuth. **Reprovou:** `McpServerForm.test` 1 e `McpServerEditPage.test` 1, de 119 ("expected vi.fn() to not be called at all, but actually been called 1 times").
+- [x] 10.8 [apps/frontend] G8 lista com "e": `oauthRebind.test`.
+  Defeito: lista só com vírgula. **Reprovou:** 4 de 11, os casos de dois e de três itens.
+- [x] 10.9 [apps/frontend] G9 comparação da API (`trim()` nativo): `oauthRebind.test`.
+  Defeito: `trim()` nativo no client id. **Reprovou:** 1 de 11, "U+FEFF no fim do client id conta como mudança, como na API" ("expected null to be 'Mudou o client id.'").
+- [x] 10.10 [apps/frontend] G10 teste bloqueado: `connectionTestMode.test`.
+  Defeito: `connectionTestMode` ignorando a URL de token digitada. **Reprovou:** 1 de 21, "só a URL de token mudou…" ("expected 'saved' to be 'blocked'").
+- [x] 10.11 [apps/frontend] G11 resultado some: `McpServerForm.test`.
+  Defeito: a configuração testada sem o escopo. **Reprovou:** 1 de 97, "mudar o escopo depois de um teste limpa o resultado (G11)".
+- [x] 10.12 [apps/frontend] G12 400 no campo: `McpServerForm.test`.
+  Defeito: `oauthScope` fora de `testErrorFields`. **Reprovou:** 1 de 97 (G12: "toHaveAccessibleDescription" do Escopo).
+- [x] 10.13 [apps/frontend] G13 sucesso só do OAuth: `ConnectionTestResultAlert.test`.
+  Defeito: o sucesso do token para qualquer tipo. **Reprovou:** 2 de 22, o caso de hoje "exibe uma indicação de sucesso…" e "sucesso dos outros tipos não fala de token".
+- [x] 10.14 [apps/frontend] G14 secret nunca exibido: `McpServerConfigCard.test`.
+  Defeito: o card renderiza um campo `credential` que chegue no objeto. **Reprovou:** 1 de 12 ("expected … not to contain 'sentinela-do-secret'").
+- [x] 10.15 [apps/frontend] G15 papel real: `McpServerEditPage.test`.
+  Defeito: a página passa `keepsCredentialOnUrlChange={true}` sempre. **Reprovou:** 2 de 22, os casos do Operador (por `signInAsRole('operador')`) da #324 e do OAuth ("Unable to find an element by: [data-testid=\"url-change-warning\"]").
+- [x] 10.16 [apps/frontend] G16 acordo do `resource` com a API (DP1): `oauthResource.test`. Defeito:
+  devolver a Url sem o `URL` (só cortando query e fragmento). **Reprovou:** 8 de 21, entre eles as
+  linhas copiadas da API (`HTTPS://MCP.Example.com:8443/mcp?api_key=x`, `:443`). Defeito G16b: sem a
+  lista de caracteres concordantes. **Reprovou:** 4 de 21, os quatro casos de discordância
+  ("expected 'https://xn--mcpo-ioax.example.com/mcp' to be null" e os outros três).
+
+Cada defeito foi aplicado por um script que guarda o arquivo, roda o teste indicado e devolve o
+arquivo como estava; `git status` limpo depois de cada rodada. Nenhum guarda passou com o defeito.
 
 ## 11. Conferência visual contra o protótipo (convenção 14)
 

@@ -556,6 +556,7 @@ escrita no teste, e não lida do código de produção (sexta forma).
 | G13 sucesso só do OAuth | sucesso do token para qualquer tipo | `ConnectionTestResultAlert.test`: o `BearerToken` diz "O token foi obtido" |
 | G14 secret nunca exibido | o card renderizar um campo de credencial se vier | `McpServerConfigCard.test`: a sentinela do valor aparece |
 | G15 papel real | a página passar `keepsCredentialOnUrlChange` sempre `true` | `McpServerEditPage.test`: o Operador (por `signInAsRole`) salva em branco |
+| G16 acordo do `resource` (DP1) | a Url sem o `URL`; ou sem a lista de caracteres concordantes | `oauthResource.test`: as linhas copiadas do teste da API; os casos de discordância |
 
 ## Migration Plan
 
