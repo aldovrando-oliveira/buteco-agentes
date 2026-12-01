@@ -1,0 +1,18 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-25T01:20:00Z"},
+  "title": "Cadastro MCP — autenticação OAuth (client credentials)",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1280, "h": 1720, "title": "Formulário — tipo OAuth (interativo)", "expand": "fill", "is_interactive": true},
+    "Erros.dc.html": {"x": 1360, "y": 0, "w": 856, "h": 1760, "title": "Erros ao salvar — OAuth"},
+    "Testes.dc.html": {"x": 2296, "y": 0, "w": 720, "h": 2120, "title": "Teste de conexão — resultados do tipo OAuth"},
+    "Detalhe.dc.html": {"x": 3096, "y": 0, "w": 620, "h": 880, "title": "Detalhe e tabela — tipo OAuth"}
+  },
+  "order": ["Main.dc.html", "Erros.dc.html", "Testes.dc.html", "Detalhe.dc.html"],
+  "notes": {
+    "titulo": {"x": 0, "y": -300, "text": "Servidor MCP — autenticação OAuth (client credentials) · #161", "kind": "title1", "maxW": 3716}
+  },
+  "designSystems": []
+}
