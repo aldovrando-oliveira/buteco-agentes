@@ -69,15 +69,22 @@ Nenhuma tarefa dos grupos 1 a 13 começa antes deste grupo inteiro estar marcado
 
 ## 2. apps/frontend — tipos, cliente e rótulos (D2, D5)
 
-- [ ] 2.1 [apps/frontend] `types/mcpServer.ts`: `OAuthClientCredentials` na união do tipo;
+- [x] 2.1 [apps/frontend] `types/mcpServer.ts`: `OAuthClientCredentials` na união do tipo;
   `McpOAuthClientAuthMethod`; os seis campos em `McpServer`; os seis opcionais em
   `CreateMcpServerInput` e `TestMcpServerConfigInput`; os seis motivos na união de falha.
-- [ ] 2.2 [apps/frontend] `utils/authTypeLabels.ts`: "OAuth (client credentials)".
-- [ ] 2.3 [apps/frontend] `api/mcpServersApi.test.ts`: o corpo de `createMcpServer`,
+  **Feita:** os seis campos de `McpServer` ficaram **opcionais** (`?: … | null`), e não
+  obrigatórios como o D2 dizia: as fixtures de `McpServer` de outros testes (agentes, inventário,
+  listagem) não têm as chaves, e torná-los obrigatórios mudaria esses arquivos. Ausente e nulo são
+  lidos igual pela tela. Divergência registrada no D2 (convenção 9; sem mudança visível). Os seis
+  campos do pedido ficaram num `McpOAuthInput` que `CreateMcpServerInput` e
+  `TestMcpServerConfigInput` estendem. O `tsc` passa a reprovar em `ConnectionTestResultAlert.tsx:23`
+  e `McpServerForm.tsx:86` (os `Record` exaustivos), corrigidos nos grupos 4 e 5.
+- [x] 2.2 [apps/frontend] `utils/authTypeLabels.ts`: "OAuth (client credentials)".
+- [x] 2.3 [apps/frontend] `api/mcpServersApi.test.ts`: o corpo de `createMcpServer`,
   `updateMcpServer` e `testUnsavedMcpServerConnection` com um input OAuth tem exatamente as chaves
   `oauthTokenUrl`, `oauthClientId`, `oauthScope`, `oauthClientAuthMethod`, `oauthAudience` e
   `oauthSendResource`, escritas no teste (G4).
-- [ ] 2.4 [apps/frontend] `McpServerTable.test.tsx`: a célula mostra "OAuth (client credentials)"
+- [x] 2.4 [apps/frontend] `McpServerTable.test.tsx`: a célula mostra "OAuth (client credentials)"
   (G1).
 
 ## 3. apps/frontend — utilitários (D6, D8)

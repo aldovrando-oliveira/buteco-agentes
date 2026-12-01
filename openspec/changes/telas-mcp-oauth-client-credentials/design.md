@@ -282,6 +282,9 @@ protótipo" e para o dono.
 - `McpServer` ganha os seis campos, como a API devolve: `oauthTokenUrl`, `oauthClientId`,
   `oauthScope` e `oauthAudience` `string | null`, `oauthClientAuthMethod`
   `McpOAuthClientAuthMethod | null`, `oauthSendResource` `boolean | null`.
+  **Divergência da implementação (convenção 9, 30/11/2026):** os seis ficaram opcionais no tipo
+  (`?: … | null`), porque as fixtures de `McpServer` de outros testes não têm as chaves; ausente e
+  nulo são lidos igual (D9). Sem mudança visível.
 - `CreateMcpServerInput` (e por ele o `UpdateMcpServerInput`) e `TestMcpServerConfigInput` ganham os
   seis como opcionais, **enviados só com OAuth** (D4).
 - `McpConnectionTestFailureReason` ganha os seis motivos.
