@@ -141,24 +141,28 @@ Nenhuma tarefa dos grupos 1 a 13 começa antes deste grupo inteiro estar marcado
 
 ## 6. apps/frontend — formulário, edição por papel e troca de tipo (D6, D7)
 
-- [ ] 6.1 [apps/frontend] `McpServerForm.tsx`: com OAuth salvo e mantido, o aviso composto no
+- [x] 6.1 [apps/frontend] `McpServerForm.tsx`: com OAuth salvo e mantido, o aviso composto no
   lugar do aviso de Url (Admin: some com o secret digitado; Operador: continua), secret opcional
   para o Admin e obrigatório para o Operador com M21, placeholders e descrições de cada caso;
   precedência do aviso de troca de tipo; comentário de `keepsCredentialOnUrlChange` atualizado.
-- [ ] 6.2 [apps/frontend] `auth/roles.ts`: o comentário de `manterCredencialAoMudarUrl` cita a URL
+- [x] 6.2 [apps/frontend] `auth/roles.ts`: o comentário de `manterCredencialAoMudarUrl` cita a URL
   de token e o client id do tipo OAuth. Nenhum campo novo; `roles.test.ts` não muda.
-- [ ] 6.3 [apps/frontend] `McpServerEditPage.tsx`: os seis campos salvos nos `initialValues`
+- [x] 6.3 [apps/frontend] `McpServerEditPage.tsx`: os seis campos salvos nos `initialValues`
   (nulos viram `''` ou o default).
-- [ ] 6.4 [apps/frontend] `McpServerForm.test.tsx`, edição: pré-preenchimento; só o escopo mudado
+- [x] 6.4 [apps/frontend] `McpServerForm.test.tsx`, edição: pré-preenchimento; só o escopo mudado
   salva sem aviso e sem `credential`; Operador com a URL de token e o client id (texto inteiro,
   obrigatório, M21 ao enviar em branco, sem requisição); aviso do Operador continua ao digitar;
   três itens; Admin salva em branco com o aviso; aviso do Admin some ao digitar (G6); espaço nas
   pontas não avisa; Bearer → OAuth e OAuth → Bearer e OAuth → None, com os avisos e o envio sem as
   chaves OAuth.
-- [ ] 6.5 [apps/frontend] `McpServerEditPage.test.tsx`, **com `signInAsRole`, nos dois sentidos:**
+- [x] 6.5 [apps/frontend] `McpServerEditPage.test.tsx`, **com `signInAsRole`, nos dois sentidos:**
   Admin muda a URL de token e salva em branco (corpo sem `credential`); Operador muda e é barrado
   (G7, G15); Admin com 400 da API no campo do secret; Operador com o secret digitado salva. Os dois
   papéis também no caso sem mudança (nenhum aviso para nenhum).
+  **Feita:** 11 casos no `McpServerForm.test.tsx` (6.4) e 7 no `McpServerEditPage.test.tsx`
+  (6.5, com `signInAsRole('admin')` e `signInAsRole('operador')`: sem mudança para os dois, Admin
+  salva em branco, Operador barrado, Operador com o secret, 400 da API para o Admin no campo do
+  secret, e o pré-preenchimento). O código do 6.1 entrou no commit do grupo 5.
 
 ## 7. apps/frontend — teste de conexão no formulário (D8)
 

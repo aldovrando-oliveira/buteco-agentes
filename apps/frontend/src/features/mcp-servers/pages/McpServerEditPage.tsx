@@ -97,6 +97,14 @@ export function McpServerEditPage() {
           url: data.url,
           authType: data.authType,
           authHeaderName: data.authHeaderName ?? '',
+          // A configuração OAuth salva (change telas-mcp-oauth-client-credentials, D6): nula nos
+          // outros tipos, e o formulário usa os defaults (Basic, resource ligado) quando ausente.
+          oauthTokenUrl: data.oauthTokenUrl ?? undefined,
+          oauthClientId: data.oauthClientId ?? undefined,
+          oauthScope: data.oauthScope ?? undefined,
+          oauthClientAuthMethod: data.oauthClientAuthMethod ?? undefined,
+          oauthAudience: data.oauthAudience ?? undefined,
+          oauthSendResource: data.oauthSendResource ?? undefined,
         }}
       />
     </Stack>
