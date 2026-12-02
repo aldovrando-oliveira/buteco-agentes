@@ -15,6 +15,24 @@ o versionamento segue
 
 ## [Unreleased]
 
+### Changed
+
+- **O guia A2A completo para a aplicação externa** (#338). Só documentação, em `docs/a2a-integration.md`,
+  para quem integra conseguir sair do zero lendo só ele:
+  - o pré-requisito do topo diz que a aplicação precisa estar cadastrada, com os agentes liberados, e o
+    que pedir ao Admin; a seção nova **"Checklist de integração"** dá a ordem dos passos e separa o que o
+    Admin faz no painel do que a aplicação faz;
+  - **desativar e reativar**: desativar revoga todos os segredos e corta a rota A2A na hora (`404`);
+    reativar não devolve os segredos, e o Admin gera um novo. O texto que dizia que o token seguia
+    aceito depois da desativação foi corrigido;
+  - **troca do segredo sem parar**, com a conferência pela coluna "Último uso" antes de revogar o
+    anterior;
+  - **uso do token**: reutilizar, renovar antes de vencer e não pedir um por chamada;
+  - **diagnóstico de erros na integração**: `invalid_client`, `invalid_request`, `401`, `403`, `404`,
+    `-32001`, `-32602` e a task recusada, com causa e ação;
+  - o aviso da operação Notificação push na seção do webhook, e a liberação de agentes pela aba Agentes,
+    no lugar do texto que ainda tratava a tela da #188 como futura.
+
 ## [1.1.0] - 2026-12-01
 
 ### Added

@@ -20190,3 +20190,17 @@ A OpenAI foi medida contra o gateway compatível do ambiente local: o `GET {Base
   - **`GHSA-42ww-gjh2-q7x8` (#316):** a versão corrigida a declarar passa de `1.0.1` (o plano das tarefas 8.2 a 8.7 da `mcp-edicao-servidor-url`) a `1.1.0`; a seção "Correção proposta" é revista para não citar achado ainda não publicado, com o texto aprovado pelo dono (tarefa 8.7);
   - **`GHSA-3j3v-pm5v-5jqv` (#320):** a versão corrigida é a `1.1.0` (tarefa 9.2 da `mcp-destino-das-requisicoes`);
   - **depois da publicação**, a linha do `CHANGELOG` que cita os advisories entra sob a `[1.1.0]`, e não sob a `1.0.1` da tarefa 8.8, num PR do dono.
+
+## `docs-guia-a2a-aplicacao-externa` — O guia A2A completo para a aplicação externa (#338)
+
+**Change proposta e aplicada em 02/12/2026**, na branch `docs/338-guia-a2a-aplicacao-externa`, num worktree próprio (`.claude/worktrees/docs-338-guia-a2a`) a partir de `95a595f` (merge do PR #337, a `v1.1.0`). **Só documentação:** muda `docs/a2a-integration.md`, e nenhum app. Arquivada sem delta de spec (`--skip-specs`), como a `docs-premissa-producao-e-env-file`: os requisitos que o doc descreve já estão nas specs vivas (`external-applications`, `external-application-agents`, `a2a-task-lifecycle`, `a2a-push-notifications` e as do painel).
+
+**O que entrou:** o pré-requisito do topo reescrito e a seção nova "Checklist de integração"; em "A credencial", onde ficam client ID, endpoint de token e segredos no painel, e as subseções "Desativar e reativar" e "Trocar o segredo sem parar"; em "O token", a subseção "Uso do token"; a liberação de agentes pela aba Agentes, com o roteiro de `docs/deployment.md` mantido como alternativa (o `deployment.md` não mudou: já tratava o roteiro assim desde a #188); o aviso da operação Notificação push na seção do webhook; e a seção nova "Diagnóstico de erros na integração". Cada trecho novo tem a origem no código registrada no `design.md` da change.
+
+**Correção de afirmação falsa que já estava no doc:** o bullet da revogação, em "O token", dizia que o token continuava aceito até 5 minutos "depois da revogação ou da desativação". Para a desativação é falso: o `ApplicationA2AFilter` só aceita aplicação com `DeactivatedAt` nulo, e a rota A2A responde `404` já na requisição seguinte, com o token ainda no prazo. A regra "revogar não corta o token já emitido" ficou num lugar só, nesse bullet, e a seção da credencial linka para ele.
+
+**Revisão do dono em três rodadas:** A1 (revogar não corta o token já emitido), A2 (as quatro causas de `TASK_STATE_REJECTED`, sem o `GET /agents/{id}`, que a aplicação externa não alcança), A3 (o "ou da desativação" acima), e as sugestões S1 (troca de segredo conferida pela coluna "Último uso", que registra o pedido de token, com resolução de 1 minuto), S2 (método desconhecido recebe `403`, não `-32601`) e S3 (o checklist não repete prazo explicado em outra seção).
+
+**Pendências, fora do doc por não terem confirmação no código** (P1 a P4 do `design.md`): se o `/connect/token` aceita `client_secret_basic`; se há aviso de vencimento do segredo; o GUID do agente, que o painel não mostra como campo copiável (está no endereço `/agents/{id}`; vira issue de `apps/frontend` se o dono quiser); e o código de segundo fator na criação e na geração de segredo, que o doc não cita.
+
+**Conferências:** `scripts/check-docs.py` OK; nenhuma menção à #188 como trabalho futuro; nenhum trecho diz que a desativação deixa o token valendo na rota A2A. Não há suíte a medir.
