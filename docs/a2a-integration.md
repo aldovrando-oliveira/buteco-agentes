@@ -4,15 +4,21 @@ Este documento descreve como enviar mensagens para um agente cadastrado no
 Buteco Agents e acompanhar o processamento até o resultado final, usando o
 endpoint A2A exposto por `apps/api`.
 
-**Pré-requisito**: você já precisa ter o `id` (GUID) de um agente cadastrado
-e ativo — o cadastro/gestão de agentes (`POST /agents`, `GET /providers`,
-ativar/desativar) não é coberto aqui. E `SendMessage`/`GetTask` exigem
-`Authorization: Bearer <token>`, o access token do emissor do Buteco para uma
-**aplicação externa** — ver [Autenticação](#autenticação), que diz como obtê-lo
-e quais agentes e operações ele alcança.
+**Antes de começar**: a sua aplicação precisa estar **cadastrada** no Buteco
+como **aplicação externa**, e um Admin precisa ter **liberado** para ela cada
+agente que você vai chamar, com as operações que você vai usar. Sem o cadastro
+não há credencial para pedir o token; sem a liberação, toda chamada A2A é
+recusada. O passo a passo, do cadastro à primeira chamada, está no
+[Checklist de integração](#checklist-de-integração).
+
+Você vai precisar, entregues pelo Admin: o **client ID**, o **segredo**, o
+**endpoint de token** e o `id` (GUID) de cada **agente liberado**, com as
+operações liberadas em cada um. O cadastro e a gestão de agentes
+(`POST /agents`, `GET /providers`, ativar/desativar) não são cobertos aqui.
 
 ## Índice
 
+- [Checklist de integração](#checklist-de-integração)
 - [O endpoint](#o-endpoint)
 - [Descoberta do agente via AgentCard](#descoberta-do-agente-via-agentcard)
 - [A regra mais importante: erro não é HTTP 4xx/5xx](#a-regra-mais-importante-erro-não-é-http-4xx5xx)
@@ -23,9 +29,61 @@ e quais agentes e operações ele alcança.
 - [Enumeradores](#enumeradores)
 - [Estados da Task e como tratar cada um](#estados-da-task-e-como-tratar-cada-um)
 - [Diagramas de fluxo](#diagramas-de-fluxo)
+- [Diagnóstico de erros na integração](#diagnóstico-de-erros-na-integração)
 - [Erros do protocolo](#erros-do-protocolo)
 - [Recomendações de polling](#recomendações-de-polling)
 - [Notas operacionais](#notas-operacionais)
+
+## Checklist de integração
+
+A ordem é sempre esta:
+
+1. o Admin **cadastra** a aplicação;
+2. o Admin **libera** os agentes e as operações de cada um;
+3. o Admin **entrega** a credencial e os ids dos agentes;
+4. a aplicação **pede o token**;
+5. a aplicação **chama o agente**.
+
+### Feito pelo Admin, no painel (Aplicações externas)
+
+- [ ] Criar a aplicação, com nome (1 a 80 caracteres, sem repetir o de outra
+      aplicação) e descrição opcional (até 280). O painel pede a senha do Admin
+      para confirmar, porque criar gera uma credencial.
+- [ ] Copiar, na hora, o **client ID**, o **endpoint de token** e o
+      **segredo**. O segredo aparece **uma única vez**: o Buteco guarda só o
+      hash. Se ele se perder, gera-se outro (ver
+      [Trocar o segredo sem parar](#trocar-o-segredo-sem-parar)).
+- [ ] Na aba **Agentes** da aplicação, liberar cada agente e marcar as
+      operações: **Enviar mensagem**, **Consultar task** e, se a aplicação for
+      usar webhook, **Notificação push** (ver
+      [O que a aplicação alcança](#o-que-a-aplicação-alcança)). A aplicação
+      nasce sem nenhum agente.
+- [ ] Entregar a quem integra, por um canal seguro: client ID, segredo,
+      endpoint de token, o `id` (GUID) de cada agente liberado e as operações
+      liberadas em cada um. O `id` do agente é o que aparece no endereço da
+      página dele no painel (`/agents/{id}`).
+
+### Feito pela aplicação externa
+
+- [ ] Guardar o client ID e o segredo num cofre de segredos, nunca no código
+      nem no repositório.
+- [ ] Pedir o token em `POST {URL}/connect/token`, com
+      `grant_type=client_credentials` e **sempre** `scope=buteco-api` (ver
+      [O token](#o-token)).
+- [ ] Reutilizar o token e renová-lo antes de vencer, sem pedir um por chamada
+      (ver [Uso do token](#uso-do-token)).
+- [ ] Opcional: ler o [AgentCard](#descoberta-do-agente-via-agentcard) do
+      agente, que é público, para conferir o endereço e o `tokenUrl`.
+- [ ] Enviar a mensagem com [`SendMessage`](#método-sendmessage) e guardar
+      `task.id` e `task.contextId`.
+- [ ] Acompanhar a task por [`GetTask`](#método-gettask) (operação Consultar
+      task) ou por [webhook](#push-notification-webhook) (operação
+      Notificação push), e ler a resposta em
+      [Onde está a resposta do agente](#onde-está-a-resposta-do-agente).
+- [ ] Tratar os erros de integração (ver
+      [Diagnóstico de erros na integração](#diagnóstico-de-erros-na-integração)).
+- [ ] Combinar com o Admin a troca do segredo antes de ele vencer (ver
+      [Trocar o segredo sem parar](#trocar-o-segredo-sem-parar)).
 
 ## O endpoint
 
@@ -92,7 +150,10 @@ endpoint de token e o escopo `buteco-api`. As outras rotas anônimas de
 #### A credencial: aplicação externa
 
 Um **Admin** do painel cadastra a aplicação em **Aplicações externas** (rotas
-`/applications/*` do `apps/api`). O Buteco gera:
+`/applications/*` do `apps/api`). A aba **Credencial e conexão** do detalhe da
+aplicação mostra o client ID, o endpoint de token, a lista de segredos com o
+estado de cada um (Ativo, Substituído, Revogado, Expirado) e um exemplo de
+chamada. O Buteco gera:
 
 - o **client ID**, no formato `btc_app_` + 8 caracteres, que não muda;
 - um **segredo**, `btc_sk_` + 43 caracteres, **mostrado uma vez**: o Buteco
@@ -101,8 +162,49 @@ Um **Admin** do painel cadastra a aplicação em **Aplicações externas** (rota
 
 Cada segredo vale **1 ano**. Gerar um segredo novo deixa os anteriores valendo
 por mais **7 dias**, para a aplicação trocar sem parar; há no máximo **3
-segredos vivos** por aplicação. Revogar um segredo, ou desativar a aplicação,
-recusa o próximo pedido de token na hora.
+segredos vivos** por aplicação.
+
+Revogar um segredo recusa na hora o próximo pedido de token com ele; o token
+já emitido continua valendo até vencer (ver [O token](#o-token)). Para cortar
+o acesso na hora, desative a aplicação: a rota A2A passa a responder `404` já
+na requisição seguinte (ver [Desativar e reativar](#desativar-e-reativar)).
+
+#### Desativar e reativar
+
+**Desativar a aplicação revoga todos os segredos vivos dela**, na mesma
+operação. A partir daí:
+
+- o pedido de token responde `invalid_client`;
+- a rota A2A responde `404` **na hora**, mesmo para um token ainda no prazo
+  (ver [O que a aplicação alcança](#o-que-a-aplicação-alcança));
+- os agentes liberados ficam guardados.
+
+**Reativar não devolve os segredos.** A aplicação volta sem segredo válido: o
+Admin gera um segredo novo (com a senha) e o entrega, e a aplicação passa a
+usá-lo. O segredo antigo continua revogado. Os agentes liberados voltam a
+valer como estavam.
+
+#### Trocar o segredo sem parar
+
+1. O Admin gera um segredo novo na aba **Credencial e conexão** (pede a senha).
+   Nesse momento, **todo** segredo vivo anterior passa a **Substituído** e
+   vale até o que vier primeiro: o vencimento dele ou 7 dias a partir da
+   geração.
+2. A aplicação passa a usar o segredo novo dentro desse prazo.
+3. Antes de revogar o anterior, o Admin confere na lista de segredos da aba
+   **Credencial e conexão**, na coluna **Último uso**, que o segredo novo já
+   foi usado e que o último uso do anterior parou de avançar. O último uso é o
+   do último **pedido de token** com aquele segredo (não de cada chamada A2A),
+   gravado com resolução de 1 minuto; um segredo sem pedido aparece como
+   "Nunca usado".
+4. O anterior vence sozinho no fim do prazo, ou o Admin o revoga depois da
+   conferência do passo 3. A revogação recusa novos pedidos de token com ele
+   na hora; um token já emitido com ele vale até vencer.
+
+O limite é de **3 segredos vivos**, somando Ativo e Substituídos. Com 3 vivos,
+gerar outro é recusado até o Admin revogar um. Faça a troca **antes** do
+vencimento de 1 ano: com o segredo vencido, o pedido de token responde
+`invalid_client`, e a aplicação para até receber um novo.
 
 #### O token
 
@@ -122,17 +224,36 @@ dura 5 minutos**. Peça outro quando ele vencer; não há refresh token.
 - Outro escopo (`buteco-inbox`, `buteco-connectors`) é recusado no pedido, com
   `invalid_request`: a aplicação só chama o `apps/api`.
 - Segredo errado, revogado ou vencido, e aplicação desativada: `invalid_client`.
-- **Revogar não corta o token já emitido.** Ele é validado pela assinatura,
-  sem consulta ao banco, e continua aceito até vencer — **no máximo 5 minutos**
-  depois da revogação ou da desativação.
+- **Revogar um segredo não corta o token já emitido.** Ele é validado pela
+  assinatura, sem consulta ao banco, e continua aceito até vencer — **no
+  máximo 5 minutos** depois da revogação. **Desativar a aplicação corta na
+  hora** na rota A2A: ela responde `404` já na requisição seguinte, mesmo com o
+  token ainda no prazo (ver
+  [O que a aplicação alcança](#o-que-a-aplicação-alcança)).
+
+#### Uso do token
+
+- **Reutilize o mesmo token** em todas as chamadas enquanto ele valer. Não
+  peça um token a cada chamada.
+- **Use o `expires_in` da resposta** para saber quando ele vence, em vez de
+  fixar 300 segundos no código.
+- **Renove antes de vencer, com margem** (por exemplo, 1 minuto antes), para
+  uma chamada não sair com um token que vence no caminho.
+- **Não há refresh token.** Renovar é pedir outro token com
+  `client_credentials`, como da primeira vez.
+- Se uma chamada voltar `401`, peça um token novo e repita **uma** vez. Se
+  voltar `401` de novo, o problema não é o prazo: ver
+  [Diagnóstico de erros na integração](#diagnóstico-de-erros-na-integração).
 
 #### O que a aplicação alcança
 
 **Só os agentes liberados para ela, e em cada um só as operações liberadas.**
 A aplicação nasce sem nenhum agente. O Admin libera agentes para ela, com as
-operações de cada agente, pelas rotas `/applications/{id}/agents` (a tela em
-**Aplicações externas** é da #188; até lá, o roteiro pela API está em
-[deployment.md](deployment.md#agentes-liberados-por-aplicação-externa-187)):
+operações de cada agente, na aba **Agentes** do detalhe da aplicação, em
+**Aplicações externas**. Pela API, as rotas são `/applications/{id}/agents`; o
+roteiro sem o painel (automação, painel fora do ar) está em
+[deployment.md](deployment.md#agentes-liberados-por-aplicação-externa-187).
+Agentes alcançados por delegação não precisam ser liberados.
 
 | operação | o que libera |
 | --- | --- |
@@ -352,6 +473,14 @@ Buteco Agents chama a URL informada quando a task terminar (`completed` ou
 Inclua `configuration.pushNotificationConfig` no mesmo `SendMessage` que
 cria a task — não existe (nem é necessária) uma chamada JSON-RPC separada
 para registrar o webhook depois de a task já existir.
+
+> **A aplicação externa precisa da operação Notificação push.** O
+> `SendMessage` com `pushNotificationConfig` só passa se o agente estiver
+> liberado para ela com **Enviar mensagem** e **Notificação push**. Sem a
+> segunda, a chamada **inteira** responde `403`, com corpo vazio, e **nenhuma
+> task é criada**: a mensagem não é aceita sem o webhook. Peça a operação ao
+> Admin, ou mande o `SendMessage` sem `pushNotificationConfig` e acompanhe a
+> task por [`GetTask`](#método-gettask).
 
 | Propriedade | Tipo | Obrigatório | Descrição |
 | --- | --- | --- | --- |
@@ -590,6 +719,22 @@ sequenceDiagram
         A-->>C: 200 OK — result.status.state
     end
 ```
+
+## Diagnóstico de erros na integração
+
+Os erros de `/connect/token` vêm no formato OAuth (`{"error": "..."}`). Os
+`401`, `403` e `404` da rota A2A vêm **com corpo vazio**, antes do JSON-RPC.
+
+| onde | resposta | causa provável | o que fazer |
+| --- | --- | --- | --- |
+| `/connect/token` | `invalid_client` | client ID ou segredo errado; segredo revogado ou vencido; aplicação desativada | Conferir a credencial no cofre. Pedir ao Admin o estado na aba Credencial e conexão; se preciso, um segredo novo. Aplicação desativada: reativar **e** gerar segredo novo. |
+| `/connect/token` | `invalid_request` | escopo diferente de `buteco-api` (por exemplo, `buteco-inbox` ou `buteco-connectors`) | Mandar `scope=buteco-api`. |
+| rota A2A | `401` | sem `Authorization`; token vencido; token pedido **sem** `scope` (sai sem audiência) | Pedir um token novo com `scope=buteco-api` e repetir. |
+| rota A2A | `404` | agente não liberado para a aplicação; `id` errado ou de agente inexistente; aplicação desativada. A resposta é a mesma nos três casos | Conferir o `id`. Pedir ao Admin que confira a aba Agentes e se a aplicação está ativa. |
+| rota A2A | `403` | método fora das operações liberadas naquele agente: `SendMessage` sem Enviar mensagem, `GetTask` sem Consultar task, push sem Notificação push; ou método fora do contrato (`CancelTask`, `ListTasks`, streaming, push config, `GetExtendedAgentCard`), ou método desconhecido (recebe `403`, não `-32601`) | Pedir a operação ao Admin. Não usar métodos fora do contrato. |
+| `GetTask` / `SendMessage` com `taskId` | erro JSON-RPC `-32001` | task inexistente, de outra aplicação, do próprio Buteco ou da aplicação em outro agente | Usar o `task.id` que a própria aplicação recebeu, na rota do mesmo agente. |
+| `SendMessage` com `contextId` | erro JSON-RPC `-32602`, "Contexto não encontrado." | `contextId` que não é de uma conversa da aplicação naquele agente | Omitir o `contextId` para abrir conversa nova. |
+| `SendMessage` | task em `TASK_STATE_REJECTED` | agente liberado, mas sem condição de executar: inativo, sem provedor/modelo, provedor fora do ambiente da API ou modelo não habilitado na instalação (ver [Estados da Task](#estados-da-task-e-como-tratar-cada-um)) | Pedir ao Admin que confira o agente. |
 
 ## Erros do protocolo
 
