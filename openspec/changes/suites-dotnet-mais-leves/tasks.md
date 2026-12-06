@@ -123,4 +123,18 @@ D13).
   no servidor compartilhado, no lugar disso, só com rodadas repetidas sob a suíte inteira, registradas, e o inventário
   atualizado.
 - **A série alternada de fechamento** (seção 3) com `max_connections` no valor final, não no da POC.
+- **O seletor conhece o arquivo vinculado:**
+  - `scripts/selecionar-testes.py` mapeia o arquivo novo de `tests/Shared/` para toda suíte que o vincula por
+    `<Compile Include … Link>`: api e workers (F2, F5) e, na F3, inbox e os `tests/` que passarem a usá-lo. O modelo é o
+    `LEITOR_NGINX_DOTNET`.
+  - Um teste do próprio seletor, em `scripts/tests/test_selecionar_testes.py`, prova o mapeamento: mudar só esse arquivo
+    seleciona cada suíte que o vincula, e nenhuma outra.
+  - Cada fatia que acrescenta um vínculo acrescenta a suíte ao teste.
+- **O arquivo vinculado não conhece app nenhum:**
+  - nenhum tipo de app (`DbContext`, migrações, opções, `using` de namespace de app);
+  - cada app injeta por parâmetro a migração do template (um delegado que recebe a connection string do banco-template)
+    e a imagem.
+  - **Critério:** o mesmo arquivo compila, sem alteração, nos projetos de teste do api e do workers (e do inbox na F3).
+    O `git diff` da fatia que acrescenta o segundo vínculo não toca o arquivo, ou, se tocar, a mudança é recompilada
+    nos dois.
 

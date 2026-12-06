@@ -332,7 +332,7 @@ do workers, F1 e F5 somam, porque a POC mediu uma sobre a outra (314,4 → 279,0
 
 | Fatia | Suíte | [M] medido | Base do [M] | [E] estimado | Base do [E] |
 |---|---|---|---|---|---|
-| F1 | `apps/workers` | **até −35,4 s** | 1 rodada, CPU 100 / 100: 314,4 → 279,0 s, RabbitMQ preguiçoso | **−30,3 s, somado ao [M]** | subida do broker medida por classe (`.trx`) nas 4 classes de gatilho/transporte da coleção serial |
+| F1 | `apps/workers` | **−35,4 s, [M] teto** | 1 rodada, CPU 100 / 100: 314,4 → 279,0 s, RabbitMQ preguiçoso | **−30,3 s, somado ao [M]** | subida do broker medida por classe (`.trx`) nas 4 classes de gatilho/transporte da coleção serial |
 | F2 | `apps/api` | **−91,7 s** (faixa −76 a −92) | série acima: 3 × 3 alternadas, 6 threads, conclusiva | **−10 a −15 s** | subida dos contêineres que a POC deixou (43 Postgres) |
 | F5 | `apps/workers` | **−31,6 s** | 1 rodada, CPU 100 / 100: 279,0 → 247,4 s; só Postgres | — | |
 | F3 | `apps/inbox` | — | | −5 a −10 s | 27 Postgres → 1, e sem migração por classe |
@@ -355,7 +355,7 @@ do workers, F1 e F5 somam, porque a POC mediu uma sobre a outra (314,4 → 279,0
     chamando `ExecuteAsync` direto. Como a coleção é serial, a subida delas está no caminho crítico. O [E] é supor que
     sai da parede inteira.
   - **Por que o [M] é teto:** a rodada preguiçosa também tirou o broker das 2 classes `[MCP]` que não o usam, e a F1 não
-    toca essas duas. A parte delas não foi isolada.
+    toca essas duas. A parte delas não foi isolada, então o ganho real da F1 fica abaixo de 35,4 s.
 - **F2, −10 a −15 s: a subida dos contêineres que a POC deixou.** Não vem da migração de B para dublê, que saiu do
   escopo (D8). Também não vem de migração poupada: as exceções `[vazio]` continuam migrando, só que num banco vazio do
   servidor compartilhado.
@@ -387,7 +387,9 @@ escopo:
 | Só [M] | 123,3 s | 35,4 s | **78 / 22** |
 | [M] + [E] | 143,3–158,3 s | 72,7–80,7 s | **66 / 34** |
 
-O "~60/40" da versão anterior era [M] + [E] sem a F5 e com a estimativa antiga do F3. Nas duas contas, o reuso pesa
+As proporções usam os 35,4 s cheios. Como esse número é teto, a parte real de "tirar o não usado" é um pouco menor, e
+as duas contas se deslocam a favor do reuso; não foram refeitas. O "~60/40" da versão anterior era [M] + [E] sem a F5 e
+com a estimativa antiga do F3. Nas duas contas, o reuso pesa
 mais. O eixo do dublê só passa de um quinto quando entram as estimativas.
 
 ### D5. A prova por teste migrado e por fixture trocada (convenção 15)

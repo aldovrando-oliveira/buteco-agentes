@@ -38,5 +38,7 @@ Nenhuma. O requisito do paralelismo do `apps/api` (`api-scaffold`, #302) não mu
 - `docs/development.md`: "Rodar os testes".
 - `openspec/specs/test-infrastructure/spec.md`: nova, pelo sync do archive.
 - **Interseção com a frente das Ferramentas (#340–#349; #341 em andamento)**: 25 classes `[MCP]` com contêiner no inventário (21 no api, 3 no workers, 1 em `tests/`), mais as que a #167 acrescentou depois da baseline (`8d20ca1`), ficam fora das fatias até a frente fechar. F1 toca o `WorkerInfrastructureFixture` (a #345 vai usá-lo; a superfície pública fica igual); F2 toca o `ApiFactoryFixture`, de que classes `[MCP]` também derivam, e a fatia decide na hora entre deixá-las na fixture antiga ou esperar a frente (design, D10).
-- Duração projetada: ver design, D4 (tabela com [M] e [E] separados): [M] −158,7 s, [E] −57 a −80 s, sobre 912 s.
+- Duração projetada: ver design, D4 (tabela com [M] e [E] separados): [M] −158,7 s, [E] −57 a −80 s, sobre 912 s. O
+  [M] da F1 (−35,4 s) é **teto**: a rodada que o mediu também tirou o RabbitMQ de duas classes `[MCP]` que a F1 não
+  toca. Por isso a proporção entre reuso e "tirar o não usado" fica, na prática, um pouco mais a favor do reuso.
 - Nome da change: `suites-dotnet-mais-leves` continua servindo (nomeia o resultado, não o meio); a alternativa, se o dono preferir o meio no nome, é `reuso-de-conteiner-nas-suites-dotnet` (design, D12). Decidido: o nome fica.
