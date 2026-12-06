@@ -270,8 +270,8 @@ public static class McpServerEndpoints
         return errors.Count > 0 ? errors : null;
     }
 
-    // authType por nome de membro (D9), e, só no CustomHeader, o nome do header
-    // e o valor do token (D3). authHeaderName com outro tipo é ignorado (o
+    // authType por nome de membro (D9); no CustomHeader, o nome do header e o valor
+    // do token (D3); no BearerToken, o valor (#167). authHeaderName com outro tipo é ignorado (o
     // McpServer o grava nulo), não recusado. Credencial em branco não é checada
     // aqui: no cadastro a ausência vira o 400 de credencial obrigatória, e na
     // atualização significa "manter a atual".
@@ -290,12 +290,17 @@ public static class McpServerEndpoints
             return;
         }
 
-        if (authType != McpServerAuthType.CustomHeader)
+        // O BearerToken passa pela MESMA regra de valor do CustomHeader (#167; change
+        // mcp-credencial-valor-validado, D1): a credencial vai crua no valor de Authorization
+        // depois de "Bearer ", e o SDK a copia com TryAddWithoutValidation, então um CR/LF nela
+        // abre uma linha de header na requisição. O espaço nas pontas também é recusado: uma
+        // regra só para credencial em header, e nenhum token68 (RFC 9110, §11.2) tem espaço.
+        if (authType is not (McpServerAuthType.CustomHeader or McpServerAuthType.BearerToken))
         {
             return;
         }
 
-        if (McpAuthHeaderRules.ValidateHeaderName(authHeaderName) is { } headerNameError)
+        if (authType == McpServerAuthType.CustomHeader && McpAuthHeaderRules.ValidateHeaderName(authHeaderName) is { } headerNameError)
         {
             errors["authHeaderName"] = [headerNameError];
         }

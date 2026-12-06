@@ -31,6 +31,11 @@ const failureExplanations: Record<McpConnectionTestFailureReason, string> = {
   CredentialDecryptionFailed:
     'Não foi possível decifrar a credencial — a chave de criptografia do ambiente mudou desde que ela foi salva. Salve a credencial novamente.',
   Unknown: 'Falha desconhecida ao conectar ao servidor MCP.',
+  // Texto do dono (06/12/2026; change mcp-credencial-valor-validado, D5). Causa local, como a de
+  // CredentialDecryptionFailed: nada foi enviado ao servidor, e a ação é informar a credencial
+  // de novo. Não é a orientação de CredentialRejected, que é recusa do servidor (convenção 13).
+  SavedCredentialInvalid:
+    'A credencial salva contém caracteres não permitidos. Edite o servidor e informe a credencial de novo.',
   // Protótipo aprovado da change mcp-destino-das-requisicoes, versão 1795996961-3745.
   DestinationBlocked:
     'Destino bloqueado — a Url aponta para um endereço que esta instalação não acessa. Use o endereço do servidor MCP que a plataforma pode alcançar.',

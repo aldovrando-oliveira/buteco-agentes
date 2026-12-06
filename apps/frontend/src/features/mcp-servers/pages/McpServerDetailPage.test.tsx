@@ -240,6 +240,31 @@ describe('McpServerDetailPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  // #167 (change mcp-credencial-valor-validado, D5): o re-teste de um servidor salvo cuja
+  // credencial reprova na reconferência mostra a orientação e a mensagem fixa da API.
+  it('re-teste com credencial salva inválida orienta a informar a credencial de novo', async () => {
+    vi.mocked(getMcpServer).mockResolvedValue(activeMcpServer);
+    vi.mocked(testSavedMcpServerConnection).mockResolvedValue({
+      success: false,
+      failureReason: 'SavedCredentialInvalid',
+      message:
+        'A credencial salva para este servidor tem um caractere que não pode ser enviado numa requisição. Edite o servidor e informe a credencial de novo. Nenhuma requisição foi feita.',
+    });
+    const user = userEvent.setup();
+
+    renderPage(activeMcpServer.id);
+
+    await user.click(await screen.findByRole('button', { name: /testar conexão/i }));
+
+    expect(
+      await screen.findByText(
+        'A credencial salva contém caracteres não permitidos. Edite o servidor e informe a credencial de novo.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('SavedCredentialInvalid')).toBeInTheDocument();
+    expect(screen.getByText(/Nenhuma requisição foi feita\./)).toBeInTheDocument();
+  });
+
   it('exibe a linha de credencial cifrada quando a autenticação exige credencial', async () => {
     vi.mocked(getMcpServer).mockResolvedValue(activeMcpServer);
 

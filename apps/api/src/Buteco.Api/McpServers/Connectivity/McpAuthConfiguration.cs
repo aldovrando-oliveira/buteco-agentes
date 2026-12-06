@@ -16,12 +16,15 @@ public sealed record McpAuthConfiguration(
     string? OAuthScope = null,
     McpOAuthClientAuthMethod? OAuthClientAuthMethod = null,
     string? OAuthAudience = null,
-    bool? OAuthSendResource = null)
+    bool? OAuthSendResource = null,
+    Guid? McpServerId = null)
 {
     public static McpAuthConfiguration From(McpServerAuthType authType, string? credential, string? authHeaderName, McpOAuthSettings? oauth) =>
         new(authType, credential, authHeaderName, oauth?.TokenUrl, oauth?.ClientId, oauth?.Scope, oauth?.ClientAuthMethod, oauth?.Audience, oauth?.SendResource);
 
+    // O id só existe na linha salva: é o que o evento McpServerSavedCredentialRejected registra
+    // (change mcp-credencial-valor-validado, D3 e D10). Nulo no teste não salvo.
     public static McpAuthConfiguration FromSaved(McpServer server, string? credential) =>
         new(server.AuthType, credential, server.AuthHeaderName, server.OAuthTokenUrl, server.OAuthClientId, server.OAuthScope,
-            server.OAuthClientAuthMethod, server.OAuthAudience, server.OAuthSendResource);
+            server.OAuthClientAuthMethod, server.OAuthAudience, server.OAuthSendResource, server.Id);
 }

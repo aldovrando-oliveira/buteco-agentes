@@ -51,6 +51,22 @@ describe('ConnectionTestResultAlert', () => {
     expect(screen.getByText(/Salve a credencial novamente/)).toBeInTheDocument();
   });
 
+  // #167 (change mcp-credencial-valor-validado, D5): a credencial salva que reprova na
+  // reconferência. A asserção que protege a convenção 13 é a NEGATIVA: a orientação não é a da
+  // credencial recusada pelo servidor nem a da chave de criptografia trocada.
+  it('explica a credencial salva com caractere não permitido, sem a orientação de recusa ou de chave', () => {
+    renderAlert({ success: false, failureReason: 'SavedCredentialInvalid', message: null });
+
+    expect(
+      screen.getByText(
+        'A credencial salva contém caracteres não permitidos. Edite o servidor e informe a credencial de novo.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText('SavedCredentialInvalid')).toBeInTheDocument();
+    expect(screen.queryByText(/Credencial rejeitada/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/chave de criptografia/)).not.toBeInTheDocument();
+  });
+
   it('explica a falha desconhecida', () => {
     renderAlert({ success: false, failureReason: 'Unknown', message: null });
 

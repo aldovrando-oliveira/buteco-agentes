@@ -238,6 +238,17 @@ renovado quando vence durante a execução (capability
 No tipo `OAuthClientCredentials`, o token de um servidor SHALL NOT ser enviado a
 outro, e o `client_secret` SHALL NOT ser enviado ao servidor MCP.
 
+Nos tipos `BearerToken` e `CustomHeader`, `apps/workers` SHALL excluir do conjunto
+de tools da execução, antes de montar o transporte e sem nenhuma requisição ao
+servidor, um `McpServer` cuja credencial decifrada tenha algum caractere fora de
+`0x20`–`0x7E`. A exclusão SHALL deixar no log uma linha do evento
+`McpServerSavedCredentialRejected`, nível `Warning`, com só o servidor e o motivo
+(id do servidor, tipo de autenticação e `SavedCredentialInvalid`), e SHALL NOT pôr no log o
+valor da credencial nem a exceção. A resolução SHALL continuar para os demais
+servidores vinculados, e a execução do agente SHALL seguir com o conjunto que sobrou,
+sem falhar a task por isso (degradação graciosa). Espaço nas pontas SHALL NOT ser
+reconferido.
+
 #### Scenario: Execução com header customizado chama a tool com o token no header configurado
 - **WHEN** um agente tem vinculado um `McpServer` com `AuthType`
   `CustomHeader`, `AuthHeaderName` `X-API-TOKEN` e credencial `abc`, cujo
@@ -295,6 +306,24 @@ outro, e o `client_secret` SHALL NOT ser enviado ao servidor MCP.
 - **THEN** o endpoint de token falso recebe o `client_id` `buteco` e o secret
   original pelo Basic decodificado, o `scope` `mcp:read` e o `resource` da URL do
   servidor, e o servidor MCP falso recebe o token que o endpoint emitiu
+
+#### Scenario: Servidor com credencial salva inválida sai do conjunto e a execução termina
+- **WHEN** um agente tem vinculados dois `McpServer`s, um `BearerToken` cuja
+  credencial salva por SQL direto decifra para a sentinela
+  `sentinela-167\r\nX-Injetado: 1` e um `None` saudável, e uma task é executada
+  pelo caminho de produção (fila, consumidor e `AgentExecutionService`)
+- **THEN** as tools do servidor saudável entram no conjunto entregue ao modelo e as
+  do primeiro não, nenhuma requisição chega ao primeiro servidor falso, a task
+  termina em estado terminal de sucesso, o log tem uma linha do evento
+  `McpServerSavedCredentialRejected` com o id do primeiro servidor, o tipo
+  `BearerToken` e o motivo `SavedCredentialInvalid`, e nenhuma linha de log capturada
+  contém `sentinela-167`
+
+#### Scenario: CustomHeader com credencial salva inválida sai do conjunto
+- **WHEN** um agente tem vinculado um `McpServer` `CustomHeader` cuja credencial
+  salva decifra para um valor com `\u0000`, e uma task é executada
+- **THEN** o servidor fica de fora do conjunto, nenhuma requisição chega a ele,
+  e a task termina sem falhar por isso
 
 ### Requirement: Destino e redirect nas conexões MCP do apps/workers
 O `apps/workers` SHALL aplicar às conexões a servidores MCP, na resolução de

@@ -684,6 +684,80 @@ public class McpToolSetResolverTests(WorkerInfrastructureFixture fixture) : ICla
         Assert.Empty(handler.HeadersReceivedBy(serverUrl));
     }
 
+    // ---- Credencial salva que não pode ir num header (#167; change mcp-credencial-valor-validado, D2 e D4) ----
+
+    [Fact]
+    public async Task ResolveAsync_SavedBearerWithLineBreak_ExcludesOnlyThatServer_WithoutRequest_AndLogsTheEventWithoutTheValue()
+    {
+        var agentId = Guid.NewGuid();
+        await SeedAgentAsync(agentId);
+        var badUrl = UniqueServerUrl();
+        var goodUrl = UniqueServerUrl();
+        var handler = new FakeMcpServerHttpMessageHandler();
+        handler.ConfigureServer(badUrl, new FakeMcpServerConfig { AvailableTools = [new FakeMcpTool("search")] });
+        handler.ConfigureServer(goodUrl, new FakeMcpServerConfig { AvailableTools = [new FakeMcpTool("search")] });
+
+        var badId = await SeedMcpServerAsync("Servidor Ruim", badUrl, authType: "BearerToken", encryptedCredential: Encrypt("sentinela-167\r\nX-Injetado: 1"));
+        var goodId = await SeedMcpServerAsync("Servidor Bom", goodUrl);
+        await SeedAgentMcpServerAsync(agentId, badId, ["search"]);
+        await SeedAgentMcpServerAsync(agentId, goodId, ["search"]);
+        var logger = new CapturingLogger<McpToolSetResolver>();
+
+        await using var dbContext = CreateDbContext();
+        await using var toolSet = await CreateResolver(handler, logger: logger).ResolveAsync(dbContext, agentId, CancellationToken.None);
+
+        Assert.Equal("Servidor_Bom__search", Assert.Single(toolSet.Tools).Name);
+        Assert.Empty(handler.HeadersReceivedBy(badUrl));
+        var savedCredentialEvents = logger.Events.Where(entry => entry.EventId.Name == "McpServerSavedCredentialRejected").ToList();
+        Assert.False(Assert.Single(savedCredentialEvents).HasException);
+        Assert.Contains(logger.Lines, line => line.Contains(badId.ToString(), StringComparison.OrdinalIgnoreCase) && line.Contains("SavedCredentialInvalid"));
+        Assert.All(logger.Lines, line => Assert.DoesNotContain("sentinela-167", line));
+    }
+
+    [Fact]
+    public async Task ResolveAsync_SavedCustomHeaderWithNullCharacter_IsExcludedWithoutRequest()
+    {
+        var agentId = Guid.NewGuid();
+        await SeedAgentAsync(agentId);
+        var serverUrl = UniqueServerUrl();
+        var handler = new FakeMcpServerHttpMessageHandler();
+        handler.ConfigureServer(serverUrl, new FakeMcpServerConfig { AvailableTools = [new FakeMcpTool("search")] });
+
+        var mcpServerId = await SeedMcpServerAsync("Servidor Nulo", serverUrl, authType: "CustomHeader", encryptedCredential: Encrypt("SEGREDO-nulo\0"), authHeaderName: "X-API-TOKEN");
+        await SeedAgentMcpServerAsync(agentId, mcpServerId, ["search"]);
+        var logger = new CapturingLogger<McpToolSetResolver>();
+
+        await using var dbContext = CreateDbContext();
+        await using var toolSet = await CreateResolver(handler, logger: logger).ResolveAsync(dbContext, agentId, CancellationToken.None);
+
+        Assert.Empty(toolSet.Tools);
+        Assert.Empty(handler.HeadersReceivedBy(serverUrl));
+        Assert.Contains(logger.Events, entry => entry.EventId.Name == "McpServerSavedCredentialRejected");
+        Assert.All(logger.Lines, line => Assert.DoesNotContain("SEGREDO-nulo", line));
+    }
+
+    // O par negativo (D2): espaço nas pontas não é reconferido na linha salva, e o servidor
+    // continua no conjunto.
+    [Fact]
+    public async Task ResolveAsync_SavedBearerWithEdgeSpace_StaysInTheSet()
+    {
+        var agentId = Guid.NewGuid();
+        await SeedAgentAsync(agentId);
+        var serverUrl = UniqueServerUrl();
+        var handler = new FakeMcpServerHttpMessageHandler();
+        handler.ConfigureServer(serverUrl, new FakeMcpServerConfig { AvailableTools = [new FakeMcpTool("search")] });
+
+        var mcpServerId = await SeedMcpServerAsync("Servidor Ponta", serverUrl, authType: "BearerToken", encryptedCredential: Encrypt("abc "));
+        await SeedAgentMcpServerAsync(agentId, mcpServerId, ["search"]);
+        var logger = new CapturingLogger<McpToolSetResolver>();
+
+        await using var dbContext = CreateDbContext();
+        await using var toolSet = await CreateResolver(handler, logger: logger).ResolveAsync(dbContext, agentId, CancellationToken.None);
+
+        Assert.Equal("Servidor_Ponta__search", Assert.Single(toolSet.Tools).Name);
+        Assert.DoesNotContain(logger.Events, entry => entry.EventId.Name == "McpServerSavedCredentialRejected");
+    }
+
     // ---- Política de destino (change mcp-destino-das-requisicoes, D2, D7, D10 e D11) ----
     // Pelo registro de produção (McpTransportFactory.AddHttpClient), com o DNS trocado por
     // um DestinationResolver de teste.
@@ -1004,6 +1078,21 @@ public class McpToolSetResolverTests(WorkerInfrastructureFixture fixture) : ICla
     private sealed class CapturingLogger<T> : ILogger<T>
     {
         private readonly List<string> _lines = [];
+        private readonly List<(EventId EventId, bool HasException)> _events = [];
+
+        // O EventId e se havia exceção, por linha (change mcp-credencial-valor-validado): o
+        // evento McpServerSavedCredentialRejected se afirma pelo nome, e "sem exceção" não se
+        // lê na mensagem formatada.
+        public IReadOnlyList<(EventId EventId, bool HasException)> Events
+        {
+            get
+            {
+                lock (_lines)
+                {
+                    return _events.ToList();
+                }
+            }
+        }
 
         public IReadOnlyList<string> Lines
         {
@@ -1025,6 +1114,7 @@ public class McpToolSetResolverTests(WorkerInfrastructureFixture fixture) : ICla
             lock (_lines)
             {
                 _lines.Add(formatter(state, exception) + (exception is null ? string.Empty : Environment.NewLine + exception));
+                _events.Add((eventId, exception is not null));
             }
         }
     }

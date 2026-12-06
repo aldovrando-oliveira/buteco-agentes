@@ -20204,3 +20204,40 @@ A OpenAI foi medida contra o gateway compatível do ambiente local: o `GET {Base
 **Pendências, fora do doc por não terem confirmação no código** (P1 a P4 do `design.md`): se o `/connect/token` aceita `client_secret_basic`; se há aviso de vencimento do segredo; o GUID do agente, que o painel não mostra como campo copiável (está no endereço `/agents/{id}`; vira issue de `apps/frontend` se o dono quiser); e o código de segundo fator na criação e na geração de segredo, que o doc não cita.
 
 **Conferências:** `scripts/check-docs.py` OK; nenhuma menção à #188 como trabalho futuro; nenhum trecho diz que a desativação deixa o token valendo na rota A2A. Não há suíte a medir.
+
+## `mcp-credencial-valor-validado` — A credencial de header de servidor MCP sem caractere de controle, na escrita e no uso (#167)
+
+**Change proposta e implementada em 06/12/2026**, na branch `fix/167-mcp-credencial-valor-validado`, num worktree próprio a partir de `49d3d66` (merge do PR #339). Nasceu do explore das Ferramentas REST (#340): a #341 (fatia 0) extrai as regras de credencial para reuso sem mudar comportamento, e o dono decidiu corrigir a #167 antes, em change própria, para a falha não chegar à `HttpTool` pela extração.
+
+**A regra:**
+
+- **Escrita.** O `BearerToken` passa pela mesma `McpAuthHeaderRules.ValidateTokenValue` do `CustomHeader`, inteira: caractere fora de `0x20`–`0x7E` ou espaço nas pontas recebe 400 em `credential`, nas três rotas (cadastro, atualização com credencial nova, teste não salvo), com as mesmas mensagens e sem o valor. **BREAKING** para clientes da API. Nenhum token68 é recusado (RFC 9110, §11.2, conferida no texto). O OAuth já recusava o mesmo no secret, e o `access_token` já era conferido nos dois apps: o "também OAuth" do pedido não tinha o que corrigir.
+- **Uso, a lacuna que a #167 não citava.** Nenhum caminho que conecta a partir da linha salva reconferia o valor da credencial, só o nome do header. Agora a credencial `BearerToken` ou `CustomHeader` decifrada é reconferida pelo conjunto de caracteres (o espaço nas pontas não, porque não injeta nada), antes de montar o transporte:
+  - no `apps/api`, no `McpConnectionTester`, o ponto único do re-teste, da descoberta de tools e do vínculo de agente. O motivo é novo, **`SavedCredentialInvalid`**, e não `Unknown`, por decisão do dono: causa local e ação certa, como o `CredentialDecryptionFailed`. O 502 do vínculo leva a mesma mensagem fixa em `detail`, no formato de hoje;
+  - no `apps/workers`, no `McpToolSetResolver`, logo depois de decifrar: o servidor sai do conjunto e a execução segue (convenção 4). A checagem não lança;
+  - nos dois, o evento `McpServerSavedCredentialRejected` (`Warning`) com o servidor, o tipo e o motivo, sem o valor. É o primeiro `[LoggerMessage]` do `apps/workers`, porque o nome do evento é a chave da homologação.
+- **Painel.** O resultado do teste de conexão mostra "A credencial salva contém caracteres não permitidos. Edite o servidor e informe a credencial de novo." (texto do dono), com a asserção negativa contra as orientações de `CredentialRejected` e de `CredentialDecryptionFailed`.
+
+**Retirado antes do apply, por decisão do dono:** a extensão `failureReason` no 502 do vínculo. Nenhuma tela a leria, então ela nasceria sem consumidor, com um guarda mantendo-a viva (convenção 25). **O campo nasce na change que tiver uma tela que o leia.**
+
+**O que a implementação mediu:**
+
+- **A injeção é real, e só um socket a mostra.** O `McpConnectionTestFixture` troca o handler primário por um falso em memória, que registra o `HttpRequestMessage`: ele vê o CR/LF dentro de um valor, não a linha nova. O teste novo usa o tester de produção sobre o `GuardedConnect`, contra um `TcpListener`. Com a checagem removida (G2), o socket recebeu `Authorization: Bearer sentinela-167` e, na linha seguinte, `X-Injetado: 1` como header próprio.
+- **O SDK copia os headers com `TryAddWithoutValidation`** e, quando o .NET recusa, lança com o **valor** na mensagem (`CopyAdditionalHeaders`, decompilado do `ModelContextProtocol.Core` 2.0.0).
+- **O enum dos motivos não tinha acordo com o frontend.** A união e o `Record` do `apps/frontend` eram cópia à mão. O `McpFailureReasonWireAgreementTests` lê os dois arquivos reais e compara com o texto serializado. Antes do motivo novo no frontend, reprovou nomeando só `SavedCredentialInvalid`: os 13 de antes batiam.
+- **Um `;` num comentário quebrou o primeiro parser do acordo.** O comentário `#167; change`, posto junto do motivo novo na união, encerrou o tipo cedo e escondeu dez membros. O teste tira os comentários de linha antes de casar.
+- **O tester não conhecia o id do servidor**, que o evento precisa: o `McpAuthConfiguration` ganhou `McpServerId`, preenchido pelo `FromSaved`.
+- **O G4 do `scripts/selecionar-testes.py` pegou o teste de acordo novo** na conferência do template do PR: todo teste que lê arquivo de outro app precisa de regra que o alcance. Entrou o acréscimo A4 (os dois arquivos do frontend rodam o `McpFailureReasonWireAgreementTests` filtrado), com a linha na tabela de `docs/development.md`. Nas verificações do template, o `format:check` do frontend reprova com 166 arquivos fora do prettier, o mesmo número na `main` (#255), e nenhum deles é desta change.
+
+**Suítes, sobre `49d3d66` com a árvore da change:** `apps/api` 2164 aprovados, 1 ignorado (a medição `IdentityTokenPruneQueryPlanTests`), 2165 no total, em 7 min 4 s; `apps/workers` 488 de 488, em 5 min 20 s; `apps/frontend` 3125 de 3125 em 221 arquivos, com `tsc -b`, `eslint` e `prettier --check` dos arquivos tocados. Uma rodada de cada, nenhuma descartada. A VM do Podman estava parada no início, e a primeira rodada filtrada caiu inteira em infraestrutura (65 de 67 em 882 ms); refeita depois de `podman machine start`.
+
+**Os guardas (convenção 15),** cada um com o defeito reintroduzido e o arquivo restaurado de uma cópia, com o sha256 conferido: G1 escrita Bearer, 12 de 56; G2 linha salva no `apps/api`, 3 de 56, com a linha injetada no socket; G3 espaço reconferido, 1 de 56; G4 linha salva no `apps/workers`, 3 de 49; G5 a checagem lançando, 3 de 49; G6 o valor no log do `apps/workers`, 3 de 49; G7 o 400 fora do campo, 4 de 23; G8 o valor no evento do `apps/api`, 2 de 56; G9 o motivo só na API, na ordem natural; G10 `Unknown` no lugar do motivo, 2 de 56; G11 a orientação fora do `Record`, 1 de 23.
+
+**Homologação** (pós-merge, `rascunhos/HOMOLOGACAO-167.md` da change): "Testar conexão" de cada servidor `BearerToken` e `CustomHeader`, busca do evento nos logs dos dois apps (sem horário ainda, #243), conferência visual nos dois temas e reinformar a credencial de cada servidor reprovado. A credencial cifrada não responde a nenhuma consulta, e é por isso que a lista existe.
+
+### Para as próximas
+
+- **A #341 extrai as regras como esta change as deixa:** `ValidateTokenValue` para os dois tipos de header, `HasOnlyHeaderSafeCharacters` isolada e replicada no `apps/workers`, e o evento nos dois apps. Avisar a #341 com o commit do merge.
+- **Teste que afirma "não injeta header" precisa de socket.** O handler falso em memória vê o `HttpRequestMessage`, não os bytes: passa igual com e sem a injeção.
+- **`openspec archive` com RENAMED + MODIFIED no mesmo requisito o move para o fim da spec.** O conteúdo sai certo, mas a posição se perde, e o diff mostra o bloco inteiro como novo. Nesta change o bloco foi devolvido à posição original depois do archive, e o diff ficou com só o que mudou (`mcp-server-catalog`, entre "Validação do nome do header customizado" e "Envio da credencial…"). Conferir a posição depois de todo archive com rename.
+- **Teste de acordo que lê fonte de outro app tira os comentários antes de casar.** Um comentário legítimo, escrito depois, quebra o parser em silêncio, e a falha parece divergência de verdade.

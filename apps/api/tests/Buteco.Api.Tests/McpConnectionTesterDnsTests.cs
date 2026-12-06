@@ -18,7 +18,7 @@ public class McpConnectionTesterDnsTests
     [Fact]
     public async Task NameThatDoesNotExist_ThroughTheProductionGuard_IsTheDnsText()
     {
-        var tester = new McpConnectionTester(new GuardedClientFactory(), new McpOAuthTokenClient(new GuardedClientFactory(), TimeProvider.System));
+        var tester = new McpConnectionTester(new GuardedClientFactory(), new McpOAuthTokenClient(new GuardedClientFactory(), TimeProvider.System), Microsoft.Extensions.Logging.Abstractions.NullLogger<McpConnectionTester>.Instance);
 
         var result = await tester.TestAsync("http://nome-que-nao-existe-320.invalid/mcp", new McpAuthConfiguration(McpServerAuthType.None, null, null), CancellationToken.None);
 

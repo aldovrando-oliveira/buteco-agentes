@@ -45,7 +45,12 @@ jsonb por vínculo), `DelegatesTo` (via `AgentDelegation`, **unidirecional**
 **`McpServer`** (`apps/api`): `Name`, `Description`, `Url`, `AuthType`
 (`None`/`BearerToken`/`CustomHeader`/`OAuthClientCredentials`), `EncryptedCredential` (AES-GCM) e
 `AuthHeaderName` (em claro, só no `CustomHeader`: o nome do header em que a
-credencial vai crua, sem `Authorization`). A credencial está vinculada ao tipo e à
+credencial vai crua, sem `Authorization`). A credencial que vai num header
+(`BearerToken` e `CustomHeader`) só aceita caractere de `0x20` a `0x7E`, sem espaço nas
+pontas, na escrita (#167); a salva antes da regra é reconferida no uso, nos dois apps,
+pelo conjunto de caracteres, e a que reprova não sai: o servidor fica de fora com o motivo
+`SavedCredentialInvalid` e o evento `McpServerSavedCredentialRejected`, sem o valor
+(`mcp-credencial-valor-validado`). A credencial está vinculada ao tipo e à
 URL para os quais foi informada: trocar entre `BearerToken` e `CustomHeader` exige
 credencial nova (`mcp-autenticacao-header-customizado`, #160), e, com o tipo
 mantido, qualquer mudança da `Url` também exige, comparada como texto, só sem os
