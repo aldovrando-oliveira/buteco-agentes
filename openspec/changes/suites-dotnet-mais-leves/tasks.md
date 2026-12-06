@@ -37,8 +37,9 @@ texto mudar.
 
 ## 1. O texto (docs)
 
-- [ ] 1.1 (repo) A issue da change, com o texto de `rascunhos/issue.md` aprovado pelo dono; o número no topo do
+- [x] 1.1 (repo) A issue da change, com o texto de `rascunhos/issue.md` aprovado pelo dono; o número no topo do
   `proposal.md` (convenção 23).
+  **Feito:** #352.
 - [ ] 1.2 (docs) `01-ARQUITETURA_E_CONVENCOES.md`, convenção 5: o texto da D1 do design, no lugar do item inteiro.
 - [ ] 1.3 (docs) `01`, convenção 15: uma frase que aponta para a convenção 5 (teste que troca infraestrutura real por
   dublê, e classe de concorrência cuja fixture muda, são guarda novo).
@@ -51,6 +52,8 @@ texto mudar.
 - [ ] 1.6 (repo) Issues, com o texto aprovado pelo dono: uma por fatia (F1, F2, F5, F3, F4), e uma
   para o achado "classes de host do workers fora da `WorkerHostCollection`" (convenção 23: achado vira issue). Os
   rascunhos ficam em `rascunhos/`.
+  **Fatias feitas:** F1 #353, F2 #354, F5 #355, F3 #356, F4 #357, cada uma citando a #352, os critérios da seção 3 (e da
+  4, para F2, F5 e F3) e a baseline própria na `main` do dia. **Pendente:** a issue do achado da `WorkerHostCollection`.
 - [ ] 1.7 (docs) `python3 scripts/check-docs.py` sem erro.
 
 ## 2. Fechamento

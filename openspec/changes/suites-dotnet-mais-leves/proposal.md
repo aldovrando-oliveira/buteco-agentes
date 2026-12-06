@@ -1,4 +1,4 @@
-**Issue:** #NN (a criar; rascunho em `rascunhos/issue.md`, aguardando o ok do dono, convenção 23)
+**Issue:** #352. Fatias: F1 #353, F2 #354, F5 #355, F3 #356, F4 #357.
 
 # Suítes .NET mais leves: reuso de contêiner primeiro; dublê só onde a asserção não usa a infraestrutura
 
