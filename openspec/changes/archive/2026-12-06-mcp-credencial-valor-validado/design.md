@@ -415,6 +415,12 @@ Reverter é reverter o commit: nenhum dado muda de forma.
    (`McpSavedCredentialRawSocketTests.cs`), e não no `McpServerSavedCredentialRecheckTests`.
    O fixture deste troca o handler primário por um falso em memória, que não mostra a
    injeção (`tasks.md`, 4.5).
+5. **O `scripts/selecionar-testes.py` ganhou o acréscimo A4.** O guarda G4 dos testes do
+   script exige uma regra para todo teste que lê arquivo de outro app, e o
+   `McpFailureReasonWireAgreementTests` lê dois arquivos do frontend. Uma mudança em
+   `types/mcpServer.ts` ou em `components/ConnectionTestResultAlert.tsx` de `mcp-servers`
+   passa a rodar o teste filtrado, como a A3 faz com o `urlChanged.ts`. A tabela de
+   `docs/development.md` ganhou a linha.
 
 ## Open Questions
 
