@@ -11,6 +11,7 @@ using Buteco.Api.McpServers.Requests;
 using Buteco.Api.McpServers.Responses;
 using Buteco.Api.McpServers.Security;
 using Buteco.Api.Tests.Support;
+using Buteco.Api.OutboundAuth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -158,7 +159,7 @@ public class McpServerCustomHeaderConnectionTests(McpConnectionTestFixture facto
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var persisted = await ReadPersistedAsync(created.Id);
-        Assert.Equal(McpServerAuthType.None, persisted.AuthType);
+        Assert.Equal(OutboundAuthType.None, persisted.AuthType);
         Assert.Null(persisted.EncryptedCredential);
         Assert.Null(persisted.AuthHeaderName);
     }
@@ -173,7 +174,7 @@ public class McpServerCustomHeaderConnectionTests(McpConnectionTestFixture facto
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var persisted = await ReadPersistedAsync(created.Id);
-        Assert.Equal(McpServerAuthType.CustomHeader, persisted.AuthType);
+        Assert.Equal(OutboundAuthType.CustomHeader, persisted.AuthType);
         Assert.Equal("X-API-TOKEN", persisted.AuthHeaderName);
         Assert.Equal("SEGREDO-header-novo", Decrypt(persisted.EncryptedCredential!));
     }
@@ -189,7 +190,7 @@ public class McpServerCustomHeaderConnectionTests(McpConnectionTestFixture facto
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Null((await response.Content.ReadFromJsonAsync<McpServerResponse>())!.AuthHeaderName);
         var persisted = await ReadPersistedAsync(created.Id);
-        Assert.Equal(McpServerAuthType.BearerToken, persisted.AuthType);
+        Assert.Equal(OutboundAuthType.BearerToken, persisted.AuthType);
         Assert.Null(persisted.AuthHeaderName);
         Assert.Equal("SEGREDO-bearer-novo", Decrypt(persisted.EncryptedCredential!));
     }
@@ -209,7 +210,7 @@ public class McpServerCustomHeaderConnectionTests(McpConnectionTestFixture facto
         Assert.Contains("\"credential\"", await response.Content.ReadAsStringAsync());
 
         var persisted = await ReadPersistedAsync(created.Id);
-        Assert.Equal(McpServerAuthType.BearerToken, persisted.AuthType);
+        Assert.Equal(OutboundAuthType.BearerToken, persisted.AuthType);
         Assert.Null(persisted.AuthHeaderName);
 
         factory.McpServerHandler.RequiredBearerToken = "SEGREDO-bearer-intacto";
@@ -229,7 +230,7 @@ public class McpServerCustomHeaderConnectionTests(McpConnectionTestFixture facto
         Assert.Contains("\"credential\"", await response.Content.ReadAsStringAsync());
 
         var persisted = await ReadPersistedAsync(created.Id);
-        Assert.Equal(McpServerAuthType.CustomHeader, persisted.AuthType);
+        Assert.Equal(OutboundAuthType.CustomHeader, persisted.AuthType);
         Assert.Equal("X-Intacto", persisted.AuthHeaderName);
 
         factory.McpServerHandler.RequiredHeader = ("X-Intacto", "SEGREDO-header-intacto");

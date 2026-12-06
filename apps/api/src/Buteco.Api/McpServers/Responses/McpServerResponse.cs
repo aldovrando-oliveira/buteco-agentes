@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Buteco.Api.McpServers.Entities;
+using Buteco.Api.OutboundAuth;
 
 namespace Buteco.Api.McpServers.Responses;
 
@@ -12,7 +13,7 @@ public sealed record McpServerResponse(
     string Name,
     string Description,
     string Url,
-    McpServerAuthType AuthType,
+    OutboundAuthType AuthType,
     // Nome do header do tipo CustomHeader, nulo nos demais. É configuração e
     // volta em claro (D2 da change mcp-autenticacao-header-customizado); a
     // credencial continua fora desta resposta.
@@ -25,7 +26,7 @@ public sealed record McpServerResponse(
     [property: JsonPropertyName("oauthTokenUrl")] string? OAuthTokenUrl = null,
     [property: JsonPropertyName("oauthClientId")] string? OAuthClientId = null,
     [property: JsonPropertyName("oauthScope")] string? OAuthScope = null,
-    [property: JsonPropertyName("oauthClientAuthMethod")] McpOAuthClientAuthMethod? OAuthClientAuthMethod = null,
+    [property: JsonPropertyName("oauthClientAuthMethod")] OAuthClientAuthMethod? OAuthClientAuthMethod = null,
     [property: JsonPropertyName("oauthAudience")] string? OAuthAudience = null,
     [property: JsonPropertyName("oauthSendResource")] bool? OAuthSendResource = null)
 {

@@ -1,6 +1,6 @@
 using Buteco.Workers.Http;
 using Buteco.Workers.Mcp.Entities;
-using Buteco.Workers.Mcp.OAuth;
+using Buteco.Workers.OutboundAuth;
 using Buteco.OutboundDestinations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -23,7 +23,7 @@ namespace Buteco.Workers.Mcp;
 /// <para>
 /// O tipo OAuthClientCredentials (change mcp-autenticacao-oauth-client-credentials, D5): um
 /// <c>HttpClient</c> por servidor, sobre o handler do client nomeado, embrulhado pelo
-/// <c>McpOAuthBearerHandler</c> daquele servidor, com <c>ownsHttpClient: true</c>. O descarte do
+/// <c>OAuthBearerHandler</c> daquele servidor, com <c>ownsHttpClient: true</c>. O descarte do
 /// transporte descarta só o embrulho (tarefa 1.1). Os outros tipos não mudam. As duas dependências
 /// do tipo novo são opcionais para os testes que montam a fábrica só com o client nomeado.
 /// </para>
@@ -31,7 +31,7 @@ namespace Buteco.Workers.Mcp;
 public sealed class McpTransportFactory(
     IHttpClientFactory httpClientFactory,
     IHttpMessageHandlerFactory? handlerFactory = null,
-    McpOAuthTokenCache? tokenCache = null)
+    OAuthTokenCache? tokenCache = null)
 {
     public const string HttpClientName = "McpToolExecution";
 
@@ -66,8 +66,8 @@ public sealed class McpTransportFactory(
         // O pedido de token do tipo OAuth (change mcp-autenticacao-oauth-client-credentials, D8):
         // client próprio, com a mesma guarda, sem proxy e sem redirect (um 307 reenviaria o secret
         // do corpo), o mesmo ConnectTimeout e Timeout infinito: o prazo total de 5 s é do
-        // McpOAuthTokenClient. Sem o handler do token: ele é do client do MCP.
-        services.AddHttpClient(McpOAuthTokenClient.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
+        // OAuthTokenClient. Sem o handler do token: ele é do client do MCP.
+        services.AddHttpClient(OAuthTokenClient.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
             .ConfigurePrimaryHttpMessageHandler(provider =>
             {
                 var handler = GuardedConnect.CreateHandler(
@@ -129,11 +129,11 @@ public sealed class McpTransportFactory(
     /// O transporte de um servidor OAuthClientCredentials (D5): sem Authorization em
     /// AdditionalHeaders (combinar os dois duplicaria o header, V1), com o embrulho do servidor.
     /// </summary>
-    public HttpClientTransport BuildOAuthTransport(McpServer server, string url, McpOAuthConfiguration configuration, string clientSecret, string transportName)
+    public HttpClientTransport BuildOAuthTransport(OAuthTarget target, string url, string clientSecret, string transportName)
     {
         if (handlerFactory is null || tokenCache is null)
         {
-            throw new InvalidOperationException("O transporte OAuth exige o IHttpMessageHandlerFactory e o McpOAuthTokenCache registrados.");
+            throw new InvalidOperationException("O transporte OAuth exige o IHttpMessageHandlerFactory e o OAuthTokenCache registrados.");
         }
 
         var transportOptions = new HttpClientTransportOptions
@@ -144,7 +144,7 @@ public sealed class McpTransportFactory(
         };
 
         var inner = handlerFactory.CreateHandler(HttpClientName);
-        var httpClient = new HttpClient(new McpOAuthBearerHandler(server, configuration, clientSecret, tokenCache) { InnerHandler = inner }, disposeHandler: true);
+        var httpClient = new HttpClient(new OAuthBearerHandler(target, clientSecret, tokenCache) { InnerHandler = inner }, disposeHandler: true);
         return new HttpClientTransport(transportOptions, httpClient, ownsHttpClient: true);
     }
 

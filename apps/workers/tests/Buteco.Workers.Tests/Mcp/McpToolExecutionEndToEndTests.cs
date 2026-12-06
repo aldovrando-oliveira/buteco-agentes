@@ -14,6 +14,7 @@ using Buteco.Workers.Notifications;
 using Buteco.Workers.Options;
 using Buteco.Workers.Tests.Mcp.Support;
 using Buteco.Workers.Tests.Support;
+using Buteco.Workers.OutboundAuth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
@@ -501,10 +502,10 @@ public class McpToolExecutionEndToEndTests(WorkerInfrastructureFixture fixture) 
             .ConfigurePrimaryHttpMessageHandler(() => mcpHandler);
         // O tipo OAuthClientCredentials (change mcp-autenticacao-oauth-client-credentials, 8.8): o
         // mesmo registro do Program.cs, com o endpoint de token falso no lugar do handler primário.
-        builder.Services.AddSingleton<McpOAuthTokenSchedule>();
-        builder.Services.AddSingleton<McpOAuthTokenClient>();
-        builder.Services.AddSingleton<McpOAuthTokenCache>();
-        builder.Services.AddHttpClient(McpOAuthTokenClient.HttpClientName)
+        builder.Services.AddSingleton<OAuthTokenSchedule>();
+        builder.Services.AddSingleton<OAuthTokenClient>();
+        builder.Services.AddSingleton<OAuthTokenCache>();
+        builder.Services.AddHttpClient(OAuthTokenClient.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => (HttpMessageHandler?)tokenEndpoint ?? new FakeOAuthTokenEndpointHandler());
         builder.Services.AddSingleton<McpTransportFactory>();
         builder.Services.AddSingleton<IMcpToolSetResolver, McpToolSetResolver>();

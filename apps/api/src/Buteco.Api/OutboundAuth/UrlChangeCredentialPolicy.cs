@@ -1,4 +1,4 @@
-namespace Buteco.Api.McpServers.Commands.UpdateMcpServer;
+namespace Buteco.Api.OutboundAuth;
 
 /// <summary>
 /// O que a atualização faz com a credencial salva quando a URL muda com o tipo mantido

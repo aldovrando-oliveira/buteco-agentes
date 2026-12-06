@@ -1,11 +1,11 @@
-namespace Buteco.Workers.Mcp.OAuth;
+namespace Buteco.Workers.OutboundAuth;
 
 /// <summary>
 /// Os prazos do token no apps/workers (change mcp-autenticacao-oauth-client-credentials, D8 e D9):
 /// a margem de renovação, a espera depois de falha e o prazo total do pedido. Constantes, sem
 /// configuração (docs/configuration.md).
 /// </summary>
-public sealed class McpOAuthTokenSchedule
+public sealed class OAuthTokenSchedule
 {
     /// <summary>O prazo total do pedido de token: conexão, envio e resposta.</summary>
     public TimeSpan RequestDeadline { get; init; } = TimeSpan.FromSeconds(5);

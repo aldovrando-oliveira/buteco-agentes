@@ -3,13 +3,14 @@ using Buteco.Workers.Mcp;
 using Buteco.Workers.Mcp.Entities;
 using Buteco.Workers.Mcp.OAuth;
 using Buteco.Workers.Tests.Mcp.Support;
+using Buteco.Workers.OutboundAuth;
 using Microsoft.Extensions.Time.Testing;
 using ModelContextProtocol.Client;
 
 namespace Buteco.Workers.Tests.Mcp;
 
 /// <summary>
-/// O <c>McpOAuthBearerHandler</c> com o cliente MCP real do SDK (change
+/// O <c>OAuthBearerHandler</c> com o cliente MCP real do SDK (change
 /// mcp-autenticacao-oauth-client-credentials, D5, D8 e D11; tarefa 8.6): um token por servidor, a
 /// renovação no meio da sessão, o token sem <c>expires_in</c> e os quatro casos de 401 e 403.
 /// </summary>
@@ -22,8 +23,8 @@ public class McpOAuthBearerHandlerTests
     private readonly FakeMcpServerHttpMessageHandler _mcp = new();
     private int _issued;
 
-    private McpOAuthTokenCache Cache() =>
-        new(new McpOAuthTokenClient(new McpOAuthTokenCacheTests.ByHostFactory(_endpoints), _time, new McpOAuthTokenSchedule()), new McpOAuthTokenSchedule(), _time);
+    private OAuthTokenCache Cache() =>
+        new(new OAuthTokenClient(new McpOAuthTokenCacheTests.ByHostFactory(_endpoints), _time, new OAuthTokenSchedule()), new OAuthTokenSchedule(), _time);
 
     private FakeOAuthTokenEndpointHandler Endpoint(string host = "auth.example.com", int? expiresIn = 900)
     {
@@ -41,11 +42,11 @@ public class McpOAuthBearerHandlerTests
         return url;
     }
 
-    private async Task<McpClient> ConnectAsync(McpOAuthTokenCache cache, McpServer server, string url)
+    private async Task<McpClient> ConnectAsync(OAuthTokenCache cache, McpServer server, string url)
     {
         var factory = new McpTransportFactory(new NoClientFactory(), new FixedHandlerFactory(_mcp), cache);
-        var configuration = new McpOAuthConfiguration(url, server.OAuthTokenUrl!, server.OAuthClientId!, null, McpOAuthClientAuthMethod.ClientSecretBasic, null, true);
-        var transport = factory.BuildOAuthTransport(server, url, configuration, Secret, "teste-oauth");
+        var configuration = new OAuthClientCredentialsConfiguration(url, server.OAuthTokenUrl!, server.OAuthClientId!, null, OAuthClientAuthMethod.ClientSecretBasic, null, true);
+        var transport = factory.BuildOAuthTransport(McpOAuthTargets.From(server, configuration), url, Secret, "teste-oauth");
         return await McpClient.CreateAsync(transport, McpTransportFactory.BuildClientOptions());
     }
 
@@ -265,10 +266,9 @@ public class McpOAuthBearerHandlerTests
         Assert.NotEqual(retried, inner.Bearers[3]);
     }
 
-    private static HttpMessageInvoker Invoker(McpOAuthTokenCache cache, McpServer server, HttpMessageHandler inner) =>
-        new(new McpOAuthBearerHandler(
-            server,
-            new McpOAuthConfiguration(server.Url, server.OAuthTokenUrl!, server.OAuthClientId!, null, McpOAuthClientAuthMethod.ClientSecretBasic, null, true),
+    private static HttpMessageInvoker Invoker(OAuthTokenCache cache, McpServer server, HttpMessageHandler inner) =>
+        new(new OAuthBearerHandler(
+            McpOAuthTargets.From(server, new OAuthClientCredentialsConfiguration(server.Url, server.OAuthTokenUrl!, server.OAuthClientId!, null, OAuthClientAuthMethod.ClientSecretBasic, null, true)),
             Secret,
             cache) { InnerHandler = inner });
 

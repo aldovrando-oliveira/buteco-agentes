@@ -1,7 +1,7 @@
-namespace Buteco.Api.McpServers.Entities;
+namespace Buteco.Api.OutboundAuth;
 
 /// <summary>
-/// Por que <see cref="McpServer.UpdateDetails"/> limpou a credencial persistida.
+/// Por que <see cref="OutboundCredentialBinding.Decide"/> limpou (ou manteve) a credencial persistida.
 /// O handler usa o motivo só para escolher a mensagem do 400 quando nenhuma
 /// credencial nova vem junto (change mcp-edicao-servidor-url, D3 e D6).
 /// </summary>

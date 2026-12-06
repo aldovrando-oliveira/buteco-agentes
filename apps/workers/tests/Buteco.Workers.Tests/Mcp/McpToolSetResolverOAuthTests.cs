@@ -7,6 +7,7 @@ using Buteco.Workers.Mcp.OAuth;
 using Buteco.Workers.Mcp.Security;
 using Buteco.Workers.Tests.Support;
 using Buteco.Workers.Tests.Mcp.Support;
+using Buteco.Workers.OutboundAuth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
@@ -44,8 +45,8 @@ public class McpToolSetResolverOAuthTests(WorkerInfrastructureFixture fixture) :
     private McpToolSetResolver Resolver(IHttpClientFactory? tokenFactory = null)
     {
         var cipher = new AesGcmMcpCredentialCipher(Microsoft.Extensions.Options.Options.Create(new McpCryptoOptions { CredentialEncryptionKey = EncryptionKey }));
-        var schedule = new McpOAuthTokenSchedule();
-        var cache = new McpOAuthTokenCache(new McpOAuthTokenClient(tokenFactory ?? new McpOAuthTokenCacheTests.ByHostFactory(_endpoints), _time, schedule), schedule, _time);
+        var schedule = new OAuthTokenSchedule();
+        var cache = new OAuthTokenCache(new OAuthTokenClient(tokenFactory ?? new McpOAuthTokenCacheTests.ByHostFactory(_endpoints), _time, schedule), schedule, _time);
         var factory = new McpTransportFactory(new SingleClientFactory(new HttpClient(_mcp)), new FixedHandlerFactory(_mcp), cache);
         return new McpToolSetResolver(cipher, factory, _logger);
     }
@@ -193,8 +194,8 @@ public class McpToolSetResolverOAuthTests(WorkerInfrastructureFixture fixture) :
         services.Configure<DestinationPolicyOptions>(options => options.AllowLoopback = true);
         await using var provider = services.BuildServiceProvider();
         var cipher = new AesGcmMcpCredentialCipher(Microsoft.Extensions.Options.Options.Create(new McpCryptoOptions { CredentialEncryptionKey = EncryptionKey }));
-        var schedule = new McpOAuthTokenSchedule();
-        var cache = new McpOAuthTokenCache(new McpOAuthTokenClient(new McpOAuthTokenCacheTests.ByHostFactory(_endpoints), _time, schedule), schedule, _time);
+        var schedule = new OAuthTokenSchedule();
+        var cache = new OAuthTokenCache(new OAuthTokenClient(new McpOAuthTokenCacheTests.ByHostFactory(_endpoints), _time, schedule), schedule, _time);
         var resolver = new McpToolSetResolver(cipher, new McpTransportFactory(provider.GetRequiredService<IHttpClientFactory>(), provider.GetRequiredService<IHttpMessageHandlerFactory>(), cache), _logger);
 
         await using var dbContext = CreateDbContext();
@@ -208,7 +209,7 @@ public class McpToolSetResolverOAuthTests(WorkerInfrastructureFixture fixture) :
         Assert.Contains("307", line);
     }
 
-    // 10.2 e 10.4: o client McpOAuthToken do registro de produção.
+    // 10.2 e 10.4: o client OAuthToken do registro de produção.
     [Fact]
     public void TheTokenClient_InTheProductionRegistration_HasTheGuard_NoProxy_NoRedirect_TheTimeout_AndRedaction()
     {
@@ -217,10 +218,10 @@ public class McpToolSetResolverOAuthTests(WorkerInfrastructureFixture fixture) :
         McpTransportFactory.AddHttpClient(services);
         using var provider = services.BuildServiceProvider();
 
-        var options = provider.GetRequiredService<IOptionsMonitor<HttpClientFactoryOptions>>().Get(McpOAuthTokenClient.HttpClientName);
+        var options = provider.GetRequiredService<IOptionsMonitor<HttpClientFactoryOptions>>().Get(OAuthTokenClient.HttpClientName);
         Assert.True(options.ShouldRedactHeaderValue("Authorization"));
 
-        var builder = new TestHandlerBuilder(provider, McpOAuthTokenClient.HttpClientName);
+        var builder = new TestHandlerBuilder(provider, OAuthTokenClient.HttpClientName);
         foreach (var action in options.HttpMessageHandlerBuilderActions)
         {
             action(builder);
@@ -231,7 +232,7 @@ public class McpToolSetResolverOAuthTests(WorkerInfrastructureFixture fixture) :
         Assert.False(handler.UseProxy);
         Assert.False(handler.AllowAutoRedirect);
         Assert.Equal(OutboundConnectTimeout.Value, handler.ConnectTimeout);
-        Assert.Equal(Timeout.InfiniteTimeSpan, provider.GetRequiredService<IHttpClientFactory>().CreateClient(McpOAuthTokenClient.HttpClientName).Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, provider.GetRequiredService<IHttpClientFactory>().CreateClient(OAuthTokenClient.HttpClientName).Timeout);
     }
 
     // 10.4: o HttpClient por servidor do tipo novo é montado sobre o handler do client do MCP, com o

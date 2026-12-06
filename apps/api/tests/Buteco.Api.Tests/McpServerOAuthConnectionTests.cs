@@ -6,8 +6,8 @@ using Buteco.Api.Agents.Responses;
 using Buteco.Api.Infrastructure;
 using Buteco.Api.McpServers.Connectivity;
 using Buteco.Api.McpServers.Responses;
-using Buteco.Api.McpServers.Validation;
 using Buteco.Api.Tests.Support;
+using Buteco.Api.OutboundAuth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -232,7 +232,7 @@ public class McpServerOAuthConnectionTests(McpConnectionTestFixture factory) : I
         var result = await RetestAsync(created.Id);
 
         Assert.Equal(McpConnectionTestFailureReason.Unknown, result.FailureReason);
-        Assert.Equal(McpOAuthRules.SavedConfigurationMessage("oauthTokenUrl"), result.Message);
+        Assert.Equal(OAuthClientCredentialsRules.SavedConfigurationMessage("oauthTokenUrl"), result.Message);
         Assert.Equal(0, factory.TokenEndpoint.RequestCount);
         Assert.Empty(factory.McpServerHandler.RequestedUris);
     }

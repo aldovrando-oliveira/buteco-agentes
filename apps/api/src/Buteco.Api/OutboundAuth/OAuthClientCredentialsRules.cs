@@ -1,6 +1,4 @@
-using Buteco.Api.McpServers.Entities;
-
-namespace Buteco.Api.McpServers.Validation;
+namespace Buteco.Api.OutboundAuth;
 
 /// <summary>
 /// As regras da configuração <c>OAuthClientCredentials</c> (change
@@ -9,7 +7,7 @@ namespace Buteco.Api.McpServers.Validation;
 /// (<see cref="SavedConfigurationProblem"/>) é separada: ela roda antes de qualquer pedido, nos
 /// caminhos que conectam a partir do banco.
 /// </summary>
-public static class McpOAuthRules
+public static class OAuthClientCredentialsRules
 {
     public const string TokenUrlMissingMessage = "Informe a URL de token do servidor de autorização.";
     public const string TokenUrlHttpsMessage = "A URL de token precisa começar com https://.";
@@ -26,7 +24,7 @@ public static class McpOAuthRules
     public const string SendResourceInvalidMessage = "O envio do parâmetro resource precisa ser true ou false.";
 
     public static string InvalidAuthMethodMessage =>
-        $"A forma de autenticação do cliente é inválida. Valores aceitos: {string.Join(", ", Enum.GetNames<McpOAuthClientAuthMethod>())}.";
+        $"A forma de autenticação do cliente é inválida. Valores aceitos: {string.Join(", ", Enum.GetNames<OAuthClientAuthMethod>())}.";
 
     /// <summary>A URL de token: absoluta, https, sem userinfo, sem fragmento; a query é aceita (D7).</summary>
     public static string? ValidateTokenUrl(string? tokenUrl)
@@ -104,22 +102,22 @@ public static class McpOAuthRules
     }
 
     /// <summary>Nome de membro, sem diferenciar caixa (a regra do authType, D9 da #160). Ausente vale o padrão.</summary>
-    public static bool TryParseAuthMethod(string? raw, out McpOAuthClientAuthMethod method)
+    public static bool TryParseAuthMethod(string? raw, out OAuthClientAuthMethod method)
     {
-        method = McpOAuthClientAuthMethod.ClientSecretBasic;
+        method = OAuthClientAuthMethod.ClientSecretBasic;
         if (raw is null)
         {
             return true;
         }
 
-        var name = Enum.GetNames<McpOAuthClientAuthMethod>()
+        var name = Enum.GetNames<OAuthClientAuthMethod>()
             .FirstOrDefault(member => string.Equals(member, raw, StringComparison.OrdinalIgnoreCase));
         if (name is null)
         {
             return false;
         }
 
-        method = Enum.Parse<McpOAuthClientAuthMethod>(name);
+        method = Enum.Parse<OAuthClientAuthMethod>(name);
         return true;
     }
 
@@ -127,7 +125,7 @@ public static class McpOAuthRules
     /// A linha salva antes de pedir o token (D7): URL de token, client id e método. Devolve o NOME do
     /// campo que falhou, nunca o valor, ou <c>null</c>. O banco é fonte que nenhum app controla.
     /// </summary>
-    public static string? SavedConfigurationProblem(string? tokenUrl, string? clientId, McpOAuthClientAuthMethod? method)
+    public static string? SavedConfigurationProblem(string? tokenUrl, string? clientId, OAuthClientAuthMethod? method)
     {
         if (ValidateTokenUrl(tokenUrl) is not null)
         {

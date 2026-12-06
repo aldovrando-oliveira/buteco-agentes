@@ -1,14 +1,14 @@
 using System.Text.Json.Serialization;
 
-namespace Buteco.Api.McpServers.Entities;
+namespace Buteco.Api.OutboundAuth;
 
-[JsonConverter(typeof(JsonStringEnumConverter<McpServerAuthType>))]
-public enum McpServerAuthType
+[JsonConverter(typeof(JsonStringEnumConverter<OutboundAuthType>))]
+public enum OutboundAuthType
 {
     None,
     BearerToken,
 
-    // Token fixo num header de nome configurável (McpServer.AuthHeaderName),
+    // Token fixo num header de nome configurável (o AuthHeaderName do cadastro),
     // enviado cru, sem prefixo e sem Authorization (change
     // mcp-autenticacao-header-customizado, D1). O NOME DO MEMBRO é o contrato:
     // vai assim para o JSON (JsonStringEnumConverter acima) e para a coluna

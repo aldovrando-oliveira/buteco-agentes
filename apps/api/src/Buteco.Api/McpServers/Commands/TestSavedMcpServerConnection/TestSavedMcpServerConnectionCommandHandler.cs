@@ -3,6 +3,7 @@ using Buteco.Api.Infrastructure;
 using Buteco.Api.McpServers.Connectivity;
 using Buteco.Api.McpServers.Entities;
 using Buteco.Api.McpServers.Security;
+using Buteco.Api.OutboundAuth;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 
@@ -25,7 +26,7 @@ public sealed class TestSavedMcpServerConnectionCommandHandler(
         }
 
         string? credential = null;
-        if (mcpServer.AuthType != McpServerAuthType.None)
+        if (mcpServer.AuthType != OutboundAuthType.None)
         {
             try
             {
@@ -41,7 +42,7 @@ public sealed class TestSavedMcpServerConnectionCommandHandler(
             }
         }
 
-        var result = await connectionTester.TestAsync(mcpServer.Url, McpAuthConfiguration.FromSaved(mcpServer, credential), cancellationToken);
+        var result = await connectionTester.TestAsync(mcpServer.Url, McpServerAuth.FromSaved(mcpServer, credential), cancellationToken);
 
         return TestSavedMcpServerConnectionResult.Completed(result);
     }

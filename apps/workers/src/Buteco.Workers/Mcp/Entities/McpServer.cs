@@ -1,3 +1,4 @@
+using Buteco.Workers.OutboundAuth;
 namespace Buteco.Workers.Mcp.Entities;
 
 /// <summary>
@@ -44,7 +45,7 @@ public class McpServer
 
     public string? OAuthScope { get; private set; }
 
-    public McpOAuthClientAuthMethod? OAuthClientAuthMethod { get; private set; }
+    public OAuthClientAuthMethod? OAuthClientAuthMethod { get; private set; }
 
     public string? OAuthAudience { get; private set; }
 

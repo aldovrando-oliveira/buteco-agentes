@@ -2,26 +2,29 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using Buteco.OutboundDestinations;
-using Buteco.Workers.Mcp.Entities;
 
-namespace Buteco.Workers.Mcp.OAuth;
+namespace Buteco.Workers.OutboundAuth;
 
-/// <summary>A configuração do pedido de token de um servidor (change mcp-autenticacao-oauth-client-credentials, D3).</summary>
-public sealed record McpOAuthConfiguration(
-    string McpServerUrl,
+/// <summary>
+/// A configuração do pedido de token de um alvo (change mcp-autenticacao-oauth-client-credentials, D3).
+/// <see cref="TargetUrl"/> é a URL de onde sai o <c>resource</c>; <see cref="SendResource"/> já vem
+/// resolvido por quem monta (change autenticacao-de-saida-compartilhada, D8).
+/// </summary>
+public sealed record OAuthClientCredentialsConfiguration(
+    string TargetUrl,
     string TokenUrl,
     string ClientId,
     string? Scope,
-    McpOAuthClientAuthMethod ClientAuthMethod,
+    OAuthClientAuthMethod ClientAuthMethod,
     string? Audience,
     bool SendResource);
 
 /// <summary>O token obtido, com a validade informada (nula quando o servidor não informa).</summary>
-public sealed record McpOAuthToken(string AccessToken, int? ExpiresInSeconds);
+public sealed record OAuthToken(string AccessToken, int? ExpiresInSeconds);
 
 /// <summary>
 /// O pedido de token e a leitura da resposta (change mcp-autenticacao-oauth-client-credentials, D8 e
-/// D12). A falha sai como <see cref="McpOAuthTokenException"/>, com o motivo do D12.
+/// D12). A falha sai como <see cref="OAuthTokenException"/>, com o motivo do D12.
 ///
 /// <para>
 /// DUPLICAÇÃO REGISTRADA (D14): cópia de apps/api (McpServers/OAuth/McpOAuthTokenClient.cs), com o
@@ -30,7 +33,7 @@ public sealed record McpOAuthToken(string AccessToken, int? ExpiresInSeconds);
 /// teste de compatibilidade em tests/CrossAppTaskStoreCompatibility.Tests.
 /// </para>
 /// </summary>
-public sealed class McpOAuthTokenClient(IHttpClientFactory httpClientFactory, TimeProvider timeProvider, McpOAuthTokenSchedule schedule)
+public sealed class OAuthTokenClient(IHttpClientFactory httpClientFactory, TimeProvider timeProvider, OAuthTokenSchedule schedule)
 {
     public const string HttpClientName = "McpOAuthToken";
 
@@ -39,7 +42,7 @@ public sealed class McpOAuthTokenClient(IHttpClientFactory httpClientFactory, Ti
         "invalid_request", "invalid_client", "invalid_grant", "unauthorized_client", "unsupported_grant_type", "invalid_scope", "invalid_target",
     ];
 
-    public async Task<McpOAuthToken> RequestAsync(McpOAuthConfiguration configuration, string clientSecret, CancellationToken cancellationToken)
+    public async Task<OAuthToken> RequestAsync(OAuthClientCredentialsConfiguration configuration, string clientSecret, CancellationToken cancellationToken)
     {
         var host = new Uri(configuration.TokenUrl, UriKind.Absolute).Authority;
 
@@ -59,21 +62,21 @@ public sealed class McpOAuthTokenClient(IHttpClientFactory httpClientFactory, Ti
         catch (Exception exception) when (DestinationBlockedException.FindIn(exception) is not null)
         {
             // Antes de qualquer classificação de rede (D12).
-            throw new McpOAuthTokenException("TokenEndpointBlocked", host);
+            throw new OAuthTokenException("TokenEndpointBlocked", host);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new McpOAuthTokenException("TokenEndpointUnavailable", host, networkCategory: "Timeout");
+            throw new OAuthTokenException("TokenEndpointUnavailable", host, networkCategory: "Timeout");
         }
-        catch (HttpRequestException exception) when (exception is not McpOAuthTokenException)
+        catch (HttpRequestException exception) when (exception is not OAuthTokenException)
         {
-            throw new McpOAuthTokenException("TokenEndpointUnavailable", host, networkCategory: exception.HttpRequestError.ToString());
+            throw new OAuthTokenException("TokenEndpointUnavailable", host, networkCategory: exception.HttpRequestError.ToString());
         }
 
         return Classify(status, body, host);
     }
 
-    private static HttpRequestMessage BuildRequest(McpOAuthConfiguration configuration, string clientSecret)
+    private static HttpRequestMessage BuildRequest(OAuthClientCredentialsConfiguration configuration, string clientSecret)
     {
         var fields = new List<KeyValuePair<string, string>> { new("grant_type", "client_credentials") };
         if (configuration.Scope is { Length: > 0 } scope)
@@ -88,13 +91,13 @@ public sealed class McpOAuthTokenClient(IHttpClientFactory httpClientFactory, Ti
 
         if (configuration.SendResource)
         {
-            fields.Add(new("resource", McpOAuthResource.From(configuration.McpServerUrl)));
+            fields.Add(new("resource", OAuthResource.From(configuration.TargetUrl)));
         }
 
         var request = new HttpRequestMessage(HttpMethod.Post, configuration.TokenUrl);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        if (configuration.ClientAuthMethod == McpOAuthClientAuthMethod.ClientSecretPost)
+        if (configuration.ClientAuthMethod == OAuthClientAuthMethod.ClientSecretPost)
         {
             fields.Add(new("client_id", configuration.ClientId));
             fields.Add(new("client_secret", clientSecret));
@@ -111,7 +114,7 @@ public sealed class McpOAuthTokenClient(IHttpClientFactory httpClientFactory, Ti
 
     private static string FormEncode(string value) => Uri.EscapeDataString(value).Replace("%20", "+", StringComparison.Ordinal);
 
-    private static McpOAuthToken Classify(int status, string body, string host)
+    private static OAuthToken Classify(int status, string body, string host)
     {
         if (status is >= 200 and <= 299)
         {
@@ -120,7 +123,7 @@ public sealed class McpOAuthTokenClient(IHttpClientFactory httpClientFactory, Ti
 
         if (status is >= 300 and <= 399)
         {
-            throw new McpOAuthTokenException("TokenResponseInvalid", host, status);
+            throw new OAuthTokenException("TokenResponseInvalid", host, status);
         }
 
         if (status is >= 400 and <= 499 && status is not 408 and not 429)
@@ -128,13 +131,13 @@ public sealed class McpOAuthTokenClient(IHttpClientFactory httpClientFactory, Ti
             var error = ReadError(body);
             var registered = error is null ? null : RegisteredErrors.FirstOrDefault(code => string.Equals(code, error, StringComparison.Ordinal));
             var reason = registered == "invalid_client" || (status == 401 && error is null) ? "OAuthClientRejected" : "TokenRequestRejected";
-            throw new McpOAuthTokenException(reason, host, status);
+            throw new OAuthTokenException(reason, host, status);
         }
 
-        throw new McpOAuthTokenException("TokenEndpointUnavailable", host, status);
+        throw new OAuthTokenException("TokenEndpointUnavailable", host, status);
     }
 
-    private static McpOAuthToken ReadToken(string body, string host, int status)
+    private static OAuthToken ReadToken(string body, string host, int status)
     {
         JsonElement root;
         try
@@ -144,7 +147,7 @@ public sealed class McpOAuthTokenClient(IHttpClientFactory httpClientFactory, Ti
         }
         catch (JsonException)
         {
-            throw new McpOAuthTokenException("TokenResponseInvalid", host, status);
+            throw new OAuthTokenException("TokenResponseInvalid", host, status);
         }
 
         if (root.ValueKind != JsonValueKind.Object
@@ -154,17 +157,17 @@ public sealed class McpOAuthTokenClient(IHttpClientFactory httpClientFactory, Ti
             || !root.TryGetProperty("token_type", out var typeElement) || typeElement.ValueKind != JsonValueKind.String
             || !string.Equals(typeElement.GetString(), "Bearer", StringComparison.OrdinalIgnoreCase))
         {
-            throw new McpOAuthTokenException("TokenResponseInvalid", host, status);
+            throw new OAuthTokenException("TokenResponseInvalid", host, status);
         }
 
         if (!root.TryGetProperty("expires_in", out var expiresElement) || expiresElement.ValueKind == JsonValueKind.Null)
         {
-            return new McpOAuthToken(token, null);
+            return new OAuthToken(token, null);
         }
 
         return ReadExpiresIn(expiresElement) is { } seconds
-            ? new McpOAuthToken(token, seconds)
-            : throw new McpOAuthTokenException("TokenResponseInvalid", host, status);
+            ? new OAuthToken(token, seconds)
+            : throw new OAuthTokenException("TokenResponseInvalid", host, status);
     }
 
     private static int? ReadExpiresIn(JsonElement element)

@@ -1,6 +1,7 @@
 using Buteco.Api.Infrastructure;
 using Buteco.Api.McpServers.Entities;
 using Buteco.Api.Tests.Support;
+using Buteco.Api.OutboundAuth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -49,7 +50,7 @@ public class McpServerOAuthMigrationTests(MigrationPostgresFixture postgres)
         {
             var mcpServer = await dbContext.McpServers.SingleAsync(server => server.Id == mcpServerId);
 
-            Assert.Equal(McpServerAuthType.CustomHeader, mcpServer.AuthType);
+            Assert.Equal(OutboundAuthType.CustomHeader, mcpServer.AuthType);
             Assert.Equal("cifra-anterior", mcpServer.EncryptedCredential);
             Assert.Equal("X-API-TOKEN", mcpServer.AuthHeaderName);
             Assert.Null(mcpServer.OAuthTokenUrl);
