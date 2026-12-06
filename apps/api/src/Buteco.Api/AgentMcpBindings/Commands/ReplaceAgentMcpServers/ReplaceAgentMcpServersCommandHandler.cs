@@ -8,6 +8,7 @@ using Buteco.Api.McpServers.Connectivity;
 using Buteco.Api.McpServers.Entities;
 using Buteco.Api.McpServers.Security;
 using Buteco.Api.Options;
+using Buteco.Api.OutboundAuth;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -101,7 +102,7 @@ public sealed class ReplaceAgentMcpServersCommandHandler(
     private async Task<(McpServerHandshakeFailure? Failure, IReadOnlyList<string>? AvailableToolNames)> DiscoverToolsAsync(McpServer mcpServer, CancellationToken cancellationToken)
     {
         string? credential = null;
-        if (mcpServer.AuthType != McpServerAuthType.None)
+        if (mcpServer.AuthType != OutboundAuthType.None)
         {
             try
             {
@@ -118,7 +119,7 @@ public sealed class ReplaceAgentMcpServersCommandHandler(
             }
         }
 
-        var discovery = await connectionTester.ListToolsAsync(mcpServer.Url, McpAuthConfiguration.FromSaved(mcpServer, credential), cancellationToken);
+        var discovery = await connectionTester.ListToolsAsync(mcpServer.Url, McpServerAuth.FromSaved(mcpServer, credential), cancellationToken);
 
         return discovery.Success
             ? (null, discovery.Tools!.Select(tool => tool.Name).ToList())

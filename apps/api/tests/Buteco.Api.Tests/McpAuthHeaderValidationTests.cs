@@ -4,10 +4,10 @@ using System.Text.Json;
 using Buteco.Api.Infrastructure;
 using Buteco.Api.McpServers.Entities;
 using Buteco.Api.McpServers.Security;
-using Buteco.Api.McpServers.Validation;
 using Buteco.Api.McpServers.Requests;
 using Buteco.Api.McpServers.Responses;
 using Buteco.Api.Tests.Support;
+using Buteco.Api.OutboundAuth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -295,7 +295,7 @@ public class McpAuthHeaderValidationTests(McpConnectionTestFixture factory) : IC
     [InlineData("ç")]
     [InlineData("abc\r\nX-Injetado: 1")]
     public void HasOnlyHeaderSafeCharacters_OutsideTheVisibleAsciiOrSpace_IsFalse(string value) =>
-        Assert.False(McpAuthHeaderRules.HasOnlyHeaderSafeCharacters(value));
+        Assert.False(OutboundAuthHeaderRules.HasOnlyHeaderSafeCharacters(value));
 
     // O par do caso acima, com o vazio (convenção 5) e o espaço nas pontas, que a regra isolada
     // NÃO recusa: só o ValidateTokenValue inteiro recusa a ponta.
@@ -305,7 +305,7 @@ public class McpAuthHeaderValidationTests(McpConnectionTestFixture factory) : IC
     [InlineData(" abc ")]
     [InlineData("!#$%&'*+-.^_`|~ /=")]
     public void HasOnlyHeaderSafeCharacters_VisibleAsciiOrSpace_IsTrue(string value) =>
-        Assert.True(McpAuthHeaderRules.HasOnlyHeaderSafeCharacters(value));
+        Assert.True(OutboundAuthHeaderRules.HasOnlyHeaderSafeCharacters(value));
 
     private static CreateMcpServerRequest BearerRequest(string name, string credential) =>
         new(name, "Descrição", "https://mcp.example.com", "BearerToken", credential, null);

@@ -20,6 +20,7 @@ using Buteco.Api.Users.AccessLinks;
 using Buteco.Api.Users.Federated;
 using Buteco.Api.Users.Login;
 using Buteco.Api.Users.TwoFactor;
+using Buteco.Api.OutboundAuth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using OpenIddict.EntityFrameworkCore.Models;

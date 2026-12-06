@@ -2,7 +2,7 @@ using Buteco.OutboundDestinations;
 using System.Net;
 using Buteco.Api.McpServers.Entities;
 using Buteco.Api.McpServers.OAuth;
-using Buteco.Api.McpServers.Validation;
+using Buteco.Api.OutboundAuth;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Client;
 
@@ -31,7 +31,7 @@ public sealed partial class McpConnectionTester(IHttpClientFactory httpClientFac
     // change mcp-destino-das-requisicoes, D8), e a classificação vive em
     // McpFailureClassification. O transporte é montado DENTRO do try: uma URL salva que não
     // é URI absoluta lançava UriFormatException fora dele e virava 500 (#317, V1).
-    public async Task<McpConnectionTestResult> TestAsync(string url, McpAuthConfiguration auth, CancellationToken cancellationToken)
+    public async Task<McpConnectionTestResult> TestAsync(string url, OutboundAuthConfiguration auth, CancellationToken cancellationToken)
     {
         if (RejectedCustomHeaderMessage(auth.AuthType, auth.AuthHeaderName) is { } rejection)
         {
@@ -70,7 +70,7 @@ public sealed partial class McpConnectionTester(IHttpClientFactory httpClientFac
         }
     }
 
-    public async Task<McpToolDiscoveryResult> ListToolsAsync(string url, McpAuthConfiguration auth, CancellationToken cancellationToken)
+    public async Task<McpToolDiscoveryResult> ListToolsAsync(string url, OutboundAuthConfiguration auth, CancellationToken cancellationToken)
     {
         if (RejectedCustomHeaderMessage(auth.AuthType, auth.AuthHeaderName) is { } rejection)
         {
@@ -119,16 +119,16 @@ public sealed partial class McpConnectionTester(IHttpClientFactory httpClientFac
     // revalida a linha antes de qualquer pedido, e pede um token NOVO a cada conexão, sem cache.
     // Com outro tipo, nada a fazer (null). A revalidação sai como um resultado de falha Unknown,
     // que nomeia o campo e não o valor.
-    private async Task<McpOAuthTokenResult?> ObtainTokenAsync(string url, McpAuthConfiguration auth, CancellationToken cancellationToken)
+    private async Task<McpOAuthTokenResult?> ObtainTokenAsync(string url, OutboundAuthConfiguration auth, CancellationToken cancellationToken)
     {
-        if (auth.AuthType != McpServerAuthType.OAuthClientCredentials)
+        if (auth.AuthType != OutboundAuthType.OAuthClientCredentials)
         {
             return null;
         }
 
-        if (McpOAuthRules.SavedConfigurationProblem(auth.OAuthTokenUrl, auth.OAuthClientId, auth.OAuthClientAuthMethod) is { } field)
+        if (OAuthClientCredentialsRules.SavedConfigurationProblem(auth.OAuthTokenUrl, auth.OAuthClientId, auth.OAuthClientAuthMethod) is { } field)
         {
-            return McpOAuthTokenResult.Failed(McpConnectionTestFailureReason.Unknown, McpOAuthRules.SavedConfigurationMessage(field));
+            return McpOAuthTokenResult.Failed(McpConnectionTestFailureReason.Unknown, OAuthClientCredentialsRules.SavedConfigurationMessage(field));
         }
 
         var configuration = new McpOAuthConfiguration(
@@ -174,8 +174,8 @@ public sealed partial class McpConnectionTester(IHttpClientFactory httpClientFac
     // validação, e um motivo novo seria contrato novo com o frontend, cujo
     // Record exaustivo de explicações sairia `undefined` (V10, D3). A mensagem
     // cita o nome (configuração) e nunca o valor.
-    private static string? RejectedCustomHeaderMessage(McpServerAuthType authType, string? authHeaderName) =>
-        authType == McpServerAuthType.CustomHeader && !McpAuthHeaderRules.IsAcceptedAsRequestHeader(authHeaderName)
+    private static string? RejectedCustomHeaderMessage(OutboundAuthType authType, string? authHeaderName) =>
+        authType == OutboundAuthType.CustomHeader && !OutboundAuthHeaderRules.IsAcceptedAsRequestHeader(authHeaderName)
             ? $"O nome de header salvo para este servidor ('{authHeaderName}') não pode ser usado em uma requisição. Edite o servidor e informe outro nome de header. Nenhuma requisição foi feita."
             : null;
 
@@ -192,16 +192,16 @@ public sealed partial class McpConnectionTester(IHttpClientFactory httpClientFac
     //
     // O evento registra o servidor, o tipo e o motivo, nunca o valor nem o nome do servidor: é a
     // chave que a homologação procura nos logs (D10).
-    private bool RejectsSavedCredential(McpAuthConfiguration auth)
+    private bool RejectsSavedCredential(OutboundAuthConfiguration auth)
     {
-        if (auth.AuthType is not (McpServerAuthType.BearerToken or McpServerAuthType.CustomHeader)
+        if (auth.AuthType is not (OutboundAuthType.BearerToken or OutboundAuthType.CustomHeader)
             || auth.Credential is null
-            || McpAuthHeaderRules.HasOnlyHeaderSafeCharacters(auth.Credential))
+            || OutboundAuthHeaderRules.HasOnlyHeaderSafeCharacters(auth.Credential))
         {
             return false;
         }
 
-        LogSavedCredentialRejected(logger, auth.McpServerId, auth.AuthType, nameof(McpConnectionTestFailureReason.SavedCredentialInvalid));
+        LogSavedCredentialRejected(logger, auth.TargetId, auth.AuthType, nameof(McpConnectionTestFailureReason.SavedCredentialInvalid));
         return true;
     }
 
@@ -210,7 +210,7 @@ public sealed partial class McpConnectionTester(IHttpClientFactory httpClientFac
         EventName = "McpServerSavedCredentialRejected",
         Level = LogLevel.Warning,
         Message = "Servidor MCP {McpServerId}: a credencial salva do tipo {AuthType} não foi enviada. Motivo {Reason}. Nenhuma requisição foi feita.")]
-    private static partial void LogSavedCredentialRejected(ILogger logger, Guid? mcpServerId, McpServerAuthType authType, string reason);
+    private static partial void LogSavedCredentialRejected(ILogger logger, Guid? mcpServerId, OutboundAuthType authType, string reason);
 
     // Construção do transporte compartilhada entre TestAsync e ListToolsAsync
     // (Decision 3 do design.md da change backend-mcp-selecao-tools) — evita
@@ -225,7 +225,7 @@ public sealed partial class McpConnectionTester(IHttpClientFactory httpClientFac
     // (OAuth client credentials) muda a forma da montagem — o token passa a ser
     // obtido e renovado. Gatilho para reavaliar: a #161 entregar a terceira
     // variante.
-    private HttpClientTransport BuildTransport(string url, McpAuthConfiguration auth, string? accessToken)
+    private HttpClientTransport BuildTransport(string url, OutboundAuthConfiguration auth, string? accessToken)
     {
         var transportOptions = new HttpClientTransportOptions
         {
@@ -238,27 +238,7 @@ public sealed partial class McpConnectionTester(IHttpClientFactory httpClientFac
             OwnsSession = false,
         };
 
-        transportOptions.AdditionalHeaders = auth.AuthType switch
-        {
-            McpServerAuthType.BearerToken => new Dictionary<string, string>
-            {
-                ["Authorization"] = $"Bearer {auth.Credential}",
-            },
-            // O token recém-obtido (D5 e D9): um teste vive pouco, e um token fixo por transporte
-            // basta. Passou pela forma VCHAR (D8), o que fecha a injeção de header.
-            McpServerAuthType.OAuthClientCredentials => new Dictionary<string, string>
-            {
-                ["Authorization"] = $"Bearer {accessToken}",
-            },
-            // Valor cru, sem prefixo, e SEM Authorization: o SDK manda
-            // AdditionalHeaders em toda requisição (POST, GET de stream, DELETE de
-            // sessão, sonda server/discover — design.md, V1).
-            McpServerAuthType.CustomHeader => new Dictionary<string, string>
-            {
-                [auth.AuthHeaderName!] = auth.Credential!,
-            },
-            _ => null,
-        };
+        transportOptions.AdditionalHeaders = OutboundAuthHeaders.For(auth, accessToken);
 
         var httpClient = httpClientFactory.CreateClient(HttpClientName);
         return new HttpClientTransport(transportOptions, httpClient, ownsHttpClient: false);

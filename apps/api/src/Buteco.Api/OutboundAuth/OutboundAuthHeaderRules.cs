@@ -1,6 +1,4 @@
-using Buteco.Api.McpServers.Entities;
-
-namespace Buteco.Api.McpServers.Validation;
+namespace Buteco.Api.OutboundAuth;
 
 /// <summary>
 /// Regras de entrada do tipo de autenticação, do nome do header customizado e
@@ -9,7 +7,7 @@ namespace Buteco.Api.McpServers.Validation;
 /// regras existem para fechar é justamente o de um segredo dentro de uma
 /// mensagem (design.md, V2 e V3).
 /// </summary>
-public static class McpAuthHeaderRules
+public static class OutboundAuthHeaderRules
 {
     // Prefixo, e não lista: o ModelContextProtocol.Core 2.0.0 já usa uma família
     // ABERTA de headers próprios (Mcp-Session-Id, MCP-Protocol-Version,
@@ -47,29 +45,29 @@ public static class McpAuthHeaderRules
     /// <c>"None,BearerToken"</c> (medido, V7), e com o membro novo <c>"2"</c>
     /// passaria a ser <c>CustomHeader</c> em silêncio.
     /// </summary>
-    public static bool TryParseAuthType(string? raw, out McpServerAuthType authType)
+    public static bool TryParseAuthType(string? raw, out OutboundAuthType authType)
     {
-        authType = McpServerAuthType.None;
+        authType = OutboundAuthType.None;
         if (string.IsNullOrWhiteSpace(raw))
         {
             return false;
         }
 
-        var name = Enum.GetNames<McpServerAuthType>()
+        var name = Enum.GetNames<OutboundAuthType>()
             .FirstOrDefault(member => string.Equals(member, raw, StringComparison.OrdinalIgnoreCase));
         if (name is null)
         {
             return false;
         }
 
-        authType = Enum.Parse<McpServerAuthType>(name);
+        authType = Enum.Parse<OutboundAuthType>(name);
         return true;
     }
 
     // Gerada dos membros, não escrita à mão: a mensagem fixa anterior
     // ("Valores aceitos: None, BearerToken.") teria envelhecido com o membro novo.
     public static string InvalidAuthTypeMessage =>
-        $"O tipo de autenticação informado é inválido. Valores aceitos: {string.Join(", ", Enum.GetNames<McpServerAuthType>())}.";
+        $"O tipo de autenticação informado é inválido. Valores aceitos: {string.Join(", ", Enum.GetNames<OutboundAuthType>())}.";
 
     /// <summary>
     /// As três regras do nome do header, na ordem do D3. Devolve a mensagem de

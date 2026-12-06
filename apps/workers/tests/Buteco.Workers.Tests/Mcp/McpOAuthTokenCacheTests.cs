@@ -2,6 +2,7 @@ using System.Net;
 using Buteco.Workers.Mcp.Entities;
 using Buteco.Workers.Mcp.OAuth;
 using Buteco.Workers.Tests.Mcp.Support;
+using Buteco.Workers.OutboundAuth;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Buteco.Workers.Tests.Mcp;
@@ -19,8 +20,8 @@ public class McpOAuthTokenCacheTests
     private readonly Dictionary<string, FakeOAuthTokenEndpointHandler> _endpoints = new(StringComparer.OrdinalIgnoreCase);
     private int _issued;
 
-    private McpOAuthTokenCache Cache() =>
-        new(new McpOAuthTokenClient(new ByHostFactory(_endpoints), _time, new McpOAuthTokenSchedule()), new McpOAuthTokenSchedule(), _time);
+    private OAuthTokenCache Cache() =>
+        new(new OAuthTokenClient(new ByHostFactory(_endpoints), _time, new OAuthTokenSchedule()), new OAuthTokenSchedule(), _time);
 
     private FakeOAuthTokenEndpointHandler Endpoint(string host = "auth.example.com", int? expiresIn = 900)
     {
@@ -31,11 +32,11 @@ public class McpOAuthTokenCacheTests
         return endpoint;
     }
 
-    private static McpOAuthConfiguration Config(McpServer server) =>
+    private static OAuthClientCredentialsConfiguration Config(McpServer server) =>
         new(server.Url, server.OAuthTokenUrl!, server.OAuthClientId!, server.OAuthScope, server.OAuthClientAuthMethod!.Value, server.OAuthAudience, server.OAuthSendResource ?? true);
 
-    private static Task<McpOAuthTokenLease> GetAsync(McpOAuthTokenCache cache, McpServer server) =>
-        cache.GetAsync(server, Config(server), Secret, CancellationToken.None);
+    private static Task<OAuthTokenLease> GetAsync(OAuthTokenCache cache, McpServer server) =>
+        cache.GetAsync(McpOAuthTargets.From(server, Config(server)), Secret, CancellationToken.None);
 
     [Fact]
     public async Task TwoExecutions_OneRequest()
@@ -185,11 +186,11 @@ public class McpOAuthTokenCacheTests
         var cache = Cache();
         var server = McpServerStub.OAuth();
 
-        var first = await Assert.ThrowsAsync<McpOAuthTokenException>(() => GetAsync(cache, server));
+        var first = await Assert.ThrowsAsync<OAuthTokenException>(() => GetAsync(cache, server));
         _time.Advance(TimeSpan.FromSeconds(5));
-        var second = await Assert.ThrowsAsync<McpOAuthTokenException>(() => GetAsync(cache, server));
+        var second = await Assert.ThrowsAsync<OAuthTokenException>(() => GetAsync(cache, server));
         _time.Advance(TimeSpan.FromSeconds(6));
-        await Assert.ThrowsAsync<McpOAuthTokenException>(() => GetAsync(cache, server));
+        await Assert.ThrowsAsync<OAuthTokenException>(() => GetAsync(cache, server));
 
         Assert.Equal("OAuthClientRejected", first.Reason);
         Assert.Equal("OAuthClientRejected", second.Reason);
@@ -203,7 +204,7 @@ public class McpOAuthTokenCacheTests
         endpoint.Respond = _ => FakeOAuthTokenEndpointHandler.Json(HttpStatusCode.Unauthorized, """{"error":"invalid_client"}""");
         var cache = Cache();
         var id = Guid.NewGuid();
-        await Assert.ThrowsAsync<McpOAuthTokenException>(() => GetAsync(cache, McpServerStub.OAuth(id)));
+        await Assert.ThrowsAsync<OAuthTokenException>(() => GetAsync(cache, McpServerStub.OAuth(id)));
 
         endpoint.Respond = _ => FakeOAuthTokenEndpointHandler.Json(HttpStatusCode.OK, """{"access_token":"novo","token_type":"Bearer","expires_in":900}""");
         var corrected = await GetAsync(cache, McpServerStub.OAuth(id, encryptedCredential: "cifra-corrigida"));
@@ -219,10 +220,10 @@ public class McpOAuthTokenCacheTests
         var cache = Cache();
         var server = McpServerStub.OAuth();
         var old = await GetAsync(cache, server);
-        cache.Invalidate(server.Id, old.AccessToken);
+        cache.Invalidate(new OAuthTargetKey(McpOAuthTargets.Catalog, server.Id), old.AccessToken);
         var renewed = await GetAsync(cache, server);
 
-        cache.Invalidate(server.Id, old.AccessToken);
+        cache.Invalidate(new OAuthTargetKey(McpOAuthTargets.Catalog, server.Id), old.AccessToken);
         var after = await GetAsync(cache, server);
 
         Assert.True(after.FromCache);

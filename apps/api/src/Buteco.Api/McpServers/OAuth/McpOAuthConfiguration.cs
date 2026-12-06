@@ -1,4 +1,5 @@
 using Buteco.Api.McpServers.Entities;
+using Buteco.Api.OutboundAuth;
 
 namespace Buteco.Api.McpServers.OAuth;
 
@@ -8,6 +9,6 @@ public sealed record McpOAuthConfiguration(
     string TokenUrl,
     string ClientId,
     string? Scope,
-    McpOAuthClientAuthMethod ClientAuthMethod,
+    OAuthClientAuthMethod ClientAuthMethod,
     string? Audience,
     bool SendResource);

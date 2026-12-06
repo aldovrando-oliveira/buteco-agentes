@@ -5,6 +5,7 @@ using System.Text.Json;
 using Buteco.Api.McpServers.Connectivity;
 using Buteco.Api.McpServers.Entities;
 using Buteco.OutboundDestinations;
+using Buteco.Api.OutboundAuth;
 
 namespace Buteco.Api.McpServers.OAuth;
 
@@ -14,7 +15,7 @@ namespace Buteco.Api.McpServers.OAuth;
 /// cada conexão (D9).
 ///
 /// <para>
-/// DUPLICAÇÃO REGISTRADA (D14): a cópia em apps/workers (Mcp/OAuth/McpOAuthTokenClient.cs) faz o
+/// DUPLICAÇÃO REGISTRADA (D14): a cópia em apps/workers (OutboundAuth/OAuthTokenClient.cs) faz o
 /// mesmo pedido e a mesma classificação; o acordo entre as duas é o teste de compatibilidade em
 /// tests/CrossAppTaskStoreCompatibility.Tests.
 /// </para>
@@ -95,7 +96,7 @@ public sealed class McpOAuthTokenClient(IHttpClientFactory httpClientFactory, Ti
         var request = new HttpRequestMessage(HttpMethod.Post, configuration.TokenUrl);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        if (configuration.ClientAuthMethod == McpOAuthClientAuthMethod.ClientSecretPost)
+        if (configuration.ClientAuthMethod == OAuthClientAuthMethod.ClientSecretPost)
         {
             fields.Add(new("client_id", configuration.ClientId));
             fields.Add(new("client_secret", clientSecret));

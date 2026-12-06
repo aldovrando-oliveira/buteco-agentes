@@ -5,21 +5,21 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Testcontainers.PostgreSql;
 using ApiAgent = Buteco.Api.Agents.Entities.Agent;
 using ApiAgentMcpServer = Buteco.Api.AgentMcpBindings.Entities.AgentMcpServer;
-using ApiAuthType = Buteco.Api.McpServers.Entities.McpServerAuthType;
+using ApiAuthType = Buteco.Api.OutboundAuth.OutboundAuthType;
 using ApiCipher = Buteco.Api.McpServers.Security.AesGcmMcpCredentialCipher;
 using ApiCryptoOptions = Buteco.Api.McpServers.Security.McpCryptoOptions;
 using ApiDbContext = Buteco.Api.Infrastructure.AppDbContext;
 using ApiMcpServer = Buteco.Api.McpServers.Entities.McpServer;
-using ApiAuthMethod = Buteco.Api.McpServers.Entities.McpOAuthClientAuthMethod;
-using ApiOAuthSettings = Buteco.Api.McpServers.Entities.McpOAuthSettings;
+using ApiAuthMethod = Buteco.Api.OutboundAuth.OAuthClientAuthMethod;
+using ApiOAuthSettings = Buteco.Api.OutboundAuth.OAuthClientCredentialsSettings;
 using WorkerCipher = Buteco.Workers.Mcp.Security.AesGcmMcpCredentialCipher;
 using WorkerCryptoOptions = Buteco.Workers.Mcp.Security.McpCryptoOptions;
 using WorkerDbContext = Buteco.Workers.Infrastructure.AppDbContext;
 using WorkerResolver = Buteco.Workers.Mcp.McpToolSetResolver;
 using WorkerTransportFactory = Buteco.Workers.Mcp.McpTransportFactory;
-using WorkerTokenCache = Buteco.Workers.Mcp.OAuth.McpOAuthTokenCache;
-using WorkerTokenClient = Buteco.Workers.Mcp.OAuth.McpOAuthTokenClient;
-using WorkerTokenSchedule = Buteco.Workers.Mcp.OAuth.McpOAuthTokenSchedule;
+using WorkerTokenCache = Buteco.Workers.OutboundAuth.OAuthTokenCache;
+using WorkerTokenClient = Buteco.Workers.OutboundAuth.OAuthTokenClient;
+using WorkerTokenSchedule = Buteco.Workers.OutboundAuth.OAuthTokenSchedule;
 
 namespace CrossAppTaskStoreCompatibility.Tests;
 

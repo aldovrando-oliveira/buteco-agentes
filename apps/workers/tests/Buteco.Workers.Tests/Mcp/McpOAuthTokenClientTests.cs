@@ -3,6 +3,7 @@ using Buteco.OutboundDestinations;
 using Buteco.Workers.Mcp.Entities;
 using Buteco.Workers.Mcp.OAuth;
 using Buteco.Workers.Tests.Mcp.Support;
+using Buteco.Workers.OutboundAuth;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Buteco.Workers.Tests.Mcp;
@@ -10,7 +11,7 @@ namespace Buteco.Workers.Tests.Mcp;
 /// <summary>
 /// A cópia do cliente de token no apps/workers (change mcp-autenticacao-oauth-client-credentials, D8,
 /// D12 e D14; tarefa 7.1): o mesmo pedido e a mesma classificação do apps/api, com a falha como
-/// <see cref="McpOAuthTokenException"/>. E as cópias do <c>resource</c> e da redação do token.
+/// <see cref="OAuthTokenException"/>. E as cópias do <c>resource</c> e da redação do token.
 /// </summary>
 public class McpOAuthTokenClientTests
 {
@@ -18,11 +19,11 @@ public class McpOAuthTokenClientTests
 
     private readonly FakeOAuthTokenEndpointHandler _endpoint = new();
 
-    private McpOAuthTokenClient Client(TimeProvider? time = null) =>
-        new(new McpOAuthTokenCacheTests.ByHostFactory(new Dictionary<string, FakeOAuthTokenEndpointHandler> { ["auth.example.com"] = _endpoint }), time ?? TimeProvider.System, new McpOAuthTokenSchedule());
+    private OAuthTokenClient Client(TimeProvider? time = null) =>
+        new(new McpOAuthTokenCacheTests.ByHostFactory(new Dictionary<string, FakeOAuthTokenEndpointHandler> { ["auth.example.com"] = _endpoint }), time ?? TimeProvider.System, new OAuthTokenSchedule());
 
-    private static McpOAuthConfiguration Config(
-        McpOAuthClientAuthMethod method = McpOAuthClientAuthMethod.ClientSecretBasic,
+    private static OAuthClientCredentialsConfiguration Config(
+        OAuthClientAuthMethod method = OAuthClientAuthMethod.ClientSecretBasic,
         string? scope = null,
         string? audience = null,
         bool sendResource = true,
@@ -47,7 +48,7 @@ public class McpOAuthTokenClientTests
     [Fact]
     public async Task ClientSecretPost_AndTheConditionalParameters()
     {
-        await Client().RequestAsync(Config(McpOAuthClientAuthMethod.ClientSecretPost, scope: "mcp:read", audience: "https://api.exemplo.com", mcpUrl: "HTTPS://MCP.Example.com:8443/mcp?k=x"), Secret, CancellationToken.None);
+        await Client().RequestAsync(Config(OAuthClientAuthMethod.ClientSecretPost, scope: "mcp:read", audience: "https://api.exemplo.com", mcpUrl: "HTTPS://MCP.Example.com:8443/mcp?k=x"), Secret, CancellationToken.None);
         await Client().RequestAsync(Config(sendResource: false), Secret, CancellationToken.None);
 
         var first = _endpoint.Requests[0];
@@ -77,7 +78,7 @@ public class McpOAuthTokenClientTests
     {
         Responds(status, body);
 
-        var failure = await Assert.ThrowsAsync<McpOAuthTokenException>(() => Client().RequestAsync(Config(), Secret, CancellationToken.None));
+        var failure = await Assert.ThrowsAsync<OAuthTokenException>(() => Client().RequestAsync(Config(), Secret, CancellationToken.None));
 
         Assert.Equal(reason, failure.Reason);
         Assert.Equal("auth.example.com", failure.TokenHost);
@@ -104,7 +105,7 @@ public class McpOAuthTokenClientTests
     {
         _endpoint.ThrowOnSend = new HttpRequestException(HttpRequestError.NameResolutionError, "mensagem-sentinela");
 
-        var failure = await Assert.ThrowsAsync<McpOAuthTokenException>(() => Client().RequestAsync(Config(), Secret, CancellationToken.None));
+        var failure = await Assert.ThrowsAsync<OAuthTokenException>(() => Client().RequestAsync(Config(), Secret, CancellationToken.None));
 
         Assert.Equal("TokenEndpointUnavailable", failure.Reason);
         Assert.Equal("NameResolutionError", failure.NetworkCategory);
@@ -117,7 +118,7 @@ public class McpOAuthTokenClientTests
     {
         _endpoint.ThrowOnSend = new HttpRequestException(HttpRequestError.ConnectionError, "conexão", new DestinationBlockedException(DestinationCategory.AlwaysBlocked));
 
-        var failure = await Assert.ThrowsAsync<McpOAuthTokenException>(() => Client().RequestAsync(Config(), Secret, CancellationToken.None));
+        var failure = await Assert.ThrowsAsync<OAuthTokenException>(() => Client().RequestAsync(Config(), Secret, CancellationToken.None));
 
         Assert.Equal("TokenEndpointBlocked", failure.Reason);
         Assert.Null(failure.InnerException);
@@ -136,7 +137,7 @@ public class McpOAuthTokenClientTests
         }
 
         time.Advance(TimeSpan.FromSeconds(5));
-        var failure = await Assert.ThrowsAsync<McpOAuthTokenException>(() => pending.WaitAsync(TimeSpan.FromSeconds(10)));
+        var failure = await Assert.ThrowsAsync<OAuthTokenException>(() => pending.WaitAsync(TimeSpan.FromSeconds(10)));
 
         Assert.Equal("TokenEndpointUnavailable", failure.Reason);
         Assert.Equal("Timeout", failure.NetworkCategory);
@@ -145,9 +146,9 @@ public class McpOAuthTokenClientTests
     [Fact]
     public void Resource_AndRedaction_BehaveAsTheApiCopies()
     {
-        Assert.Equal("https://mcp.example.com:8443/mcp", McpOAuthResource.From("HTTPS://MCP.Example.com:8443/mcp?api_key=x#f"));
-        Assert.Equal("https://mcp.example.com/mcp", McpOAuthResource.From("https://mcp.example.com:443/mcp"));
-        Assert.Equal("erro com [redigido] no corpo", McpOAuthRedaction.Redact("erro com tok-123 no corpo", "tok-123"));
-        Assert.Equal("sem token", McpOAuthRedaction.Redact("sem token", null));
+        Assert.Equal("https://mcp.example.com:8443/mcp", OAuthResource.From("HTTPS://MCP.Example.com:8443/mcp?api_key=x#f"));
+        Assert.Equal("https://mcp.example.com/mcp", OAuthResource.From("https://mcp.example.com:443/mcp"));
+        Assert.Equal("erro com [redigido] no corpo", OAuthRedaction.Redact("erro com tok-123 no corpo", "tok-123"));
+        Assert.Equal("sem token", OAuthRedaction.Redact("sem token", null));
     }
 }

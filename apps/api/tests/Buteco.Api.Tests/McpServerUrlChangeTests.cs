@@ -7,6 +7,7 @@ using Buteco.Api.McpServers.Requests;
 using Buteco.Api.McpServers.Responses;
 using Buteco.Api.McpServers.Security;
 using Buteco.Api.Tests.Support;
+using Buteco.Api.OutboundAuth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -151,7 +152,7 @@ public class McpServerUrlChangeTests(McpConnectionTestFixture factory) : IClassF
         Assert.Contains(TypeMessage, body);
         Assert.DoesNotContain(UrlChangedMessage, body);
         var persisted = await ReadPersistedAsync(created.Id);
-        Assert.Equal(McpServerAuthType.BearerToken, persisted.AuthType);
+        Assert.Equal(OutboundAuthType.BearerToken, persisted.AuthType);
         await AssertUntouchedAsync(created.Id, SavedUrl, "SEGREDO-tipo");
     }
 

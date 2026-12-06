@@ -6,6 +6,7 @@ using Buteco.Api.McpServers.Requests;
 using Buteco.Api.McpServers.Responses;
 using Buteco.Api.McpServers.Security;
 using Buteco.Api.Tests.Support;
+using Buteco.Api.OutboundAuth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -73,7 +74,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
         Assert.Equal(request.Name, mcpServer.Name);
         Assert.Equal(request.Description, mcpServer.Description);
         Assert.Equal(request.Url, mcpServer.Url);
-        Assert.Equal(McpServerAuthType.None, mcpServer.AuthType);
+        Assert.Equal(OutboundAuthType.None, mcpServer.AuthType);
         Assert.True(mcpServer.IsActive);
     }
 
@@ -90,7 +91,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
         Assert.DoesNotContain("redential", body, StringComparison.OrdinalIgnoreCase);
 
         var mcpServer = await response.Content.ReadFromJsonAsync<McpServerResponse>();
-        Assert.Equal(McpServerAuthType.BearerToken, mcpServer!.AuthType);
+        Assert.Equal(OutboundAuthType.BearerToken, mcpServer!.AuthType);
     }
 
     [Fact]
@@ -116,7 +117,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
     [Fact]
     public async Task ListMcpServers_IncludesPreviouslyCreatedServer()
     {
-        var created = await CreateMcpServerAsync("Servidor Listado", McpServerAuthType.None, null);
+        var created = await CreateMcpServerAsync("Servidor Listado", OutboundAuthType.None, null);
 
         var response = await _client.GetAsync("/mcp-servers");
 
@@ -129,7 +130,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
     [Fact]
     public async Task GetMcpServerById_Existing_ReturnsServer()
     {
-        var created = await CreateMcpServerAsync("Servidor Consultado", McpServerAuthType.None, null);
+        var created = await CreateMcpServerAsync("Servidor Consultado", OutboundAuthType.None, null);
 
         var response = await _client.GetAsync($"/mcp-servers/{created.Id}");
 
@@ -149,7 +150,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
     [Fact]
     public async Task UpdateMcpServer_WithValidData_ReturnsUpdatedServer()
     {
-        var created = await CreateMcpServerAsync("Servidor Original", McpServerAuthType.None, null);
+        var created = await CreateMcpServerAsync("Servidor Original", OutboundAuthType.None, null);
 
         var request = new UpdateMcpServerRequest("Servidor Atualizado", "Nova descrição", "https://mcp.updated.example.com", "None", null);
         var response = await _client.PutAsJsonAsync($"/mcp-servers/{created.Id}", request);
@@ -164,7 +165,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
     [Fact]
     public async Task UpdateMcpServer_WithoutNewCredential_KeepsExistingCredential()
     {
-        var created = await CreateMcpServerAsync("Servidor Com Token", McpServerAuthType.BearerToken, "token-original");
+        var created = await CreateMcpServerAsync("Servidor Com Token", OutboundAuthType.BearerToken, "token-original");
 
         var request = new UpdateMcpServerRequest("Servidor Com Token", "Descrição", "https://mcp.example.com", "BearerToken", null);
         var response = await _client.PutAsJsonAsync($"/mcp-servers/{created.Id}", request);
@@ -182,7 +183,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
     [Fact]
     public async Task UpdateMcpServer_TransitioningToNone_ClearsPersistedCredential()
     {
-        var created = await CreateMcpServerAsync("Servidor A Ser Aberto", McpServerAuthType.BearerToken, "token-a-remover");
+        var created = await CreateMcpServerAsync("Servidor A Ser Aberto", OutboundAuthType.BearerToken, "token-a-remover");
 
         var request = new UpdateMcpServerRequest("Servidor Sem Autenticação", "Descrição", "https://mcp.example.com", "None", null);
         var response = await _client.PutAsJsonAsync($"/mcp-servers/{created.Id}", request);
@@ -198,7 +199,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
     [Fact]
     public async Task UpdateMcpServer_WithoutNameOrUrl_ReturnsValidationProblem()
     {
-        var created = await CreateMcpServerAsync("Servidor", McpServerAuthType.None, null);
+        var created = await CreateMcpServerAsync("Servidor", OutboundAuthType.None, null);
 
         var request = new UpdateMcpServerRequest(null, "Descrição", null, "None", null);
         var response = await _client.PutAsJsonAsync($"/mcp-servers/{created.Id}", request);
@@ -219,7 +220,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
     [Fact]
     public async Task GetMcpServerById_NeverIncludesCredentialField()
     {
-        var created = await CreateMcpServerAsync("Servidor Sigiloso", McpServerAuthType.BearerToken, "outro-segredo");
+        var created = await CreateMcpServerAsync("Servidor Sigiloso", OutboundAuthType.BearerToken, "outro-segredo");
 
         var response = await _client.GetAsync($"/mcp-servers/{created.Id}");
         var body = await response.Content.ReadAsStringAsync();
@@ -231,7 +232,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
     [Fact]
     public async Task ListMcpServers_NeverIncludesCredentialField()
     {
-        await CreateMcpServerAsync("Servidor Sigiloso 2", McpServerAuthType.BearerToken, "mais-um-segredo");
+        await CreateMcpServerAsync("Servidor Sigiloso 2", OutboundAuthType.BearerToken, "mais-um-segredo");
 
         var response = await _client.GetAsync("/mcp-servers");
         var body = await response.Content.ReadAsStringAsync();
@@ -243,7 +244,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
     [Fact]
     public async Task DeactivateThenActivate_ReflectsIsActive()
     {
-        var created = await CreateMcpServerAsync("Servidor Ativável", McpServerAuthType.None, null);
+        var created = await CreateMcpServerAsync("Servidor Ativável", OutboundAuthType.None, null);
         Assert.True(created.IsActive);
 
         var deactivateResponse = await _client.PostAsync($"/mcp-servers/{created.Id}/deactivate", content: null);
@@ -260,7 +261,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
     [Fact]
     public async Task DeactivateTwice_IsIdempotent()
     {
-        var created = await CreateMcpServerAsync("Servidor Idempotente", McpServerAuthType.None, null);
+        var created = await CreateMcpServerAsync("Servidor Idempotente", OutboundAuthType.None, null);
 
         var first = await _client.PostAsync($"/mcp-servers/{created.Id}/deactivate", content: null);
         var second = await _client.PostAsync($"/mcp-servers/{created.Id}/deactivate", content: null);
@@ -273,7 +274,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
     [Fact]
     public async Task ActivateTwice_IsIdempotent()
     {
-        var created = await CreateMcpServerAsync("Servidor Idempotente 2", McpServerAuthType.None, null);
+        var created = await CreateMcpServerAsync("Servidor Idempotente 2", OutboundAuthType.None, null);
 
         var first = await _client.PostAsync($"/mcp-servers/{created.Id}/activate", content: null);
         var second = await _client.PostAsync($"/mcp-servers/{created.Id}/activate", content: null);
@@ -296,7 +297,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
     [Fact]
     public async Task InactiveMcpServer_StillAppearsInListAndGetById_AndCanBeUpdated()
     {
-        var created = await CreateMcpServerAsync("Servidor Desativado", McpServerAuthType.None, null);
+        var created = await CreateMcpServerAsync("Servidor Desativado", OutboundAuthType.None, null);
         await _client.PostAsync($"/mcp-servers/{created.Id}/deactivate", content: null);
 
         var listResponse = await _client.GetAsync("/mcp-servers");
@@ -352,7 +353,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
         Assert.DoesNotContain("SEGREDO-criado", body);
         Assert.DoesNotContain("redential", body, StringComparison.OrdinalIgnoreCase);
         var created = (await response.Content.ReadFromJsonAsync<McpServerResponse>())!;
-        Assert.Equal(McpServerAuthType.CustomHeader, created.AuthType);
+        Assert.Equal(OutboundAuthType.CustomHeader, created.AuthType);
         Assert.Equal("X-API-TOKEN", created.AuthHeaderName);
     }
 
@@ -388,7 +389,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
     [Fact]
     public async Task GetById_WithoutCustomHeader_ReturnsNullHeaderName()
     {
-        var created = await CreateMcpServerAsync("MCP Sem Header", McpServerAuthType.None, null);
+        var created = await CreateMcpServerAsync("MCP Sem Header", OutboundAuthType.None, null);
 
         var body = await (await _client.GetAsync($"/mcp-servers/{created.Id}")).Content.ReadAsStringAsync();
 
@@ -403,7 +404,7 @@ public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<
         return (await response.Content.ReadFromJsonAsync<McpServerResponse>())!;
     }
 
-    private async Task<McpServerResponse> CreateMcpServerAsync(string name, McpServerAuthType authType, string? credential)
+    private async Task<McpServerResponse> CreateMcpServerAsync(string name, OutboundAuthType authType, string? credential)
     {
         var request = new CreateMcpServerRequest(name, "Descrição", "https://mcp.example.com", authType.ToString(), credential);
         var response = await _client.PostAsJsonAsync("/mcp-servers", request);

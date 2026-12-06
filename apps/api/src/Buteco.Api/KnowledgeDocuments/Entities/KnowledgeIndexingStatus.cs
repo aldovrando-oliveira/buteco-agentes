@@ -7,7 +7,7 @@ namespace Buteco.Api.KnowledgeDocuments.Entities;
 /// </summary>
 /// <remarks>
 /// String no fio desde o primeiro dia (convenção 12, mesmo padrão de
-/// <c>McpServerAuthType</c>), e string também no banco
+/// <c>OutboundAuthType</c>), e string também no banco
 /// (<c>HasConversion&lt;string&gt;()</c>) — nunca inteiro ordinal.
 ///
 /// São exatamente quatro valores. NÃO existe valor separado para reindexação

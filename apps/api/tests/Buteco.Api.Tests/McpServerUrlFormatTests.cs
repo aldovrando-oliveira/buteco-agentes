@@ -6,6 +6,7 @@ using Buteco.Api.McpServers.Entities;
 using Buteco.Api.McpServers.Requests;
 using Buteco.Api.McpServers.Responses;
 using Buteco.Api.Tests.Support;
+using Buteco.Api.OutboundAuth;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -179,7 +180,7 @@ public class McpServerUrlFormatTests(McpConnectionTestFixture factory) : IClassF
     {
         using var scope = factory.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var server = new McpServer($"Linha antiga {Guid.NewGuid():N}", "", url, McpServerAuthType.None, null);
+        var server = new McpServer($"Linha antiga {Guid.NewGuid():N}", "", url, OutboundAuthType.None, null);
         dbContext.Add(server);
         await dbContext.SaveChangesAsync();
         return server.Id;

@@ -38,6 +38,20 @@ o versionamento segue
   com ele continua funcionando. Um teste de acordo passa a amarrar a lista de motivos do teste de conexão do
   `apps/api` à do `apps/frontend`.
 
+- **A autenticação de saída sai do domínio MCP, sem mudar comportamento** (#341). Reorganização interna, para
+  as Ferramentas REST (#340) reusarem as mesmas regras em vez de copiá-las. Nada muda para quem usa o sistema
+  nem para clientes da API: nenhuma rota, status, mensagem, campo, valor de `authType` ou
+  `oauthClientAuthMethod` no JSON, coluna, migração, evento de log ou motivo do teste de conexão.
+  - no `apps/api`, as regras de credencial vivem em `OutboundAuth/`, sem dependência do domínio MCP: a
+    validação da autenticação, a decisão de limpar a credencial quando o tipo ou o destino muda, a política
+    do Admin na troca de URL (#324) e a montagem dos headers. Os tipos ganham nome neutro, com os mesmos
+    membros (`McpServerAuthType` → `OutboundAuthType`, entre outros);
+  - no `apps/workers`, o cache de token OAuth e o handler de Bearer recebem um alvo (catálogo, id,
+    configuração e impressão) no lugar do servidor MCP, em `OutboundAuth/`. A chave do cache passa a
+    distinguir o catálogo do alvo; para o MCP, a impressão e a espera de 10 s depois de falha são as de
+    antes. O `HttpClient` do pedido de token continua chamado `McpOAuthToken`, porque o nome aparece na
+    categoria de log.
+
 - **O guia A2A completo para a aplicação externa** (#338). Só documentação, em `docs/a2a-integration.md`,
   para quem integra conseguir sair do zero lendo só ele:
   - o pré-requisito do topo diz que a aplicação precisa estar cadastrada, com os agentes liberados, e o

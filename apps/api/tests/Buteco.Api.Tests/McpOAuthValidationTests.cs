@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
-using Buteco.Api.McpServers.Validation;
 using Buteco.Api.Tests.Support;
+using Buteco.Api.OutboundAuth;
 
 namespace Buteco.Api.Tests;
 
@@ -51,7 +51,7 @@ public class McpOAuthValidationTests(McpConnectionTestFixture factory) : IClassF
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
         Assert.Contains("\"oauthTokenUrl\"", raw);
-        Assert.Contains(McpOAuthRules.TokenUrlHttpsMessage, raw);
+        Assert.Contains(OAuthClientCredentialsRules.TokenUrlHttpsMessage, raw);
         AssertNothingSent();
     }
 
@@ -62,7 +62,7 @@ public class McpOAuthValidationTests(McpConnectionTestFixture factory) : IClassF
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
         Assert.Contains("\"oauthTokenUrl\"", raw);
-        Assert.Contains(McpOAuthRules.TokenUrlUserInfoMessage, raw);
+        Assert.Contains(OAuthClientCredentialsRules.TokenUrlUserInfoMessage, raw);
         Assert.DoesNotContain("segredo", raw.Replace("segredo-do-cliente", string.Empty, StringComparison.Ordinal));
         AssertNothingSent();
     }
@@ -73,7 +73,7 @@ public class McpOAuthValidationTests(McpConnectionTestFixture factory) : IClassF
         var (status, raw) = await PostAsync("/mcp-servers", Body(b => b["oauthTokenUrl"] = "https://auth.example.com/token#x"));
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
-        Assert.Contains(McpOAuthRules.TokenUrlFragmentMessage, raw);
+        Assert.Contains(OAuthClientCredentialsRules.TokenUrlFragmentMessage, raw);
     }
 
     [Fact]
@@ -82,7 +82,7 @@ public class McpOAuthValidationTests(McpConnectionTestFixture factory) : IClassF
         var (status, raw) = await PostAsync("/mcp-servers", Body(b => b.Remove("oauthTokenUrl")));
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
-        Assert.Contains(McpOAuthRules.TokenUrlMissingMessage, raw);
+        Assert.Contains(OAuthClientCredentialsRules.TokenUrlMissingMessage, raw);
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public class McpOAuthValidationTests(McpConnectionTestFixture factory) : IClassF
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
         Assert.Contains("\"oauthClientId\"", raw);
-        Assert.Contains(McpOAuthRules.ClientIdMissingMessage, raw);
+        Assert.Contains(OAuthClientCredentialsRules.ClientIdMissingMessage, raw);
     }
 
     [Fact]
@@ -110,7 +110,7 @@ public class McpOAuthValidationTests(McpConnectionTestFixture factory) : IClassF
         var (status, raw) = await PostAsync("/mcp-servers", Body(b => b["oauthClientId"] = " cliente"));
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
-        Assert.Contains(McpOAuthRules.ClientIdInvalidMessage, raw);
+        Assert.Contains(OAuthClientCredentialsRules.ClientIdInvalidMessage, raw);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public class McpOAuthValidationTests(McpConnectionTestFixture factory) : IClassF
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
         Assert.Contains("\"credential\"", raw);
-        Assert.Contains(McpOAuthRules.SecretInvalidCharactersMessage, raw);
+        Assert.Contains(OAuthClientCredentialsRules.SecretInvalidCharactersMessage, raw);
         Assert.DoesNotContain("X-Injetado", raw);
     }
 
@@ -131,9 +131,9 @@ public class McpOAuthValidationTests(McpConnectionTestFixture factory) : IClassF
         var test = await PostAsync("/mcp-servers/test", Body(b => b.Remove("credential")));
 
         Assert.Equal(HttpStatusCode.BadRequest, create.Status);
-        Assert.Contains(McpOAuthRules.SecretMissingMessage, create.Raw);
+        Assert.Contains(OAuthClientCredentialsRules.SecretMissingMessage, create.Raw);
         Assert.Equal(HttpStatusCode.BadRequest, test.Status);
-        Assert.Contains(McpOAuthRules.SecretMissingMessage, test.Raw);
+        Assert.Contains(OAuthClientCredentialsRules.SecretMissingMessage, test.Raw);
         AssertNothingSent();
     }
 
@@ -148,7 +148,7 @@ public class McpOAuthValidationTests(McpConnectionTestFixture factory) : IClassF
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
         Assert.Contains("\"oauthScope\"", raw);
-        Assert.Contains(McpOAuthRules.ScopeInvalidMessage, raw);
+        Assert.Contains(OAuthClientCredentialsRules.ScopeInvalidMessage, raw);
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public class McpOAuthValidationTests(McpConnectionTestFixture factory) : IClassF
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
         Assert.Contains("\"oauthClientAuthMethod\"", raw);
-        Assert.Contains(McpOAuthRules.InvalidAuthMethodMessage, raw);
+        Assert.Contains(OAuthClientCredentialsRules.InvalidAuthMethodMessage, raw);
     }
 
     [Fact]
@@ -177,7 +177,7 @@ public class McpOAuthValidationTests(McpConnectionTestFixture factory) : IClassF
 
         Assert.Equal(HttpStatusCode.BadRequest, status);
         Assert.Contains("\"oauthAudience\"", raw);
-        Assert.Contains(McpOAuthRules.AudienceInvalidMessage, raw);
+        Assert.Contains(OAuthClientCredentialsRules.AudienceInvalidMessage, raw);
     }
 
     [Fact]

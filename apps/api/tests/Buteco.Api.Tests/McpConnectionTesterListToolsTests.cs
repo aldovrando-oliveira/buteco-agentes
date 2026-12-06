@@ -1,6 +1,7 @@
 using Buteco.Api.McpServers.Connectivity;
 using Buteco.Api.McpServers.Entities;
 using Buteco.Api.Tests.Support;
+using Buteco.Api.OutboundAuth;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Buteco.Api.Tests;
@@ -21,7 +22,7 @@ public class McpConnectionTesterListToolsTests(McpConnectionTestFixture factory)
         using var scope = factory.Services.CreateScope();
         var connectionTester = scope.ServiceProvider.GetRequiredService<IMcpConnectionTester>();
 
-        var result = await connectionTester.ListToolsAsync("https://mcp.example.com", new McpAuthConfiguration(McpServerAuthType.None, null, null), CancellationToken.None);
+        var result = await connectionTester.ListToolsAsync("https://mcp.example.com", new OutboundAuthConfiguration(OutboundAuthType.None, null, null), CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.NotNull(result.Tools);
@@ -41,7 +42,7 @@ public class McpConnectionTesterListToolsTests(McpConnectionTestFixture factory)
         using var scope = factory.Services.CreateScope();
         var connectionTester = scope.ServiceProvider.GetRequiredService<IMcpConnectionTester>();
 
-        var result = await connectionTester.ListToolsAsync("https://unreachable.example.com", new McpAuthConfiguration(McpServerAuthType.None, null, null), CancellationToken.None);
+        var result = await connectionTester.ListToolsAsync("https://unreachable.example.com", new OutboundAuthConfiguration(OutboundAuthType.None, null, null), CancellationToken.None);
 
         Assert.False(result.Success);
         Assert.Null(result.Tools);
@@ -59,7 +60,7 @@ public class McpConnectionTesterListToolsTests(McpConnectionTestFixture factory)
         using var scope = factory.Services.CreateScope();
         var connectionTester = scope.ServiceProvider.GetRequiredService<IMcpConnectionTester>();
 
-        var result = await connectionTester.ListToolsAsync("https://mcp.example.com", new McpAuthConfiguration(McpServerAuthType.BearerToken, "wrong-token", null), CancellationToken.None);
+        var result = await connectionTester.ListToolsAsync("https://mcp.example.com", new OutboundAuthConfiguration(OutboundAuthType.BearerToken, "wrong-token", null), CancellationToken.None);
 
         Assert.False(result.Success);
         Assert.Null(result.Tools);

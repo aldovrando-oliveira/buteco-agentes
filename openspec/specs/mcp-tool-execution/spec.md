@@ -275,7 +275,7 @@ reconferido.
 
 #### Scenario: Todo tipo gravado pelo apps/api é conhecido pelo apps/workers
 - **WHEN** `apps/api` grava, pelo próprio contexto, um `McpServer` para cada
-  valor do seu `McpServerAuthType`, inclusive `OAuthClientCredentials` com os
+  valor do seu tipo de autenticação, inclusive `OAuthClientCredentials` com os
   campos OAuth, e `apps/workers` lê cada linha pelo próprio contexto
 - **THEN** cada linha é lida com o `AuthType` de mesmo nome que foi gravado,
   nenhuma é tratada como tipo desconhecido, e a linha OAuth é lida com o

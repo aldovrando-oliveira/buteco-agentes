@@ -4,7 +4,7 @@ using Buteco.Workers.AgentDelegations;
 using Buteco.Workers.Diagnostics;
 using Buteco.Workers.Infrastructure;
 using Buteco.Workers.Mcp;
-using Buteco.Workers.Mcp.OAuth;
+using Buteco.Workers.OutboundAuth;
 using Buteco.Workers.Mcp.Security;
 using Buteco.Workers.Messaging;
 using Buteco.Workers.Notifications;
@@ -58,9 +58,9 @@ McpTransportFactory.AddHttpClient(builder.Services);
 builder.Services.Configure<DestinationPolicyOptions>(builder.Configuration.GetSection("Mcp:Destinations"));
 // O token do tipo OAuthClientCredentials (change mcp-autenticacao-oauth-client-credentials, D9):
 // um cache por processo, singleton, com os prazos constantes do schedule.
-builder.Services.AddSingleton<McpOAuthTokenSchedule>();
-builder.Services.AddSingleton<McpOAuthTokenClient>();
-builder.Services.AddSingleton<McpOAuthTokenCache>();
+builder.Services.AddSingleton<OAuthTokenSchedule>();
+builder.Services.AddSingleton<OAuthTokenClient>();
+builder.Services.AddSingleton<OAuthTokenCache>();
 builder.Services.AddSingleton<McpTransportFactory>();
 builder.Services.AddSingleton<IMcpToolSetResolver, McpToolSetResolver>();
 

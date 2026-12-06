@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Buteco.Api.McpServers.Entities;
+namespace Buteco.Api.OutboundAuth;
 
 /// <summary>
 /// Como o cliente se autentica no endpoint de token (change
@@ -9,8 +9,8 @@ namespace Buteco.Api.McpServers.Entities;
 /// espelho em apps/workers tem os mesmos nomes. <see cref="ClientSecretBasic"/> é o padrão, por
 /// decisão do dono (D3).
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter<McpOAuthClientAuthMethod>))]
-public enum McpOAuthClientAuthMethod
+[JsonConverter(typeof(JsonStringEnumConverter<OAuthClientAuthMethod>))]
+public enum OAuthClientAuthMethod
 {
     // Header Authorization: Basic, com id e secret codificados como formulário antes do Base64
     // (RFC 6749 §2.3.1).

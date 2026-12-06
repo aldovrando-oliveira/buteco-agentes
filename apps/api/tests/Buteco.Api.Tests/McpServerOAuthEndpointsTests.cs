@@ -6,9 +6,9 @@ using Buteco.Api.Infrastructure;
 using Buteco.Api.McpServers.Entities;
 using Buteco.Api.McpServers.Responses;
 using Buteco.Api.McpServers.Security;
-using Buteco.Api.McpServers.Validation;
 using Buteco.Api.Tests.Support;
 using Buteco.Api.Users;
+using Buteco.Api.OutboundAuth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -54,7 +54,7 @@ public class McpServerOAuthEndpointsTests(McpConnectionTestFixture factory) : IC
         var created = await CreateAsync(_client);
 
         Assert.Null(created.OAuthScope);
-        Assert.Equal(McpOAuthClientAuthMethod.ClientSecretBasic, created.OAuthClientAuthMethod);
+        Assert.Equal(OAuthClientAuthMethod.ClientSecretBasic, created.OAuthClientAuthMethod);
         Assert.True(created.OAuthSendResource);
     }
 
@@ -311,8 +311,8 @@ public class McpServerOAuthEndpointsTests(McpConnectionTestFixture factory) : IC
         var response = await admin.PutAsJsonAsync($"/mcp-servers/{created.Id}", McpOAuthValidationTests.Body(b => b.Remove("credential")));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains(McpOAuthRules.SecretMissingMessage, await response.Content.ReadAsStringAsync());
-        Assert.Equal(McpServerAuthType.BearerToken, (await ReadPersistedAsync(created.Id)).AuthType);
+        Assert.Contains(OAuthClientCredentialsRules.SecretMissingMessage, await response.Content.ReadAsStringAsync());
+        Assert.Equal(OutboundAuthType.BearerToken, (await ReadPersistedAsync(created.Id)).AuthType);
     }
 
     [Fact]
@@ -346,7 +346,7 @@ public class McpServerOAuthEndpointsTests(McpConnectionTestFixture factory) : IC
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var persisted = await ReadPersistedAsync(created.Id);
-        Assert.Equal(McpServerAuthType.CustomHeader, persisted.AuthType);
+        Assert.Equal(OutboundAuthType.CustomHeader, persisted.AuthType);
         Assert.Null(persisted.OAuthTokenUrl);
         Assert.Null(persisted.OAuthClientId);
         Assert.Null(persisted.OAuthScope);
@@ -455,7 +455,7 @@ public class McpServerOAuthEndpointsTests(McpConnectionTestFixture factory) : IC
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var raw = await response.Content.ReadAsStringAsync();
         Assert.Contains("\"credential\"", raw);
-        Assert.Contains(McpOAuthRules.SecretKeptElsewhereMessage, raw);
+        Assert.Contains(OAuthClientCredentialsRules.SecretKeptElsewhereMessage, raw);
     }
 
     private async Task AssertUntouchedAsync(Guid id)

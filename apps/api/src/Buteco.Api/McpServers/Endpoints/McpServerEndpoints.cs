@@ -1,6 +1,5 @@
 using Buteco.OutboundDestinations;
 using Buteco.Api.Infrastructure;
-using Buteco.Api.Users;
 using Buteco.Api.McpServers.Commands.ActivateMcpServer;
 using Buteco.Api.McpServers.Commands.CreateMcpServer;
 using Buteco.Api.McpServers.Commands.DeactivateMcpServer;
@@ -14,8 +13,7 @@ using Buteco.Api.McpServers.Queries.ListMcpServers;
 using Buteco.Api.McpServers.Queries.ListMcpServerTools;
 using Buteco.Api.McpServers.Requests;
 using Buteco.Api.McpServers.Responses;
-using Buteco.Api.McpServers.Validation;
-using System.Text.Json;
+using Buteco.Api.OutboundAuth;
 using Mediator;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -55,7 +53,7 @@ public static class McpServerEndpoints
             return TypedResults.ValidationProblem(shapeErrors);
         }
 
-        if (authType != McpServerAuthType.None && string.IsNullOrWhiteSpace(request.Credential))
+        if (authType != OutboundAuthType.None && string.IsNullOrWhiteSpace(request.Credential))
         {
             return TypedResults.ValidationProblem(BuildMissingCredentialErrors(authType));
         }
@@ -117,19 +115,8 @@ public static class McpServerEndpoints
             return TypedResults.ValidationProblem(shapeErrors);
         }
 
-        // Com a credencial em branco, a troca da Url mantém a credencial salva só para o
-        // Admin pelo papel gravado, relido do banco nesta requisição, e não pelo claim do
-        // token (change mcp-url-credencial-por-papel, D1 a D3; #324). Token sem usuário e
-        // usuário inativo ficam do lado de quem não é Admin. Com a credencial informada,
-        // ou com None, não há o que decidir, e não há consulta.
-        var policy = UrlChangeCredentialPolicy.Require;
-        Guid? actorUserId = null;
-        if (authType != McpServerAuthType.None && string.IsNullOrWhiteSpace(request.Credential) &&
-            await CurrentUser.FindAdminAsync(httpContext.User, dbContext, cancellationToken) is { } admin)
-        {
-            policy = UrlChangeCredentialPolicy.Keep;
-            actorUserId = admin.Id;
-        }
+        // A política do Admin pelo papel gravado (#324): UrlChangeCredentialPolicyResolver.
+        var (policy, actorUserId) = await UrlChangeCredentialPolicyResolver.ResolveAsync(authType, request.Credential, httpContext.User, dbContext, cancellationToken);
 
         // No tipo OAuth, a mesma política vale para a Url do servidor, a URL de token e o client id
         // (change mcp-autenticacao-oauth-client-credentials, D-1): nenhuma decisão a mais aqui.
@@ -214,7 +201,7 @@ public static class McpServerEndpoints
     // BearerToken não muda: exigir credencial nele é contrato de tipo existente.
     // Tudo isso responde 400 ANTES de qualquer conexão — um nome que o .NET
     // recusa, se chegasse ao SDK, viraria exceção com o segredo na mensagem (V3).
-    private static Dictionary<string, string[]>? ValidateTestShape(string? url, string? authTypeRaw, string? authHeaderName, string? credential, OAuthInput oauthInput, out McpServerAuthType authType, out McpOAuthSettings? oauth)
+    private static Dictionary<string, string[]>? ValidateTestShape(string? url, string? authTypeRaw, string? authHeaderName, string? credential, OAuthInput oauthInput, out OutboundAuthType authType, out OAuthClientCredentialsSettings? oauth)
     {
         var errors = new Dictionary<string, string[]>();
 
@@ -229,23 +216,24 @@ public static class McpServerEndpoints
             errors["url"] = [McpUrlRules.InvalidUrlMessage];
         }
 
-        ValidateAuthentication(authTypeRaw, authHeaderName, credential, oauthInput, errors, out authType, out oauth);
+        // O padrão do envio do resource no MCP é true (change autenticacao-de-saida-compartilhada, D3).
+        OutboundAuthValidation.Validate(authTypeRaw, authHeaderName, credential, oauthInput, errors, defaultSendResource: true, out authType, out oauth);
 
-        if (authType == McpServerAuthType.CustomHeader && string.IsNullOrWhiteSpace(credential) && !errors.ContainsKey("credential"))
+        if (authType == OutboundAuthType.CustomHeader && string.IsNullOrWhiteSpace(credential) && !errors.ContainsKey("credential"))
         {
             errors["credential"] = ["A credencial é obrigatória para testar o tipo de autenticação CustomHeader."];
         }
 
         // O teste não salvo do tipo OAuth exige o secret (D7): sem ele não há pedido de token.
-        if (authType == McpServerAuthType.OAuthClientCredentials && string.IsNullOrWhiteSpace(credential) && !errors.ContainsKey("credential"))
+        if (authType == OutboundAuthType.OAuthClientCredentials && string.IsNullOrWhiteSpace(credential) && !errors.ContainsKey("credential"))
         {
-            errors["credential"] = [McpOAuthRules.SecretMissingMessage];
+            errors["credential"] = [OAuthClientCredentialsRules.SecretMissingMessage];
         }
 
         return errors.Count > 0 ? errors : null;
     }
 
-    private static Dictionary<string, string[]>? ValidateShape(string? name, string? url, string? authTypeRaw, string? authHeaderName, string? credential, OAuthInput oauthInput, out McpServerAuthType authType, out McpOAuthSettings? oauth)
+    private static Dictionary<string, string[]>? ValidateShape(string? name, string? url, string? authTypeRaw, string? authHeaderName, string? credential, OAuthInput oauthInput, out OutboundAuthType authType, out OAuthClientCredentialsSettings? oauth)
     {
         var errors = new Dictionary<string, string[]>();
 
@@ -265,129 +253,29 @@ public static class McpServerEndpoints
             errors["url"] = [McpUrlRules.InvalidUrlMessage];
         }
 
-        ValidateAuthentication(authTypeRaw, authHeaderName, credential, oauthInput, errors, out authType, out oauth);
+        // O padrão do envio do resource no MCP é true (change autenticacao-de-saida-compartilhada, D3).
+        OutboundAuthValidation.Validate(authTypeRaw, authHeaderName, credential, oauthInput, errors, defaultSendResource: true, out authType, out oauth);
 
         return errors.Count > 0 ? errors : null;
     }
 
-    // authType por nome de membro (D9); no CustomHeader, o nome do header e o valor
-    // do token (D3); no BearerToken, o valor (#167). authHeaderName com outro tipo é ignorado (o
-    // McpServer o grava nulo), não recusado. Credencial em branco não é checada
-    // aqui: no cadastro a ausência vira o 400 de credencial obrigatória, e na
-    // atualização significa "manter a atual".
-    private static void ValidateAuthentication(string? authTypeRaw, string? authHeaderName, string? credential, OAuthInput oauthInput, Dictionary<string, string[]> errors, out McpServerAuthType authType, out McpOAuthSettings? oauth)
-    {
-        oauth = null;
-        if (!McpAuthHeaderRules.TryParseAuthType(authTypeRaw, out authType))
-        {
-            errors["authType"] = [McpAuthHeaderRules.InvalidAuthTypeMessage];
-            return;
-        }
-
-        if (authType == McpServerAuthType.OAuthClientCredentials)
-        {
-            oauth = ValidateOAuth(oauthInput, credential, errors);
-            return;
-        }
-
-        // O BearerToken passa pela MESMA regra de valor do CustomHeader (#167; change
-        // mcp-credencial-valor-validado, D1): a credencial vai crua no valor de Authorization
-        // depois de "Bearer ", e o SDK a copia com TryAddWithoutValidation, então um CR/LF nela
-        // abre uma linha de header na requisição. O espaço nas pontas também é recusado: uma
-        // regra só para credencial em header, e nenhum token68 (RFC 9110, §11.2) tem espaço.
-        if (authType is not (McpServerAuthType.CustomHeader or McpServerAuthType.BearerToken))
-        {
-            return;
-        }
-
-        if (authType == McpServerAuthType.CustomHeader && McpAuthHeaderRules.ValidateHeaderName(authHeaderName) is { } headerNameError)
-        {
-            errors["authHeaderName"] = [headerNameError];
-        }
-
-        if (!string.IsNullOrWhiteSpace(credential) && McpAuthHeaderRules.ValidateTokenValue(credential) is { } credentialError)
-        {
-            errors["credential"] = [credentialError];
-        }
-    }
-
-    // Os campos do tipo OAuthClientCredentials (change mcp-autenticacao-oauth-client-credentials,
-    // D7), com as mensagens do protótipo aprovado e sem o valor do secret. A URL de token é
-    // aparada nas pontas pela lista da lib antes de validar e gravar, como a Url do servidor. Os
-    // campos OAuth com outro tipo são ignorados e gravados nulos.
-    private static McpOAuthSettings? ValidateOAuth(OAuthInput input, string? credential, Dictionary<string, string[]> errors)
-    {
-        var tokenUrl = input.TokenUrl is null ? null : McpUrlRules.TrimEdges(input.TokenUrl);
-        if (McpOAuthRules.ValidateTokenUrl(tokenUrl) is { } tokenUrlError)
-        {
-            errors["oauthTokenUrl"] = [tokenUrlError];
-        }
-
-        if (McpOAuthRules.ValidateClientId(input.ClientId) is { } clientIdError)
-        {
-            errors["oauthClientId"] = [clientIdError];
-        }
-
-        if (McpOAuthRules.ValidateSecret(credential) is { } secretError)
-        {
-            errors["credential"] = [secretError];
-        }
-
-        if (McpOAuthRules.ValidateScope(input.Scope) is { } scopeError)
-        {
-            errors["oauthScope"] = [scopeError];
-        }
-
-        if (!McpOAuthRules.TryParseAuthMethod(input.ClientAuthMethod, out var method))
-        {
-            errors["oauthClientAuthMethod"] = [McpOAuthRules.InvalidAuthMethodMessage];
-        }
-
-        if (McpOAuthRules.ValidateAudience(input.Audience) is { } audienceError)
-        {
-            errors["oauthAudience"] = [audienceError];
-        }
-
-        var sendResource = true;
-        if (input.SendResource is { } sendResourceElement)
-        {
-            switch (sendResourceElement.ValueKind)
-            {
-                case JsonValueKind.True:
-                    sendResource = true;
-                    break;
-                case JsonValueKind.False:
-                    sendResource = false;
-                    break;
-                case JsonValueKind.Null:
-                    break;
-                default:
-                    errors["oauthSendResource"] = [McpOAuthRules.SendResourceInvalidMessage];
-                    break;
-            }
-        }
-
-        return errors.Count > 0 ? null : new McpOAuthSettings(tokenUrl!, input.ClientId!, input.Scope, method, input.Audience, sendResource);
-    }
-
-    private static Dictionary<string, string[]> BuildMissingCredentialErrors(McpServerAuthType authType) =>
+    private static Dictionary<string, string[]> BuildMissingCredentialErrors(OutboundAuthType authType) =>
         new()
         {
-            ["credential"] = [authType == McpServerAuthType.OAuthClientCredentials
-                ? McpOAuthRules.SecretMissingMessage
+            ["credential"] = [authType == OutboundAuthType.OAuthClientCredentials
+                ? OAuthClientCredentialsRules.SecretMissingMessage
                 : "A credencial é obrigatória para o tipo de autenticação informado."],
         };
 
     // Tipo mantido e URL mudada sem credencial nova (change mcp-edicao-servidor-url,
     // D6). A tela de edição mostra um aviso equivalente antes do envio; esta é a
     // mensagem da API, a autoridade.
-    private static Dictionary<string, string[]> BuildUrlChangedCredentialErrors(McpServerAuthType authType) =>
+    private static Dictionary<string, string[]> BuildUrlChangedCredentialErrors(OutboundAuthType authType) =>
         new()
         {
-            ["credential"] = [authType == McpServerAuthType.OAuthClientCredentials
-                ? McpOAuthRules.SecretKeptElsewhereMessage
+            ["credential"] = [authType == OutboundAuthType.OAuthClientCredentials
+                ? OAuthClientCredentialsRules.SecretKeptElsewhereMessage
                 : "A Url do servidor MCP mudou. Informe a credencial de novo: a credencial salva não é reaproveitada com outra Url."],
         };
 
-    private sealed record OAuthInput(string? TokenUrl, string? ClientId, string? Scope, string? ClientAuthMethod, string? Audience, JsonElement? SendResource);
 }

@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using Buteco.Workers.Mcp.Entities;
+using Buteco.Workers.OutboundAuth;
 
 namespace Buteco.Workers.Tests.Mcp.Support;
 
@@ -32,7 +33,7 @@ public static class McpServerStub
         Set(server, nameof(McpServer.OAuthTokenUrl), tokenUrl);
         Set(server, nameof(McpServer.OAuthClientId), clientId);
         Set(server, nameof(McpServer.OAuthScope), scope);
-        Set(server, nameof(McpServer.OAuthClientAuthMethod), (McpOAuthClientAuthMethod?)McpOAuthClientAuthMethod.ClientSecretBasic);
+        Set(server, nameof(McpServer.OAuthClientAuthMethod), (OAuthClientAuthMethod?)OAuthClientAuthMethod.ClientSecretBasic);
         Set(server, nameof(McpServer.OAuthAudience), audience);
         Set(server, nameof(McpServer.OAuthSendResource), (bool?)sendResource);
         Set(server, nameof(McpServer.IsActive), true);
