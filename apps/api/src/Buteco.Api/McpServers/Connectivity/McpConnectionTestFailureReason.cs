@@ -16,6 +16,14 @@ public enum McpConnectionTestFailureReason
     CredentialDecryptionFailed,
     Unknown,
 
+    // A credencial persistida decifrou, mas tem caractere fora de 0x20–0x7E e não pode ir num
+    // header (#167; change mcp-credencial-valor-validado, D2 e D3). Causa local, como a de
+    // CredentialDecryptionFailed, e distinta de CredentialRejected: nenhuma requisição foi
+    // feita, e a ação é informar a credencial de novo. Só sai de uma linha salva; a entrada nova
+    // é recusada antes, com 400. O nome é contrato com o apps/frontend
+    // (McpFailureReasonWireAgreementTests).
+    SavedCredentialInvalid,
+
     // A guarda de destino recusou o endereço antes de abrir o socket (change
     // mcp-destino-das-requisicoes, D2, D4 e D9). Nenhuma requisição foi feita.
     DestinationBlocked,

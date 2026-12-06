@@ -17,6 +17,27 @@ o versionamento segue
 
 ### Changed
 
+- **A credencial `BearerToken` de servidor MCP passa pela mesma regra de valor do `CustomHeader`** (#167).
+  **BREAKING** para clientes da API: em `POST /mcp-servers`, `PUT /mcp-servers/{id}` com credencial nova e
+  `POST /mcp-servers/test`, uma credencial `BearerToken` com caractere fora de `0x20`–`0x7E` (quebra de linha,
+  caractere de controle, não ASCII) ou com espaço no início ou no fim passa de `201`/`200` a `400` em
+  `credential`, com as mensagens do `CustomHeader` e sem o valor. Nenhum token68 é recusado (RFC 9110, §11.2):
+  ele não tem espaço nem caractere fora desse conjunto. O tipo OAuth já recusava o mesmo no secret.
+- **A credencial salva antes da regra é reconferida no uso, nos dois apps** (#167). Uma credencial
+  `BearerToken` ou `CustomHeader` salva com caractere fora de `0x20`–`0x7E` não sai mais numa requisição:
+  - no `apps/api`, o re-teste e a descoberta de tools devolvem o motivo novo **`SavedCredentialInvalid`**, e o
+    vínculo de agente responde `502` com a mesma mensagem fixa em `detail`; nenhuma requisição é feita;
+  - no `apps/workers`, o servidor sai do conjunto de tools da execução, e o agente segue com os demais;
+  - nos dois, o evento de log `McpServerSavedCredentialRejected` (`Warning`) registra o servidor, o tipo e o
+    motivo, nunca o valor. Para achar servidores afetados depois do deploy: o "Testar conexão" de cada servidor
+    `BearerToken` e `CustomHeader`, e a busca do evento nos logs dos dois apps;
+  - no painel, o resultado do teste mostra a orientação "A credencial salva contém caracteres não permitidos.
+    Edite o servidor e informe a credencial de novo."
+
+  Espaço nas pontas não é reconferido na credencial salva: ele não injeta nada, e um servidor que funciona
+  com ele continua funcionando. Um teste de acordo passa a amarrar a lista de motivos do teste de conexão do
+  `apps/api` à do `apps/frontend`.
+
 - **O guia A2A completo para a aplicação externa** (#338). Só documentação, em `docs/a2a-integration.md`,
   para quem integra conseguir sair do zero lendo só ele:
   - o pré-requisito do topo diz que a aplicação precisa estar cadastrada, com os agentes liberados, e o

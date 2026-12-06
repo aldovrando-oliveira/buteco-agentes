@@ -144,7 +144,7 @@ public static class McpAuthHeaderRules
             return null;
         }
 
-        if (value.Any(character => character is < ' ' or > '~'))
+        if (!HasOnlyHeaderSafeCharacters(value))
         {
             return "A credencial só pode ter caracteres ASCII visíveis ou espaço, sem quebra de linha nem caractere de controle.";
         }
@@ -156,6 +156,18 @@ public static class McpAuthHeaderRules
 
         return null;
     }
+
+    /// <summary>
+    /// O conjunto de caracteres de uma credencial que vai num header: só ASCII visível ou
+    /// espaço (<c>0x20</c>–<c>0x7E</c>). É a parte de <see cref="ValidateTokenValue"/> que
+    /// fecha a injeção de header (#167): fora dela, o CR/LF sai cru pelo
+    /// <c>TryAddWithoutValidation</c> do SDK. Isolada porque a reconferência da credencial
+    /// SALVA usa só ela (change mcp-credencial-valor-validado, D2): o espaço nas pontas não
+    /// injeta nada, e recusá-lo numa linha salva derrubaria um servidor que funciona.
+    /// Cópia em apps/workers (McpToolSetResolver), pelo isolamento entre apps.
+    /// </summary>
+    public static bool HasOnlyHeaderSafeCharacters(string value) =>
+        !value.Any(character => character is < ' ' or > '~');
 
     private static bool IsTokenChar(char character) =>
         character is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9')
