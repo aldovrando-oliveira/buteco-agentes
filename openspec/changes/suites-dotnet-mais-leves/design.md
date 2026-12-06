@@ -257,13 +257,15 @@ Texto proposto para o `01` (substitui o item 5 inteiro):
 >
 >    **Para baratear a suíte, o primeiro recurso é o reuso de contêiner, que não é dublê**: um servidor Postgres por
 >    assembly de teste, com **banco próprio por classe**, copiado de um template migrado, nunca dividido com outra
->    classe. Vale também para as classes da lista acima, com quatro condições: (a) nenhum teste altera estado do
+>    classe. Vale também para as classes da lista acima, com cinco condições: (a) nenhum teste altera estado do
 >    servidor (roles, configuração, extensão fora do template), e todo teste que lê ou age sobre o servidor
 >    (`pg_locks`, `pg_stat_activity`, `pg_terminate_backend`) se restringe ao próprio banco; (b) teste de migration e
 >    teste de acordo entre apps que migra do zero **partem do schema vazio** (ou do passo intermediário que escolhem),
 >    nunca do template; (c) a classe que afirma concorrência (`xmin`, índice único parcial com detach e nova busca,
 >    owned/JSON com token) é provada contra o defeito (convenção 15) na change que muda a fixture dela; (d) o servidor
->    compartilhado mantém a configuração do contêiner que substitui, salvo o que a change justificar com medida.
+>    compartilhado mantém a configuração do contêiner que substitui, salvo o que a change justificar com medida; (e) teste
+>    que afirma tempo de execução no Postgres (por exemplo `EXPLAIN ANALYZE` abaixo de um limite, como a
+>    `IdentityTokenPruneQueryPlanTests`) não divide servidor, porque o cache e o I/O de outros bancos mudam o tempo.
 >
 >    **Dublê só onde a asserção não usa a infraestrutura**, em três formas e só nelas: (a) a classe que não usa o broker
 >    deixa de subi-lo, e a que só o usa como gatilho de entrada chama a entrada pública que o consumidor chamaria (ou um
