@@ -1,0 +1,2 @@
+check-docs	.	python3 scripts/check-docs.py
+scripts-testes	.	python3 -B -m unittest discover -s scripts/tests

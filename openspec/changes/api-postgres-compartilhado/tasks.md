@@ -1,0 +1,167 @@
+**Só testes do `apps/api`, `tests/Shared/`, `scripts/` e docs.** Nenhum arquivo de `apps/api/src/` fica alterado (os
+defeitos da D5 são temporários e voltam pela cópia com `sha256`). Nenhuma classe `[MCP]` muda de caso, nome ou
+asserção; as 3 da `ApiFactoryFixture` só trocam o tipo da fixture (design, D6). **Nada de commit** até o dono pedir.
+
+**Parada** (convenção 9, critério da #219): parar e voltar ao dono se uma correção mudar comportamento ou contrato, ou
+**reduzir cobertura** (caso removido, asserção afrouxada, tolerância maior, cenário retirado). Seguir e registrar se só
+acrescentar teste ou cenário para pôr um guarda no lugar certo, ou tocar comentário ou documentação.
+
+Scripts locais (fora do repo): `~/.cache/buteco-agents/bin/suite-leves.sh` (lock, CPU 100 e load < 8, `--no-build`,
+`podman events`, veredito assimétrico) e `354-baseline.sh` (a série). Saídas em `~/.cache/buteco-agents/354-baseline/`
+(baseline e série) e `~/.cache/buteco-agents/api-postgres-compartilhado/` (guardas, diagnóstico e fechamento).
+
+**Critérios de aceite da F2** (seção 4 do `tasks.md` da #352, copiados): a F2 só fecha com os quatro.
+
+- **Pool e banco desfeitos por classe:** no fim de cada classe, `NpgsqlConnection.ClearPool` da connection string dela e
+  `DROP DATABASE … WITH (FORCE)`; um teste da própria fixture afirma que, terminada a classe, o banco não existe mais e
+  nenhuma conexão aponta para ele.
+- **Pico de conexões medido de novo, `max_connections` fixado por ele:** rodada à parte com o amostrador; padrão da
+  imagem (100) se o pico couber em 50; senão o menor valor que deixe o pico em no máximo metade, no `design.md` com o
+  pico e a folga; 1000 não é aceito sem essa medida.
+- **`IdentityTokenPruneQueryPlanTests` em contêiner próprio**, com fixture só dela e banco vazio; conferida por rodada
+  com `BUTECO_MEDICAO=1` da classe sozinha, aprovada, saída guardada.
+- **A série alternada de fechamento** com `max_connections` no valor final.
+- **O seletor conhece o arquivo vinculado:** mapeia o arquivo de `tests/Shared/` para toda suíte que o vincula por
+  `<Compile Include … Link>`, com teste em `scripts/tests/test_selecionar_testes.py` (mudar só o arquivo seleciona cada
+  suíte que o vincula, e nenhuma outra).
+- **O arquivo vinculado não conhece app nenhum:** nenhum tipo de app; a migração do template e a imagem por parâmetro;
+  compila sem alteração nos projetos que o vinculam.
+
+## 0. Baseline e conferências (feitos na proposta)
+
+- [x] 0.1 (repo) Worktree da baseline `.claude/worktrees/baseline-api-pg-compartilhado`, destacado em `02077dc` (`main`
+  do dia, com o PR #361), árvore limpa. **Fica até o fim da série de fechamento** (as rodadas b4–b6 rodam nele).
+- [x] 0.2 (apps/api) Baseline b1, b2 e b3 pelo `354-baseline.sh` (`build-api` e três rodadas `api`), saída completa em
+  `~/.cache/buteco-agents/354-baseline/`, sem `grep`/`head` no cano. Por rodada: duração, casos, contêineres por imagem,
+  CPU mín. e mediana, threads do `.trx`, veredito. Tabela no design.
+  **Feito:** b1 e b3 INCONCLUSIVAS (reprovaram com CPU abaixo de 100), repetidas como b1r e b3r; APROVADAS b2, b1r e
+  b3r: 491,9 / 407,7 / 526,5 s, 189 Postgres + 2 RabbitMQ, 6 threads; a b3r com 29 Postgres de fora da suíte na janela,
+  fora da faixa comparável.
+- [x] 0.3 (apps/api) Lista de casos por nome, por classe, do `.trx` da b2 (a primeira aprovada) em `354-baseline/nomes.txt`; duração por caso
+  das classes de prazo (design, D10) em `354-baseline/prazo.txt`.
+  **Feito:** 2313 casos em 258 classes, iguais nas cinco rodadas; 32 casos de prazo.
+- [x] 0.4 (repo) Conferência da frente das Ferramentas (#340–#349) em 07/12/2026: nenhum PR aberto; #341 e #342
+  fechadas; a branch `feat/343-operacoes-de-ferramenta` sem commit próprio, com a change não commitada no worktree dela
+  (migration nova, testes no molde da `HttpToolTestFixture`). As `[MCP]` que derivam de fixture que a fatia muda: 3 da
+  `ApiFactoryFixture` (vão para a `OwnContainerApiFactoryFixture`) e 2 da `MigrationPostgresCollection` (ficam nela).
+  Escolha no design, D6. Repetir no fechamento (7.6).
+- [x] 0.5 (repo) A POC contra a `main` de hoje (design, "A POC contra a `main` de hoje") e a varredura do servidor em
+  `02077dc` (design, "Varredura"): só o `pg_locks` da `UserRoleChangeTests` vaza.
+- [ ] 0.6 (repo) Worktree `poc-pg-compartilhado` removido antes da tarefa 1.1 (é referência da F2 e está registrado no
+  design da #352 e aqui), conferido um a um: nada fora dos 3 arquivos da POC do api e dos 3 do workers já descritos.
+
+## 1. O arquivo vinculado (tests/Shared, apps/api)
+
+- [ ] 1.1 (tests/Shared) `tests/Shared/SharedPostgresServer.cs` (design, D2): servidor por instância, template migrado
+  por delegado uma vez e só no primeiro pedido de template, `CreateFromTemplateAsync`/`CreateEmptyAsync` com nome único e
+  `CREATE DATABASE` serializado, `SharedDatabase.DisposeAsync` com `ClearPool` e `DROP DATABASE … WITH (FORCE)`, rótulo
+  `buteco.tests.shared-postgres`, descarte no `ProcessExit`. Só `Npgsql` e `Testcontainers.PostgreSql`.
+- [ ] 1.2 (apps/api) `Buteco.Api.Tests.csproj` com o `<Compile Include … Link>` do arquivo; `Support/ApiSharedPostgres.cs`
+  com a instância do api (imagem `pgvector/pgvector:pg18`, delegado com `AppDbContext.MigrateAsync`) e o
+  `max_connections` da D9 (constante; a variável de ambiente só para a rodada de diagnóstico).
+- [ ] 1.3 (apps/api) `SharedPostgresServerTests` (teste da fixture): o banco de uma classe não existe mais depois do
+  descarte e nenhuma sessão de `pg_stat_activity` aponta para ele; dois pedidos dão dois nomes; o banco vazio não tem
+  `__EFMigrationsHistory` nem tabela do schema; o do template tem a última migration do assembly.
+
+## 2. As fixtures do api no servidor compartilhado (apps/api, testes)
+
+- [ ] 2.1 (apps/api) `ApiFactoryFixture`: banco do template com `MigratesOnInitialize`, vazio sem ele;
+  `PostgresConnectionString` do banco da classe; descarte dos hosts derivados e depois do banco; `UsesOwnContainer`
+  (design, D3). `NoProviderSameDatabaseHost` sem mudança de comportamento.
+- [ ] 2.2 (apps/api) `Support/OwnContainerApiFactoryFixture.cs`; as 3 `[MCP]` (`AgentMcpBindingEndpointsTests`,
+  `McpServerEndpointsTests`, `HttpClientHeaderRedactionTests`) passam a ela, só o tipo.
+- [ ] 2.3 (apps/api) `AgentDeactivationFixture`, `AgentProviderRejectionFixture`, `NoProvidersConfiguredFixture` e o
+  Postgres da `A2ATaskLifecycleFixture` no banco do template; o RabbitMQ da A2A fica.
+- [ ] 2.4 (apps/api) `UserRoleChangeTests`: a espera pelo `Support/AdvisoryLockWaits.cs`, filtrada pelo próprio banco
+  (design, D7).
+- [ ] 2.5 (apps/api) Cenários de servidor na `SharedPostgresServerTests` (design, D7): a espera vista no banco A não
+  aparece na consulta do guarda rodada no banco B; o lock da chave do anel preso no banco A não impede um host com o
+  banco B de carregar o anel.
+- [ ] 2.6 (apps/api) Teste de apoio: uma `OwnContainerApiFactoryFixture` iniciada não cria banco no servidor
+  compartilhado (a lista de bancos do servidor antes e depois) e tem connection string de outro host/porta.
+- [ ] 2.7 (apps/api) Rodada da suíte completa de api no worktree da change, uma vez, antes dos guardas: aprovada,
+  saída guardada; falha de infraestrutura (banco em uso, conexões) é corrigida aqui, sem tocar caso.
+
+## 3. Migration e o teste de tempo (apps/api, testes)
+
+- [ ] 3.1 (apps/api) `Support/SharedMigrationCollection.cs` e `SharedMigrationDatabases.cs` (design, D4), com o mesmo
+  contrato da `MigrationPostgresFixture` e os bancos apagados no fim da coleção.
+- [ ] 3.2 (apps/api) As 9 classes não `[MCP]` da `MigrationPostgresCollection`, fora a `QueryPlan`, trocam só o nome da
+  coleção: `KnowledgeBaseContentMode`, `KnowledgeDocumentEvents`, `KnowledgeIndexingRequests`, `RejectionMetrics`,
+  `ExtendIdentityKeyRetention`, `IdentityIssuerMigration`, `UserRoleMigration`, `IdentityTokenPruneConcurrency`,
+  `IdentityKeyRingConcurrency`.
+- [ ] 3.3 (apps/api) As 5 de `IAsyncLifetime` na classe (`AgentDescriptionAndSkills`, `AgentMcpServerAllowedTools`,
+  `EmbeddingMetrics`, `ExecutionMetrics`, `LlmEnabledModels`) entram na coleção nova, com `CreateDatabaseAsync()` no
+  lugar do contêiner.
+- [ ] 3.4 (apps/api) `IdentityTokenPruneQueryPlanTests` com `QueryPlanPostgresFixture` (contêiner próprio, banco vazio,
+  sem contêiner quando `BUTECO_MEDICAO` não é `1`); rodada da classe sozinha com `BUTECO_MEDICAO=1`, aprovada, saída em
+  `api-postgres-compartilhado/query-plan/`.
+- [ ] 3.5 (apps/api) `MigrationPostgresFixture`/`MigrationPostgresCollection`: o comentário diz que ficam só com as 2
+  `[MCP]` até a frente fechar.
+
+## 4. Prova das `[conc]` (apps/api, testes; defeitos temporários em apps/api/src)
+
+Para cada linha da D5: cópia do arquivo de produção com `sha256`; o defeito sozinho, listado no log; a classe filtrada
+em **pelo menos 3 rodadas**, o caso nomeado reprovando em **todas** (reprovação só conta com CPU 100 do início ao fim);
+revertido pela cópia, `sha256` conferido, **3 rodadas verdes**. Saída completa de cada rodada em
+`api-postgres-compartilhado/guardas/conc-<n>/`. Verde com o defeito em qualquer rodada: a classe volta à fixture antiga
+e o caso vai para "O que o apply mudou".
+
+- [ ] 4.1 (apps/api) Defeito 1, `KnowledgeBaseCatalogTests` (índice da pasta não único na migration).
+- [ ] 4.2 (apps/api) Defeito 2, `KnowledgeDocumentCatalogTests` (varredura sem `FOR UPDATE SKIP LOCKED`).
+- [ ] 4.3 (apps/api) Defeito 3, `KnowledgeDocumentCatalogTests` (sem token de concorrência, modelo e snapshot juntos).
+- [ ] 4.4 (apps/api) Defeito 4, `UserEditTests` (sem o `catch` do 23505).
+- [ ] 4.5 (apps/api) Defeito 5, `InvitationCreateTests` (sem o `catch` do 23505).
+- [ ] 4.6 (apps/api) Defeito 6, `FederatedInvitationConcurrencyTests` (commit no lugar do rollback).
+- [ ] 4.7 (apps/api) Defeito 7, `UserBootstrapWithoutEmailTests` (sem o lock do bootstrap).
+- [ ] 4.8 (apps/api) Defeito 8, `UserRoleChangeTests` (troca de papel sem o lock; prova também o filtro do `pg_locks`).
+- [ ] 4.9 (apps/api) Defeito 9, `UserDeactivationRoutesTests` (desativação sem o lock).
+- [ ] 4.10 (apps/api) Defeito 10, `IdentityTokenPruneConcurrencyTests` (chave da rotação na limpeza).
+- [ ] 4.11 (apps/api) Defeito 11, `IdentityKeyRingConcurrencyTests` (carga do anel sem o lock).
+- [ ] 4.12 (apps/api) `git diff --stat apps/api/src` vazio depois da 4.11.
+
+## 5. O seletor (scripts)
+
+- [ ] 5.1 (scripts) `selecionar-testes.py`: `SERVIDOR_PG_COMPARTILHADO`, classificação própria antes de "tudo",
+  `_exigir` e suíte completa de cada `_dono` (design, D8). O `NginxRouting.cs` continua em "tudo".
+- [ ] 5.2 (scripts) `test_selecionar_testes.py`: só o arquivo novo seleciona `Buteco.Api.Tests` completo e não
+  `Buteco.Inbox.Tests` nem `Buteco.Connectors.Tests`; arquivo ausente falha. Linha nova em `selecao-esperada.md`.
+- [ ] 5.3 (scripts) `python3 -B -m unittest discover -s scripts/tests` aprovado.
+
+## 6. `max_connections` (apps/api)
+
+- [ ] 6.1 (apps/api) Amostrador adaptado (`~/.cache/buteco-agents/bin/354-diag.sh`, pelo rótulo do contêiner); rodada
+  de diagnóstico da suíte completa, fora da série, com o servidor a 1000; pico, p95 e mediana de conexões de cliente,
+  ativas e bancos abertos, e a CPU do contêiner, em `api-postgres-compartilhado/diag/`.
+- [ ] 6.2 (apps/api) `max_connections` final pela regra (100 se o pico ≤ 50), escrito no design com o pico e a folga; a
+  constante da 1.2 ajustada; sem 1000.
+
+## 7. Fechamento
+
+- [ ] 7.1 (apps/api) Série alternada no regime da baseline, `max_connections` final: (c1 b4), (b5 c2), (c3 b6), pelo
+  `suite-leves.sh`, saída completa. Tabela por rodada (duração, casos, contêineres por imagem, CPU mín. e mediana,
+  threads do `.trx`, veredito). Reprovação com CPU abaixo de 100 é inconclusiva e se repete; série cuja diferença o
+  regime de CPU explica é inconclusiva.
+- [ ] 7.2 (repo) Varredura do estado do servidor de novo (a mesma da proposta), saída guardada; todo achado filtrado
+  pelo banco ou fora do servidor compartilhado.
+- [ ] 7.3 (apps/api) Nomes de caso iguais aos da baseline (`diff` contra `nomes.txt`); pares "com item"/"sem item" do
+  inventário com os dois lados; classes de prazo lado a lado com a baseline (D10).
+- [ ] 7.4 (apps/api) A lista das classes que recebem banco vazio (lida do código) igual às 16 da D1 e às `[vazio]` não
+  `[MCP]` do inventário; o `podman events` do fechamento sem Postgres de classe fora das `[MCP]`, da `QueryPlan` (só com
+  `BUTECO_MEDICAO`) e do servidor.
+- [ ] 7.5 (apps/api) Ganho comparado com a D4 da #352 ([M] −91,7 s, faixa −76 a −92, + [E] −10 a −15 s), com o desvio
+  explicado. Ganho só é declarado se todas as rodadas da change ficarem fora da faixa das baselines b1–b6.
+- [ ] 7.6 (repo) Frente das Ferramentas conferida de novo; interseção nova registrada no design e na #354.
+- [ ] 7.7 (tests/Shared, apps/workers) O arquivo vinculado sem tipo de app (grep guardado); compilado sem alteração num
+  vínculo de prova no projeto do workers, desfeito depois (a F5 faz o vínculo de verdade).
+- [ ] 7.8 (docs) `docs/inventario-testes.md`: destino das 161 classes do api que a fatia mudou (template, vazio,
+  contêiner próprio) e as `[MCP]` com a fixture em que ficaram.
+- [ ] 7.9 (docs) `docs/development.md`: a fixture do servidor compartilhado do api ("Rodar os testes") e a exceção do
+  arquivo vinculado na tabela do seletor.
+- [ ] 7.10 (docs) `02-HISTORICO_E_STATUS.md`: a entrada da fatia (baseline, guardas, `max_connections`, série,
+  comparação com a D4), antes do archive.
+- [ ] 7.11 (repo) `python3 scripts/check-docs.py`; `python3 scripts/selecionar-testes.py --passos` guardado em
+  `selecao-de-testes.txt`, e os passos que ele pedir além do api rodados uma vez; `openspec validate
+  api-postgres-compartilhado --strict`.
+- [ ] 7.12 (repo) Archive com sync antes do PR (o requisito novo de `test-infrastructure`); worktree
+  `baseline-api-pg-compartilhado` removido depois de a série estar no `02`.
