@@ -8790,12 +8790,17 @@ implementação (o custo de DI da causa 1 não era visível antes de injetar).
   - a amostra dos 13 fixes mede se o guarda do defeito está na seleção, e não se um
     defeito novo seria pego, e é enviesada para o que é isolável.
   - **O que cobre:** o fechamento completo, antes do archive (convenção 19).
-  - **Refinamento possível, sem gatilho:** `tests/Shared/**` selecionar só os três
-    projetos que linkam o arquivo, em vez de tudo.
-    A F2 (#354, `suites-dotnet-mais-leves`) faz esse refinamento para o arquivo
-    vinculado novo do servidor Postgres compartilhado: ele seleciona só as suítes que
-    o vinculam, com teste do próprio seletor. O resto de `tests/Shared/` continua
-    como está.
+  - **Refinamento possível, sem gatilho:** `tests/Shared/**` selecionar só os
+    projetos que vinculam o arquivo, em vez de tudo.
+    - **O mecanismo existe** desde a F2 (#354, `api-postgres-compartilhado`): o
+      `_dono` do script, que lê os `<Compile Include … Link>` dos `.csproj` (até aqui só
+      para achar o dono de um leitor nas linhas de leitura cruzada), passa a decidir a seleção de um arquivo de
+      `tests/Shared/`. A regra vale só para o `tests/Shared/SharedPostgresServer.cs`,
+      que seleciona a suíte completa de quem o vincula, com teste do próprio seletor.
+    - **O `NginxRouting.cs` e o resto de `tests/Shared/` continuam em "tudo"**
+      (decisão do dono na revisão da F2).
+    - **Gatilho para generalizar:** um segundo arquivo de `tests/Shared/` que caia em
+      "tudo" sem precisar.
   - **Limite do `.gitignore`:** se ele passar a esconder um projeto de teste, a
     descoberta do script e a do guarda de alcance (G3) deixam de vê-lo juntas,
     porque as duas partem da mesma lista de arquivos.
@@ -8809,6 +8814,18 @@ implementação (o custo de DI da causa 1 não era visível antes de injetar).
   latência real esconderia a carga que o reproduz. **Gatilho:** qualquer change que toque a fixture dessa classe.
 - **Classes de host do `apps/workers` fora da `WorkerHostCollection`** (#358, achado do inventário da #352). Não
   bloqueia nenhuma fatia. **Gatilho:** o fim da F5 (#355).
+- **Duas falhas da baseline do `apps/api` da F2, sem conclusão de causa** (`api-postgres-compartilhado`, #354; baseline
+  em `02077dc`, 07/12/2026, saída em `~/.cache/buteco-agents/354-baseline/`). As duas rodadas foram inconclusivas pela
+  regra assimétrica, repetidas e aprovadas:
+  - `KnowledgeBaseIndexingSummaryTests.SummaryQuery_CostDoesNotGrowWithNumberOfBases` (b1, `:152`): `Expected: 2,
+    Actual: 3` consultas, com CPU 41 / 52, a mais baixa da série;
+  - `TwoFactorRequiredRenewalTests.Renewal_WithoutTwoFactor_IsInvalidGrant_ThePanelEndsTheSession` e
+    `TwoFactorRequiredRenewalTests.Renewal_WithTwoFactor_Renews` (b3): `Npgsql.NpgsqlException: Received unknown
+    response H for SSLRequest (expecting S or N)`. **Hipótese, não conclusão:** a porta mapeada do Postgres da classe
+    reaproveitada por algo que responde HTTP.
+
+  Se reaparecerem do lado da F2, compara-se com a baseline antes de concluir. Se sumirem, a F2 não conta como correção
+  sem prova (design da F2, D10). **Gatilho:** uma terceira ocorrência de qualquer uma, de qualquer lado.
 - **`TaskJobMessage` api → workers: coberto só implicitamente pelo round-trip, sem teste de acordo (convenção 11)**
   (`workers-sem-rabbitmq-nao-usado`, #353). A forma que o `apps/api` publica (`Buteco.Api.Messaging.TaskJobMessage`,
   pelo `RabbitMqTaskJobPublisher` dele) e a que o `apps/workers` lê (`Buteco.Workers.Messaging.TaskJobMessage`, no

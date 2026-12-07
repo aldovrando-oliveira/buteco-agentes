@@ -200,11 +200,26 @@ instância.
 ### D5. As 10 `[conc]` do api: o defeito de cada uma
 
 **O pedido citava "as 18 `[conc]` do api"; 18 é o total do inventário** (api 10, workers 4, inbox 4, D5 da #352).
-Todas as 10 do api mudam de fixture nesta fatia. Protocolo (convenção 15, D5 da #352): com a fixture nova, cada
-defeito **sozinho**, como mudança mínima no código de produção listada no log; a classe filtrada em **pelo menos 3
-rodadas**, o caso nomeado reprovando em **todas**; revertido pela cópia com `sha256` conferido, 3 rodadas verdes.
-Rodada reprovada só conta com CPU 100 do início ao fim; rodada verde com o defeito devolve a classe à fixture antiga
-(`OwnContainerApiFactoryFixture` ou `MigrationPostgresCollection`) e o caso vai para "O que o apply mudou".
+Todas as 10 do api mudam de fixture nesta fatia. Protocolo (convenção 15, D5 da #352):
+
+1. **Cada defeito sozinho**, com a fixture nova, como mudança mínima no código de produção, listada no log.
+2. **A classe filtrada em 3 rodadas válidas, e o caso nomeado reprova em todas (3/3).**
+3. **Revertido** pela cópia com `sha256` conferido, **3 rodadas válidas verdes**.
+
+**Validade das rodadas filtradas (revisão do dono).** Aqui a regra é mais estrita que a assimétrica da suíte: **toda
+rodada filtrada, verde ou reprovada, só conta com `CPU_Speed_Limit` 100 do início ao fim**. Rodada com queda é
+descartada e repetida até haver 3 válidas. As descartadas ficam registradas no log do guarda, com a CPU mínima de cada
+uma.
+
+**Discriminação, quando o defeito não reprova 3/3 com a fixture nova (revisão do dono).** As mesmas 3 rodadas, com o
+mesmo defeito, rodam com a **fixture antiga**: no worktree da baseline (`02077dc`), com o defeito aplicado lá pela
+mesma mudança mínima e revertido pela cópia com `sha256`. A fixture antiga é o contêiner próprio de hoje.
+
+- **Lá reprova 3/3:** a fixture nova enfraqueceu o guarda. A classe volta à fixture antiga
+  (`OwnContainerApiFactoryFixture` para as da `ApiFactoryFixture`, `MigrationPostgresCollection` para as de
+  migration), e o caso vai para "O que o apply mudou".
+- **Lá também falha só às vezes:** é guarda fraco que já existia, não efeito da fatia. Fica registrado em "O que o
+  apply mudou" e como item em aberto no `02`, e a classe **não** volta por isso.
 
 | # | Classe | Defeito (produção) | Caso que tem de reprovar |
 |---|---|---|---|
@@ -214,7 +229,7 @@ Rodada reprovada só conta com CPU 100 do início ao fim; rodada verde com o def
 | 4 | `UserEditTests` | o 23505 do e-mail não vira 409: sai o `catch` de `Users/Management/UserEndpoints.cs:116` | `AWriteBetweenTheCheckAndTheUpdate_Is409_NotA500` |
 | 5 | `InvitationCreateTests` | idem no convite: sai o `catch` de `Users/AccessLinks/InvitationEndpoints.cs:113` | `AnInsertBetweenTheCheckAndTheWrite_Is409_NotA500` |
 | 6 | `FederatedInvitationConcurrencyTests` | o 23505 do vínculo confirma o consumo: `RollbackAsync` → `CommitAsync` no `catch` de `Identity/Federated/FederatedInvitationEndpoints.cs:162-168` | `TheLinkThatFails_UndoesTheConsumption` |
-| 7 | `UserBootstrapWithoutEmailTests` | sem o `pg_advisory_xact_lock` do bootstrap, `Users/Bootstrap/UserBootstrapper.cs:65` | `WithoutTheEmail_OnlyWarns_ThenTwoConcurrentBootstrapsCreateOneUser` (corrida: se passar em alguma das 3, a classe volta à fixture antiga) |
+| 7 | `UserBootstrapWithoutEmailTests` | sem o `pg_advisory_xact_lock` do bootstrap, `Users/Bootstrap/UserBootstrapper.cs:65` | `WithoutTheEmail_OnlyWarns_ThenTwoConcurrentBootstrapsCreateOneUser` (corrida: se não reprovar 3/3, vale a discriminação acima) |
 | 8 | `UserRoleChangeTests` | a troca de papel sem o lock: sai o `LockAsync` de `Users/Management/UserRoleEndpoint.cs:90` | `AWriteWaitingOnTheLock_RereadsTheCallerAsAdmin(role)`: com o `pg_locks` filtrado pelo banco (D7), ninguém espera e o caso estoura a espera; sem o filtro, o lock de outra classe poderia satisfazê-lo |
 | 9 | `UserDeactivationRoutesTests` | a desativação sem o lock: sai o `LockAsync` de `Users/Management/UserEndpoints.cs:145` | `ADeactivation_TakesTheLock_ThenRereadsTheCaller_ThenWrites` (e a corrida `TwoUsersDeactivatingEachOther_…`) |
 | 10 | `IdentityTokenPruneConcurrencyTests` | a chave da limpeza trocada pela da rotação em `Identity/Storage/IdentityTokenPruner.cs:46` (o defeito que a própria classe documenta) | `WithThePruneLockHeld_TheCycleSkips_AndRemovesOnceItIsReleased` |
@@ -242,6 +257,19 @@ As 24 `[MCP]` do api com contêiner e as fixtures delas:
 | `HttpToolTestFixture` | 1: `HttpToolCatalog` | nada |
 | `ApiFactoryFixture` | 3: `AgentMcpBindingEndpoints`, `McpServerEndpoints`, `HttpClientHeaderRedaction` | **muda**; as 3 passam a `OwnContainerApiFactoryFixture` |
 | `MigrationPostgresCollection` | 2: `McpServerAuthHeaderNameMigration`, `McpServerOAuthMigration` | **não muda**; as 9 não `[MCP]` saem dela (D4) |
+
+**Decisão do dono (revisão da proposta):** as 3 da `ApiFactoryFixture` vão para a `OwnContainerApiFactoryFixture`, uma
+linha cada.
+
+- **Branches da frente, conferidas de novo em 07/12/2026:** nenhuma branch remota da #343–#349; a única local é a
+  `feat/343-operacoes-de-ferramenta`. O trabalho não commitado dela, nos testes do api, toca a `RoleMatrixTests`, a
+  `FederatedClientWithoutProviderTests` e arquivos novos de `HttpTools/` (parciais da `HttpToolCatalogTests`,
+  `HttpToolOperationUnitTests`, `HttpToolPathRulesTests`). **Nenhuma altera `AgentMcpBindingEndpointsTests`,
+  `McpServerEndpointsTests` ou `HttpClientHeaderRedactionTests`.** A conferência se repete imediatamente antes do apply
+  (tarefa 0.7).
+- **Aviso no épico:** comentário na #340, publicado em 07/12/2026 ([#340, comentário](https://github.com/aldovrando-oliveira/buteco-agentes/issues/340#issuecomment-7472381123)). A partir
+  da F2, classe nova com `ApiFactoryFixture` vai para o servidor compartilhado, que é o padrão da convenção 5; quem
+  precisar de contêiner próprio usa a `OwnContainerApiFactoryFixture`.
 
 Nenhuma dessas fixtures deriva da `ApiFactoryFixture` (são `WebApplicationFactory<Program>` próprias), e nenhuma chama
 o servidor compartilhado: **a fixture compartilhada não alcança nenhuma `[MCP]`**. O custo é tocar as 3 classes
@@ -274,8 +302,9 @@ arquivo `[MCP]` seria o reuso ser opt-in, tocando as ~140 classes do outro lado,
   no molde do `LEITOR_NGINX_DOTNET`. Na classificação, antes de "tudo", o caminho exato vira a regra `9-shared-vinculado`;
   no plano, `_exigir` o arquivo e `_dotnet_completo` de cada projeto de `_dono(projetos, …)`, que já lê os
   `<Compile Include … Link>` dos `.csproj`. Quando a F5 vincular no workers, ele entra sem mudar o script.
-- **O `NginxRouting.cs` continua em "tudo".** Generalizar a regra para todo `tests/Shared/` mudaria uma decisão do
-  dono; fica como pergunta (Open Questions).
+- **O `NginxRouting.cs` continua em "tudo"** (decisão do dono na revisão desta proposta). Generalizar para todo
+  `tests/Shared/` fica para quando houver gatilho, registrado no item em aberto do `02` sobre os limites da seleção:
+  o mecanismo (`_dono` lendo os `Link`) passa a existir para isso.
 - **Testes do seletor** (`scripts/tests/test_selecionar_testes.py`): só o arquivo novo seleciona `Buteco.Api.Tests`
   completo (mais os dois passos de todo plano) e não seleciona `Buteco.Inbox.Tests` nem `Buteco.Connectors.Tests`,
   que vinculam outro arquivo de `tests/Shared/`; com o arquivo ausente, o plano falha (`_exigir`). A linha vai para a
@@ -307,7 +336,45 @@ arquivo `[MCP]` seria o reuso ser opt-in, tocando as ~140 classes do outro lado,
   `IdentityTokenPruneConcurrencyTests` (`< 30 s`), `KnowledgeDocumentCatalogTests.WriteWithBlockingPublication_…`,
   `RefreshRotationTests`, `ServiceTokenDelegatingHandlerTests` e `VendorModelsEndpointTests`: duração por caso da
   baseline e do fechamento lado a lado.
-- **Comparação com a D4 da #352:** [M] −91,7 s (faixa −76 a −92) + [E] −10 a −15 s, com o desvio explicado.
+- **Comparação com a D4 da #352:** [M] −91,7 s (faixa −76 a −92) + [E] −10 a −15 s, com o desvio explicado. A
+  comparação informa, mas **não decide** se há ganho. Quem decide é a regra abaixo.
+
+**Regra de decisão, pré-registrada antes do fechamento (revisão do dono).** Vale para a série inteira, b1–b3 da
+proposta e as rodadas do fechamento:
+
+1. **Rodada comparável:** APROVADA pela `suite-leves.sh`, com threads 6 no `.trx`, e com o `podman events` da janela
+   contando só os contêineres da própria suíte. Do lado da baseline são 189 Postgres + 2 RabbitMQ em `02077dc`; do
+   lado da change, o número da D1, conferido na primeira rodada e fixo depois. Rodada inconclusiva (reprovou com CPU
+   abaixo de 100) não é comparável e se repete. Rodada com contêiner de fora na janela fica registrada, mas fora da
+   faixa.
+2. **Mínimo de 3 rodadas comparáveis por lado.** Se faltar, a série continua alternando até haver 3. A CPU de cada
+   rodada vai na tabela; nenhuma rodada é descartada por CPU baixa se aprovou (regra assimétrica).
+3. **Ganho afirmado só se as faixas não se sobrepõem:** a duração mais longa da change abaixo da mais curta da
+   baseline.
+4. **Número declarado:** a diferença entre as medianas das rodadas comparáveis (mediana da baseline − mediana da
+   change), com as duas faixas ao lado. É esse número que vai para o `02` e para a comparação com a D4.
+5. **Faixas que se sobrepõem:** a série é **inconclusiva** e o ganho não é afirmado. O `02` registra os números, sem
+   ganho declarado. Não se acrescentam rodadas depois de ver o resultado para desfazer a sobreposição; o mínimo do
+   item 2 é decidido antes.
+
+**Baseline comparável hoje (07/12/2026):** duas rodadas, **b1r 407,7 s e b2 491,9 s**. Faltam uma ou mais, que saem
+das b4–b6 do fechamento. Ficam fora:
+
+- **b1 e b3:** inconclusivas (reprovaram com CPU abaixo de 100) e repetidas;
+- **b3r:** aprovada, mas com 218 Postgres na janela, 29 a mais que os 189 da suíte. Esperou ~24 min pelo lock de uma
+  rodada de outra sessão (#343), e os 29 contêineres não têm como ser atribuídos. O verde conta como aprovação; a
+  duração (526,5 s) não entra na faixa.
+
+**As falhas da baseline, se reaparecerem** (itens em aberto no `02`):
+
+- `KnowledgeBaseIndexingSummaryTests.SummaryQuery_CostDoesNotGrowWithNumberOfBases` (2 contra 3 consultas, CPU 41);
+- os dois casos da `TwoFactorRequiredRenewalTests` (`unknown response H for SSLRequest`; hipótese de porta mapeada
+  reaproveitada, sem conclusão).
+
+Se reaparecerem do lado da change, a rodada é julgada pela regra assimétrica como qualquer outra. Antes de atribuir a
+falha à fatia, compara-se com a baseline: mesmo caso, mesma mensagem, CPU da rodada. **Se não reaparecerem do lado da
+change, a F2 não conta como correção delas sem prova**: o item em aberto continua, e o fechamento diz só que não
+reapareceram em N rodadas.
 
 ### Árvore do que muda
 
@@ -361,7 +428,7 @@ Nada vai para `libs/` (D13 da #352: `libs/` é de produção). Nenhum `ProjectRe
 - **[Contêiner do servidor sobra depois de um processo morto]** (Ryuk desligado) → rótulo próprio; a limpeza remove
   pelo rótulo da sessão, como hoje com `org.testcontainers.session-id`.
 - **[Três arquivos `[MCP]` tocados]** → uma linha cada, só o tipo da fixture; o comportamento delas é o de hoje
-  (contêiner próprio). Registrado na issue da frente se o dono quiser.
+  (contêiner próprio). Decisão do dono, com o aviso no épico #340 (D6).
 - **[Cache e CPU de um servidor só]** → a POC mediu a CPU do contêiner (mediana 19%, pico 55%); a rodada de
   diagnóstico repete a medida; as classes de prazo são comparadas por caso.
 - **[A #343 é mesclada antes desta]** → rebase; a migration nova entra no template sozinha; testes novos no molde da
@@ -374,7 +441,5 @@ implementar (tarefa 0.6), já registrada no design da #352.
 
 ## Open Questions
 
-- **Generalizar a regra do seletor para todo `tests/Shared/**`?** Mudaria o `NginxRouting.cs` de "tudo" para as três
-  suítes que o vinculam. Esta change não muda, por ser decisão anterior do dono.
-- **As 3 `[MCP]` da `ApiFactoryFixture` na subclasse de contêiner próprio (D6)** são o caminho recomendado; a outra
-  saída da D10 da #352 é esperar a frente fechar antes de mesclar a F2.
+Nenhuma. As duas da proposta foram decididas na revisão do dono: as 3 `[MCP]` vão para a
+`OwnContainerApiFactoryFixture` (D6), e a regra do seletor vale só para o arquivo novo (D8).

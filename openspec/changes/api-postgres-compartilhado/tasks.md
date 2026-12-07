@@ -47,6 +47,15 @@ Scripts locais (fora do repo): `~/.cache/buteco-agents/bin/suite-leves.sh` (lock
   Escolha no design, D6. Repetir no fechamento (7.6).
 - [x] 0.5 (repo) A POC contra a `main` de hoje (design, "A POC contra a `main` de hoje") e a varredura do servidor em
   `02077dc` (design, "Varredura"): só o `pg_locks` da `UserRoleChangeTests` vaza.
+- [x] 0.5a (docs) Revisão do dono (07/12/2026), registrada no design: as 3 `[MCP]` para a
+  `OwnContainerApiFactoryFixture` (D6); regra do seletor só para o arquivo novo (D8); regra de decisão da série
+  pré-registrada e baseline comparável (D10); discriminação na fixture antiga e CPU 100 nas rodadas filtradas (D5).
+  No `02`, o item em aberto de `tests/Shared/**` atualizado e as duas falhas da baseline como itens em aberto.
+- [x] 0.5b (repo) Comentário no épico #340 (classe nova com `ApiFactoryFixture` vai para o servidor compartilhado; quem
+  precisar de contêiner próprio usa a `OwnContainerApiFactoryFixture`), publicado em 07/12/2026.
+- [ ] 0.7 (repo) Imediatamente antes da 1.1: conferir de novo que nenhuma branch aberta da #343–#349 (remota, local ou
+  trabalho não commitado nos worktrees) altera `AgentMcpBindingEndpointsTests`, `McpServerEndpointsTests` ou
+  `HttpClientHeaderRedactionTests`. Se alguma alterar, parar e voltar ao dono.
 - [ ] 0.6 (repo) Worktree `poc-pg-compartilhado` removido antes da tarefa 1.1 (é referência da F2 e está registrado no
   design da #352 e aqui), conferido um a um: nada fora dos 3 arquivos da POC do api e dos 3 do workers já descritos.
 
@@ -101,11 +110,24 @@ Scripts locais (fora do repo): `~/.cache/buteco-agents/bin/suite-leves.sh` (lock
 
 ## 4. Prova das `[conc]` (apps/api, testes; defeitos temporários em apps/api/src)
 
-Para cada linha da D5: cópia do arquivo de produção com `sha256`; o defeito sozinho, listado no log; a classe filtrada
-em **pelo menos 3 rodadas**, o caso nomeado reprovando em **todas** (reprovação só conta com CPU 100 do início ao fim);
-revertido pela cópia, `sha256` conferido, **3 rodadas verdes**. Saída completa de cada rodada em
-`api-postgres-compartilhado/guardas/conc-<n>/`. Verde com o defeito em qualquer rodada: a classe volta à fixture antiga
-e o caso vai para "O que o apply mudou".
+Para cada linha da D5:
+
+1. Cópia do arquivo de produção, com `sha256`.
+2. O defeito sozinho, listado no log.
+3. A classe filtrada em **3 rodadas válidas**, o caso nomeado reprovando em **todas**.
+4. Revertido pela cópia, `sha256` conferido, **3 rodadas válidas verdes**.
+
+**Toda rodada filtrada só conta com `CPU_Speed_Limit` 100 do início ao fim**, verde ou reprovada; sem isso é descartada
+e repetida, e as descartadas ficam no log com a CPU mínima. Saída completa de cada rodada em
+`api-postgres-compartilhado/guardas/conc-<n>/`.
+
+**Se o defeito não reprovar 3/3 com a fixture nova** (design, D5, discriminação): as mesmas 3 rodadas válidas com o
+mesmo defeito no worktree da baseline (fixture antiga), revertido lá pela cópia com `sha256`, saídas em
+`guardas/conc-<n>/antiga/`.
+
+- Reprova 3/3 lá: a classe volta à fixture antiga e o caso vai para "O que o apply mudou".
+- Também falha só às vezes lá: guarda fraco pré-existente, registrado em "O que o apply mudou" e como item em aberto
+  no `02`; a classe não volta.
 
 - [ ] 4.1 (apps/api) Defeito 1, `KnowledgeBaseCatalogTests` (índice da pasta não único na migration).
 - [ ] 4.2 (apps/api) Defeito 2, `KnowledgeDocumentCatalogTests` (varredura sem `FOR UPDATE SKIP LOCKED`).
@@ -140,8 +162,11 @@ e o caso vai para "O que o apply mudou".
 
 - [ ] 7.1 (apps/api) Série alternada no regime da baseline, `max_connections` final: (c1 b4), (b5 c2), (c3 b6), pelo
   `suite-leves.sh`, saída completa. Tabela por rodada (duração, casos, contêineres por imagem, CPU mín. e mediana,
-  threads do `.trx`, veredito). Reprovação com CPU abaixo de 100 é inconclusiva e se repete; série cuja diferença o
-  regime de CPU explica é inconclusiva.
+  threads do `.trx`, veredito, comparável ou não e por quê).
+  - A regra de decisão é a da D10, pré-registrada: 3 rodadas comparáveis por lado no mínimo, e a série continua
+    alternando até haver; a baseline comparável parte de b1r e b2, e a b3r fica fora.
+  - Inconclusiva se repete.
+  - As falhas da baseline, se reaparecerem, são comparadas com a baseline antes de concluir.
 - [ ] 7.2 (repo) Varredura do estado do servidor de novo (a mesma da proposta), saída guardada; todo achado filtrado
   pelo banco ou fora do servidor compartilhado.
 - [ ] 7.3 (apps/api) Nomes de caso iguais aos da baseline (`diff` contra `nomes.txt`); pares "com item"/"sem item" do
@@ -149,8 +174,12 @@ e o caso vai para "O que o apply mudou".
 - [ ] 7.4 (apps/api) A lista das classes que recebem banco vazio (lida do código) igual às 16 da D1 e às `[vazio]` não
   `[MCP]` do inventário; o `podman events` do fechamento sem Postgres de classe fora das `[MCP]`, da `QueryPlan` (só com
   `BUTECO_MEDICAO`) e do servidor.
-- [ ] 7.5 (apps/api) Ganho comparado com a D4 da #352 ([M] −91,7 s, faixa −76 a −92, + [E] −10 a −15 s), com o desvio
-  explicado. Ganho só é declarado se todas as rodadas da change ficarem fora da faixa das baselines b1–b6.
+- [ ] 7.5 (apps/api) Decisão pela regra da D10, que não muda depois de ver os números:
+  - ganho afirmado só se as faixas comparáveis não se sobrepõem;
+  - o número declarado é a diferença das medianas, com as duas faixas;
+  - faixas sobrepostas: série inconclusiva, ganho não afirmado.
+
+  Depois, a comparação com a D4 da #352 ([M] −91,7 s, faixa −76 a −92, + [E] −10 a −15 s), com o desvio explicado.
 - [ ] 7.6 (repo) Frente das Ferramentas conferida de novo; interseção nova registrada no design e na #354.
 - [ ] 7.7 (tests/Shared, apps/workers) O arquivo vinculado sem tipo de app (grep guardado); compilado sem alteração num
   vínculo de prova no projeto do workers, desfeito depois (a F5 faz o vínculo de verdade).
@@ -158,8 +187,11 @@ e o caso vai para "O que o apply mudou".
   contêiner próprio) e as `[MCP]` com a fixture em que ficaram.
 - [ ] 7.9 (docs) `docs/development.md`: a fixture do servidor compartilhado do api ("Rodar os testes") e a exceção do
   arquivo vinculado na tabela do seletor.
-- [ ] 7.10 (docs) `02-HISTORICO_E_STATUS.md`: a entrada da fatia (baseline, guardas, `max_connections`, série,
-  comparação com a D4), antes do archive.
+- [ ] 7.10 (docs) `02-HISTORICO_E_STATUS.md`, antes do archive:
+  - a entrada da fatia (baseline, guardas, `max_connections`, série pela regra da D10, comparação com a D4);
+  - os itens em aberto das falhas da baseline atualizados com o que o fechamento viu, sem contar como corrigidas sem
+    prova;
+  - os guardas fracos pré-existentes, se a discriminação da D5 achar algum.
 - [ ] 7.11 (repo) `python3 scripts/check-docs.py`; `python3 scripts/selecionar-testes.py --passos` guardado em
   `selecao-de-testes.txt`, e os passos que ele pedir além do api rodados uma vez; `openspec validate
   api-postgres-compartilhado --strict`.
