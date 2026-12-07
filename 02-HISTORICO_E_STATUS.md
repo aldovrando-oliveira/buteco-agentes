@@ -20412,7 +20412,7 @@ um banco por classe. As rodadas foram alternadas, sobre `49d3d66`, com 6 threads
 
 ## `catalogo-de-ferramentas` — O catálogo de Ferramentas (HttpTool) no apps/api (#342)
 
-**Change proposta e implementada em 06/12/2026**, na branch `feat/342-catalogo-de-ferramentas`, num worktree próprio a partir de `41c0d09` (merge do PR #351, a #341). É a fatia 1 das Ferramentas REST (#340), a primeira visível: o cadastro da `HttpTool` ("Ferramenta" na tela) no `apps/api`. Operações, vínculo, execução e telas ficam para #343 a #349.
+**Change proposta e implementada em 06/12/2026**, na branch `feat/342-catalogo-de-ferramentas`, num worktree próprio a partir de `41c0d09` (merge do PR #351, a #341), e rebaseada antes do push sobre `0807ce8` (merge do PR #359, a #352). É a fatia 1 das Ferramentas REST (#340), a primeira visível: o cadastro da `HttpTool` ("Ferramenta" na tela) no `apps/api`. Operações, vínculo, execução e telas ficam para #343 a #349.
 
 **O que entrou:**
 
@@ -20427,10 +20427,17 @@ um banco por classe. As rodadas foram alternadas, sobre `49d3d66`, com 6 threads
 **O que a implementação mediu:**
 
 - **Dois casos que a change mudou reprovaram a primeira rodada completa do `apps/api`, e foram corrigidos.** `NginxRouteCoverageTests`: o `apps/frontend/deploy/nginx.conf` não encaminhava `/http-tools`, e a rota cairia no fallback do SPA com 200 e HTML, o defeito da #268. `FederatedClientWithoutProviderTests`: a lista dos endpoints do host, que ganha as oito rotas como ganhou as da #296. O design não previa nenhum dos dois; a `server-deployment` entrou com um delta. A rodada (CPU mínima 48) foi registrada como reprovada, não inconclusiva: os casos eram da change.
-- **O MCP não mudou:** `asserts-342.py` (o mapa de nomes do D5 aplicado à versão de `main`) dá zero linha de asserção alterada em 9 arquivos de teste existentes; só uma linha nova, do teste do client da Ferramenta. A varredura do diff não acha `EventId`, `EventName` nem template do MCP mudado; o nome `"McpOAuthToken"` só mudou de classe.
+- **O MCP não mudou:** `asserts-342.py` (o mapa de nomes do D5 aplicado à versão de `main`) dá zero linha de asserção alterada em 10 arquivos de teste existentes; só uma linha nova, do teste do client da Ferramenta. A varredura do diff não acha `EventId`, `EventName` nem template do MCP mudado; o nome `"McpOAuthToken"` só mudou de classe.
 - **O plano do `selecionar-testes.py` pediu tudo**, porque a change toca o compose de produção e os `.env` de exemplo. Todas as suítes rodaram na baseline e no fechamento.
 
-**Suítes, baseline em `41c0d09` e fechamento com a árvore da change:**
+**O rebase sobre a `main` (06/12, antes do push).** Desde `41c0d09` entrou só a #352 (`suites-dotnet-mais-leves`): documentação de testes (a convenção 5 nova, o `docs/inventario-testes.md`) e a spec `test-infrastructure`. Nada em `RoleRoutes`, `nginx.conf`, compose, `OutboundAuth/`, `route-roles` ou `server-deployment`; nenhuma migração, então a `AddHttpTools` não foi refeita. Um conflito, neste `02` (as duas entradas no fim), resolvido mantendo as duas, a da #352 antes. O inventário ganhou as classes desta change num commit à parte. Nenhum arquivo coberto pelos guardas mudou, e G1 a G20 não rodaram de novo.
+
+**Suítes, medidas de novo depois do rebase: baseline em `0807ce8` e fechamento na branch rebaseada (`c512782`), uma rodada de cada:**
+
+- `apps/api`: baseline 2197 aprovados e 1 ignorado de 2198 (484 s, CPU mínima 48 e mediana 60); fechamento 2312 e 1 ignorado de 2313 (405 s, CPU mínima 62 e mediana 69). Os 115 novos são todos da change (90 em `HttpTools.*`, 24 linhas da `RoleMatrixTests`, 1 do redaction); nenhum nome da baseline ausente. `asserts-342.py` contra `0807ce8`: zero linha alterada em 10 arquivos.
+- `apps/workers` 493/493, `apps/inbox` 362/362, `apps/connectors` 339 e 1 ignorado de 340, `CrossAppTaskStoreCompatibility` 10/10, `InboxOrchestratorRoundTrip` 16/16, `ApiConnectorsRoundTrip` 12/12, `OutboundDestinations` 126/126, `ProviderCatalog` 6/6, `apps/frontend` 3125/3125 em 221 arquivos (iguais por nome e estado), `tsc -b`, `lint`, `check-docs.py` e os testes de `scripts/` sem erro: iguais nos dois lados. CPU 100 em todas, exceto o frontend (mínima 60 a 62). `openspec validate --specs --strict`: 108 válidas.
+
+**Suítes da medição original, baseline em `41c0d09` e fechamento com a árvore da change:**
 
 - `apps/api`: baseline 2197 aprovados e 1 ignorado de 2198; fechamento 2312 e 1 ignorado de 2313 (os 115 novos), 470 s, CPU mínima 58 e mediana 65. `apps/api`: 2 rodadas, 0 inconclusivas, 6 threads; a primeira reprovou pelos dois casos acima, corrigidos. Nenhum nome da baseline ausente.
 - `apps/workers` 493/493, `apps/inbox` 362/362, `apps/connectors` 339 e 1 ignorado de 340, `CrossAppTaskStoreCompatibility` 10/10, `InboxOrchestratorRoundTrip` 16/16, `ApiConnectorsRoundTrip` 12/12, `OutboundDestinations` 126/126, `ProviderCatalog` 6/6, `apps/frontend` 3125/3125 em 221 arquivos, `tsc -b` e `lint` sem erro: iguais nos dois lados. O `connectors` tem 5 casos com um GUID gerado no nome; são os mesmos.
