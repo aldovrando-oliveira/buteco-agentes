@@ -40,29 +40,37 @@ texto mudar.
 - [x] 1.1 (repo) A issue da change, com o texto de `rascunhos/issue.md` aprovado pelo dono; o número no topo do
   `proposal.md` (convenção 23).
   **Feito:** #352.
-- [ ] 1.2 (docs) `01-ARQUITETURA_E_CONVENCOES.md`, convenção 5: o texto da D1 do design, no lugar do item inteiro.
-- [ ] 1.3 (docs) `01`, convenção 15: uma frase que aponta para a convenção 5 (teste que troca infraestrutura real por
+- [x] 1.2 (docs) `01-ARQUITETURA_E_CONVENCOES.md`, convenção 5: o texto da D1 do design, no lugar do item inteiro.
+  **Feito.** Só a forma da abertura mudou em relação à D1: "Continua exigindo … todo teste" virou "Rodam contra …
+  todos os testes", porque no `01` o texto fica sozinho; a D1 foi ajustada junto. O sentido não mudou.
+- [x] 1.3 (docs) `01`, convenção 15: uma frase que aponta para a convenção 5 (teste que troca infraestrutura real por
   dublê, e classe de concorrência cuja fixture muda, são guarda novo).
+  **Feito.**
 - [ ] 1.4 (docs) `docs/development.md`, "Rodar os testes": a régua da convenção 5 para quem escreve teste novo (reuso
   primeiro, banco próprio por classe, exceções ao template, o que exige motor real, as três formas de dublê, a porta
   proibida) e o caminho do inventário.
-- [ ] 1.5 (docs) `02-HISTORICO_E_STATUS.md`: a entrada da change (o novo objetivo e por que mudou, a baseline com o
+  **Fora deste apply, por decisão do dono** ("só 01 e 02"): fica pendente até o dono decidir.
+- [x] 1.5 (docs) `02-HISTORICO_E_STATUS.md`: a entrada da change (o novo objetivo e por que mudou, a baseline com o
   estado, a série baseline × POC com a linha "`apps/api`: N rodadas, M inconclusivas, 6 threads", a decomposição da D4
   com [M] e [E] separados, a recusa da D8, a decisão de não criar portas) e os itens em aberto da D11.
-- [ ] 1.6 (repo) Issues, com o texto aprovado pelo dono: uma por fatia (F1, F2, F5, F3, F4), e uma
+  **Feito:** a entrada no fim do `02` e três itens em aberto antes de "Próximo passo".
+- [x] 1.6 (repo) Issues, com o texto aprovado pelo dono: uma por fatia (F1, F2, F5, F3, F4), e uma
   para o achado "classes de host do workers fora da `WorkerHostCollection`" (convenção 23: achado vira issue). Os
   rascunhos ficam em `rascunhos/`.
   **Fatias feitas:** F1 #353, F2 #354, F5 #355, F3 #356, F4 #357, cada uma citando a #352, os critérios da seção 3 (e da
-  4, para F2, F5 e F3) e a baseline própria na `main` do dia. **Pendente:** a issue do achado da `WorkerHostCollection`.
-- [ ] 1.7 (docs) `python3 scripts/check-docs.py` sem erro.
+  4, para F2, F5 e F3) e a baseline própria na `main` do dia. Achado da `WorkerHostCollection`: #358 (não bloqueia nenhuma fatia; decisão logo depois da F5).
+- [x] 1.7 (docs) `python3 scripts/check-docs.py` sem erro.
 
 ## 2. Fechamento
 
-- [ ] 2.1 (repo) `openspec validate suites-dotnet-mais-leves --strict` sem erro.
-- [ ] 2.2 (repo) `git diff --stat` só com `01`, `02`, `docs/development.md` e `openspec/`. Nenhum arquivo de `apps/`,
+  **Feito:** "Integridade da documentação: OK".
+- [x] 2.1 (repo) `openspec validate suites-dotnet-mais-leves --strict` sem erro.
+- [x] 2.2 (repo) `git diff --stat` só com `01`, `02`, `docs/development.md` e `openspec/`. Nenhum arquivo de `apps/`,
   `libs/` ou `tests/`.
-- [ ] 2.3 (repo) `python3 scripts/selecionar-testes.py --passos`: o plano só com os dois de sempre (`check-docs.py` e os
+  **Feito:** `01`, `02` e `openspec/` (sem `docs/development.md`, que ficou fora, 1.4).
+- [x] 2.3 (repo) `python3 scripts/selecionar-testes.py --passos`: o plano só com os dois de sempre (`check-docs.py` e os
   testes do script), porque só há docs e `openspec/`. Saída guardada junto da change.
+  **Feito:** os dois de sempre, em `selecao-de-testes.txt`; os 12 testes dos scripts aprovados.
 - [ ] 2.4 (repo) Archive com sync (`test-infrastructure` nova), antes do PR. O worktree `poc-pg-compartilhado` sai quando
   a F2 começar (é a referência dela), com a POC registrada no design e nunca commitada.
 

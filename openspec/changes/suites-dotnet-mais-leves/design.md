@@ -246,8 +246,8 @@ próprias chaves, como hoje.
 Texto proposto para o `01` (substitui o item 5 inteiro):
 
 > 5. **Testes contra infraestrutura real; reuso de contêiner antes de dublê; dublê só onde a asserção não usa a
->    infraestrutura.** Continua exigindo Postgres e RabbitMQ reais (Testcontainers) **todo teste cuja asserção depende de
->    comportamento que só o motor tem**: concorrência otimista (`xmin`, token de concorrência) e o que se faz com o
+>    infraestrutura.** Rodam contra Postgres e RabbitMQ reais (Testcontainers) **todos os testes cuja asserção depende
+>    de comportamento que só o motor tem**: concorrência otimista (`xmin`, token de concorrência) e o que se faz com o
 >    conflito; índice único, inclusive parcial, e a recuperação do 23505 (detach e nova busca); `CHECK`, FK (inclusive
 >    composta) e cascata; coluna gerada; `jsonb`, owned/JSON e conversões de tipo do Npgsql; `pgvector` e `<=>`; SQL cru
 >    e o SQL emitido (ordenação e desempate, `FOR UPDATE`, `SKIP LOCKED`); transação; locks consultivos e o que se lê de
