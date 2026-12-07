@@ -32,6 +32,17 @@ o versionamento segue
   mensagem nomeia a chave. Gerar com `openssl rand -base64 32` e pôr no `.env.prod` **antes** de subir a
   versão; o passo a passo, com a conferência de que a variável chega ao contêiner, está em
   `docs/deployment.md`, "Chave da credencial das Ferramentas (#342)".
+- **Operações das Ferramentas no `apps/api`** (#343, fatia 2 da #340): cada endpoint de uma Ferramenta vira uma
+  função para o modelo. Rotas `/http-tools/{id}/operations`: cadastrar, listar, ver, editar e **excluir**, com
+  verbo (`GET`, `POST`, `PUT` ou `PATCH`), path relativo que não troca o host da URL base, nome e descrição da
+  função, parâmetros de path, query e header preenchidos pelo modelo ou com valor fixo, body em JSON Schema (o
+  subconjunto do editor do painel) e timeout e limite da resposta opcionais por operação. O valor fixo pode ser
+  **secreto**: cifrado, só de escrita e mascarado. A prévia "O que o agente vê"
+  (`GET /http-tools/{id}/operations/{operationId}/preview` e `POST /http-tools/{id}/operations/preview` para o
+  rascunho) mostra a função exatamente como o modelo a recebe, pela mesma projeção que a execução vai usar, na
+  lib nova `libs/HttpToolContract`. O Operador cria, edita e exclui operações dentro de uma Ferramenta que o
+  Admin cadastrou. Sem variável nova: o valor secreto usa a chave da credencial das Ferramentas. Vínculo com
+  agente, execução e telas vêm nas próximas fatias (#344 a #349).
 
 ### Changed
 

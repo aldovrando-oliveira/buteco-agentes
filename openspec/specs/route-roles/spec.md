@@ -24,6 +24,8 @@ A tabela SHALL ser esta (A = `admin`, O = `operator`, L = `reader`):
 | `apps/api` | Ferramentas: `GET /http-tools/` e `GET /http-tools/{id}` | A O L |
 | `apps/api` | Ferramentas: `PUT /http-tools/{id}`, `POST /http-tools/{id}/activate`, `POST /http-tools/{id}/deactivate` e `POST /http-tools/{id}/token-test` | A O |
 | `apps/api` | Ferramentas: `POST /http-tools/` e `POST /http-tools/token-test` (configuração não salva) | A |
+| `apps/api` | operações das Ferramentas: `GET /http-tools/{id}/operations`, `GET /http-tools/{id}/operations/{operationId}` e `GET /http-tools/{id}/operations/{operationId}/preview` | A O L |
+| `apps/api` | operações das Ferramentas: `POST /http-tools/{id}/operations`, `PUT /http-tools/{id}/operations/{operationId}`, `DELETE /http-tools/{id}/operations/{operationId}` e `POST /http-tools/{id}/operations/preview` (prévia do rascunho) | A O |
 | `apps/inbox` | `GET /channels/`, `GET /channels/{id}`, `GET /sessions/summary`, `GET /messages/summary` | A O L |
 | `apps/inbox` | escritas de `/channels/*`, `GET /channels/{channelId}/sessions`, `GET /sessions/{sessionId}/messages`, `/contacts/*` | A O |
 | `apps/connectors` | `GET /connectors/providers`, `GET /connectors/providers/{providerKey}/folders`, `POST /connectors/knowledge-bases/{knowledgeBaseId}/sync` | A O |
@@ -94,6 +96,12 @@ Com token do painel válido e papel válido, a requisição a uma rota inexisten
 - **WHEN** um token do painel com `role` `operator` chama `POST /http-tools/{id}/token-test` de uma
   Ferramenta existente e `POST /http-tools/token-test` com uma configuração OAuth válida
 - **THEN** a primeira não responde `401` nem `403`, e a segunda responde `403`
+
+#### Scenario: Operações da Ferramenta por papel
+- **WHEN** um token do painel de cada papel chama `GET /http-tools/{id}/operations` e
+  `POST /http-tools/{id}/operations` com corpo válido, numa Ferramenta existente
+- **THEN** os três papéis não recebem `401` nem `403` na lista; na criação, o `admin` e o
+  `operator` não recebem `401` nem `403`, e o `reader` recebe `403`, sem nenhuma operação gravada
 
 ### Requirement: Guarda da matriz por app, sobre a tabela real
 Cada app SHALL ter um teste com a matriz desta spec escrita à parte da `RoleRoutes` de produção, que afirma que a tabela de produção tem exatamente as entradas e os papéis dela e, para cada entrada e cada um dos três papéis, chama a rota no host construído com um token do painel daquele papel e afirma o `403` vazio da autorização quando o papel não está na entrada da matriz, e uma resposta que não é o `401` nem o `403` vazios quando está. A expectativa SHALL NOT ser lida da própria `RoleRoutes`, o que faria o guarda circular. O teste SHALL afirmar que a matriz percorrida não é vazia.

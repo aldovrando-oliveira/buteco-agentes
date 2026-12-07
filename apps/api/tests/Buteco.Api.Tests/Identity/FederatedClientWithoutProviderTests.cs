@@ -167,5 +167,15 @@ public class FederatedClientWithoutProviderTests(WithoutProviderCountingFixture 
         "POST /http-tools/{id:guid}/deactivate",
         "POST /http-tools/{id:guid}/token-test",
         "PUT /http-tools/{id:guid}",
+
+        // Acrescentadas pela #343 (change operacoes-de-ferramenta, D2): as sete rotas das operações da Ferramenta,
+        // mapeadas com ou sem provedor federado. A asserção é a mesma: a lista inteira, nos dois sentidos.
+        "DELETE /http-tools/{id:guid}/operations/{operationId:guid}",
+        "GET /http-tools/{id:guid}/operations/",
+        "GET /http-tools/{id:guid}/operations/{operationId:guid}",
+        "GET /http-tools/{id:guid}/operations/{operationId:guid}/preview",
+        "POST /http-tools/{id:guid}/operations/",
+        "POST /http-tools/{id:guid}/operations/preview",
+        "PUT /http-tools/{id:guid}/operations/{operationId:guid}",
     ];
 }

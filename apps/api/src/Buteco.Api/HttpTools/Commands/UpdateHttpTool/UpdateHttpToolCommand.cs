@@ -6,6 +6,7 @@ namespace Buteco.Api.HttpTools.Commands.UpdateHttpTool;
 
 /// <param name="CallerIsAdmin">Pelo papel gravado (<c>CurrentUser.FindAdminAsync</c>), decidido pelo endpoint (D3).</param>
 /// <param name="CredentialOnUrlChange">A política da #324, decidida pelo endpoint (<c>UrlChangeCredentialPolicyResolver</c>).</param>
+/// <param name="AdminUserId">O id do Admin pelo papel gravado, ou nulo; usado no log dos valores secretos mantidos (change operacoes-de-ferramenta, D6).</param>
 /// <param name="DefaultTimeoutSeconds">Nulo: mantém o gravado.</param>
 /// <param name="ResponseMaxCharacters">Nulo: mantém o gravado.</param>
 public sealed record UpdateHttpToolCommand(
@@ -21,7 +22,8 @@ public sealed record UpdateHttpToolCommand(
     int? ResponseMaxCharacters,
     bool CallerIsAdmin,
     UrlChangeCredentialPolicy CredentialOnUrlChange,
-    Guid? ActorUserId) : ICommand<UpdateHttpToolResult>;
+    Guid? ActorUserId,
+    Guid? AdminUserId = null) : ICommand<UpdateHttpToolResult>;
 
 public enum UpdateHttpToolOutcome
 {

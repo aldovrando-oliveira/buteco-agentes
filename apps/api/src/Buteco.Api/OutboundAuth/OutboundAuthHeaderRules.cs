@@ -88,6 +88,32 @@ public static class OutboundAuthHeaderRules
             return "O nome do header é obrigatório para o tipo de autenticação CustomHeader.";
         }
 
+        if (ValidateHeaderNameFormat(name) is { } formatProblem)
+        {
+            return formatProblem;
+        }
+
+        // Regra 3 — reservados do protocolo MCP e do HTTP.
+        if (reserveMcpPrefix && name.StartsWith(McpReservedPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return "Headers com prefixo Mcp- são do protocolo MCP e não podem levar a credencial.";
+        }
+
+        if (IsReservedHeaderName(name))
+        {
+            return $"O header {name} é controlado pelo protocolo e não pode levar a credencial.";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// As regras 1 e 2 do nome do header, isoladas para o parâmetro de header da operação da Ferramenta
+    /// (change operacoes-de-ferramenta, D5), com as mesmas mensagens. Devolve a mensagem, ou nulo quando a
+    /// forma é aceita. Recebe um nome não vazio.
+    /// </summary>
+    public static string? ValidateHeaderNameFormat(string name)
+    {
         // Regra 1 — token HTTP (RFC 9110 §5.6.2): só tchar, ao menos um.
         if (!name.All(IsTokenChar))
         {
@@ -100,19 +126,14 @@ public static class OutboundAuthHeaderRules
             return $"O header {name} não pode ser usado em uma requisição (é um header de conteúdo ou de controle do .NET).";
         }
 
-        // Regra 3 — reservados do protocolo MCP e do HTTP.
-        if (reserveMcpPrefix && name.StartsWith(McpReservedPrefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return "Headers com prefixo Mcp- são do protocolo MCP e não podem levar a credencial.";
-        }
-
-        if (ReservedHeaderNames.Contains(name))
-        {
-            return $"O header {name} é controlado pelo protocolo e não pode levar a credencial.";
-        }
-
         return null;
     }
+
+    /// <summary>
+    /// A lista reservada da regra 3 (sem o prefixo <c>Mcp-</c>), sem diferenciar caixa. Exposta para o
+    /// parâmetro de header da operação, que a usa com mensagem própria (change operacoes-de-ferramenta, D5).
+    /// </summary>
+    public static bool IsReservedHeaderName(string name) => ReservedHeaderNames.Contains(name);
 
     /// <summary>
     /// Regra 2 isolada: é EXATAMENTE a chamada que o SDK faz em

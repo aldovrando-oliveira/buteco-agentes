@@ -1,0 +1,26 @@
+{
+  "input": {
+    "functionName": "listar_lojas",
+    "functionDescription": "Lista as lojas de uma cidade.",
+    "askConfirmation": false,
+    "parameters": [
+      { "name": "X-Canal", "location": "Header", "type": "String", "source": "Fixed", "required": true, "description": "Canal fixo." },
+      { "name": "cidade", "location": "Query", "type": "String", "source": "Model", "required": true, "description": "Nome da cidade." },
+      { "name": "api_key", "location": "Query", "type": "String", "source": "Fixed", "required": true, "description": null },
+      { "name": "versao", "location": "Path", "type": "Integer", "source": "Fixed", "required": true, "description": null }
+    ],
+    "body": null
+  },
+  "expected": {
+    "name": "listar_lojas",
+    "description": "Lista as lojas de uma cidade.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "cidade": { "type": "string", "description": "Nome da cidade." }
+      },
+      "required": ["cidade"],
+      "additionalProperties": false
+    }
+  }
+}

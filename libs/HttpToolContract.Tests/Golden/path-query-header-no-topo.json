@@ -1,0 +1,29 @@
+{
+  "input": {
+    "functionName": "consultar_saldo",
+    "functionDescription": "Consulta o saldo de uma conta.",
+    "askConfirmation": false,
+    "parameters": [
+      { "name": "conta", "location": "Path", "type": "String", "source": "Model", "required": true, "description": "Conta." },
+      { "name": "moeda", "location": "Query", "type": "String", "source": "Model", "required": false, "description": "Moeda, por exemplo BRL." },
+      { "name": "X-Idioma", "location": "Header", "type": "String", "source": "Model", "required": true, "description": "Idioma da resposta." },
+      { "name": "limite", "location": "Query", "type": "Number", "source": "Model", "required": false, "description": "" }
+    ],
+    "body": null
+  },
+  "expected": {
+    "name": "consultar_saldo",
+    "description": "Consulta o saldo de uma conta.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "conta": { "type": "string", "description": "Conta." },
+        "moeda": { "type": "string", "description": "Moeda, por exemplo BRL." },
+        "X-Idioma": { "type": "string", "description": "Idioma da resposta." },
+        "limite": { "type": "number" }
+      },
+      "required": ["conta", "X-Idioma"],
+      "additionalProperties": false
+    }
+  }
+}
