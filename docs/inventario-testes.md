@@ -14,7 +14,37 @@ classes que muda. Uma classe nova com contêiner entra aqui pela asserção dela
 `[MCP]` (fora das fatias até a frente das Ferramentas fechar).
 
 Nasceu na change `suites-dotnet-mais-leves` (#352). O design dela, com as decisões D1 a D14 citadas abaixo como
-"design", fica em `openspec/changes/archive/` depois do archive. A leitura que segue é a de 06/12/2026.
+"design", fica em `openspec/changes/archive/` depois do archive. A leitura que segue é a de 06/12/2026, conferida contra
+`41c0d09` no merge da `main` na branch da #352 (seção abaixo).
+
+## Conferência contra `41c0d09` (merge da `main`, 06/12/2026)
+
+A `main` trouxe a #167 e a #341 depois da leitura. O que mudou aqui:
+
+- **Uma classe nova com contêiner:** `McpServerSavedCredentialRecheckTests` `[MCP]`, B, pela `McpConnectionTestFixture`
+  (Postgres próprio). Entrou na tabela do api e nos totais.
+- **Sete classes novas sem contêiner (U),** todas `[MCP]` (código da frente das Ferramentas ou da #167). No api:
+  - `McpSavedCredentialRawSocketTests` (um `TcpListener` local, sem host nem banco);
+  - `McpFailureReasonWireAgreementTests`;
+  - `OutboundAuthHeadersTests`, `OutboundAuthValidationTests` e `OutboundCredentialBindingTests`.
+
+  No workers, `OutboundAuth/OAuthFingerprintCharacterizationTests` e `OutboundAuth/OAuthTokenCacheTargetTests`.
+- **Renomeações da #341:** nenhum arquivo de teste foi renomeado ou apagado, e nenhum nome de código de produção que a
+  #341 renomeou é citado aqui. Nada a corrigir.
+- **Pendência, sem reclassificar agora:** a #341 tirou do domínio MCP o código que estas classes `[MCP]` testam. Elas
+  continuam marcadas `[MCP]` até a frente das Ferramentas (#340–#349) fechar, e aí são reclassificadas pela asserção,
+  com o código onde ele estiver:
+
+  | Classe | O que testa agora |
+  |---|---|
+  | `McpOAuthTokenClientTests` (api e workers) | `OAuthTokenClient` |
+  | `McpOAuthTokenCacheTests` (workers) | `OAuthTokenCache` |
+  | `McpOAuthBearerHandlerTests` (workers) | `OAuthBearerHandler` |
+  | `McpOAuthValidationTests` | `OAuthClientCredentialsRules` |
+  | `McpAuthHeaderValidationTests` | `OutboundAuthHeaderRules` |
+
+  As outras `[MCP]` só passaram a usar tipos renomeados (como `OutboundAuthType`) e continuam testando comportamento
+  MCP.
 
 ## Leitura de 06/12/2026 (Etapa 2 da #352)
 
@@ -38,8 +68,9 @@ Legenda:
 - **[MCP]**: código tocado pela frente das Ferramentas (#340–#349) e pela #167. Fora das fatias até a frente fechar
   (design, D10).
 
-Totais (classes com contêiner): api 182 (A 61, B 104, D 17), workers 25 (A 12, B 12, C 1), inbox 26 (A 8, B 13, D 5),
-`tests/` 15 (A 15). Total 248: **A 96, B 129, C 1, D 22**. As tabelas abaixo são as quatro leituras, com a asserção que
+Totais (classes com contêiner): api 183 (A 61, B 105, D 17), workers 25 (A 12, B 12, C 1), inbox 26 (A 8, B 13, D 5),
+`tests/` 15 (A 15). Total 249: **A 96, B 130, C 1, D 22** (248 e B 129 na leitura de 06/12; +1 na conferência
+contra `41c0d09`). As tabelas abaixo são as quatro leituras, com a asserção que
 decide citada por arquivo e linha.
 
 ## Revisão (06/12/2026, depois da medição): destino por fatia, exceções ao template e eixo do RabbitMQ
@@ -151,6 +182,7 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 | GoneLoginTests | GoneLoginTests.cs | LU | B | `GoneLogin_WithIssuerUserToken_Is404` (:45) rota removida; banco só p/ usuário e tokens do emissor | fake de porta User + stores OpenIddict | sim (alto) |
 | McpAuthHeaderValidationTests [MCP] | McpAuthHeaderValidationTests.cs | MCT | B | `CreateCustomHeader_RejectedHeaderName_ReturnsValidationProblemWithoutCreating` (:51) validação 400 | fake de porta McpServer; exige porta | sim |
 | McpConnectionTestEndpointsTests [MCP] | McpConnectionTestEndpointsTests.cs | MCT | B | `TestSavedConfig_CredentialDecryptionFailure_ReturnsFailureWithoutNetworkAttempt` (:192): SQL cru só corrompe a credencial (arranjo) | fake de porta McpServer (semeia estado inválido direto) | sim |
+| McpServerSavedCredentialRecheckTests [MCP] | McpServerSavedCredentialRecheckTests.cs | MCT | B | `SavedBearerWithLineBreak_TestAndTools_ReturnTheOwnReason_WithoutAnyRequestOrTheValue` (:37): motivo `SavedCredentialInvalid` nas duas rotas, nenhuma requisição ao servidor falso (`RequestCount`, :52), nada do valor no corpo nem no log; SQL cru só semeia a linha fora da validação (arranjo, :110-122) | fake de porta McpServer (semeia estado inválido direto) | sim |
 | McpOAuthValidationTests [MCP] | McpOAuthValidationTests.cs | MCT | B | `TokenUrlWithUserInfo_IsRejected_WithoutEchoingIt` (:59) validação | fake de porta McpServer | sim |
 | McpServerCustomHeaderConnectionTests [MCP] | McpServerCustomHeaderConnectionTests.cs | MCT | B | `Update_BearerToCustomHeader_WithoutCredential_Returns400AndKeepsTheRecordUntouched` (:201); SQL cru (:263) só arranjo | fake de porta McpServer | sim |
 | McpServerDestinationTests [MCP] | McpServerDestinationTests.cs (classe 1) | MD | B | `SavedServer_Discovery_WithLinkLocalIpv6_IsDestinationBlocked` (:61) único que salva; os outros 8 são D (composição do handler primário/DNS) | separar: 8 → D (host/serviço sem banco); :61 → fake de porta McpServer | sim (só p/ :61) |
@@ -197,6 +229,11 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 - McpConnectionTesterDnsTests [MCP] — U (sem contêiner)
 - McpOAuthResourceAndRedactionTests [MCP] — U (sem contêiner)
 - McpOAuthTokenClientTests [MCP] — U (sem contêiner)
+- McpFailureReasonWireAgreementTests [MCP] — U (sem contêiner; entrou com a #167)
+- McpSavedCredentialRawSocketTests [MCP] — U (sem contêiner; `TcpListener` local, entrou com a #167)
+- OutboundAuthHeadersTests [MCP] — U (sem contêiner; entrou com a #341)
+- OutboundAuthValidationTests [MCP] — U (sem contêiner; entrou com a #341)
+- OutboundCredentialBindingTests [MCP] — U (sem contêiner; entrou com a #341)
 - MetricsRegimeStartupValidationTests — U (sem contêiner; host sem PG)
 - NginxRoutingReaderTests — U (sem contêiner)
 - ProductVersionCoherenceTests — U (sem contêiner)
@@ -239,12 +276,12 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 ### Contagem (classes com contêiner, 1 linha = 1 classe)
 
 - **A: 34**
-- **B: 30**
+- **B: 31** (30 na leitura; +1 `McpServerSavedCredentialRecheckTests`, conferência contra `41c0d09`)
 - **C: 0** (A2ATaskLifecycleTests.cs principal viraria C se a classe for separada)
 - **D: 12**
-- Total com contêiner: 76
-- U (sem contêiner): 32
-- Marcadas [MCP] com contêiner: 21 (A 5, B 12, D 4); unitárias [MCP]: 4
+- Total com contêiner: 77
+- U (sem contêiner): 37 (32 na leitura; +5 da #167 e da #341)
+- Marcadas [MCP] com contêiner: 22 (A 5, B 13, D 4); unitárias [MCP]: 9
 
 ---
 
@@ -511,6 +548,8 @@ U (sem contêiner): TemporalContextBlockBuilderTests
 U (sem contêiner): TimeZoneStartupValidationTests
 U (sem contêiner): ToolNameDeduplicatorTests
 U (sem contêiner): ToolNameSanitizerTests
+U (sem contêiner): OutboundAuth/OAuthFingerprintCharacterizationTests [MCP] (entrou com a #341)
+U (sem contêiner): OutboundAuth/OAuthTokenCacheTargetTests [MCP] (entrou com a #341)
 
 ### Observações
 
@@ -530,7 +569,7 @@ U (sem contêiner): ToolNameSanitizerTests
 - C: 1. AgentDelegationExecution
 - D: 0 classes inteiras (6 classes com testes D avulsos, obs. 6)
 - Total com contêiner: 25. WorkerHostCollection: 14. Usa RabbitMQ: 13 sim / 12 não
-- U (sem contêiner): 22
+- U (sem contêiner): 24 (22 na leitura; +2 da #341)
 
 ---
 
