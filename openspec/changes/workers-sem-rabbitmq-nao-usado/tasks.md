@@ -138,6 +138,11 @@ da D4.3 da classe (defeito, reprova, reverte com `sha256`, passa).
   referência, abaixo dos 297–318 s de antes da F1); a F5 recalibra de novo; a lista da coleção não mudou (#358).
   **Feito:** só comentário; o plano do seletor rodou de novo: workers 493/493 (181,9 s), `rt-crossapp` 10/10, `rt-inbox`
   16/16, CPU 100, saídas em `doc-colecao/`.
+- [x] 5.8b (repo) Merge da `origin/main` (`587c785`, a #342) por merge, não rebase, em 07/12/2026. O `02` conflitou: a
+  entrada da #342 ficou idêntica à da `main` e a da F1 por último; o inventário fundiu sem conflito, com os totais da
+  `main` (251) e as 17 linhas da F1. **Feito:** seletor contra a `main` nova (mesmo plano), `validate --all --strict`
+  109/109, docs OK, scripts 12/12; workers 493/493 (191,0 s), `rt-crossapp` 10/10, `rt-inbox` 16/16, CPU 100, saídas em
+  `pos-merge/`.
 - [x] 5.9 (repo) `python3 scripts/check-docs.py`; `python3 scripts/selecionar-testes.py --passos` guardado junto da
   change; `openspec validate workers-sem-rabbitmq-nao-usado --strict`.
   **Feito:** docs OK; validate OK; o seletor (`selecao-de-testes.txt`) pediu também `rt-crossapp` e `rt-inbox`, que rodaram
