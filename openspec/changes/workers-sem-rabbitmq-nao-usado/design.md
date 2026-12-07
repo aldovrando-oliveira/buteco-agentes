@@ -185,8 +185,14 @@ filtrada e **reprova**; o arquivo volta pela cópia guardada, com `sha256` confe
      `ExecuteAsync_McpToolNameCollidesWithDelegationToolName_BothNamesSurviveDistinct` reprova;
    - `HistorySummarization`: o gatilho `TurnsExceed(SummarizationTurnThreshold)` (`:451`) nunca dispara →
      `CrossingThreshold_TriggersSummarization_AndMainCallReceivesSummaryPlusRecentTurns` reprova;
-   - `PushNotificationEndToEnd`: `SendPushNotificationIfConfiguredAsync` (`:578`) não envia →
-     `RoundTrip_TaskCompletedWithPushConfig_MetadataPersistedAndFakeReceivesExpectedPayload` reprova;
+   - `PushNotificationEndToEnd`, **dois defeitos, cada um sozinho**:
+     - no envio: `SendPushNotificationIfConfiguredAsync` (`:578`) não envia →
+       `RoundTrip_TaskCompletedWithPushConfig_MetadataPersistedAndFakeReceivesExpectedPayload` reprova;
+     - **no fio, que só a ida e volta JSON da D5 pega:** `[property: JsonIgnore]` no `PushNotificationConfig` do `TaskJobMessage`
+       do workers (`Messaging/TaskJobMessage.cs:9`). Uma chamada direta que passasse o record em memória não perceberia
+       (o campo chega intacto); com a ida e volta, o serviço recebe a configuração nula, não envia nem grava a metadata,
+       e o mesmo caso reprova. Este defeito é a prova do cenário "Campo da mensagem que só existe no fio continua
+       exercitado" da spec;
    - `AgentDelegationExecution`: `WaitForTerminalStateAsync` (`AgentDelegations/AgentDelegationToolSetResolver.cs:374`)
      devolve texto vazio em vez do artefato do Target →
      `RoundTrip_ToolCallDecidedByLlm_DelegatesToTarget_AndResultReachesSource` reprova;
@@ -296,6 +302,13 @@ Nada em `libs/`, em `apps/workers/src/` (os defeitos da D4 são temporários e r
   para o apply se a correção afrouxar asserção.
 - **[O despacho dirigido da C esconde uma corrida que o broker revelava]** → a `AgentDelegationConcurrencyTests` fica
   com broker real; a doc da classe registra a troca.
+- **[Deriva das opções JSON (convenção 11)]** → o auxiliar de gatilho da D5 e o `InMemoryTaskJobPublisher` da D6
+  repetem, no teste, as chamadas de produção com as opções padrão (`JsonSerializer.SerializeToUtf8Bytes(message)` no
+  `RabbitMqTaskJobPublisher.PublishAsync`, `Messaging/RabbitMqTaskJobPublisher.cs:30`, e
+  `JsonSerializer.Deserialize<TaskJobMessage>(…)` no `TaskJobConsumer`, `Messaging/TaskJobConsumer.cs:79`). Se produção
+  passar a usar `JsonSerializerOptions` próprias, a cópia do teste deixa de ser o fio e as classes de gatilho continuam
+  verdes sem exercitar a forma nova. **Mitigação:** o auxiliar e o publisher em memória levam comentário apontando as
+  duas linhas de produção; e o fechamento confere (tarefa 5.1a) que nenhuma das duas passou a usar opções próprias.
 - **[Acordo do `TaskJobMessage` api ↔ workers]** → pré-existente. Conferido em 06/12/2026: o
   `tests/InboxOrchestratorRoundTrip.Tests` passa pela forma real (api numa `WebApplicationFactory` publicando pelo
   `RabbitMqTaskJobPublisher` dele, RabbitMQ real, `TaskJobConsumer` do workers, push de volta ao inbox), mas nenhum

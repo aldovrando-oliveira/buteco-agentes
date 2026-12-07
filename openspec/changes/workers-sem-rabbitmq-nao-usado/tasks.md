@@ -33,7 +33,8 @@ Scripts locais (fora do repo): `~/.cache/buteco-agents/bin/suite-leves.sh` (lock
   `WorkerInfrastructureFixture`, propriedade `Postgres` (design, D2). A `WorkerInfrastructureFixture` sem mudança de
   superfície pública.
 - [ ] 1.2 (apps/workers) Auxiliar de gatilho: resolve o `AgentExecutionService` do host e chama `ExecuteAsync` com o
-  `TaskJobMessage` depois da ida e volta JSON das mesmas chamadas do publisher e do consumidor (design, D5).
+  `TaskJobMessage` depois da ida e volta JSON das mesmas chamadas do publisher e do consumidor (design, D5), com
+  comentário apontando `TaskJobConsumer.cs:79` e `RabbitMqTaskJobPublisher.cs:30`.
 - [ ] 1.3 (apps/workers) `Support/InMemoryTaskJobPublisher.cs` atrás do `ITaskJobPublisher`, modos "despachar para o
   host dado" e "reter", tarefas despachadas aguardadas no fim do caso; no modo reter usado pela `AgentToolNamespace`, um
   job recebido reprova o caso (design, D3 linha 11, e D6).
@@ -63,7 +64,8 @@ da D4.3 da classe (defeito, reprova, reverte com `sha256`, passa).
 - [ ] 3.1 (apps/workers) `Agents/AgentToolNamespaceTests` (o `RabbitMqTaskJobPublisher` vira o publisher em memória em
   modo reter).
 - [ ] 3.2 (apps/workers) `HistorySummarizationTests`.
-- [ ] 3.3 (apps/workers) `Notifications/PushNotificationEndToEndTests`.
+- [ ] 3.3 (apps/workers) `Notifications/PushNotificationEndToEndTests`, com os **dois** guardas da D4.3: o do envio e o
+  do fio (`[JsonIgnore]` no `PushNotificationConfig` do `TaskJobMessage`), cada um sozinho.
 - [ ] 3.4 (apps/workers) `ChannelContextMessageTests`.
 - [ ] 3.5 (apps/workers) `ConversationHistoryTests` (cada host chama o próprio `AgentExecutionService`).
 - [ ] 3.6 (apps/workers) `TemporalContextMessageInstantTests`.
@@ -82,6 +84,9 @@ da D4.3 da classe (defeito, reprova, reverte com `sha256`, passa).
 
 - [ ] 5.1 (apps/workers) Nenhum `fixture.RabbitMq`, `RabbitMqOptions`, `TaskJobConsumer` registrado ou `ConnectionFactory`
   nas 17 classes (grep guardado); `git diff --stat` sem `apps/workers/src/` nem outro app.
+- [ ] 5.1a (apps/workers) O `RabbitMqTaskJobPublisher` (`:30`) e o `TaskJobConsumer` (`:79`) continuam sem
+  `JsonSerializerOptions` próprias (grep guardado), e o comentário do auxiliar da D5 e do publisher em memória aponta
+  as duas linhas (design, Risks, deriva das opções JSON).
 - [ ] 5.2 (apps/workers) Suíte completa do `apps/workers` em **pelo menos 2 rodadas**, alternadas com a baseline, pelo
   `suite-leves.sh`, saída completa em arquivo. Tabela por rodada: duração, contêineres por imagem, CPU mín. e mediana,
   veredito, janela da `WorkerHostCollection`, as quatro classes da #358. Reprovação com CPU abaixo de 100 é

@@ -5,7 +5,7 @@ Um teste do `apps/workers` que troca o RabbitMQ usado só como gatilho ou transp
 
 #### Scenario: Campo da mensagem que só existe no fio continua exercitado
 - **WHEN** a `PushNotificationEndToEndTests` entra pela chamada direta com um `PushNotificationConfig` na mensagem
-- **THEN** o serviço recebe a configuração desserializada do JSON, e um defeito no envio do push faz a classe reprovar
+- **THEN** o serviço recebe a configuração desserializada do JSON, e com o `PushNotificationConfig` do `TaskJobMessage` do workers marcado `[JsonIgnore]` (defeito temporário que só a ida e volta JSON revela) a classe reprova
 
 #### Scenario: Execução despachada não sobrevive ao caso
 - **WHEN** um caso da `AgentDelegationExecutionTests` termina com um job despachado pelo publisher em memória ainda em execução
