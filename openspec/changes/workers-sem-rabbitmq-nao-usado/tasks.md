@@ -132,6 +132,12 @@ da D4.3 da classe (defeito, reprova, reverte com `sha256`, passa).
   `TemporalContextMessageInstant` ainda sobem `IHost` completo chamando `ExecuteAsync` direto, por arquivo e linha. A
   coleção delas não muda nesta fatia.
   **Feito** (o dono autorizou o comentário na revisão do apply).
+- [x] 5.8a (apps/workers) Revisão do apply (07/12/2026): a doc da `WorkerHostCollection` ficou falsa com a F1 (convenção 22):
+  as duas fixtures nomeadas (5 classes com a `WorkerInfrastructureFixture`, 9 com a `WorkerPostgresFixture`), a referência
+  de duração recalibrada pela série (177,5–181,9 s, janela 152–155 s) e o limite de contenção em ~4,5 min (1,5 vez a
+  referência, abaixo dos 297–318 s de antes da F1); a F5 recalibra de novo; a lista da coleção não mudou (#358).
+  **Feito:** só comentário; o plano do seletor rodou de novo: workers 493/493 (181,9 s), `rt-crossapp` 10/10, `rt-inbox`
+  16/16, CPU 100, saídas em `doc-colecao/`.
 - [x] 5.9 (repo) `python3 scripts/check-docs.py`; `python3 scripts/selecionar-testes.py --passos` guardado junto da
   change; `openspec validate workers-sem-rabbitmq-nao-usado --strict`.
   **Feito:** docs OK; validate OK; o seletor (`selecao-de-testes.txt`) pediu também `rt-crossapp` e `rt-inbox`, que rodaram

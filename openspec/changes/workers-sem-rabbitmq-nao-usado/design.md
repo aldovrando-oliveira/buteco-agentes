@@ -352,7 +352,7 @@ separado, saída completa em `serie/`. Todas com 493/493 e nomes iguais aos de `
 | Rodada | Árvore | Duração | Contêineres (PG + RMQ) | CPU mín. / mediana | Veredito | Janela da coleção |
 |---|---|---|---|---|---|---|
 | baseline do dia (proposta) | `0807ce8` | 318,5 s | 25 + 25 | 100 / 100 | APROVADA | 272,7 s |
-| verificação | change | 181,9 s | 25 + 8 | 100 / 100 | APROVADA | 155,5 s |
+| change r0 (verificação, antes dos guardas) | change | 181,9 s | 25 + 8 | 100 / 100 | APROVADA | 155,5 s |
 | change r1 | change | **180,8 s** | 25 + 8 | 100 / 100 | APROVADA | 155,2 s |
 | baseline r1 | `0807ce8` | 297,2 s | 25 + 25 | 100 / 100 | APROVADA | 258,9 s |
 | change r2 | change | **177,5 s** | 25 + 8 | 100 / 100 | APROVADA | 152,2 s |
@@ -378,9 +378,22 @@ e **−125,2 s** (r2); mediana das três baselines do dia (302,7 s) contra a das
 
 - **Os intervalos (−55,1 s) são o que a D4 projetava**, abaixo dos −65,7 s, como o [M] teto previa (a medida de lá também
   aliviou duas `[MCP]` que a F1 não tocou).
-- **Os corpos (−51,7 s) não estavam na D4.** Quase tudo vem da `HistorySummarizationTests`, que roda vários turnos por caso
-  (laços até o limiar de resumo), cada um antes entregue pelo broker ao consumidor e esperado por *polling*; com a chamada direta, cada turno termina
-  dentro do `await`. A `ConversationHistoryTests`, fora da coleção, caiu do mesmo jeito (27,2 → 9,3 s de corpos, média de duas rodadas). É
+- **Os corpos (−51,7 s) não estavam na D4.** Quase tudo vem da `HistorySummarizationTests` (−45,5 s), e a explicação é
+  estática, pelo código antigo (`apps/workers/tests/Buteco.Workers.Tests/HistorySummarizationTests.cs` em `0807ce8`):
+  - **o número de turnos:** os 9 casos rodam `RunTurnAsync` (`:852`) em laço, **229 turnos** ao todo: 9 (`:46`), 11 (`:85`),
+    11 (`:150`), 40 (`:191`), 12 (`:239`), 11 + 1 depois do reinício (`:292`, `:329`), 103 (`:362`, `(200 / 2) + 3`),
+    12 (`:415`) e 19 (`:493`);
+  - **o custo por turno no arranjo antigo**, todo dentro do corpo do caso: `PublishJobAsync` (`:803`) abria **uma conexão
+    AMQP nova** por turno (`ConnectionFactory` em `:805`, `CreateConnectionAsync` em `:813`), um **canal** (`:814`),
+    **`QueueDeclareAsync`** (`:815`) e **`BasicPublishAsync`** (`:820`); depois o consumidor do host recebia a mensagem e
+    só então executava, e o teste esperava por `PollUntilTerminalAsync` (`:828`), que lê o estado e dorme **200 ms**
+    (`Task.Delay(200)`, `:842`) enquanto a task não é terminal. A primeira leitura vinha antes do consumidor terminar, então
+    cada turno pagava ao menos um passo de 200 ms;
+  - **a conta:** 229 turnos × (conexão + canal + declaração + publicação + ao menos 200 ms) ≈ 229 × 0,2 s = **~46 s**, o que
+    bate com os −45,5 s medidos. Com a chamada direta, `ExecuteAsync` termina dentro do `await`, e a primeira leitura do
+    `PollUntilTerminalAsync` já encontra a task terminal.
+  - Os outros −6,2 s (`AgentDelegationExecution`, `PushNotificationEndToEnd`, `AgentToolNamespace`) têm o mesmo mecanismo,
+    com bem menos turnos por caso. A `ConversationHistoryTests`, fora da coleção, caiu do mesmo jeito (27,2 → 9,3 s de corpos, média de duas rodadas). É
   leitura do `.trx`, não medida isolada do custo por turno.
 - **As quatro classes da #358** (mesmo arranjo, fora da coleção): ver o comentário na issue; as três de gatilho ainda
   sobem `IHost` completo (D5), só sem o `TaskJobConsumer`.
