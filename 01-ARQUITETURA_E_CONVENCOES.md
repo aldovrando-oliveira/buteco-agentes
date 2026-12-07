@@ -78,12 +78,36 @@ entrada (`OutboundAuthHeaderRules`, `OAuthClientCredentialsRules`), a validaçã
 (`OutboundAuthValidation`, com o padrão do envio do `resource` como parâmetro: `true` no
 MCP), a decisão de limpar a credencial (`OutboundCredentialBinding`), a política do Admin
 (`UrlChangeCredentialPolicyResolver`) e a montagem dos headers (`OutboundAuthHeaders`). A
-entidade `McpServer`, os endpoints, o tester e o cliente de token do `apps/api` ficam no
-MCP e chamam a pasta. No `apps/workers`: um cache de token singleton (`OAuthTokenCache`) e o
+entidade `McpServer`, os endpoints e o tester ficam no MCP e chamam a pasta. Desde a
+`catalogo-de-ferramentas` (#342), o **cliente de token** do `apps/api` também está lá
+(`OAuthTokenClient`), com motivos neutros (`OAuthTokenFailureReason`) que cada cadastro
+traduz por nome para o seu enum de fio, e um `OAuthTokenCaller` que diz por qual
+`HttpClient` o pedido sai e com que frase a mensagem de falha termina: o MCP continua
+com `McpOAuthToken` e "Nenhuma requisição foi feita ao servidor MCP."; a Ferramenta usa
+`HttpToolOAuthToken`, sem fecho. O prefixo `Mcp-` no nome do header é reservado só no MCP
+(`ValidateHeaderName(name, reserveMcpPrefix)`); o resto da lista reservada, `Host`
+inclusive, vale para os dois. No `apps/workers`: um cache de token singleton (`OAuthTokenCache`) e o
 handler de Bearer (`OAuthBearerHandler`) que recebem um alvo (`OAuthTarget`: chave com
 catálogo e id, configuração do pedido e impressão da configuração gravada); o MCP monta o
 seu em `McpOAuthTargets`, com o catálogo `"McpServer"`. O nome do `HttpClient` do pedido de
 token continua `McpOAuthToken`, porque entra na categoria de log.
+
+**`HttpTool`** (`apps/api`, a "Ferramenta" da tela; `catalogo-de-ferramentas`, #342, fatia 1
+da #340): uma API REST cadastrada para virar funções dos agentes. `Name`, `Description` (só
+para o operador; nunca vai ao modelo), `BaseUrl`, a autenticação com as mesmas colunas e
+regras do `McpServer` (as quatro opções, credencial em `EncryptedCredential`, presa à URL base
+e, no OAuth, à URL de token e ao client id), `DefaultTimeoutSeconds` (1 a 30, padrão 15: a
+chamada segura o `ConversationContextLock` da conversa), `ResponseMaxCharacters` (1.000 a
+20.000, padrão 8.000) e `IsActive`. Tabela `http_tools`. Três diferenças do MCP: o `resource`
+do OAuth vem **desligado** por padrão; o prefixo `Mcp-` é aceito no header; e **o destino é
+decisão do Admin** pelo papel gravado: cadastrar, trocar a URL base, entrar no OAuth ou trocar
+a URL de token, e testar o token de uma configuração não salva. O Operador recebe `403` e nada
+é gravado; sair do OAuth ele pode (V2 da #340, advisory `GHSA-3j3v-pm5v-5jqv`). A credencial é
+cifrada com chave **própria**, `HttpTools:CredentialEncryptionKey`, conferida no boot (presente,
+32 bytes, distinta das outras chaves). Só se desativa ("Exclusão: catálogo × conteúdo"). O
+teste de token (`POST /http-tools/{id}/token-test`) obtém o token pelo client
+`HttpToolOAuthToken`, sem nenhuma conexão à URL base, e responde com os motivos de
+`HttpToolTokenTestFailureReason`. Operações, vínculo, execução e telas: #343 a #349.
 
 **`Channel`** (`apps/inbox`): `ChannelType` (string aberta, validada em
 runtime contra adapters efetivamente registrados via DI — não enum
@@ -464,7 +488,12 @@ por esta entidade? Ela retém um recurso exclusivo?**
 
 `Agent` (execuções e métricas o leem pelo id), `McpServer` (execuções) e `Channel`
 (sessões e mensagens) respondem "sim" à primeira pergunta e **continuam só se
-desativando**.
+desativando**. A **`HttpTool`** (#342) também: as operações dela (#343) e, por elas, os
+vínculos de agente (#344) apontam para ela, a execução (#345) a registrará, e ela não retém
+recurso exclusivo (nome e URL base podem repetir). A **operação** da Ferramenta é o caso
+inverso, registrado para a #343: referenciada pelo vínculo, mas retendo recurso exclusivo
+(os índices únicos de nome da função e de verbo e caminho), o que pede exclusão real com os
+vínculos pela cascata, desde que a execução não leia o passado pelo id dela.
 
 O que a exclusão faz, e o que não se adivinha lendo a rota:
 
@@ -1413,10 +1442,10 @@ de propor algo nesta base:
    compartilhado entre apps (chave de assinatura de token) vai por
    configuração com o mesmo valor nos dois, nunca por chamada entre
    processos.
-   No `apps/api`, os três cifradores (credenciais de MCP, material das chaves do
-   emissor, segredo do TOTP) usam o `AesGcmEnvelope`, extraído no terceiro
-   consumidor pela convenção 2 (#218), cada um com a própria chave e as próprias
-   mensagens, e o formato `nonce || ciphertext || tag` intacto: a cópia do
+   No `apps/api`, os quatro cifradores (credenciais de MCP, material das chaves do
+   emissor, segredo do TOTP e, desde a #342, credenciais de Ferramenta) usam o
+   `AesGcmEnvelope`, extraído no terceiro consumidor pela convenção 2 (#218), cada um
+   com a própria chave e as próprias mensagens, e o formato `nonce || ciphertext || tag` intacto: a cópia do
    cifrador de MCP no `apps/workers` lê o que o `apps/api` grava, e o
    `McpServerCrossAppCompatibilityTests` é o acordo. O segredo do TOTP é a única
    credencial devolvida numa resposta, uma vez, no início do cadastro, porque sem

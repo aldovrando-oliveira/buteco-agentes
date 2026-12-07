@@ -1,7 +1,6 @@
 using Buteco.OutboundDestinations;
 using System.Net;
 using Buteco.Api.McpServers.Entities;
-using Buteco.Api.McpServers.OAuth;
 using Buteco.Api.OutboundAuth;
 using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Client;
@@ -17,7 +16,7 @@ namespace Buteco.Api.McpServers.Connectivity;
 /// <see cref="HttpMessageHandler"/> primário sem rede real, mesmo espírito
 /// do spy de <c>ITaskJobPublisher</c> já usado no projeto.
 /// </summary>
-public sealed partial class McpConnectionTester(IHttpClientFactory httpClientFactory, McpOAuthTokenClient tokenClient, ILogger<McpConnectionTester> logger) : IMcpConnectionTester
+public sealed partial class McpConnectionTester(IHttpClientFactory httpClientFactory, OAuthTokenClient tokenClient, ILogger<McpConnectionTester> logger) : IMcpConnectionTester
 {
     public const string HttpClientName = "McpConnectionTester";
 
@@ -119,7 +118,7 @@ public sealed partial class McpConnectionTester(IHttpClientFactory httpClientFac
     // revalida a linha antes de qualquer pedido, e pede um token NOVO a cada conexão, sem cache.
     // Com outro tipo, nada a fazer (null). A revalidação sai como um resultado de falha Unknown,
     // que nomeia o campo e não o valor.
-    private async Task<McpOAuthTokenResult?> ObtainTokenAsync(string url, OutboundAuthConfiguration auth, CancellationToken cancellationToken)
+    private async Task<McpTokenOutcome?> ObtainTokenAsync(string url, OutboundAuthConfiguration auth, CancellationToken cancellationToken)
     {
         if (auth.AuthType != OutboundAuthType.OAuthClientCredentials)
         {
@@ -128,10 +127,10 @@ public sealed partial class McpConnectionTester(IHttpClientFactory httpClientFac
 
         if (OAuthClientCredentialsRules.SavedConfigurationProblem(auth.OAuthTokenUrl, auth.OAuthClientId, auth.OAuthClientAuthMethod) is { } field)
         {
-            return McpOAuthTokenResult.Failed(McpConnectionTestFailureReason.Unknown, OAuthClientCredentialsRules.SavedConfigurationMessage(field));
+            return McpTokenOutcome.Failed(McpConnectionTestFailureReason.Unknown, OAuthClientCredentialsRules.SavedConfigurationMessage(field));
         }
 
-        var configuration = new McpOAuthConfiguration(
+        var configuration = new OAuthClientCredentialsConfiguration(
             url,
             McpUrlRules.TrimEdges(auth.OAuthTokenUrl),
             auth.OAuthClientId!,
@@ -139,7 +138,21 @@ public sealed partial class McpConnectionTester(IHttpClientFactory httpClientFac
             auth.OAuthClientAuthMethod!.Value,
             auth.OAuthAudience,
             auth.OAuthSendResource ?? true);
-        return await tokenClient.RequestAsync(configuration, auth.Credential ?? string.Empty, cancellationToken);
+        // O cliente saiu do MCP (change catalogo-de-ferramentas, D5): o caller do MCP mantém o client
+        // "McpOAuthToken" e o fecho das mensagens; o motivo volta ao enum do MCP por nome.
+        var result = await tokenClient.RequestAsync(configuration, auth.Credential ?? string.Empty, McpOAuthTokenCaller.Instance, cancellationToken);
+        return result.Succeeded
+            ? new McpTokenOutcome(result.AccessToken, null, null)
+            : McpTokenOutcome.Failed(McpOAuthTokenCaller.ToMcp(result.FailureReason!.Value), result.Message!);
+    }
+
+    // O token, ou a falha já no vocabulário do MCP (o Unknown da linha salva incompleta não é motivo
+    // do cliente de token).
+    private sealed record McpTokenOutcome(string? AccessToken, McpConnectionTestFailureReason? FailureReason, string? Message)
+    {
+        public bool Succeeded => AccessToken is not null;
+
+        public static McpTokenOutcome Failed(McpConnectionTestFailureReason reason, string message) => new(null, reason, message);
     }
 
     // A classificação do S2, com duas regras do tipo OAuth (D10 e D12): 401 e 403 do servidor MCP
@@ -153,7 +166,7 @@ public sealed partial class McpConnectionTester(IHttpClientFactory httpClientFac
         }
 
         var (reason, message) = McpFailureClassification.Classify(exception, unknownMessage, cancellationToken, handshakeAccepted);
-        return (reason, McpOAuthRedaction.Redact(message, accessToken)!);
+        return (reason, OAuthRedaction.Redact(message, accessToken)!);
     }
 
     // Checagem da regra 2 do D3 (change mcp-autenticacao-header-customizado)
@@ -188,7 +201,7 @@ public sealed partial class McpConnectionTester(IHttpClientFactory httpClientFac
     //
     // Só o conjunto de caracteres: espaço nas pontas não injeta nada, e recusá-lo derrubaria um
     // servidor que funciona hoje. O OAuth fica de fora: o secret não vai em header, e o
-    // access_token é conferido pelo McpOAuthTokenClient (V1).
+    // access_token é conferido pelo OAuthTokenClient (V1).
     //
     // O evento registra o servidor, o tipo e o motivo, nunca o valor nem o nome do servidor: é a
     // chave que a homologação procura nos logs (D10).

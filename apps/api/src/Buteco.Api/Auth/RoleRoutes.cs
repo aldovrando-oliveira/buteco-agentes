@@ -65,6 +65,19 @@ public static class RoleRoutes
             [("POST", "/mcp-servers/test")] = Operate,
             [("POST", "/mcp-servers/{id:guid}/test")] = Operate,
 
+            // Ferramentas (change catalogo-de-ferramentas, D2 e D3). Cadastrar e testar o token de uma
+            // configuração não salva é escolher destino: só o Admin, também pelo papel gravado na rota
+            // (V2 da #340, advisory GHSA-3j3v-pm5v-5jqv). A edição é do Operador também, e a rota
+            // recusa a ele a troca da URL base e da URL de token.
+            [("GET", "/http-tools/")] = All,
+            [("GET", "/http-tools/{id:guid}")] = All,
+            [("POST", "/http-tools/")] = AdminOnly,
+            [("PUT", "/http-tools/{id:guid}")] = Operate,
+            [("POST", "/http-tools/{id:guid}/activate")] = Operate,
+            [("POST", "/http-tools/{id:guid}/deactivate")] = Operate,
+            [("POST", "/http-tools/token-test")] = AdminOnly,
+            [("POST", "/http-tools/{id:guid}/token-test")] = Operate,
+
             // Conhecimento.
             [("GET", "/knowledge-bases/")] = All,
             [("GET", "/knowledge-bases/indexing-summary")] = All,

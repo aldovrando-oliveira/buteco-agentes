@@ -18,8 +18,10 @@ public static class OutboundAuthValidation
     // do token (D3); no BearerToken, o valor (#167). authHeaderName com outro tipo é ignorado (o
     // cadastro o grava nulo), não recusado. Credencial em branco não é checada
     // aqui: no cadastro a ausência vira o 400 de credencial obrigatória, e na
-    // atualização significa "manter a atual".
-    public static void Validate(string? authTypeRaw, string? authHeaderName, string? credential, OAuthInput oauthInput, Dictionary<string, string[]> errors, bool defaultSendResource, out OutboundAuthType authType, out OAuthClientCredentialsSettings? oauth)
+    // atualização significa "manter a atual". reserveMcpPrefix: o MCP reserva o prefixo Mcp- no nome
+    // do header (o padrão, que mantém as chamadas dele como estavam); a Ferramenta passa false (change
+    // catalogo-de-ferramentas, D7).
+    public static void Validate(string? authTypeRaw, string? authHeaderName, string? credential, OAuthInput oauthInput, Dictionary<string, string[]> errors, bool defaultSendResource, out OutboundAuthType authType, out OAuthClientCredentialsSettings? oauth, bool reserveMcpPrefix = true)
     {
         oauth = null;
         if (!OutboundAuthHeaderRules.TryParseAuthType(authTypeRaw, out authType))
@@ -44,7 +46,7 @@ public static class OutboundAuthValidation
             return;
         }
 
-        if (authType == OutboundAuthType.CustomHeader && OutboundAuthHeaderRules.ValidateHeaderName(authHeaderName) is { } headerNameError)
+        if (authType == OutboundAuthType.CustomHeader && OutboundAuthHeaderRules.ValidateHeaderName(authHeaderName, reserveMcpPrefix) is { } headerNameError)
         {
             errors["authHeaderName"] = [headerNameError];
         }

@@ -27,8 +27,11 @@ using Buteco.Api.KnowledgeSync.Connectors;
 using Buteco.Api.KnowledgeSync.Endpoints;
 using Buteco.Api.McpServers.Connectivity;
 using Buteco.Api.McpServers.Endpoints;
-using Buteco.Api.McpServers.OAuth;
+using Buteco.Api.HttpTools.Connectivity;
+using Buteco.Api.HttpTools.Endpoints;
+using Buteco.Api.HttpTools.Security;
 using Buteco.Api.McpServers.Security;
+using Buteco.Api.OutboundAuth;
 using Buteco.Api.Messaging;
 using Buteco.Api.Options;
 using Buteco.Api.Providers;
@@ -70,6 +73,7 @@ builder.Services.AddMediator(options => options.ServiceLifetime = ServiceLifetim
 
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection(RabbitMqOptions.SectionName));
 builder.Services.Configure<McpCryptoOptions>(builder.Configuration.GetSection(McpCryptoOptions.SectionName));
+builder.Services.Configure<HttpToolCryptoOptions>(builder.Configuration.GetSection(HttpToolCryptoOptions.SectionName));
 builder.Services.Configure<PublicUrlOptions>(builder.Configuration.GetSection(PublicUrlOptions.SectionName));
 
 // Configuração da agregação de métricas. O fuso NÃO vem da seção: vem de TZ, a
@@ -118,6 +122,7 @@ builder.Services.ValidateVendorModelListerRegistrations();
 // pelo AgentA2AServerRegistry, fora do contêiner de requisição.
 builder.Services.AddSingleton<RejectionMetricsWriter>();
 builder.Services.AddSingleton<IMcpCredentialCipher, AesGcmMcpCredentialCipher>();
+builder.Services.AddSingleton<IHttpToolCredentialCipher, AesGcmHttpToolCredentialCipher>();
 
 // Extratores de conteúdo por SourceType, via DI keyed — mesmo idioma dos
 // adapters de canal de apps/inbox. A completude do registro é garantida por
@@ -138,17 +143,24 @@ builder.Services.AddHttpClient(McpConnectionTester.HttpClientName)
 // O pedido de token do tipo OAuthClientCredentials (change mcp-autenticacao-oauth-client-credentials,
 // D8): client próprio, com a mesma guarda de destino e as mesmas opções, sem proxy e sem seguir
 // redirect (um 307 reenviaria o secret do corpo). ConnectTimeout de 5 s, e o prazo TOTAL de 5 s é
-// do McpOAuthTokenClient (CancelAfter), por isso o Timeout do HttpClient é infinito.
-builder.Services.AddHttpClient(McpOAuthTokenClient.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
-    .ConfigurePrimaryHttpMessageHandler(services =>
-    {
-        var handler = GuardedConnect.CreateHandler(
-            services.GetRequiredService<IOptions<DestinationPolicyOptions>>().Value,
-            services.GetService<DestinationResolver>());
-        handler.ConnectTimeout = McpOAuthTokenClient.Deadline;
-        return handler;
-    });
-builder.Services.AddSingleton<McpOAuthTokenClient>();
+// do OAuthTokenClient (CancelAfter), por isso o Timeout do HttpClient é infinito. Um client por
+// cadastro (change catalogo-de-ferramentas, D7): o nome é a categoria de log, e o pedido de token da
+// Ferramenta não entra na do MCP. A configuração dos dois é a mesma.
+foreach (var tokenClientName in new[] { McpOAuthTokenCaller.HttpClientName, HttpToolTokenTester.HttpClientName })
+{
+    builder.Services.AddHttpClient(tokenClientName, client => client.Timeout = Timeout.InfiniteTimeSpan)
+        .ConfigurePrimaryHttpMessageHandler(services =>
+        {
+            var handler = GuardedConnect.CreateHandler(
+                services.GetRequiredService<IOptions<DestinationPolicyOptions>>().Value,
+                services.GetService<DestinationResolver>());
+            handler.ConnectTimeout = OAuthTokenClient.Deadline;
+            return handler;
+        });
+}
+
+builder.Services.AddSingleton<OAuthTokenClient>();
+builder.Services.AddSingleton<HttpToolTokenTester>();
 
 // Validação de pasta de base sincronizada no apps/connectors (design.md da change
 // criacao-base-sincronizada, D1, D2 e D4). Registrado SEMPRE, e opcional por
@@ -249,6 +261,12 @@ app.ValidateFederatedProvidersConfiguration();
 // tabela de subjects do apps/api (usuarios-locais-login-emissor, D3.3).
 app.ValidateIssuerClientSubjects();
 
+// Convenção 8: a chave da credencial das Ferramentas presente, base64 de 32 bytes e distinta das
+// outras chaves de cifra (change catalogo-de-ferramentas, D8; R9 da #342). Depois da checagem do
+// emissor, que já garantiu as chaves dele. Provado pela composição real em
+// HttpToolCredentialKeyStartupValidationTests.
+app.ValidateHttpToolCredentialKey();
+
 // Sem UseHttpsRedirection: no compose de servidor (containerizacao-stack-servidor),
 // apps/api só recebe tráfego HTTP puro do nginx interno do stack — TLS termina
 // fora do stack (nginx/Cloudflare já existentes), sem ForwardedHeaders
@@ -290,6 +308,7 @@ app.MapAgentEndpoints();
 app.MapProviderEndpoints();
 app.MapProviderCurationEndpoints();
 app.MapMcpServerEndpoints();
+app.MapHttpToolEndpoints();
 app.MapAgentMcpBindingEndpoints();
 app.MapAgentDelegationEndpoints();
 app.MapAgentKnowledgeBindingEndpoints();

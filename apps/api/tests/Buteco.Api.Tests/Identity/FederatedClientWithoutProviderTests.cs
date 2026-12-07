@@ -156,5 +156,16 @@ public class FederatedClientWithoutProviderTests(WithoutProviderCountingFixture 
         "GET /providers/models",
         "GET /providers/{provider}/vendor-models",
         "POST /providers/{provider}/models",
+
+        // Acrescentadas pela #342 (change catalogo-de-ferramentas, D2): as oito rotas do catálogo de Ferramentas,
+        // mapeadas com ou sem provedor federado. A asserção é a mesma: a lista inteira, nos dois sentidos.
+        "GET /http-tools/",
+        "GET /http-tools/{id:guid}",
+        "POST /http-tools/",
+        "POST /http-tools/token-test",
+        "POST /http-tools/{id:guid}/activate",
+        "POST /http-tools/{id:guid}/deactivate",
+        "POST /http-tools/{id:guid}/token-test",
+        "PUT /http-tools/{id:guid}",
     ];
 }

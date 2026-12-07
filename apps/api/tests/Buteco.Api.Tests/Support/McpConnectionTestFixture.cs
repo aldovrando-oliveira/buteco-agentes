@@ -1,7 +1,7 @@
 using Buteco.Api.Identity.Keys;
 using Buteco.Api.Infrastructure;
 using Buteco.Api.McpServers.Connectivity;
-using Buteco.Api.McpServers.OAuth;
+using Buteco.Api.OutboundAuth;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -57,7 +57,7 @@ public sealed class McpConnectionTestFixture : WebApplicationFactory<Program>, I
 
             services.AddHttpClient(McpConnectionTester.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => McpServerHandler);
-            services.AddHttpClient(McpOAuthTokenClient.HttpClientName)
+            services.AddHttpClient(McpOAuthTokenCaller.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => TokenEndpoint);
         });
     }

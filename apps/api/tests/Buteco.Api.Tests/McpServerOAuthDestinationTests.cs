@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Buteco.Api.McpServers.Connectivity;
-using Buteco.Api.McpServers.OAuth;
+using Buteco.Api.OutboundAuth;
 using Buteco.Api.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
@@ -42,7 +42,7 @@ public class McpServerOAuthDestinationTests(McpDestinationFixture factory) : ICl
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(McpConnectionTestFailureReason.TokenEndpointBlocked, result.FailureReason);
-        Assert.Equal(McpOAuthTokenClient.BlockedMessage, result.Message);
+        Assert.Equal(OAuthTokenClient.BlockedMessage, result.Message);
         Assert.Equal(0, mcp.RequestCount);
         Assert.DoesNotContain("169.254.169.254", raw);
         Assert.DoesNotContain("DestinationBlocked", raw);
@@ -67,7 +67,7 @@ public class McpServerOAuthDestinationTests(McpDestinationFixture factory) : ICl
     [Fact]
     public void TheTokenClientsPrimaryHandler_HasTheGuard_NoProxy_NoRedirect_AndTheConnectTimeout()
     {
-        var options = factory.Services.GetRequiredService<IOptionsMonitor<HttpClientFactoryOptions>>().Get(McpOAuthTokenClient.HttpClientName);
+        var options = factory.Services.GetRequiredService<IOptionsMonitor<HttpClientFactoryOptions>>().Get(McpOAuthTokenCaller.HttpClientName);
         var builder = new TestHandlerBuilder(factory.Services);
         foreach (var action in options.HttpMessageHandlerBuilderActions)
         {
@@ -79,12 +79,12 @@ public class McpServerOAuthDestinationTests(McpDestinationFixture factory) : ICl
         Assert.False(handler.UseProxy);
         Assert.False(handler.AllowAutoRedirect);
         Assert.Equal(TimeSpan.FromSeconds(5), handler.ConnectTimeout);
-        Assert.Equal(Timeout.InfiniteTimeSpan, factory.Services.GetRequiredService<IHttpClientFactory>().CreateClient(McpOAuthTokenClient.HttpClientName).Timeout);
+        Assert.Equal(Timeout.InfiniteTimeSpan, factory.Services.GetRequiredService<IHttpClientFactory>().CreateClient(McpOAuthTokenCaller.HttpClientName).Timeout);
     }
 
     private sealed class TestHandlerBuilder(IServiceProvider services) : HttpMessageHandlerBuilder
     {
-        public override string? Name { get; set; } = McpOAuthTokenClient.HttpClientName;
+        public override string? Name { get; set; } = McpOAuthTokenCaller.HttpClientName;
 
         public override HttpMessageHandler PrimaryHandler { get; set; } = new HttpClientHandler();
 
