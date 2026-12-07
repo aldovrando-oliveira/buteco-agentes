@@ -46,6 +46,23 @@ A `main` trouxe a #167 e a #341 depois da leitura. O que mudou aqui:
   As outras `[MCP]` só passaram a usar tipos renomeados (como `OutboundAuthType`) e continuam testando comportamento
   MCP.
 
+## Conferência da #342 (`catalogo-de-ferramentas`, rebase sobre `0807ce8`)
+
+A change do catálogo de Ferramentas criou classes no `apps/api`, todas `[MCP]` (frente das Ferramentas):
+
+- **Duas novas com contêiner:** `HttpTools/HttpToolCatalogTests` (cinco arquivos parciais, Postgres próprio pela
+  `HttpToolTestFixture`), **A**: o desempate por id com o empate forçado por `UPDATE` em SQL cru e os enums lidos por
+  SQL cru na coluna; e `HttpTools/HttpToolTokenDestinationTests` (**MD**), **D**: o banco só sobe o host e grava o
+  usuário Admin do arranjo.
+- **Cinco novas sem contêiner (U):** `HttpTools/HttpToolCredentialKeyStartupValidationTests` (host sem PG; a composição
+  real falha no boot antes do banco) e, em `HttpTools/HttpToolUnitTests.cs`, `AesGcmHttpToolCredentialCipherTests`,
+  `HttpToolTokenTestFailureReasonWireTests`, `OAuthTokenFailureReasonMappingTests` e
+  `OutboundAuthHeaderRulesMcpPrefixTests`.
+- **Sem mudar de categoria:** `HttpClientHeaderRedactionTests` (ganhou o caso do client `HttpToolOAuthToken`),
+  `RoleMatrixTests` (as oito rotas na matriz) e `FederatedClientWithoutProviderTests` (as oito rotas na lista). Os
+  testes do cliente de token do `apps/api` (`McpOAuthTokenClientTests`) agora testam `OAuthTokenClient`, em
+  `OutboundAuth/`, como a tabela de pendências acima já dizia para o workers.
+
 ## Leitura de 06/12/2026 (Etapa 2 da #352)
 
 Leitura estática do código em `49d3d66` (main de 06/12/2026), feita em quatro partes (api raiz e Knowledge; api
@@ -68,9 +85,9 @@ Legenda:
 - **[MCP]**: código tocado pela frente das Ferramentas (#340–#349) e pela #167. Fora das fatias até a frente fechar
   (design, D10).
 
-Totais (classes com contêiner): api 183 (A 61, B 105, D 17), workers 25 (A 12, B 12, C 1), inbox 26 (A 8, B 13, D 5),
-`tests/` 15 (A 15). Total 249: **A 96, B 130, C 1, D 22** (248 e B 129 na leitura de 06/12; +1 na conferência
-contra `41c0d09`). As tabelas abaixo são as quatro leituras, com a asserção que
+Totais (classes com contêiner): api 185 (A 62, B 105, D 18), workers 25 (A 12, B 12, C 1), inbox 26 (A 8, B 13, D 5),
+`tests/` 15 (A 15). Total 251: **A 97, B 130, C 1, D 23** (248 e B 129 na leitura de 06/12; +1 na conferência
+contra `41c0d09`; +2 na da #342, A e D). As tabelas abaixo são as quatro leituras, com a asserção que
 decide citada por arquivo e linha.
 
 ## Revisão (06/12/2026, depois da medição): destino por fatia, exceções ao template e eixo do RabbitMQ
@@ -214,6 +231,8 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 | NginxRouteCoverageTests | NginxRouteCoverageTests.cs | AHC (já compartilhado) | D | `EveryServedPrefixHasABlock_AndEveryBlockPrefixIsServed` (:42) EndpointDataSource | já otimizado | não |
 | RouteDeclarationValidationTests | RouteDeclarationValidationTests.cs | AHC (já compartilhado) | D | `RealComposition_EveryAuthenticatedRouteIsDeclared` (:147); demais são puros | já otimizado | não |
 | McpConnectionTesterListToolsTests [MCP] | McpConnectionTesterListToolsTests.cs | MCT | D | `ListToolsAsync_HandshakeSuccessful_ReturnsToolsFromServer` (:11) resolve IMcpConnectionTester do DI, nunca toca banco | unitário: compor McpConnectionTester com FakeMcpServerHttpMessageHandler | não |
+| HttpTools/HttpToolCatalogTests [MCP] | HttpTools/HttpToolCatalogTests.cs e os parciais .Endpoints, .Destination, .Credential, .TokenTest, .Sentinel | HTF (`HttpToolTestFixture`: PG próprio, endpoints de token falsos da Ferramenta e do MCP, captura de log) | A | `TiedCreation_IsOrderedById` (.Endpoints.cs): empate de `CreatedAt` forçado por `UPDATE` em SQL cru e ordem por id; `Admin_CreatesAnOAuthTool_WithResourceOffByDefault_AndTheMethodsAreStoredByName` (.Endpoints.cs): enums lidos por SQL cru na coluna | mantém; entrou com a #342 | não |
+| HttpTools/HttpToolTokenDestinationTests [MCP] | HttpTools/HttpToolTokenDestinationTests.cs | MD | D | `ATokenUrlResolvingToABlockedAddress_IsTokenEndpointBlocked_AndNothingIsSent`: guarda de destino do client `HttpToolOAuthToken`; banco só p/ boot e o Admin do arranjo | dividir host com McpServerOAuthDestinationTests; entrou com a #342 | não |
 | McpServerOAuthDestinationTests [MCP] | McpServerOAuthDestinationTests.cs | MD | D | `ATokenUrlResolvingToABlockedAddress_IsTokenEndpointBlocked_AndNothingIsSent` (:34) teste não salvo; banco só p/ boot/gate | compor serviços sem host, ou dividir host com McpServerRestrictedDestinationTests | não |
 | AgentCardSecuritySchemeTests | AgentCardSecuritySchemeTests.cs | AF | D | `GetAgentCard_DeclaresTheButecoOAuth2ClientCredentialsScheme` (:15) esquema estático; agente criado só p/ ter rota | unitário do montador do card, ou AHC | não |
 
@@ -256,6 +275,11 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 - Knowledge/SyncCodeTests — U (sem contêiner)
 - KnowledgeSync/ConnectorsFolderClientTests — U (sem contêiner)
 - Providers/VendorModelListerRegistrationTests — U (sem contêiner; host sem PG)
+- HttpTools/HttpToolCredentialKeyStartupValidationTests [MCP] — U (sem contêiner; host sem PG; entrou com a #342)
+- HttpTools/AesGcmHttpToolCredentialCipherTests [MCP] — U (sem contêiner; entrou com a #342)
+- HttpTools/HttpToolTokenTestFailureReasonWireTests [MCP] — U (sem contêiner; entrou com a #342)
+- HttpTools/OAuthTokenFailureReasonMappingTests [MCP] — U (sem contêiner; entrou com a #342)
+- HttpTools/OutboundAuthHeaderRulesMcpPrefixTests [MCP] — U (sem contêiner; entrou com a #342)
 
 (Infrastructure/ e KnowledgeSync/ não têm classe com contêiner. Knowledge/KnowledgeSyncTestSeed.cs e Knowledge/KnowledgeTestClient.cs são helpers.)
 
@@ -275,13 +299,13 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 
 ### Contagem (classes com contêiner, 1 linha = 1 classe)
 
-- **A: 34**
+- **A: 35** (34 na leitura; +1 `HttpToolCatalogTests`, da #342)
 - **B: 31** (30 na leitura; +1 `McpServerSavedCredentialRecheckTests`, conferência contra `41c0d09`)
 - **C: 0** (A2ATaskLifecycleTests.cs principal viraria C se a classe for separada)
-- **D: 12**
-- Total com contêiner: 77
-- U (sem contêiner): 37 (32 na leitura; +5 da #167 e da #341)
-- Marcadas [MCP] com contêiner: 22 (A 5, B 13, D 4); unitárias [MCP]: 9
+- **D: 13** (12 na leitura; +1 `HttpToolTokenDestinationTests`, da #342)
+- Total com contêiner: 79
+- U (sem contêiner): 42 (32 na leitura; +5 da #167 e da #341; +5 da #342)
+- Marcadas [MCP] com contêiner: 24 (A 6, B 13, D 5); unitárias [MCP]: 14
 
 ---
 
