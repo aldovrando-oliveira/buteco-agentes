@@ -15,6 +15,24 @@ o versionamento segue
 
 ## [Unreleased]
 
+### Added
+
+- **Catálogo de Ferramentas no `apps/api`** (#342, fatia 1 da #340): APIs REST cadastradas para virar funções
+  dos agentes. Rotas `/http-tools`: cadastrar, listar, ver, editar, ativar e desativar (sem exclusão), com as
+  quatro autenticações do MCP (o `resource` do OAuth desligado por padrão), credencial cifrada e só de escrita,
+  presa à URL base, timeout padrão de 1 a 30 s (15) e limite da resposta ao modelo de 1.000 a 20.000 caracteres
+  (8.000). **Cadastrar uma Ferramenta, ou trocar a URL base ou a URL de token, é só do Admin** pelo papel
+  gravado; o Operador recebe `403` e nada é gravado. O teste de token OAuth (`POST /http-tools/{id}/token-test`,
+  e `POST /http-tools/token-test` só para o Admin) obtém o token sem devolvê-lo. Operações, vínculo com agente,
+  execução e telas vêm nas próximas fatias (#343 a #349).
+- **BREAKING (implantação): variável nova obrigatória `HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY`** (#342), a chave da
+  credencial das Ferramentas (`HttpTools:CredentialEncryptionKey`), repassada ao `api` pelo
+  `docker-compose.prod.yml`. **Sem ela o `api` não sobe**: a checagem de boot recusa a chave ausente, fora do
+  formato (base64 de 32 bytes) ou igual a `MCP_CREDENTIAL_ENCRYPTION_KEY` ou às chaves do emissor, e a
+  mensagem nomeia a chave. Gerar com `openssl rand -base64 32` e pôr no `.env.prod` **antes** de subir a
+  versão; o passo a passo, com a conferência de que a variável chega ao contêiner, está em
+  `docs/deployment.md`, "Chave da credencial das Ferramentas (#342)".
+
 ### Changed
 
 - **A credencial `BearerToken` de servidor MCP passa pela mesma regra de valor do `CustomHeader`** (#167).

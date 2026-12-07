@@ -270,7 +270,7 @@ suficiente para detectar a omissão.
   disparado pela própria SPA já carregada) chega ao nginx do stack com
   path iniciando em `/agents`, `/providers`, `/mcp-servers`,
   `/knowledge-bases`, `/knowledge-index`, `/insights`, `/auth`, `/account`,
-  `/users`, `/identity`, `/applications` ou `/connect`
+  `/users`, `/identity`, `/applications`, `/http-tools` ou `/connect`
 - **THEN** ela é encaminhada para o container de `apps/api`; requisições
   no mesmo formato com path iniciando em `/channels`, `/contacts`,
   `/sessions`, `/messages`, `/webhooks` ou `/internal` são encaminhadas para o
@@ -401,6 +401,14 @@ suficiente para detectar a omissão.
 - **WHEN** a lista de caminhos de navegação de topo que o teste tira do código vem
   vazia, no host com provedor ou no host sem nenhum provedor
 - **THEN** o teste reprova dizendo que não há o que conferir, e não fica verde
+
+#### Scenario: Prefixo /http-tools alcança o apps/api pelo nginx
+- **WHEN** a SPA já carregada faz `GET /http-tools/` (fetch, sem
+  `Sec-Fetch-Mode: navigate`) contra o domínio público do stack
+- **THEN** o nginx encaminha a requisição para `apps/api`, que responde pela
+  própria rota; a requisição **não** cai no fallback de SPA nem recebe `200`
+  com `text/html`, e um path que apenas começa com o literal sem o separador,
+  como `/http-toolsxyz`, **não** é encaminhado
 
 ### Requirement: Shell do SPA não é armazenado em cache, e os assets continuam cacheáveis
 O nginx do stack SHALL entregar o shell do SPA (`index.html`) com

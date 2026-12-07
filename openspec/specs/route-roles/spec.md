@@ -21,6 +21,9 @@ A tabela SHALL ser esta (A = `admin`, O = `operator`, L = `reader`):
 | `apps/api` | `/applications/*` (listar, ver, criar, editar, desativar, reativar, gerar e revogar segredo; listar, liberar, mudar operações e retirar agentes da aplicação) e `GET /agents/{id}/applications` | A |
 | `apps/api` | `GET /agents/{id}/applications/count` | A O L |
 | `apps/api` | curadoria de modelos: `GET /providers/models`, `GET /providers/{provider}/vendor-models`, `POST /providers/{provider}/models` e `DELETE /providers/{provider}/models` | A |
+| `apps/api` | Ferramentas: `GET /http-tools/` e `GET /http-tools/{id}` | A O L |
+| `apps/api` | Ferramentas: `PUT /http-tools/{id}`, `POST /http-tools/{id}/activate`, `POST /http-tools/{id}/deactivate` e `POST /http-tools/{id}/token-test` | A O |
+| `apps/api` | Ferramentas: `POST /http-tools/` e `POST /http-tools/token-test` (configuração não salva) | A |
 | `apps/inbox` | `GET /channels/`, `GET /channels/{id}`, `GET /sessions/summary`, `GET /messages/summary` | A O L |
 | `apps/inbox` | escritas de `/channels/*`, `GET /channels/{channelId}/sessions`, `GET /sessions/{sessionId}/messages`, `/contacts/*` | A O |
 | `apps/connectors` | `GET /connectors/providers`, `GET /connectors/providers/{providerKey}/folders`, `POST /connectors/knowledge-bases/{knowledgeBaseId}/sync` | A O |
@@ -80,6 +83,17 @@ Com token do painel válido e papel válido, a requisição a uma rota inexisten
 #### Scenario: Todo papel lê os provedores para o formulário de agente
 - **WHEN** um token do painel de cada papel chama `GET /providers`
 - **THEN** nenhuma das respostas é `401` nem `403`
+
+#### Scenario: Ferramentas por papel
+- **WHEN** um token do painel de cada papel chama `GET /http-tools/` e `POST /http-tools/` com corpo
+  válido
+- **THEN** os três papéis não recebem `401` nem `403` na lista; na criação, o `admin` não recebe
+  `401` nem `403`, e o `operator` e o `reader` recebem `403`, sem nenhuma Ferramenta gravada
+
+#### Scenario: Operador testa o token da Ferramenta salva, e não o da configuração não salva
+- **WHEN** um token do painel com `role` `operator` chama `POST /http-tools/{id}/token-test` de uma
+  Ferramenta existente e `POST /http-tools/token-test` com uma configuração OAuth válida
+- **THEN** a primeira não responde `401` nem `403`, e a segunda responde `403`
 
 ### Requirement: Guarda da matriz por app, sobre a tabela real
 Cada app SHALL ter um teste com a matriz desta spec escrita à parte da `RoleRoutes` de produção, que afirma que a tabela de produção tem exatamente as entradas e os papéis dela e, para cada entrada e cada um dos três papéis, chama a rota no host construído com um token do painel daquele papel e afirma o `403` vazio da autorização quando o papel não está na entrada da matriz, e uma resposta que não é o `401` nem o `403` vazios quando está. A expectativa SHALL NOT ser lida da própria `RoleRoutes`, o que faria o guarda circular. O teste SHALL afirmar que a matriz percorrida não é vazia.
