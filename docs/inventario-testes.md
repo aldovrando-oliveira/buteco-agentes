@@ -113,7 +113,7 @@ Destino por fatia (classes `[MCP]` fora de todas até a frente fechar):
 
 | Fatia | O que muda | Classes |
 |---|---|---|
-| F1 workers (**feito**, `workers-sem-rabbitmq-nao-usado`) | RabbitMQ não usado: fixture só de Postgres (`WorkerPostgresFixture`) | as 10 não `[MCP]` da obs. 1 do workers |
+| F1 workers (**feito**, `workers-sem-rabbitmq-nao-usado`, [`openspec/changes/archive/2026-12-07-workers-sem-rabbitmq-nao-usado/design.md`](../openspec/changes/archive/2026-12-07-workers-sem-rabbitmq-nao-usado/design.md)) | RabbitMQ não usado: fixture só de Postgres (`WorkerPostgresFixture`) | as 10 não `[MCP]` da obs. 1 do workers |
 | F1 workers | RabbitMQ só gatilho: `ExecuteAsync` direto | `AgentToolNamespace`, `HistorySummarization`, `PushNotificationEndToEnd`, `ChannelContextMessage`, `ConversationHistory`, `TemporalContextMessageInstant` |
 | F1 workers | C: publisher em memória | `AgentDelegationExecution` |
 | F2 api | servidor compartilhado, banco do template por classe | todas as A, B e D com host, salvo `[vazio]` e `[MCP]` |
@@ -143,7 +143,7 @@ a subida do broker custa a essa classe.
 
 Soma do que a F1 tira do caminho crítico além do "não usado": 9,2 + 7,6 + 6,4 + 7,1 = **30,3 s** (design, D4).
 
-**Medido no fechamento da F1** (`workers-sem-rabbitmq-nao-usado`, #353, 06/12/2026, contra `0807ce8`, rodadas alternadas,
+**Medido no fechamento da F1** (`workers-sem-rabbitmq-nao-usado`, #353, [`openspec/changes/archive/2026-12-07-workers-sem-rabbitmq-nao-usado/design.md`](../openspec/changes/archive/2026-12-07-workers-sem-rabbitmq-nao-usado/design.md); 06/12/2026, contra `0807ce8`, rodadas alternadas,
 CPU 100): suíte **302,7 → 180,8 s** na mediana (−121,9 s), contêineres 50 → 33 (25 Postgres + 8 RabbitMQ), janela da
 `WorkerHostCollection` ~260 → ~154 s. Os intervalos entre classes da coleção caíram −55,1 s (o eixo acima, abaixo do
 projetado, como o [M] teto previa) e os corpos −51,7 s, quase todo na `HistorySummarizationTests`, que a projeção não

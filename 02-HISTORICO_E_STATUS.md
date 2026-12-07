@@ -8817,7 +8817,7 @@ implementação (o custo de DI da causa 1 não era visível antes de injetar).
   (`Support/RoundTripFixture.cs`, `BuildWorkersHost`), e o push que volta ao inbox prova que o `PushNotificationConfig`
   atravessou. Nenhum teste afirma campo a campo que as duas formas concordam; um campo novo só de um lado passa calado
   se o round-trip não o usar. A F1 tirou o broker de `PushNotificationEndToEndTests`, que serializava o record do
-  próprio workers e por isso nunca cobriu o acordo; a entrada direta dela mantém a ida e volta JSON (design da F1, D5).
+  próprio workers e por isso nunca cobriu o acordo; a entrada direta dela mantém a ida e volta JSON (design da F1, D5: [`openspec/changes/archive/2026-12-07-workers-sem-rabbitmq-nao-usado/design.md`](openspec/changes/archive/2026-12-07-workers-sem-rabbitmq-nao-usado/design.md)).
   **Gatilho:** um campo novo no `TaskJobMessage`, de qualquer lado.
 
 ## Próximo passo
@@ -20500,7 +20500,7 @@ e a série de fechamento continuam valendo, **sem nova medição** (decisão do 
   listener em `localhost:5672` na rodada filtrada de cada uma: 0 conexões, 0 linhas de RabbitMQ no log, RabbitMQ do compose
   parado. Uma sonda de carga de assembly foi tentada e descartada: o `RabbitMQ.Client` já vem carregado no início do módulo
   de teste, e a sonda não discriminava.
-- A tabela completa, defeito a defeito, está no design da change ("O que o apply mudou").
+- A tabela completa, defeito a defeito, está no design da change ([`openspec/changes/archive/2026-12-07-workers-sem-rabbitmq-nao-usado/design.md`](openspec/changes/archive/2026-12-07-workers-sem-rabbitmq-nao-usado/design.md), "O que o apply mudou").
 
 ### A medida (`apps/workers`, CPU 100 / 100 em todas, 493/493 em todas)
 
@@ -20522,5 +20522,5 @@ e a série de fechamento continuam valendo, **sem nova medição** (decisão do 
 
 - **F5 (#355)** mede contra a baseline do dia dela, que já é esta árvore. Na F5, `KnowledgeIndexingConcurrencyTests` passa
   de novo pelos dois defeitos, agora no servidor compartilhado.
-- **Leitura da convenção 15 para tirar infraestrutura ociosa** (design desta change, D4.1): não é troca por dublê. O que se
+- **Leitura da convenção 15 para tirar infraestrutura ociosa** (design desta change, D4.1; [`openspec/changes/archive/2026-12-07-workers-sem-rabbitmq-nao-usado/design.md`](openspec/changes/archive/2026-12-07-workers-sem-rabbitmq-nao-usado/design.md)): não é troca por dublê. O que se
   prova é que nada usa o que saiu. Vale para a F5 e a F3.

@@ -147,5 +147,8 @@ da D4.3 da classe (defeito, reprova, reverte com `sha256`, passa).
   change; `openspec validate workers-sem-rabbitmq-nao-usado --strict`.
   **Feito:** docs OK; validate OK; o seletor (`selecao-de-testes.txt`) pediu também `rt-crossapp` e `rt-inbox`, que rodaram
   uma vez no worktree da change: 10/10 e 16/16, CPU 100, saídas em `tests-dependentes/`; testes dos scripts 12/12.
-- [ ] 5.10 (repo) Archive com sync antes do PR (o requisito novo de `test-infrastructure`);
+- [x] 5.10 (repo) Archive com sync antes do PR (o requisito novo de `test-infrastructure`);
   worktree `353-baseline` removido depois de a série estar no `02`.
+  **Feito em 07/12/2026:** sync do requisito "Entrada direta no lugar do broker preserva a mensagem do fio" em
+  `openspec/specs/test-infrastructure/spec.md`, e a change movida para
+  `openspec/changes/archive/2026-12-07-workers-sem-rabbitmq-nao-usado/`; worktree `353-baseline` removido.
