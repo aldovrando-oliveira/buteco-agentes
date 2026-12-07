@@ -74,8 +74,14 @@ public static class OutboundAuthHeaderRules
     /// erro, ou nulo quando o nome é aceito. <c>Authorization</c> é aceito de
     /// propósito: o tipo envia o valor cru, e há esquemas reais que não são
     /// <c>Bearer</c> (<c>Token …</c>, <c>ApiKey …</c>).
+    /// <para>
+    /// <paramref name="reserveMcpPrefix"/> (change catalogo-de-ferramentas, D7): o prefixo <c>Mcp-</c> é
+    /// reservado só onde o SDK MCP escreve os headers dele, no servidor MCP. O pedido da Ferramenta não
+    /// passa pelo SDK, e a mensagem "são do protocolo MCP" seria falsa num erro dela. O resto da lista
+    /// reservada vale para os dois, o <c>Host</c> principalmente: ele troca o destino lógico do pedido.
+    /// </para>
     /// </summary>
-    public static string? ValidateHeaderName(string? name)
+    public static string? ValidateHeaderName(string? name, bool reserveMcpPrefix)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -95,7 +101,7 @@ public static class OutboundAuthHeaderRules
         }
 
         // Regra 3 — reservados do protocolo MCP e do HTTP.
-        if (name.StartsWith(McpReservedPrefix, StringComparison.OrdinalIgnoreCase))
+        if (reserveMcpPrefix && name.StartsWith(McpReservedPrefix, StringComparison.OrdinalIgnoreCase))
         {
             return "Headers com prefixo Mcp- são do protocolo MCP e não podem levar a credencial.";
         }

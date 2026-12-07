@@ -4,9 +4,8 @@ using System.Net.Sockets;
 using System.Text;
 using Buteco.Api.McpServers.Connectivity;
 using Buteco.Api.McpServers.Entities;
-using Buteco.Api.McpServers.OAuth;
-using Buteco.OutboundDestinations;
 using Buteco.Api.OutboundAuth;
+using Buteco.OutboundDestinations;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Buteco.Api.Tests;
@@ -64,7 +63,7 @@ public sealed class McpSavedCredentialRawSocketTests : IAsyncDisposable
         new(OutboundAuthType.BearerToken, credential, null, TargetId: Guid.NewGuid());
 
     private static McpConnectionTester NewTester() =>
-        new(new LoopbackClientFactory(), new McpOAuthTokenClient(new LoopbackClientFactory(), TimeProvider.System), NullLogger<McpConnectionTester>.Instance);
+        new(new LoopbackClientFactory(), new OAuthTokenClient(new LoopbackClientFactory(), TimeProvider.System), NullLogger<McpConnectionTester>.Instance);
 
     private async Task AcceptAsync(CancellationToken cancellationToken)
     {

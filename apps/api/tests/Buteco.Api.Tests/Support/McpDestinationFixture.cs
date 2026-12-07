@@ -3,7 +3,7 @@ using System.Net;
 using Buteco.Api.Identity.Keys;
 using Buteco.Api.Infrastructure;
 using Buteco.Api.McpServers.Connectivity;
-using Buteco.Api.McpServers.OAuth;
+using Buteco.Api.OutboundAuth;
 using Buteco.OutboundDestinations;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -64,7 +64,7 @@ public class McpDestinationFixture : WebApplicationFactory<Program>, IAsyncLifet
             // O endpoint de token do tipo OAuth (change mcp-autenticacao-oauth-client-credentials,
             // 5.7 e 5.8): o host TokenHost responde antes do handler primário, que continua o de
             // produção (a guarda de destino). Qualquer outro host passa pela guarda.
-            services.AddHttpClient(McpOAuthTokenClient.HttpClientName).AddHttpMessageHandler(() => new TokenShortCircuit());
+            services.AddHttpClient(McpOAuthTokenCaller.HttpClientName).AddHttpMessageHandler(() => new TokenShortCircuit());
         });
     }
 

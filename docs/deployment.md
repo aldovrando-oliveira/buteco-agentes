@@ -428,6 +428,50 @@ a 1.1.0 pede a mais está aqui; o detalhe de cada ponto, nas seções citadas.
   remove, e as habilitações feitas depois do deploy se perdem.
 - Os `Down` só rodam junto com o rollback dos dois apps.
 
+### Chave da credencial das Ferramentas (#342)
+
+O catálogo de Ferramentas (APIs REST cadastradas como funções dos agentes) cifra a credencial de
+cada Ferramenta com uma chave **própria**, `HttpTools:CredentialEncryptionKey`. **O `api` não sobe
+sem ela**: a checagem de boot recusa a chave ausente, fora do formato (base64 de 32 bytes) ou igual
+a `MCP_CREDENTIAL_ENCRYPTION_KEY` ou às chaves do emissor, com uma mensagem que nomeia a chave.
+
+**Antes de subir a versão com a #342:**
+
+1. Gerar a chave e pô-la no `.env.prod`, diferente de todas as outras:
+
+   ```bash
+   echo "HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> .env.prod
+   ```
+
+2. Conferir que o compose a repassa ao `api` (a #336 mostrou que variável que não está no
+   `environment:` do serviço não chega ao contêiner):
+
+   ```bash
+   docker compose -f docker-compose.prod.yml --env-file .env.prod config \
+     | grep -c 'HttpTools__CredentialEncryptionKey'
+   ```
+
+   Esperado: `1`. Sem a variável no `.env.prod`, o próprio `config` recusa, com a mensagem
+   "defina HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY".
+
+**Depois de subir:** conferir que a variável chegou ao contêiner do `api`, **sem imprimir o
+valor**, e que o `api` está saudável:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec api \
+  sh -c 'printenv HttpTools__CredentialEncryptionKey | wc -c'
+docker compose -f docker-compose.prod.yml --env-file .env.prod ps api
+```
+
+Esperado: `45` (os 44 caracteres do base64 de 32 bytes e a quebra de linha) e o `api` `healthy`.
+
+**Guardar a chave junto do backup do banco.** Perdê-la torna as credenciais de Ferramenta salvas
+ilegíveis; a resposta é informar a credencial de novo em cada Ferramenta. O `workers` ainda não a
+recebe: passa a recebê-la com a execução das Ferramentas (#345), com o mesmo valor.
+
+**Voltar à versão anterior:** a variável a mais no `.env.prod` é inofensiva; a tabela
+`http_tools` sai pelo `Down` da migration `AddHttpTools`.
+
 ## 3. Variáveis por processo
 
 | Variável (host, `.env.prod`) | Chave de configuração | Processo(s) | Obrigatória | Idêntica entre processos? |
