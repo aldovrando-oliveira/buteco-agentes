@@ -1,4 +1,22 @@
-# Inventário: classes de teste .NET que sobem contêiner, por categoria (Etapa 2)
+# Inventário dos testes .NET que sobem contêiner
+
+A categoria de cada classe de teste com contêiner de `apps/api`, `apps/workers`, `apps/inbox` e `tests/`, pela régua da
+convenção 5 do `01-ARQUITETURA_E_CONVENCOES.md` (resumida em [development.md](development.md#teste-novo-infraestrutura-real-reuso-de-contêiner-e-dublê)):
+
+- **A:** a asserção depende do motor;
+- **B:** o banco serve só como armazenamento;
+- **C:** o broker é transporte entre serviços;
+- **D:** lógica pura.
+
+**É documento vivo.** Cada fatia da #352 (F1 #353, F2 #354, F5 #355, F3 #356, F4 #357) atualiza aqui o destino das
+classes que muda. Uma classe nova com contêiner entra aqui pela asserção dela, na change que a cria. As marcas são
+`[vazio]` (fora do template: banco vazio), `[conc]` (concorrência provada contra o defeito quando a fixture muda) e
+`[MCP]` (fora das fatias até a frente das Ferramentas fechar).
+
+Nasceu na change `suites-dotnet-mais-leves` (#352). O design dela, com as decisões D1 a D13 citadas abaixo como
+"design", fica em `openspec/changes/archive/` depois do archive. A leitura que segue é a de 06/12/2026.
+
+## Leitura de 06/12/2026 (Etapa 2 da #352)
 
 Leitura estática do código em `49d3d66` (main de 06/12/2026), feita em quatro partes (api raiz e Knowledge; api
 Identity e Users; workers; inbox e `tests/`) com a mesma régua A/B/C/D da proposta. Nada foi rodado para classificar.
@@ -68,7 +86,7 @@ a subida do broker custa a essa classe.
 | Gatilho de entrada (8) | `AgentToolNamespace` B | sim | 9,2 s | F1 |
 | | `HistorySummarization` B | sim | 7,6 s | F1 |
 | | `PushNotificationEndToEnd` B | sim | 6,4 s | F1 |
-| | `KnowledgeToolExecutionEndToEnd` **A** | sim | 7,4 s | **fica** (A não perde infraestrutura) |
+| | `KnowledgeToolExecutionEndToEnd` **A** | sim | 7,4 s | **fica** (A: um caso usa o broker como gatilho) |
 | | `McpToolExecutionEndToEnd` B `[MCP]` | sim | 7,4 s | fica (`[MCP]`) |
 | | `ChannelContextMessage`, `ConversationHistory`, `TemporalContextMessageInstant` B | não | 12,0 / 10,0 / 12,0 s, em paralelo | F1, ganho de parede ~0 |
 | Transporte entre serviços (1, a C) | `AgentDelegationExecution` | sim | 7,1 s | F1 |

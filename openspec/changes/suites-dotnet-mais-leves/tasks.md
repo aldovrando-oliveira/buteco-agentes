@@ -19,11 +19,11 @@ texto mudar.
   **Feito**; removido depois que a série entrou no design (tarefa 0.8).
 - [x] 0.3 (apps/api, apps/workers, apps/inbox, tests/) A baseline das seis suítes, uma por vez, saída completa em
   `~/.cache/buteco-agents/suites-leves-baseline/`.
-  **Feito:** as seis APROVADAS, 3017 casos, 912 s, 304 contêineres (tabela no design).
+  **Feito:** as seis APROVADAS, 3017 casos, 912 s, 298 contêineres (tabela no design; o 304 de antes era erro de soma).
 - [x] 0.4 (apps/api, apps/workers, apps/inbox) Custo fixo isolado por classe, duas rodadas, em
   `~/.cache/buteco-agents/suites-leves-fixo/`.
   **Feito:** api 8,5–9,2 s, workers 10,0–12,4 s, inbox 4,9–5,7 s; o Postgres pronto em 2,5–2,8 s nos três.
-- [x] 0.5 (todos) Inventário por categoria em `inventario.md`, revisado com destino por fatia, `[vazio]` (28),
+- [x] 0.5 (todos) Inventário por categoria, hoje em `docs/inventario-testes.md`, revisado com destino por fatia, `[vazio]` (28),
   `[conc]` (18) e o eixo do RabbitMQ do workers.
   **Feito:** 248 classes, A 96, B 129, C 1, D 22.
 - [x] 0.6 (apps/api, apps/workers) POC descartável do reuso, no worktree `.claude/worktrees/poc-pg-compartilhado`, nunca
@@ -68,7 +68,8 @@ texto mudar.
 - [x] 2.1 (repo) `openspec validate suites-dotnet-mais-leves --strict` sem erro.
 - [x] 2.2 (repo) `git diff --stat` só com `01`, `02`, `docs/development.md` e `openspec/`. Nenhum arquivo de `apps/`,
   `libs/` ou `tests/`.
-  **Feito:** `01`, `02`, `docs/development.md` e `openspec/`.
+  **Feito:** `01`, `02`, `docs/development.md`, `docs/inventario-testes.md` (movido da change, design D14),
+  `docs/README.md` e `openspec/`.
 - [x] 2.3 (repo) `python3 scripts/selecionar-testes.py --passos`: o plano só com os dois de sempre (`check-docs.py` e os
   testes do script), porque só há docs e `openspec/`. Saída guardada junto da change.
   **Feito:** os dois de sempre, em `selecao-de-testes.txt`; os 12 testes dos scripts aprovados.

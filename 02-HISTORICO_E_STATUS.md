@@ -20222,8 +20222,13 @@ A OpenAI foi medida contra o gateway compatível do ambiente local: o `GET {Base
 ## `suites-dotnet-mais-leves` — Suítes .NET mais leves: reuso de contêiner primeiro; dublê só onde a asserção não usa a infraestrutura (#352)
 
 **Change proposta em 06/12/2026** sobre `49d3d66` (merge do PR #339), na branch `test/suites-dotnet-mais-leves`, num
-worktree próprio. **Só documentação:** muda a convenção 5 e a 15 do `01` e cria a spec `test-infrastructure`. Nenhum
-código de produção, teste ou script mudou. O código muda nas fatias, cada uma em change própria, com issue e baseline
+worktree próprio. **Só documentação:**
+- a convenção 5 e a 15 do `01`;
+- a subseção "Teste novo: infraestrutura real, reuso de contêiner e dublê" do `docs/development.md`;
+- o inventário, que vira o documento vivo `docs/inventario-testes.md`, com entrada no `docs/README.md`;
+- a spec nova `test-infrastructure`.
+
+Nenhum código de produção, teste ou script mudou. O código muda nas fatias, cada uma em change própria, com issue e baseline
 próprias na `main` do dia.
 
 ### O objetivo mudou durante a proposta, e por quê
@@ -20241,7 +20246,8 @@ proíbe. **Objetivo novo: reuso de contêiner primeiro; dublê só onde a infrae
 
 **A convenção 5 do `01`** foi reescrita, no lugar de "Testcontainers, não mocks, para os caminhos principais":
 
-- motor real para toda asserção que depende do motor, numa lista fechada;
+- motor real para toda asserção que depende do motor, numa lista fechada; a classe com um caso assim fica com o motor e
+  com o que algum caso usa, e pode deixar de subir o que nenhum caso usa;
 - reuso de contêiner como primeiro recurso, inclusive para essas classes, com cinco condições:
   - banco próprio do template;
   - nada lê nem altera o servidor fora do próprio banco;
@@ -20264,7 +20270,7 @@ faz dele um guarda novo. **Spec nova:** `test-infrastructure`.
 | `tests/CrossAppTaskStoreCompatibility` | 10 | 21,5 s | 10 Postgres | 100 / 100 | APROVADA |
 | `tests/InboxOrchestratorRoundTrip` | 16 | 53,2 s | 12 Postgres + 6 RabbitMQ | 100 / 100 | APROVADA |
 | `tests/ApiConnectorsRoundTrip` | 12 | 36,3 s | 5 Postgres | 100 / 100 | APROVADA |
-| **Total** | **3017** | **912 s** | **304** | | |
+| **Total** | **3017** | **912 s** | **298** | | |
 
 A maior parte do tempo não é teste. No `apps/api`, 69% das vagas de execução passam sem corpo de teste rodando; no
 `apps/workers`, 36% da parede da suíte (113,8 de 312,5 s). O caminho crítico do workers é a `WorkerHostCollection`
@@ -20328,5 +20334,6 @@ um banco por classe. As rodadas foram alternadas, sobre `49d3d66`, com 6 threads
 
 - Change: #352.
 - Fatias: F1 #353, F2 #354, F5 #355, F3 #356, F4 #357.
+- Inventário: `docs/inventario-testes.md`, atualizado por cada fatia e por toda classe nova com contêiner.
 - Achado do inventário: #358 (quatro classes de host do workers fora da `WorkerHostCollection`; não bloqueia nenhuma
   fatia e se decide logo depois da F5).

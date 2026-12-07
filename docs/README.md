@@ -12,6 +12,7 @@ Depende do que trouxe você aqui.
 | Você quer… | Leia |
 |---|---|
 | rodar o projeto na sua máquina | [development.md](development.md) |
+| saber se um teste novo precisa de contêiner real | [inventario-testes.md](inventario-testes.md) |
 | saber o que uma variável de ambiente faz | [configuration.md](configuration.md) |
 | entender como o sistema funciona por dentro | [architecture.md](architecture.md) |
 | escrever código que combine com o resto | [conventions.md](conventions.md) |
@@ -32,6 +33,11 @@ com WAHA e Telegram, execução dos testes e construção das imagens Docker.
 Inclui o troubleshooting de **Testcontainers com Podman** — leitura obrigatória
 antes de rodar os testes nessa configuração, porque a falha mais comum parece
 defeito de código e é de infraestrutura.
+
+### [inventario-testes.md](inventario-testes.md)
+
+As classes de teste .NET que sobem contêiner, cada uma com a categoria (motor real, armazenamento, transporte, lógica
+pura), a asserção que decide e o destino nas fatias de barateamento das suítes. Classe nova com contêiner entra aqui.
 
 ### [configuration.md](configuration.md)
 

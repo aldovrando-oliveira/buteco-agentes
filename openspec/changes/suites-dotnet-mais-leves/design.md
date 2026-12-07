@@ -36,7 +36,7 @@ não afirma, a lógica pura presa a um host).
 | `tests/CrossAppTaskStoreCompatibility` | 10 | 21,5 s | 10 Postgres | 100 / 100 | APROVADA |
 | `tests/InboxOrchestratorRoundTrip` | 16 | 53,2 s | 12 Postgres + 6 RabbitMQ | 100 / 100 | APROVADA |
 | `tests/ApiConnectorsRoundTrip` | 12 | 36,3 s | 5 Postgres | 100 / 100 | APROVADA |
-| **Total** | **3017** | **912 s** | **304** | | |
+| **Total** | **3017** | **912 s** | **298** | | |
 
 Build antes, fora da duração: 22 s (api), 6–7 s (cada um dos outros).
 
@@ -125,7 +125,7 @@ unitária do mesmo projeto, que é o vstest):
 
 ### Inventário (Etapa 2)
 
-Em `inventario.md`, por classe, com a asserção que decide citada por arquivo e linha. Totais das classes que sobem
+Em `docs/inventario-testes.md` (fora da change, ver abaixo), por classe, com a asserção que decide citada por arquivo e linha. Totais das classes que sobem
 contêiner (eixo do **Postgres**, a categoria da classe):
 
 | | A (mantém) | B (armazenamento) | C (transporte) | D (lógica pura) | Total |
@@ -253,7 +253,9 @@ Texto proposto para o `01` (substitui o item 5 inteiro):
 >    e o SQL emitido (ordenação e desempate, `FOR UPDATE`, `SKIP LOCKED`); transação; locks consultivos e o que se lê de
 >    `pg_locks`; collation; migrations e espelho de schema; acordo entre apps (convenção 11); e a semântica do broker
 >    (ack, nack, redelivery, prefetch, consumidores concorrentes, publisher confirm). Se **um** caso da classe depende
->    disso, a classe fica com o motor real.
+>    disso, a classe inteira fica com o motor de que essa asserção depende; infraestrutura que **nenhum** caso da classe
+>    usa (por exemplo, o broker que a fixture sobe e nenhum caso acessa) pode sair pela forma (a) abaixo, e a que algum
+>    caso usa, mesmo só como gatilho, fica.
 >
 >    **Para baratear a suíte, o primeiro recurso é o reuso de contêiner, que não é dublê**: um servidor Postgres por
 >    assembly de teste, com **banco próprio por classe**, copiado de um template migrado, nunca dividido com outra
@@ -314,9 +316,14 @@ nem a collation.
 - **C (transporte entre serviços):** o publisher em memória atrás do `ITaskJobPublisher`, que despacha para
   `ExecuteAsync` (ou retém, para o "Target nunca consumido").
 - **D:** sem fixture, ou no host compartilhado que já existe (`ApiHostCompositionCollection`, `InboxHostCompositionCollection`).
-- **Classe A não perde infraestrutura**, nem a que ela não afirma: `KnowledgeToolExecutionEndToEndTests` (A por
-  `pgvector`, RabbitMQ só como gatilho) e as A de `tests/` com RabbitMQ não usado (`IssuerTokenRoundTripTests`,
-  `RoleRoundTripTests` do `rt-inbox`) ficam como estão. É a leitura de "nada de A muda de lugar": A só muda de servidor.
+- **Classe A fica com o motor de que a asserção depende e com a infraestrutura que algum caso dela usa**, mesmo só como
+  gatilho. A que nenhum caso usa pode sair pela primeira forma acima (é o que a F1 faz com 6 A do workers, D7).
+  - **Fica com o broker:** `KnowledgeToolExecutionEndToEndTests`, A por `pgvector`, que usa o RabbitMQ como gatilho.
+  - **`IssuerTokenRoundTripTests` e `RoleRoundTripTests`**, do `rt-inbox`, sobem um RabbitMQ que nenhum caso usa e
+    poderiam perdê-lo por esta regra. Ficam como estão porque o `rt-inbox` está fora desta trilha (controles mutáveis da
+    fixture, D7).
+  - É a leitura de "nada de A muda de lugar": A não vai para dublê; só muda de servidor ou deixa de subir o que nenhum
+    caso usa.
 
 ### D4. Quanto vem de cada lado, com [M] e [E] separados
 
@@ -501,7 +508,13 @@ Cada fatia é change própria, com issue própria (convenção 23), baseline e f
     `TemporalContextMessageInstant` (sem ganho de parede; entram pela coerência e porque cada uma deixa de subir um
     broker em paralelo).
   - C: `AgentDelegationExecutionTests` com publisher em memória.
-  - **Fica com tudo:** as 12 A (inclusive `KnowledgeToolExecutionEndToEnd`, D3) e as `[MCP]`.
+  - **As 12 A do workers:**
+    - 6 não usam o broker e perdem só ele, ficando com o Postgres real: `KnowledgeIndexing`,
+      `KnowledgeIndexingConcurrency`, `KnowledgeToolSetResolver` e os três espelhos de schema.
+    - 5 usam o broker e ficam com tudo: `TaskJobConsumer`, `AgentDelegationConcurrency`,
+      `ConversationContextLockFailure`, `WorkerTests` e `KnowledgeToolExecutionEndToEnd` (gatilho, D3).
+    - 1 é `[MCP]` e fica fora: `McpToolSetResolver`.
+  - **Ficam com tudo também** as demais `[MCP]`.
   - Ganho: [M] −35 s + [E] −30 s.
 - **F2 — `apps/api`: Postgres compartilhado com template.** Maior ganho. Condições da D6.
   - A `ApiFactoryFixture` e as fixtures que montam o próprio Postgres (`AgentDeactivation`, `AgentProviderRejection`,
@@ -662,6 +675,20 @@ mudou. O que dizia "dublê" era o **título** (do proposal e da issue), e ele mu
 só onde a asserção não usa a infraestrutura". Se o dono preferir o meio no nome, a sugestão é
 `reuso-de-conteiner-nas-suites-dotnet`. **Decidido na revisão: o nome fica.**
 
+### D14. O inventário sai da change e vira `docs/inventario-testes.md`
+
+O inventário nasceu como artefato da change, mas não é registro congelado da decisão. As fatias (#353–#357) vão
+atualizar o destino das classes que mudam, e cada classe nova com contêiner entra nele pela asserção dela (convenção
+5). Dentro da change, ele iria para `openspec/changes/archive/` no archive, que é registro histórico congelado (o
+`check-docs.py` nem o varre), e cada atualização de fatia teria de editar um arquivo arquivado ou abrir uma cópia nova.
+
+Em `docs/`, ele é documentação viva: o `docs/development.md` aponta para ele, o `docs/README.md` o lista, e o
+`check-docs.py` confere os links. Foi movido com `git mv` (histórico preservado). As decisões D1 a D13 continuam no
+design, que vai para o archive. O inventário cita "design, Dn" como origem, e o cabeçalho dele diz onde o design fica.
+
+**Alternativa recusada:** deixar o inventário na change e copiar para `docs/` só no archive. Daria duas cópias durante
+a revisão, e a primeira fatia já editaria a de `docs/`.
+
 ### Árvore do que muda
 
 Nesta change (só texto):
@@ -670,6 +697,8 @@ Nesta change (só texto):
 01-ARQUITETURA_E_CONVENCOES.md          convenção 5 (D1); remissão na 15
 02-HISTORICO_E_STATUS.md                entrada e itens em aberto (D11)
 docs/development.md                     "Rodar os testes"
+docs/inventario-testes.md               o inventário, movido da change (D14)
+docs/README.md                          a entrada do inventário
 openspec/specs/test-infrastructure/     nova (sync do archive)
 ```
 

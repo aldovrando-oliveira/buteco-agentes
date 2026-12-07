@@ -1,15 +1,23 @@
 ## ADDED Requirements
 
 ### Requirement: Asserção que depende do motor roda contra o motor real
-Todo teste das suítes .NET de `apps/api`, `apps/workers`, `apps/inbox` e `tests/` cuja asserção depende de comportamento do Postgres ou do RabbitMQ (a lista da convenção 5 do `01-ARQUITETURA_E_CONVENCOES.md`: concorrência otimista, índice único e a recuperação do 23505, `CHECK`, FK e cascata, coluna gerada, `jsonb` e conversões do Npgsql, `pgvector`, SQL cru e SQL emitido, transação, locks consultivos, collation, migrations e espelho de schema, acordo entre apps, semântica do broker) SHALL rodar contra Postgres e RabbitMQ reais. Uma classe com ao menos um caso assim SHALL manter o motor real para a classe inteira e SHALL NOT perder infraestrutura real, nem a que a asserção dela não usa; a única mudança de infraestrutura admitida para ela é o reuso de servidor do requisito "Reuso de servidor com banco próprio por classe".
+Todo teste das suítes .NET de `apps/api`, `apps/workers`, `apps/inbox` e `tests/` cuja asserção depende de comportamento do Postgres ou do RabbitMQ (a lista da convenção 5 do `01-ARQUITETURA_E_CONVENCOES.md`: concorrência otimista, índice único e a recuperação do 23505, `CHECK`, FK e cascata, coluna gerada, `jsonb` e conversões do Npgsql, `pgvector`, SQL cru e SQL emitido, transação, locks consultivos, collation, migrations e espelho de schema, acordo entre apps, semântica do broker) SHALL rodar contra Postgres e RabbitMQ reais. Uma classe com ao menos um caso assim SHALL manter, para a classe inteira, o motor de que essa asserção depende e toda infraestrutura que algum caso da classe usa, mesmo só como gatilho. Infraestrutura que nenhum caso da classe usa MAY sair, pela forma "deixar de subir o broker que nenhuma asserção usa". Fora isso, a única mudança de infraestrutura admitida para ela é o reuso de servidor do requisito "Reuso de servidor com banco próprio por classe".
 
 #### Scenario: Classe A não recebe dublê
 - **WHEN** uma change troca a infraestrutura de uma classe de teste por dublê, por publisher em memória ou pela chamada direta da entrada do serviço
-- **THEN** a classe não está na categoria A do inventário da change `suites-dotnet-mais-leves`
+- **THEN** a classe não está na categoria A do inventário dos testes (`docs/inventario-testes.md`)
 
 #### Scenario: Um caso A segura a classe
 - **WHEN** uma classe tem um único caso cuja asserção depende do motor e os demais não
 - **THEN** a classe continua com o motor real enquanto esse caso estiver nela
+
+#### Scenario: Classe A deixa de subir o broker que nenhum caso usa
+- **WHEN** uma classe A cuja asserção depende do Postgres sobe um RabbitMQ que nenhum caso dela acessa
+- **THEN** a classe pode rodar numa fixture só de Postgres, e continua com o Postgres real
+
+#### Scenario: Classe A mantém o broker que usa como gatilho
+- **WHEN** uma classe A usa o RabbitMQ só como gatilho de entrada
+- **THEN** a classe continua subindo o RabbitMQ real e não passa a chamar a entrada do serviço direto
 
 ### Requirement: Reuso de servidor com banco próprio por classe
 Quando várias classes de teste compartilham um servidor Postgres, cada classe SHALL receber um banco próprio, criado para ela e nunca dividido com outra classe, copiado de um template migrado pelo mesmo assembly no início do processo. No fim de cada classe, o pool de conexões dela SHALL ser fechado e o banco dela SHALL ser apagado. O servidor compartilhado SHALL manter a configuração do contêiner que substitui, salvo valor justificado por medida registrada na change que o adotar; `max_connections` SHALL ficar no padrão da imagem quando o pico medido de conexões couber na metade dele.
@@ -61,7 +69,7 @@ Num servidor compartilhado, nenhum teste SHALL alterar estado do servidor (roles
 - **THEN** cada ocorrência está restrita ao próprio banco ou a classe dela não usa o servidor compartilhado, e a saída da varredura fica guardada com a change
 
 ### Requirement: Migrations e acordo entre apps partem do schema vazio
-Toda classe que afirma a cadeia de migrations a partir do zero, o estado anterior a uma migração, ou o acordo entre apps com as migrations reais (as marcadas `[vazio]` no inventário da change `suites-dotnet-mais-leves`, e as que vierem depois com o mesmo motivo) SHALL receber banco vazio, nunca o template, mesmo quando usar o servidor compartilhado. O template SHALL ser alcançável só pelo caminho da fixture que migra no início.
+Toda classe que afirma a cadeia de migrations a partir do zero, o estado anterior a uma migração, ou o acordo entre apps com as migrations reais (as marcadas `[vazio]` no inventário dos testes, `docs/inventario-testes.md`, e as que vierem depois com o mesmo motivo) SHALL receber banco vazio, nunca o template, mesmo quando usar o servidor compartilhado. O template SHALL ser alcançável só pelo caminho da fixture que migra no início.
 
 #### Scenario: Banco de migration parte vazio
 - **WHEN** um teste de migration pede o banco à fixture de migration no servidor compartilhado

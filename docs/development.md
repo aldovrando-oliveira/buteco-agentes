@@ -744,24 +744,13 @@ verificar — ver [conventions.md](conventions.md).
 A régua é a convenção 5 do `01-ARQUITETURA_E_CONVENCOES.md` (change `suites-dotnet-mais-leves`, #352). O que decide é
 **a asserção**, e não se o caminho é "principal".
 
-**1. A asserção depende do motor? Então Postgres e RabbitMQ reais.** A lista é fechada:
+**1. A asserção depende do motor? Então Postgres e RabbitMQ reais.** A lista do que conta como "depende do motor" é
+fechada e fica num lugar só: a convenção 5 do `01-ARQUITETURA_E_CONVENCOES.md`. Confira a classe contra ela, item por
+item.
 
-- concorrência otimista (`xmin`, token de concorrência);
-- índice único, inclusive parcial, e a recuperação do 23505;
-- `CHECK`, FK e cascata;
-- coluna gerada;
-- `jsonb` e conversões do Npgsql;
-- `pgvector`;
-- SQL cru e o SQL emitido;
-- transação;
-- locks consultivos e `pg_locks`;
-- collation;
-- migrations e espelho de schema;
-- acordo entre apps;
-- a semântica do broker (ack, nack, redelivery, prefetch, publisher confirm).
-
-Se **um** caso da classe depende disso, a classe inteira fica com o motor real e não perde nenhuma infraestrutura, nem
-a que esse caso não usa.
+Se **um** caso da classe depende de um item da lista, a classe inteira fica com o motor de que essa asserção depende.
+Infraestrutura que **nenhum** caso da classe usa pode sair, pela forma (a) do passo 3; por exemplo, o RabbitMQ que a
+fixture sobe e nenhum caso acessa. A que algum caso usa, mesmo só como gatilho, fica numa classe A.
 
 **2. Para baratear, o primeiro recurso é reusar o contêiner, não trocar por dublê.** É um servidor Postgres por assembly
 de teste, com **banco próprio por classe**, copiado de um template migrado, nunca dividido com outra classe.
@@ -799,8 +788,8 @@ item" continua com os dois lados.
 
 **Onde está o inventário:** a categoria de cada classe com contêiner (A motor real, B armazenamento, C transporte, D
 lógica pura), a asserção que decide, as marcas `[vazio]`, `[conc]` e `[MCP]` e o destino por fatia ficam em
-`openspec/changes/archive/2026-12-06-suites-dotnet-mais-leves/inventario.md`. A classe nova entra na categoria pela
-asserção dela, com a mesma régua.
+[inventario-testes.md](inventario-testes.md). A classe nova com contêiner entra lá, na categoria da asserção dela, na
+change que a cria.
 
 ### Rodadas intermediárias: a seleção pelo diff
 

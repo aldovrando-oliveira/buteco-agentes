@@ -1432,7 +1432,9 @@ de propor algo nesta base:
    e o SQL emitido (ordenação e desempate, `FOR UPDATE`, `SKIP LOCKED`); transação; locks consultivos e o que se lê de
    `pg_locks`; collation; migrations e espelho de schema; acordo entre apps (convenção 11); e a semântica do broker
    (ack, nack, redelivery, prefetch, consumidores concorrentes, publisher confirm). Se **um** caso da classe depende
-   disso, a classe fica com o motor real.
+   disso, a classe inteira fica com o motor de que essa asserção depende; infraestrutura que **nenhum** caso da classe
+   usa (por exemplo, o broker que a fixture sobe e nenhum caso acessa) pode sair pela forma (a) abaixo, e a que algum
+   caso usa, mesmo só como gatilho, fica.
 
    **Para baratear a suíte, o primeiro recurso é o reuso de contêiner, que não é dublê**: um servidor Postgres por
    assembly de teste, com **banco próprio por classe**, copiado de um template migrado, nunca dividido com outra
