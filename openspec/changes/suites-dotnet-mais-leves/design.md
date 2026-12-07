@@ -270,10 +270,11 @@ Texto proposto para o `01` (substitui o item 5 inteiro):
 >    **Dublê só onde a asserção não usa a infraestrutura**, em três formas e só nelas: (a) a classe que não usa o broker
 >    deixa de subi-lo, e a que só o usa como gatilho de entrada chama a entrada pública que o consumidor chamaria (ou um
 >    publisher em memória atrás de uma porta **que já existe em produção**), enquanto o caminho do consumidor continua
->    guardado por uma classe com broker real; (b) EF Core InMemory, **só** para entidade sem nenhum item da lista acima e
->    para fluxo sem `ExecuteUpdate`, `ExecuteDelete`, SQL cru ou transação explícita; (c) nenhuma infraestrutura, quando
->    a lógica é pura e estava num host por conveniência. **Porta de produção criada só para o teste não é forma aceita**
->    (convenção 2): se o teste precisa dela, fica com o motor real.
+>    guardado por uma classe com broker real; (b) EF Core InMemory, **só** para entidade sem nenhum item da lista acima
+>    e para fluxo sem `ExecuteUpdate`, `ExecuteDelete`, SQL cru ou transação explícita, e a change que acrescentar a uma
+>    entidade qualquer item da lista acima move os testes InMemory dessa entidade para o motor real na mesma change; (c)
+>    nenhuma infraestrutura, quando a lógica é pura e estava num host por conveniência. **Porta de produção criada só
+>    para o teste não é forma aceita** (convenção 2): se o teste precisa dela, fica com o motor real.
 >
 >    **Todo teste que troca infraestrutura real por dublê é um guarda novo pela convenção 15**: o defeito que a asserção
 >    protege é reintroduzido de propósito, o teste com o dublê reprova, e só então a troca fica. Teste que passa com o

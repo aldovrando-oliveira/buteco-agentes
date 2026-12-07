@@ -8792,6 +8792,10 @@ implementação (o custo de DI da causa 1 não era visível antes de injetar).
   - **O que cobre:** o fechamento completo, antes do archive (convenção 19).
   - **Refinamento possível, sem gatilho:** `tests/Shared/**` selecionar só os três
     projetos que linkam o arquivo, em vez de tudo.
+    A F2 (#354, `suites-dotnet-mais-leves`) faz esse refinamento para o arquivo
+    vinculado novo do servidor Postgres compartilhado: ele seleciona só as suítes que
+    o vinculam, com teste do próprio seletor. O resto de `tests/Shared/` continua
+    como está.
   - **Limite do `.gitignore`:** se ele passar a esconder um projeto de teste, a
     descoberta do script e a do guarda de alcance (G3) deixam de vê-lo juntas,
     porque as duas partem da mesma lista de arquivos.

@@ -46,10 +46,11 @@ texto mudar.
 - [x] 1.3 (docs) `01`, convenção 15: uma frase que aponta para a convenção 5 (teste que troca infraestrutura real por
   dublê, e classe de concorrência cuja fixture muda, são guarda novo).
   **Feito.**
-- [ ] 1.4 (docs) `docs/development.md`, "Rodar os testes": a régua da convenção 5 para quem escreve teste novo (reuso
+- [x] 1.4 (docs) `docs/development.md`, "Rodar os testes": a régua da convenção 5 para quem escreve teste novo (reuso
   primeiro, banco próprio por classe, exceções ao template, o que exige motor real, as três formas de dublê, a porta
   proibida) e o caminho do inventário.
-  **Fora deste apply, por decisão do dono** ("só 01 e 02"): fica pendente até o dono decidir.
+  **Feito** na revisão do apply, por decisão do dono: a subseção "Teste novo: infraestrutura real, reuso de contêiner
+  e dublê", antes de "Rodadas intermediárias", com o caminho do inventário depois do archive.
 - [x] 1.5 (docs) `02-HISTORICO_E_STATUS.md`: a entrada da change (o novo objetivo e por que mudou, a baseline com o
   estado, a série baseline × POC com a linha "`apps/api`: N rodadas, M inconclusivas, 6 threads", a decomposição da D4
   com [M] e [E] separados, a recusa da D8, a decisão de não criar portas) e os itens em aberto da D11.
@@ -67,7 +68,7 @@ texto mudar.
 - [x] 2.1 (repo) `openspec validate suites-dotnet-mais-leves --strict` sem erro.
 - [x] 2.2 (repo) `git diff --stat` só com `01`, `02`, `docs/development.md` e `openspec/`. Nenhum arquivo de `apps/`,
   `libs/` ou `tests/`.
-  **Feito:** `01`, `02` e `openspec/` (sem `docs/development.md`, que ficou fora, 1.4).
+  **Feito:** `01`, `02`, `docs/development.md` e `openspec/`.
 - [x] 2.3 (repo) `python3 scripts/selecionar-testes.py --passos`: o plano só com os dois de sempre (`check-docs.py` e os
   testes do script), porque só há docs e `openspec/`. Saída guardada junto da change.
   **Feito:** os dois de sempre, em `selecao-de-testes.txt`; os 12 testes dos scripts aprovados.

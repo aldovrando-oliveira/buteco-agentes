@@ -739,6 +739,69 @@ Os três projetos em `tests/` são as únicas exceções ao isolamento entre app
 e existem exatamente para verificar acordos que nenhum app sozinho consegue
 verificar — ver [conventions.md](conventions.md).
 
+### Teste novo: infraestrutura real, reuso de contêiner e dublê
+
+A régua é a convenção 5 do `01-ARQUITETURA_E_CONVENCOES.md` (change `suites-dotnet-mais-leves`, #352). O que decide é
+**a asserção**, e não se o caminho é "principal".
+
+**1. A asserção depende do motor? Então Postgres e RabbitMQ reais.** A lista é fechada:
+
+- concorrência otimista (`xmin`, token de concorrência);
+- índice único, inclusive parcial, e a recuperação do 23505;
+- `CHECK`, FK e cascata;
+- coluna gerada;
+- `jsonb` e conversões do Npgsql;
+- `pgvector`;
+- SQL cru e o SQL emitido;
+- transação;
+- locks consultivos e `pg_locks`;
+- collation;
+- migrations e espelho de schema;
+- acordo entre apps;
+- a semântica do broker (ack, nack, redelivery, prefetch, publisher confirm).
+
+Se **um** caso da classe depende disso, a classe inteira fica com o motor real e não perde nenhuma infraestrutura, nem
+a que esse caso não usa.
+
+**2. Para baratear, o primeiro recurso é reusar o contêiner, não trocar por dublê.** É um servidor Postgres por assembly
+de teste, com **banco próprio por classe**, copiado de um template migrado, nunca dividido com outra classe.
+
+- **A fixture:** chega pelas fatias (F2 #354 no `apps/api`, F5 #355 no `apps/workers`, F3 #356 no `apps/inbox` e em
+  `tests/`), num arquivo de `tests/Shared/` vinculado a cada projeto. Até a fatia do seu app, cada classe ainda sobe o
+  próprio contêiner.
+- **No servidor compartilhado:**
+  - nenhum teste altera o servidor (roles, configuração, extensão fora do template, `template1`);
+  - quem lê ou age sobre o servidor (`pg_locks`, `pg_stat_activity`, `pg_terminate_backend`) filtra pelo próprio banco;
+  - a classe fecha o pool e apaga o banco no fim.
+- **Exceções ao template** (marcadas `[vazio]` no inventário): o teste de migration, o que afirma o estado antes de
+  migrar e o de acordo entre apps que migra do zero recebem **banco vazio**, nunca o template. Um teste de migration
+  que recebesse o template poderia ficar verde testando outro caminho.
+- **Teste que afirma tempo de execução no Postgres** (como a `IdentityTokenPruneQueryPlanTests`) fica num contêiner só
+  dele.
+- **Classe de concorrência cuja fixture muda** (marcada `[conc]`): é provada contra o defeito com a fixture nova.
+
+**3. Dublê só onde a asserção não usa a infraestrutura**, e só numa destas três formas:
+
+- **(a) Broker não usado ou só gatilho:** a classe que não usa o RabbitMQ deixa de subi-lo. A que só o usa como gatilho
+  chama a entrada pública que o consumidor chamaria, ou um publisher em memória atrás de uma porta **que já existe em
+  produção**. O caminho do consumidor continua guardado por uma classe com broker real.
+- **(b) EF Core InMemory:** **só** para entidade sem nenhum item da lista do passo 1 e para fluxo sem `ExecuteUpdate`,
+  `ExecuteDelete`, SQL cru ou transação explícita. A change que acrescentar a uma entidade qualquer item da lista move
+  os testes InMemory dessa entidade para o motor real na mesma change.
+- **(c) Nenhuma infraestrutura:** quando a lógica é pura e só estava num host por conveniência.
+
+**Porta de produção criada só para o teste não é forma aceita.** Se o dublê só cabe com uma interface nova no código de
+produção, o teste fica com o motor real (convenção 2).
+
+**4. Toda troca de infraestrutura é guarda novo** (convenção 15). Reintroduza o defeito que a asserção protege e veja a
+classe reprovar com a infraestrutura nova. Só então a troca fica. Os casos mantêm os nomes, e todo par "com item"/"sem
+item" continua com os dois lados.
+
+**Onde está o inventário:** a categoria de cada classe com contêiner (A motor real, B armazenamento, C transporte, D
+lógica pura), a asserção que decide, as marcas `[vazio]`, `[conc]` e `[MCP]` e o destino por fatia ficam em
+`openspec/changes/archive/2026-12-06-suites-dotnet-mais-leves/inventario.md`. A classe nova entra na categoria pela
+asserção dela, com a mesma régua.
+
 ### Rodadas intermediárias: a seleção pelo diff
 
 Durante uma change, entre a baseline e o fechamento, não é preciso rodar todas as suítes a
