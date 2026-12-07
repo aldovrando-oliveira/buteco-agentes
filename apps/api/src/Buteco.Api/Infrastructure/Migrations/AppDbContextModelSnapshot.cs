@@ -547,6 +547,74 @@ namespace Buteco.Api.Infrastructure.Migrations
                     b.ToTable("external_application_secrets", (string)null);
                 });
 
+            modelBuilder.Entity("Buteco.Api.HttpTools.Entities.HttpTool", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AuthHeaderName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("AuthType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("BaseUrl")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DefaultTimeoutSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("EncryptedCredential")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("OAuthAudience")
+                        .HasColumnType("text");
+
+                    b.Property<string>("OAuthClientAuthMethod")
+                        .HasColumnType("text");
+
+                    b.Property<string>("OAuthClientId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("OAuthScope")
+                        .HasColumnType("text");
+
+                    b.Property<bool?>("OAuthSendResource")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("OAuthTokenUrl")
+                        .HasColumnType("text");
+
+                    b.Property<int>("ResponseMaxCharacters")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("http_tools", (string)null);
+                });
+
             modelBuilder.Entity("Buteco.Api.Identity.Keys.IdentityKey", b =>
                 {
                     b.Property<string>("Kid")

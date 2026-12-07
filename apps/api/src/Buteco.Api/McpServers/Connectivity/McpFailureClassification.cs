@@ -1,3 +1,4 @@
+using Buteco.Api.OutboundAuth;
 using System.Net;
 using System.Net.Http;
 using Buteco.OutboundDestinations;
@@ -21,9 +22,9 @@ public static class McpFailureClassification
     // Erro JSON-RPC depois de o handshake ter sido aceito: na descoberta e no vínculo, é o
     // tools/list que recusa (convenção 13; decisão do dono de 30/11/2026).
     public const string ToolsListRefusedMessage = "O servidor MCP aceitou a conexão, mas recusou a listagem de tools.";
-    public const string NameResolutionMessage = "O nome do servidor não foi encontrado (DNS).";
-    public const string ConnectionMessage = "A conexão com o servidor não foi estabelecida.";
-    public const string SecureConnectionMessage = "A conexão segura (TLS) com o servidor falhou.";
+    public const string NameResolutionMessage = OutboundNetworkMessages.NameResolution;
+    public const string ConnectionMessage = OutboundNetworkMessages.Connection;
+    public const string SecureConnectionMessage = OutboundNetworkMessages.SecureConnection;
     public const string TimeoutMessage = "O servidor não respondeu no tempo limite.";
     public const string OtherNetworkMessage = "Não foi possível conectar ao servidor MCP.";
     public const string InvalidSavedUrlMessage = "A Url salva deste servidor não é uma URL http ou https válida, sem usuário e senha. Edite o servidor.";

@@ -11,6 +11,7 @@ using Buteco.Api.Knowledge.Indexing;
 using Buteco.Api.KnowledgeBases.Entities;
 using Buteco.Api.KnowledgeDocuments.Entities;
 using Buteco.Api.KnowledgeFragments.Entities;
+using Buteco.Api.HttpTools.Entities;
 using Buteco.Api.McpServers.Entities;
 using Buteco.Api.Providers.Entities;
 using Buteco.Api.RejectionMetrics.Entities;
@@ -37,6 +38,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<A2ATaskRecord> A2ATasks => Set<A2ATaskRecord>();
 
     public DbSet<McpServer> McpServers => Set<McpServer>();
+
+    public DbSet<HttpTool> HttpTools => Set<HttpTool>();
 
     public DbSet<AgentMcpServer> AgentMcpServers => Set<AgentMcpServer>();
 
@@ -194,6 +197,31 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(mcpServer => mcpServer.IsActive).IsRequired().HasDefaultValue(true);
             entity.Property(mcpServer => mcpServer.CreatedAt).IsRequired();
             entity.Property(mcpServer => mcpServer.UpdatedAt).IsRequired();
+        });
+
+        // Ferramentas (change catalogo-de-ferramentas, D1 e D10): o mesmo molde de mcp_servers para a
+        // autenticação, com os enums pelo NOME do membro, que é o que o apps/workers vai ler (#345).
+        modelBuilder.Entity<HttpTool>(entity =>
+        {
+            entity.ToTable("http_tools");
+            entity.HasKey(tool => tool.Id);
+            entity.Property(tool => tool.Name).IsRequired();
+            entity.Property(tool => tool.Description).IsRequired();
+            entity.Property(tool => tool.BaseUrl).IsRequired();
+            entity.Property(tool => tool.AuthType).IsRequired().HasConversion<string>();
+            entity.Property(tool => tool.EncryptedCredential).IsRequired(false);
+            entity.Property(tool => tool.AuthHeaderName).IsRequired(false);
+            entity.Property(tool => tool.OAuthTokenUrl).IsRequired(false);
+            entity.Property(tool => tool.OAuthClientId).IsRequired(false);
+            entity.Property(tool => tool.OAuthScope).IsRequired(false);
+            entity.Property(tool => tool.OAuthClientAuthMethod).IsRequired(false).HasConversion<string>();
+            entity.Property(tool => tool.OAuthAudience).IsRequired(false);
+            entity.Property(tool => tool.OAuthSendResource).IsRequired(false);
+            entity.Property(tool => tool.DefaultTimeoutSeconds).IsRequired();
+            entity.Property(tool => tool.ResponseMaxCharacters).IsRequired();
+            entity.Property(tool => tool.IsActive).IsRequired().HasDefaultValue(true);
+            entity.Property(tool => tool.CreatedAt).IsRequired();
+            entity.Property(tool => tool.UpdatedAt).IsRequired();
         });
 
         modelBuilder.Entity<AgentMcpServer>(entity =>

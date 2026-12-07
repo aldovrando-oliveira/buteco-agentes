@@ -1,5 +1,5 @@
 using Buteco.Api.McpServers.Connectivity;
-using Buteco.Api.McpServers.OAuth;
+using Buteco.Api.OutboundAuth;
 using Buteco.Api.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
@@ -45,7 +45,19 @@ public class HttpClientHeaderRedactionTests(ApiFactoryFixture factory) : IClassF
     {
         var options = factory.Services
             .GetRequiredService<IOptionsMonitor<HttpClientFactoryOptions>>()
-            .Get(McpOAuthTokenClient.HttpClientName);
+            .Get(McpOAuthTokenCaller.HttpClientName);
+
+        Assert.True(options.ShouldRedactHeaderValue("Authorization"));
+    }
+
+    // O client do pedido de token da Ferramenta (change catalogo-de-ferramentas, D7), com o secret no
+    // Basic como o do MCP.
+    [Fact]
+    public void HttpToolOAuthTokenClient_RedactsAuthorizationInLogs()
+    {
+        var options = factory.Services
+            .GetRequiredService<IOptionsMonitor<HttpClientFactoryOptions>>()
+            .Get(Buteco.Api.HttpTools.Connectivity.HttpToolTokenTester.HttpClientName);
 
         Assert.True(options.ShouldRedactHeaderValue("Authorization"));
     }

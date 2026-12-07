@@ -1,10 +1,9 @@
 using System.Net;
 using Buteco.Api.McpServers.Connectivity;
 using Buteco.Api.McpServers.Entities;
-using Buteco.Api.McpServers.OAuth;
+using Buteco.Api.OutboundAuth;
 using Buteco.Api.Tests.Support;
 using Buteco.OutboundDestinations;
-using Buteco.Api.OutboundAuth;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Buteco.Api.Tests;
@@ -23,9 +22,11 @@ public class McpOAuthTokenClientTests
 
     private readonly FakeOAuthTokenEndpointHandler _endpoint = new();
 
-    private McpOAuthTokenClient Client(TimeProvider? time = null) => new(new SingleHandlerFactory(_endpoint), time ?? TimeProvider.System);
+    // O cliente saiu do MCP (change catalogo-de-ferramentas, D5): o auxiliar passa o caller do MCP, e
+    // as mensagens afirmadas aqui continuam as de antes, com o fecho dele.
+    private McpTokenRequests Client(TimeProvider? time = null) => new(new OAuthTokenClient(new SingleHandlerFactory(_endpoint), time ?? TimeProvider.System));
 
-    private static McpOAuthConfiguration Config(
+    private static OAuthClientCredentialsConfiguration Config(
         OAuthClientAuthMethod method = OAuthClientAuthMethod.ClientSecretBasic,
         string? scope = null,
         string? audience = null,
@@ -110,7 +111,7 @@ public class McpOAuthTokenClientTests
 
         var result = await Client().RequestAsync(Config(), Secret, CancellationToken.None);
 
-        Assert.Equal(McpConnectionTestFailureReason.TokenResponseInvalid, result.FailureReason);
+        Assert.Equal(OAuthTokenFailureReason.TokenResponseInvalid, result.FailureReason);
         Assert.Single(_endpoint.Requests);
         Assert.Equal($"A resposta do endpoint de token {Host} não pode ser usada: redirect para outro endereço, que não é seguido. Nenhuma requisição foi feita ao servidor MCP.", result.Message);
     }
@@ -132,7 +133,7 @@ public class McpOAuthTokenClientTests
         time.Advance(TimeSpan.FromSeconds(5));
         var result = await pending.WaitAsync(TimeSpan.FromSeconds(10));
 
-        Assert.Equal(McpConnectionTestFailureReason.TokenEndpointUnavailable, result.FailureReason);
+        Assert.Equal(OAuthTokenFailureReason.TokenEndpointUnavailable, result.FailureReason);
         Assert.Equal($"Não foi possível obter o token em {Host}: tempo esgotado (5 s). Nenhuma requisição foi feita ao servidor MCP.", result.Message);
     }
 
@@ -178,7 +179,7 @@ public class McpOAuthTokenClientTests
 
         var result = await Client().RequestAsync(Config(), Secret, CancellationToken.None);
 
-        Assert.Equal(McpConnectionTestFailureReason.TokenResponseInvalid, result.FailureReason);
+        Assert.Equal(OAuthTokenFailureReason.TokenResponseInvalid, result.FailureReason);
         Assert.Null(result.AccessToken);
         Assert.Equal($"A resposta do endpoint de token {Host} não pode ser usada: {what}. Nenhuma requisição foi feita ao servidor MCP.", result.Message);
     }
@@ -190,7 +191,7 @@ public class McpOAuthTokenClientTests
 
         var result = await Client().RequestAsync(Config(), Secret, CancellationToken.None);
 
-        Assert.Equal(McpConnectionTestFailureReason.OAuthClientRejected, result.FailureReason);
+        Assert.Equal(OAuthTokenFailureReason.OAuthClientRejected, result.FailureReason);
         Assert.Equal($"O servidor de autorização {Host} recusou o cliente (401, invalid_client). Nenhuma requisição foi feita ao servidor MCP.", result.Message);
         Assert.DoesNotContain("Client secret is wrong", result.Message);
     }
@@ -202,7 +203,7 @@ public class McpOAuthTokenClientTests
 
         var result = await Client().RequestAsync(Config(), Secret, CancellationToken.None);
 
-        Assert.Equal(McpConnectionTestFailureReason.OAuthClientRejected, result.FailureReason);
+        Assert.Equal(OAuthTokenFailureReason.OAuthClientRejected, result.FailureReason);
         Assert.Equal($"O servidor de autorização {Host} recusou o cliente (401). Nenhuma requisição foi feita ao servidor MCP.", result.Message);
     }
 
@@ -213,7 +214,7 @@ public class McpOAuthTokenClientTests
 
         var result = await Client().RequestAsync(Config(), Secret, CancellationToken.None);
 
-        Assert.Equal(McpConnectionTestFailureReason.TokenRequestRejected, result.FailureReason);
+        Assert.Equal(OAuthTokenFailureReason.TokenRequestRejected, result.FailureReason);
         Assert.Equal($"O servidor de autorização {Host} recusou o pedido de token (400, invalid_scope). Nenhuma requisição foi feita ao servidor MCP.", result.Message);
     }
 
@@ -224,7 +225,7 @@ public class McpOAuthTokenClientTests
 
         var result = await Client().RequestAsync(Config(), Secret, CancellationToken.None);
 
-        Assert.Equal(McpConnectionTestFailureReason.TokenRequestRejected, result.FailureReason);
+        Assert.Equal(OAuthTokenFailureReason.TokenRequestRejected, result.FailureReason);
         Assert.Equal($"O servidor de autorização {Host} recusou o pedido de token (400). Nenhuma requisição foi feita ao servidor MCP.", result.Message);
     }
 
@@ -235,9 +236,9 @@ public class McpOAuthTokenClientTests
 
         var result = await Client().RequestAsync(Config(), Secret, CancellationToken.None);
 
-        Assert.Equal(McpConnectionTestFailureReason.TokenRequestRejected, result.FailureReason);
+        Assert.Equal(OAuthTokenFailureReason.TokenRequestRejected, result.FailureReason);
         Assert.Contains("(400, invalid_request)", result.Message);
-        Assert.Contains(McpOAuthTokenClient.ResourceHint.Trim(), result.Message);
+        Assert.Contains(OAuthTokenClient.ResourceHint.Trim(), result.Message);
         Assert.DoesNotContain("AADSTS901002", result.Message);
     }
 
@@ -249,8 +250,8 @@ public class McpOAuthTokenClientTests
         var sent = await Client().RequestAsync(Config(), Secret, CancellationToken.None);
         var notSent = await Client().RequestAsync(Config(sendResource: false), Secret, CancellationToken.None);
 
-        Assert.Equal($"O servidor de autorização {Host} recusou o pedido de token (400, invalid_target).{McpOAuthTokenClient.ResourceHint} Nenhuma requisição foi feita ao servidor MCP.", sent.Message);
-        Assert.DoesNotContain(McpOAuthTokenClient.ResourceHint.Trim(), notSent.Message);
+        Assert.Equal($"O servidor de autorização {Host} recusou o pedido de token (400, invalid_target).{OAuthTokenClient.ResourceHint} Nenhuma requisição foi feita ao servidor MCP.", sent.Message);
+        Assert.DoesNotContain(OAuthTokenClient.ResourceHint.Trim(), notSent.Message);
     }
 
     [Fact]
@@ -260,7 +261,7 @@ public class McpOAuthTokenClientTests
 
         var result = await Client().RequestAsync(Config(), Secret, CancellationToken.None);
 
-        Assert.DoesNotContain(McpOAuthTokenClient.ResourceHint.Trim(), result.Message);
+        Assert.DoesNotContain(OAuthTokenClient.ResourceHint.Trim(), result.Message);
     }
 
     [Theory]
@@ -283,7 +284,7 @@ public class McpOAuthTokenClientTests
 
         var result = await Client().RequestAsync(Config(), Secret, CancellationToken.None);
 
-        Assert.Equal(McpConnectionTestFailureReason.TokenRequestRejected, result.FailureReason);
+        Assert.Equal(OAuthTokenFailureReason.TokenRequestRejected, result.FailureReason);
         Assert.Equal($"O servidor de autorização {Host} recusou o pedido de token (400). Nenhuma requisição foi feita ao servidor MCP.", result.Message);
     }
 
@@ -297,7 +298,7 @@ public class McpOAuthTokenClientTests
 
         var result = await Client().RequestAsync(Config(), Secret, CancellationToken.None);
 
-        Assert.Equal(McpConnectionTestFailureReason.TokenEndpointUnavailable, result.FailureReason);
+        Assert.Equal(OAuthTokenFailureReason.TokenEndpointUnavailable, result.FailureReason);
         Assert.Equal($"Não foi possível obter o token em {Host}: HTTP {(int)status}. Nenhuma requisição foi feita ao servidor MCP.", result.Message);
     }
 
@@ -314,7 +315,7 @@ public class McpOAuthTokenClientTests
         var result = await Client().RequestAsync(Config(), Secret, CancellationToken.None);
 
         var cause = char.ToLowerInvariant(sentence[0]) + sentence[1..^1];
-        Assert.Equal(McpConnectionTestFailureReason.TokenEndpointUnavailable, result.FailureReason);
+        Assert.Equal(OAuthTokenFailureReason.TokenEndpointUnavailable, result.FailureReason);
         Assert.Equal($"Não foi possível obter o token em {Host}: {cause}. Nenhuma requisição foi feita ao servidor MCP.", result.Message);
         Assert.DoesNotContain("sentinela", result.Message);
         Assert.DoesNotContain(error.ToString(), result.Message);
@@ -329,8 +330,14 @@ public class McpOAuthTokenClientTests
 
         var result = await Client().RequestAsync(Config(), Secret, CancellationToken.None);
 
-        Assert.Equal(McpConnectionTestFailureReason.TokenEndpointBlocked, result.FailureReason);
+        Assert.Equal(OAuthTokenFailureReason.TokenEndpointBlocked, result.FailureReason);
         Assert.Equal("O destino da URL de token não é permitido nesta instalação. Nenhuma requisição foi feita.", result.Message);
+    }
+
+    private sealed class McpTokenRequests(OAuthTokenClient client)
+    {
+        public Task<OAuthTokenResult> RequestAsync(OAuthClientCredentialsConfiguration configuration, string clientSecret, CancellationToken cancellationToken) =>
+            client.RequestAsync(configuration, clientSecret, McpOAuthTokenCaller.Instance, cancellationToken);
     }
 
     private sealed class SingleHandlerFactory(HttpMessageHandler handler) : IHttpClientFactory
