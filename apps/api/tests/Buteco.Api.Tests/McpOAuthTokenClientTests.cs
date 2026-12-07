@@ -4,6 +4,7 @@ using Buteco.Api.McpServers.Entities;
 using Buteco.Api.McpServers.OAuth;
 using Buteco.Api.Tests.Support;
 using Buteco.OutboundDestinations;
+using Buteco.Api.OutboundAuth;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Buteco.Api.Tests;
@@ -25,7 +26,7 @@ public class McpOAuthTokenClientTests
     private McpOAuthTokenClient Client(TimeProvider? time = null) => new(new SingleHandlerFactory(_endpoint), time ?? TimeProvider.System);
 
     private static McpOAuthConfiguration Config(
-        McpOAuthClientAuthMethod method = McpOAuthClientAuthMethod.ClientSecretBasic,
+        OAuthClientAuthMethod method = OAuthClientAuthMethod.ClientSecretBasic,
         string? scope = null,
         string? audience = null,
         bool sendResource = true,
@@ -55,7 +56,7 @@ public class McpOAuthTokenClientTests
     [Fact]
     public async Task ClientSecretPost_PutsTheCredentialsInTheBody_WithoutAuthorization()
     {
-        await Client().RequestAsync(Config(McpOAuthClientAuthMethod.ClientSecretPost), Secret, CancellationToken.None);
+        await Client().RequestAsync(Config(OAuthClientAuthMethod.ClientSecretPost), Secret, CancellationToken.None);
 
         var request = Assert.Single(_endpoint.Requests);
         Assert.Equal("client_credentials", request.Form["grant_type"]);

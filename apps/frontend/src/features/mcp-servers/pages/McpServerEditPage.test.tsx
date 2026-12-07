@@ -319,6 +319,38 @@ describe('McpServerEditPage', () => {
       expect(navigateMock).not.toHaveBeenCalled();
     });
 
+    // #167 (change mcp-credencial-valor-validado, D5): o BearerToken passa pela mesma regra de
+    // valor do CustomHeader, e o 400 chega ao campo da credencial pelo mesmo fieldErrorsFrom.
+    it('400 da API em credential de um servidor BearerToken aparece no campo "Credencial" e não navega', async () => {
+      vi.mocked(getMcpServer).mockResolvedValue(mcpServer);
+      vi.mocked(updateMcpServer).mockRejectedValue(
+        new ApiError(400, 'Validação falhou', {
+          title: 'Validação falhou',
+          status: 400,
+          errors: { credential: ['A credencial não pode começar nem terminar com espaço.'] },
+        }),
+      );
+      const user = userEvent.setup();
+
+      renderPage(mcpServer.id);
+
+      await user.type(await screen.findByLabelText(/^credencial/i), ' segredo-bearer');
+      await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
+
+      await waitFor(() =>
+        expect(updateMcpServer).toHaveBeenCalledWith(
+          mcpServer.id,
+          expect.objectContaining({ authType: 'BearerToken', credential: ' segredo-bearer' }),
+        ),
+      );
+      await screen.findByText('A credencial não pode começar nem terminar com espaço.');
+      expectErrorOnField(
+        screen.getByLabelText(/^credencial/i),
+        'A credencial não pode começar nem terminar com espaço.',
+      );
+      expect(navigateMock).not.toHaveBeenCalled();
+    });
+
     // O fluxo do quadro "Erros" do protótipo: nome que a API recusa, token
     // preenchido, o PUT sai e o 400 volta para o campo do nome.
     it('400 da API em authHeaderName aparece no campo "Nome do header" e não navega', async () => {

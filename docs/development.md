@@ -833,6 +833,7 @@ projeto sem regra para isso. Essas duas coisas mudam em `apps/` e em `tests/`, n
 | `scripts/**` | nada além dos dois de sempre |
 | **qualquer outro** (`Directory.*.props`, `global.json`, `libs/`, `tests/Shared/`, app novo, `deploy/`, compose) | **tudo** |
 | acréscimo: qualquer `*.csproj`, e `apps/frontend/package.json` | o `ProductVersionCoherenceTests` do api (filtrado) |
+| acréscimo: `features/mcp-servers/types/mcpServer.ts` e `features/mcp-servers/components/ConnectionTestResultAlert.tsx` do frontend | o `McpFailureReasonWireAgreementTests` do api (filtrado), que compara os motivos do teste de conexão das duas pontas |
 
 **Por que os artefatos de outra pilha têm regra própria.** O `nginx.conf` do frontend é
 conferido por testes .NET de três apps (`tests/Shared/NginxRouting.cs`). A versão do produto,

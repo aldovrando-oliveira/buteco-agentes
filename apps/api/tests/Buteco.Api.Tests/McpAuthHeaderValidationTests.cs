@@ -2,9 +2,12 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Buteco.Api.Infrastructure;
+using Buteco.Api.McpServers.Entities;
+using Buteco.Api.McpServers.Security;
 using Buteco.Api.McpServers.Requests;
 using Buteco.Api.McpServers.Responses;
 using Buteco.Api.Tests.Support;
+using Buteco.Api.OutboundAuth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -179,6 +182,157 @@ public class McpAuthHeaderValidationTests(McpConnectionTestFixture factory) : IC
         Assert.Contains("None", message);
         Assert.Contains("BearerToken", message);
         Assert.Contains("CustomHeader", message);
+    }
+
+    // --- Valor da credencial BearerToken (#167; change mcp-credencial-valor-validado, D1) ---
+    //
+    // A mesma regra do CustomHeader, inteira: o Bearer vai cru em Authorization depois de
+    // "Bearer ", e o SDK copia o header com TryAddWithoutValidation. Toda asserção sobre o
+    // segredo lê o texto bruto da resposta.
+
+    [Theory]
+    [InlineData("SEGREDO-crlf\r\nX-Injetado: 1")]
+    [InlineData("SEGREDO-lf\nX-Injetado: 1")]
+    [InlineData("SEGREDO-nulo\0")]
+    [InlineData("SEGREDO-del\u007f")]
+    [InlineData("SEGREDO-çã")]
+    [InlineData(" SEGREDO-ponta")]
+    [InlineData("SEGREDO-ponta ")]
+    public async Task CreateBearer_InvalidCredentialValue_ReturnsValidationProblemWithoutTheValue(string credential)
+    {
+        var serverName = $"Bearer Ruim {Guid.NewGuid():N}";
+
+        var response = await _client.PostAsJsonAsync("/mcp-servers", BearerRequest(serverName, credential));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("credential", ErrorKeys(body));
+        Assert.DoesNotContain("SEGREDO-", body);
+        Assert.False(await ServerExistsAsync(serverName));
+    }
+
+    // O par "com item" do caso acima (convenção 5): um token68 com todos os símbolos que a RFC
+    // 9110 admite (§11.2) continua aceito. É o que impede a regra de recusar demais.
+    [Fact]
+    public async Task CreateBearer_Token68Credential_IsCreated()
+    {
+        var response = await _client.PostAsJsonAsync("/mcp-servers", BearerRequest($"Bearer Token68 {Guid.NewGuid():N}", "abc.DEF-123_~+/="));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateBearer_EdgeSpace_HasTheSameMessageAsCustomHeader()
+    {
+        var bearer = await _client.PostAsJsonAsync("/mcp-servers", BearerRequest($"Bearer Ponta {Guid.NewGuid():N}", " abc"));
+        var customHeader = await _client.PostAsJsonAsync("/mcp-servers", CustomHeaderRequest($"Header Ponta {Guid.NewGuid():N}", "X-API-TOKEN", " abc"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, bearer.StatusCode);
+        Assert.Equal(CredentialErrorOf(await customHeader.Content.ReadAsStringAsync()), CredentialErrorOf(await bearer.Content.ReadAsStringAsync()));
+    }
+
+    [Fact]
+    public async Task UpdateBearer_InvalidNewCredential_Returns400AndKeepsTheRecord()
+    {
+        var created = await CreateBearerAsync($"Bearer Update {Guid.NewGuid():N}", "SEGREDO-original");
+
+        var response = await _client.PutAsJsonAsync(
+            $"/mcp-servers/{created.Id}",
+            new UpdateMcpServerRequest("Nome Novo", "Descrição", created.Url, "BearerToken", "SEGREDO-novo\nX-Injetado: 1"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("credential", ErrorKeys(body));
+        Assert.DoesNotContain("SEGREDO-", body);
+        var persisted = await ReadPersistedAsync(created.Id);
+        Assert.Equal(created.Name, persisted.Name);
+        Assert.Equal(created.Url, persisted.Url);
+        Assert.Equal("SEGREDO-original", Decrypt(persisted.EncryptedCredential!));
+    }
+
+    // Credencial em branco na atualização é "manter a atual", e não passa pela regra.
+    [Fact]
+    public async Task UpdateBearer_BlankCredential_KeepsTheSavedCredential()
+    {
+        var created = await CreateBearerAsync($"Bearer Branco {Guid.NewGuid():N}", "SEGREDO-mantido");
+
+        var response = await _client.PutAsJsonAsync(
+            $"/mcp-servers/{created.Id}",
+            new UpdateMcpServerRequest(created.Name, "Descrição", created.Url, "BearerToken", ""));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("SEGREDO-mantido", Decrypt((await ReadPersistedAsync(created.Id)).EncryptedCredential!));
+    }
+
+    [Theory]
+    [InlineData("SEGREDO-nulo\0")]
+    [InlineData("SEGREDO-çã")]
+    [InlineData("SEGREDO-crlf\r\nX-Injetado: 1")]
+    public async Task TestUnsavedBearer_InvalidCredential_ReturnsValidationProblemWithoutConnecting(string credential)
+    {
+        ResetHandler();
+        var requestCountBefore = factory.McpServerHandler.RequestCount;
+
+        var response = await _client.PostAsJsonAsync(
+            "/mcp-servers/test",
+            new TestMcpServerConfigRequest("https://mcp.example.com", "BearerToken", credential, null));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.Contains("credential", ErrorKeys(body));
+        Assert.DoesNotContain("SEGREDO-", body);
+        Assert.Equal(requestCountBefore, factory.McpServerHandler.RequestCount);
+    }
+
+    // --- A regra de caractere isolada (D2), que a reconferência da linha salva usa ---
+
+    [Theory]
+    [InlineData("\r")]
+    [InlineData("\n")]
+    [InlineData("\0")]
+    [InlineData("\t")]
+    [InlineData("\u007f")]
+    [InlineData("ç")]
+    [InlineData("abc\r\nX-Injetado: 1")]
+    public void HasOnlyHeaderSafeCharacters_OutsideTheVisibleAsciiOrSpace_IsFalse(string value) =>
+        Assert.False(OutboundAuthHeaderRules.HasOnlyHeaderSafeCharacters(value));
+
+    // O par do caso acima, com o vazio (convenção 5) e o espaço nas pontas, que a regra isolada
+    // NÃO recusa: só o ValidateTokenValue inteiro recusa a ponta.
+    [Theory]
+    [InlineData("")]
+    [InlineData("abc")]
+    [InlineData(" abc ")]
+    [InlineData("!#$%&'*+-.^_`|~ /=")]
+    public void HasOnlyHeaderSafeCharacters_VisibleAsciiOrSpace_IsTrue(string value) =>
+        Assert.True(OutboundAuthHeaderRules.HasOnlyHeaderSafeCharacters(value));
+
+    private static CreateMcpServerRequest BearerRequest(string name, string credential) =>
+        new(name, "Descrição", "https://mcp.example.com", "BearerToken", credential, null);
+
+    private async Task<McpServerResponse> CreateBearerAsync(string name, string credential)
+    {
+        var response = await _client.PostAsJsonAsync("/mcp-servers", BearerRequest(name, credential));
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<McpServerResponse>())!;
+    }
+
+    private static string CredentialErrorOf(string body)
+    {
+        using var document = JsonDocument.Parse(body);
+        return document.RootElement.GetProperty("errors").GetProperty("credential")[0].GetString()!;
+    }
+
+    private async Task<McpServer> ReadPersistedAsync(Guid id)
+    {
+        using var scope = factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().McpServers.AsNoTracking().SingleAsync(server => server.Id == id);
+    }
+
+    private string Decrypt(string encrypted)
+    {
+        using var scope = factory.Services.CreateScope();
+        return scope.ServiceProvider.GetRequiredService<IMcpCredentialCipher>().Decrypt(encrypted);
     }
 
     private static CreateMcpServerRequest CustomHeaderRequest(string name, string? headerName, string credential) =>

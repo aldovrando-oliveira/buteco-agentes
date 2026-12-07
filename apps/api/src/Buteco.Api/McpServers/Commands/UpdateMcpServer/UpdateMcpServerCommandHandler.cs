@@ -2,6 +2,7 @@ using Buteco.Api.Infrastructure;
 using Buteco.Api.McpServers.Entities;
 using Buteco.Api.McpServers.Responses;
 using Buteco.Api.McpServers.Security;
+using Buteco.Api.OutboundAuth;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 
@@ -33,7 +34,7 @@ public sealed partial class UpdateMcpServerCommandHandler(
         var previousUrl = mcpServer.Url;
         var previousTokenUrl = mcpServer.OAuthTokenUrl;
         var previousClientId = mcpServer.OAuthClientId;
-        var credentialInformed = command.AuthType != McpServerAuthType.None && !string.IsNullOrWhiteSpace(command.Credential);
+        var credentialInformed = command.AuthType != OutboundAuthType.None && !string.IsNullOrWhiteSpace(command.Credential);
         var clearReason = mcpServer.UpdateDetails(
             command.Name,
             command.Description,
@@ -48,7 +49,7 @@ public sealed partial class UpdateMcpServerCommandHandler(
             mcpServer.SetEncryptedCredential(credentialCipher.Encrypt(command.Credential!));
         }
 
-        if (mcpServer.AuthType != McpServerAuthType.None && mcpServer.EncryptedCredential is null)
+        if (mcpServer.AuthType != OutboundAuthType.None && mcpServer.EncryptedCredential is null)
         {
             return UpdateMcpServerResult.CredentialMissing(
                 clearReason == CredentialClearReason.UrlChanged
@@ -67,7 +68,7 @@ public sealed partial class UpdateMcpServerCommandHandler(
         // #324, sem mudança.
         if (clearReason == CredentialClearReason.UrlChangedKept && !credentialInformed)
         {
-            if (mcpServer.AuthType == McpServerAuthType.OAuthClientCredentials)
+            if (mcpServer.AuthType == OutboundAuthType.OAuthClientCredentials)
             {
                 LogOAuthTargetChangedSecretKept(logger, mcpServer.Id, command.ActorUserId, DescribeOAuthChanges(previousUrl, previousTokenUrl, previousClientId, mcpServer));
             }
@@ -90,17 +91,17 @@ public sealed partial class UpdateMcpServerCommandHandler(
     private static string DescribeOAuthChanges(string previousUrl, string? previousTokenUrl, string? previousClientId, McpServer current)
     {
         var changes = new List<string>();
-        if (McpServer.Differs(previousUrl, current.Url))
+        if (OutboundCredentialBinding.Differs(previousUrl, current.Url))
         {
             changes.Add($"Url de {OriginOf(previousUrl)} para {OriginOf(current.Url)}");
         }
 
-        if (McpServer.Differs(previousTokenUrl, current.OAuthTokenUrl))
+        if (OutboundCredentialBinding.Differs(previousTokenUrl, current.OAuthTokenUrl))
         {
             changes.Add($"URL de token de {OriginOf(previousTokenUrl)} para {OriginOf(current.OAuthTokenUrl)}");
         }
 
-        if (McpServer.Differs(previousClientId, current.OAuthClientId))
+        if (OutboundCredentialBinding.Differs(previousClientId, current.OAuthClientId))
         {
             changes.Add($"client id de {previousClientId} para {current.OAuthClientId}");
         }

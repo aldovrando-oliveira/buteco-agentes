@@ -20219,6 +20219,78 @@ A OpenAI foi medida contra o gateway compatível do ambiente local: o `GET {Base
 
 **Conferências:** `scripts/check-docs.py` OK; nenhuma menção à #188 como trabalho futuro; nenhum trecho diz que a desativação deixa o token valendo na rota A2A. Não há suíte a medir.
 
+## `mcp-credencial-valor-validado` — A credencial de header de servidor MCP sem caractere de controle, na escrita e no uso (#167)
+
+**Change proposta e implementada em 06/12/2026**, na branch `fix/167-mcp-credencial-valor-validado`, num worktree próprio a partir de `49d3d66` (merge do PR #339). Nasceu do explore das Ferramentas REST (#340): a #341 (fatia 0) extrai as regras de credencial para reuso sem mudar comportamento, e o dono decidiu corrigir a #167 antes, em change própria, para a falha não chegar à `HttpTool` pela extração.
+
+**A regra:**
+
+- **Escrita.** O `BearerToken` passa pela mesma `McpAuthHeaderRules.ValidateTokenValue` do `CustomHeader`, inteira: caractere fora de `0x20`–`0x7E` ou espaço nas pontas recebe 400 em `credential`, nas três rotas (cadastro, atualização com credencial nova, teste não salvo), com as mesmas mensagens e sem o valor. **BREAKING** para clientes da API. Nenhum token68 é recusado (RFC 9110, §11.2, conferida no texto). O OAuth já recusava o mesmo no secret, e o `access_token` já era conferido nos dois apps: o "também OAuth" do pedido não tinha o que corrigir.
+- **Uso, a lacuna que a #167 não citava.** Nenhum caminho que conecta a partir da linha salva reconferia o valor da credencial, só o nome do header. Agora a credencial `BearerToken` ou `CustomHeader` decifrada é reconferida pelo conjunto de caracteres (o espaço nas pontas não, porque não injeta nada), antes de montar o transporte:
+  - no `apps/api`, no `McpConnectionTester`, o ponto único do re-teste, da descoberta de tools e do vínculo de agente. O motivo é novo, **`SavedCredentialInvalid`**, e não `Unknown`, por decisão do dono: causa local e ação certa, como o `CredentialDecryptionFailed`. O 502 do vínculo leva a mesma mensagem fixa em `detail`, no formato de hoje;
+  - no `apps/workers`, no `McpToolSetResolver`, logo depois de decifrar: o servidor sai do conjunto e a execução segue (convenção 4). A checagem não lança;
+  - nos dois, o evento `McpServerSavedCredentialRejected` (`Warning`) com o servidor, o tipo e o motivo, sem o valor. É o primeiro `[LoggerMessage]` do `apps/workers`, porque o nome do evento é a chave da homologação.
+- **Painel.** O resultado do teste de conexão mostra "A credencial salva contém caracteres não permitidos. Edite o servidor e informe a credencial de novo." (texto do dono), com a asserção negativa contra as orientações de `CredentialRejected` e de `CredentialDecryptionFailed`.
+
+**Retirado antes do apply, por decisão do dono:** a extensão `failureReason` no 502 do vínculo. Nenhuma tela a leria, então ela nasceria sem consumidor, com um guarda mantendo-a viva (convenção 25). **O campo nasce na change que tiver uma tela que o leia.**
+
+**O que a implementação mediu:**
+
+- **A injeção é real, e só um socket a mostra.** O `McpConnectionTestFixture` troca o handler primário por um falso em memória, que registra o `HttpRequestMessage`: ele vê o CR/LF dentro de um valor, não a linha nova. O teste novo usa o tester de produção sobre o `GuardedConnect`, contra um `TcpListener`. Com a checagem removida (G2), o socket recebeu `Authorization: Bearer sentinela-167` e, na linha seguinte, `X-Injetado: 1` como header próprio.
+- **O SDK copia os headers com `TryAddWithoutValidation`** e, quando o .NET recusa, lança com o **valor** na mensagem (`CopyAdditionalHeaders`, decompilado do `ModelContextProtocol.Core` 2.0.0).
+- **O enum dos motivos não tinha acordo com o frontend.** A união e o `Record` do `apps/frontend` eram cópia à mão. O `McpFailureReasonWireAgreementTests` lê os dois arquivos reais e compara com o texto serializado. Antes do motivo novo no frontend, reprovou nomeando só `SavedCredentialInvalid`: os 13 de antes batiam.
+- **Um `;` num comentário quebrou o primeiro parser do acordo.** O comentário `#167; change`, posto junto do motivo novo na união, encerrou o tipo cedo e escondeu dez membros. O teste tira os comentários de linha antes de casar.
+- **O tester não conhecia o id do servidor**, que o evento precisa: o `McpAuthConfiguration` ganhou `McpServerId`, preenchido pelo `FromSaved`.
+- **O G4 do `scripts/selecionar-testes.py` pegou o teste de acordo novo** na conferência do template do PR: todo teste que lê arquivo de outro app precisa de regra que o alcance. Entrou o acréscimo A4 (os dois arquivos do frontend rodam o `McpFailureReasonWireAgreementTests` filtrado), com a linha na tabela de `docs/development.md`. Nas verificações do template, o `format:check` do frontend reprova com 166 arquivos fora do prettier, o mesmo número na `main` (#255), e nenhum deles é desta change.
+
+**Suítes, sobre `49d3d66` com a árvore da change:** `apps/api` 2164 aprovados, 1 ignorado (a medição `IdentityTokenPruneQueryPlanTests`), 2165 no total, em 7 min 4 s; `apps/workers` 488 de 488, em 5 min 20 s; `apps/frontend` 3125 de 3125 em 221 arquivos, com `tsc -b`, `eslint` e `prettier --check` dos arquivos tocados. Uma rodada de cada, nenhuma descartada. A VM do Podman estava parada no início, e a primeira rodada filtrada caiu inteira em infraestrutura (65 de 67 em 882 ms); refeita depois de `podman machine start`.
+
+**Os guardas (convenção 15),** cada um com o defeito reintroduzido e o arquivo restaurado de uma cópia, com o sha256 conferido: G1 escrita Bearer, 12 de 56; G2 linha salva no `apps/api`, 3 de 56, com a linha injetada no socket; G3 espaço reconferido, 1 de 56; G4 linha salva no `apps/workers`, 3 de 49; G5 a checagem lançando, 3 de 49; G6 o valor no log do `apps/workers`, 3 de 49; G7 o 400 fora do campo, 4 de 23; G8 o valor no evento do `apps/api`, 2 de 56; G9 o motivo só na API, na ordem natural; G10 `Unknown` no lugar do motivo, 2 de 56; G11 a orientação fora do `Record`, 1 de 23.
+
+**Homologação** (pós-merge, `rascunhos/HOMOLOGACAO-167.md` da change): "Testar conexão" de cada servidor `BearerToken` e `CustomHeader`, busca do evento nos logs dos dois apps (sem horário ainda, #243), conferência visual nos dois temas e reinformar a credencial de cada servidor reprovado. A credencial cifrada não responde a nenhuma consulta, e é por isso que a lista existe.
+
+### Para as próximas
+
+- **A #341 extrai as regras como esta change as deixa:** `ValidateTokenValue` para os dois tipos de header, `HasOnlyHeaderSafeCharacters` isolada e replicada no `apps/workers`, e o evento nos dois apps. Avisar a #341 com o commit do merge.
+- **Teste que afirma "não injeta header" precisa de socket.** O handler falso em memória vê o `HttpRequestMessage`, não os bytes: passa igual com e sem a injeção.
+- **`openspec archive` com RENAMED + MODIFIED no mesmo requisito o move para o fim da spec.** O conteúdo sai certo, mas a posição se perde, e o diff mostra o bloco inteiro como novo. Nesta change o bloco foi devolvido à posição original depois do archive, e o diff ficou com só o que mudou (`mcp-server-catalog`, entre "Validação do nome do header customizado" e "Envio da credencial…"). Conferir a posição depois de todo archive com rename.
+- **Teste de acordo que lê fonte de outro app tira os comentários antes de casar.** Um comentário legítimo, escrito depois, quebra o parser em silêncio, e a falha parece divergência de verdade.
+
+## `autenticacao-de-saida-compartilhada` — A autenticação de saída fora do domínio MCP, sem mudança de comportamento (#341)
+
+**Change proposta e implementada em 06/12/2026**, na branch `refactor/341-autenticacao-de-saida-compartilhada`, num worktree próprio a partir de `8d20ca1` (merge do PR #350, a #167). É a fatia 0 das Ferramentas REST (#340, D5): as quatro autenticações dos servidores MCP, com a mesma regra de credencial presa ao tipo e ao destino, saem do domínio MCP para a `HttpTool` (#342) reusar, em vez de copiar regras de segurança que já tiveram três correções (#316, #320, #167).
+
+**O que mudou de lugar:**
+
+- **`apps/api`, `OutboundAuth/`**, sem nenhum `using` do domínio MCP: os tipos com nome neutro e os mesmos membros (`McpServerAuthType` → `OutboundAuthType`, `McpOAuthClientAuthMethod` → `OAuthClientAuthMethod`, `McpOAuthSettings` → `OAuthClientCredentialsSettings`, `McpAuthConfiguration` → `OutboundAuthConfiguration`, `McpAuthHeaderRules` → `OutboundAuthHeaderRules`, `McpOAuthRules` → `OAuthClientCredentialsRules`) e quatro funções que eram privadas: `OutboundAuthValidation.Validate` (com o padrão do `resource` em parâmetro; o MCP passa `true`), `OutboundCredentialBinding.Decide` e `Differs` (a limpeza da credencial, que saiu de `McpServer.UpdateDetails`), `UrlChangeCredentialPolicyResolver` (a política do Admin da #324) e `OutboundAuthHeaders.For`. O id do alvo é `TargetId`, preenchido pelo `McpServerAuth.FromSaved`; o evento 3242 lê dele, com o mesmo nome, `EventId` e template.
+- **`apps/workers`, `OutboundAuth/`**: o cache de token, o handler de Bearer e as dependências deles (cliente, exceção, prazos, `resource`, redação) com nome neutro, recebendo um `OAuthTarget(Key, Configuration, Fingerprint)` no lugar do `McpServer`. A chave é `OAuthTargetKey(Catalog, Id)`: dois catálogos com o mesmo id não dividem token, invalidação nem espera depois de falha. O catálogo é `string` (`McpOAuthTargets.Catalog = "McpServer"`), não enum, porque o membro `HttpTool` nasceria sem produtor. A impressão é calculada por quem cadastra (`McpOAuthTargets.From`), sobre os mesmos oito campos crus, na mesma ordem e com o mesmo separador.
+- **Uma spec, só no texto** (D13, aceito pelo dono): o cenário de `mcp-tool-execution` que citava `McpServerAuthType` pelo nome passa a dizer "tipo de autenticação", sem WHEN ou THEN novo.
+
+**A pergunta aberta, fechada pelo dono antes do apply:** o rename pode mudar o texto de linha de asserção que cita o tipo, só pelo mapa declarado e conferido por script, com três condições, cada uma verificada: membros dos enums iguais e na mesma ordem nos dois apps (C1); `has-pending-model-changes` sem mudança nos dois apps (C2; o `apps/workers` tem migrações e conversor próprios, então os dois foram conferidos); e o contrato intacto (C3): os testes que leem o JSON bruto das rotas e os de `CrossAppTaskStoreCompatibility` com as asserções iguais e verdes, e o `McpServerAuthType` do `apps/workers` sem diff.
+
+**O que a implementação mediu:**
+
+- **A impressão crua é comportamento, e a caracterização a prende.** Calcular a impressão sobre a configuração já aparada seria mais simples e reaproveitaria o token em dois casos em que hoje se pede um novo: só espaço nas pontas da URL de token, e `resource` de `null` para `true`. Os dois testes de caracterização foram escritos e rodados verdes **na baseline**, antes do código, e passaram iguais no fechamento.
+- **Zero linha de asserção alterada.** O `asserts-341.py` aplica à versão de `main` só o mapa do D2 e compara as linhas de asserção, em ordem, com as da branch: 22 arquivos de teste alterados, todos iguais, nenhum renomeado. Os nomes de teste da baseline estão todos no fechamento, e a sobra é só a lista do D10.
+- **Um teste novo errou, não o código.** A primeira rodada de fechamento do `apps/api` reprovou num caso do `OutboundCredentialBindingTests`, que esperava U+0085 aparado da ponta. Ele está fora da lista `McpUrlRules.EdgeSpaceCharacters` de propósito (o .NET e o navegador discordam nele), e o `Differs` é o de `main`. A expectativa foi corrigida, com um caso U+3000 para a ponta que sai.
+- **A varredura do diff não achou `EventId`, `EventName`, template nem nome de `HttpClient` mudado.** A única linha é o `AddHttpClient(OAuthTokenClient.HttpClientName, …)`, que cita a constante pelo tipo novo, com o mesmo valor.
+
+**Suítes, sobre `8d20ca1`, baseline no worktree limpo e fechamento com a árvore da change:**
+
+- `apps/api`: baseline 2164 aprovados e 1 ignorado de 2165; fechamento 2197 e 1 ignorado de 2198 (os 33 novos), em 6 min 27 s. `apps/api`: 2 rodadas, 0 inconclusivas, 6 threads. A primeira reprovou pelo teste novo (acima), corrigida;
+- `apps/workers`: 488 de 488 → 493 de 493 (os 5 novos: três do alvo com dois catálogos e as duas caracterizações), CPU 100;
+- `CrossAppTaskStoreCompatibility` 10 de 10, `InboxOrchestratorRoundTrip` 16 de 16 e `ApiConnectorsRoundTrip` 12 de 12, nos dois lados; as duas últimas entraram pelo plano do `scripts/selecionar-testes.py`, porque compilam contra o `apps/api`. Também o `check-docs.py` e os testes de `scripts/`.
+
+**Os guardas da #167 contra o código extraído (convenção 15),** cada um com o defeito reintroduzido e o arquivo restaurado de uma cópia, sha256 conferido: G1 escrita Bearer, 12 de 56; G2 linha salva no `apps/api`, 3 de 56; G3 espaço não reconferido, 1 de 56; G4 linha salva no `apps/workers`, 3 de 49; G5 não lança, 3 de 49; G6 valor no log do `apps/workers`, 3 de 49; G7 campo no frontend, 4 de 23; G8 valor no evento do `apps/api`, 2 de 56; G9 acordo do enum, 3 de 56 (novo nesta change: tira o motivo da união do frontend); G10 motivo próprio, 2 de 56; G11 orientação na tela, 1 de 23. Os dez da #167 repetem os números dela.
+
+**Homologação** (pós-merge): "Testar conexão" de um servidor MCP de cada tipo de autenticação (`None`, `BearerToken`, `CustomHeader`, `OAuthClientCredentials`), e um agente com servidor MCP vinculado executando normalmente. Nada muda para quem usa o sistema; a homologação confere em produção o que as suítes iguais à baseline já mostram.
+
+### Para as próximas
+
+- **A #342 consome três pontos desta change:** o `TargetId` da `OutboundAuthConfiguration`, o catálogo do alvo no `apps/workers` (a `HttpTool` escreve o seu e a sua impressão), e o `defaultSendResource: false` da validação. E decide dois: o cliente de token do `apps/api` (D7: `McpOAuthTokenClient` e o resultado com os motivos do MCP ficaram no MCP, porque generalizá-los é escolher o vocabulário do teste de token da Ferramenta) e o prefixo `Mcp-` no header da Ferramenta. Avisar a #342 com o commit do merge.
+- **Dívida de nome:** o `HttpClient` do pedido de token continua `"McpOAuthToken"` no `apps/workers`, porque o nome é a categoria de log do `IHttpClientFactory`. Mesma família do `Mcp:Destinations`. Trocar só junto com a busca de log que o usa.
+- **Rename por mapa se prova por script, não por leitura.** Aplicar à versão de `main` só o mapa declarado e comparar as linhas de asserção mostra numa linha que nada mais mudou, e pega o que a leitura do diff não pega.
+
 ## `suites-dotnet-mais-leves` — Suítes .NET mais leves: reuso de contêiner primeiro; dublê só onde a asserção não usa a infraestrutura (#352)
 
 **Change proposta em 06/12/2026** sobre `49d3d66` (merge do PR #339), na branch `test/suites-dotnet-mais-leves`, num

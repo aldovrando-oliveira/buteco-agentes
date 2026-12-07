@@ -6,6 +6,7 @@ using Buteco.Workers.EmbeddingMetrics.Entities;
 using Buteco.Workers.ExecutionMetrics.Entities;
 using Buteco.Workers.Knowledge.Entities;
 using Buteco.Workers.Mcp.Entities;
+using Buteco.Workers.OutboundAuth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 
@@ -379,6 +380,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public static McpServerAuthType? ParseKnownAuthType(string stored) =>
         Enum.GetNames<McpServerAuthType>().Contains(stored) ? Enum.Parse<McpServerAuthType>(stored) : null;
 
-    public static McpOAuthClientAuthMethod? ParseKnownAuthMethod(string? stored) =>
-        stored is not null && Enum.GetNames<McpOAuthClientAuthMethod>().Contains(stored) ? Enum.Parse<McpOAuthClientAuthMethod>(stored) : null;
+    public static OAuthClientAuthMethod? ParseKnownAuthMethod(string? stored) =>
+        stored is not null && Enum.GetNames<OAuthClientAuthMethod>().Contains(stored) ? Enum.Parse<OAuthClientAuthMethod>(stored) : null;
 }

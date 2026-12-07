@@ -63,10 +63,13 @@ export type McpConnectionTestFailureReason =
   | 'CredentialRejected'
   | 'CredentialDecryptionFailed'
   | 'Unknown'
+  // A credencial salva tem caractere que não pode ir num header (#167; change
+  // mcp-credencial-valor-validado, D3). Só sai do re-teste de um servidor salvo.
+  | 'SavedCredentialInvalid'
   | 'DestinationBlocked'
   | 'RedirectRefused'
   | 'UnexpectedResponse'
-  // Os seis do tipo OAuthClientCredentials (McpConnectionTestFailureReason.cs:31-46 em apps/api).
+  // Os seis do tipo OAuthClientCredentials (McpConnectionTestFailureReason.cs:39-54 em apps/api).
   | 'TokenEndpointBlocked'
   | 'TokenEndpointUnavailable'
   | 'OAuthClientRejected'

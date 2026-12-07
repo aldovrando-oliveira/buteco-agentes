@@ -1,5 +1,6 @@
 using Buteco.Api.McpServers.Entities;
 using Buteco.Api.McpServers.Responses;
+using Buteco.Api.OutboundAuth;
 using Mediator;
 
 namespace Buteco.Api.McpServers.Commands.CreateMcpServer;
@@ -8,7 +9,7 @@ public sealed record CreateMcpServerCommand(
     string Name,
     string Description,
     string Url,
-    McpServerAuthType AuthType,
+    OutboundAuthType AuthType,
     string? Credential,
     string? AuthHeaderName,
-    McpOAuthSettings? OAuth = null) : ICommand<McpServerResponse>;
+    OAuthClientCredentialsSettings? OAuth = null) : ICommand<McpServerResponse>;

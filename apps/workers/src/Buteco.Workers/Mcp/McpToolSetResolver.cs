@@ -2,6 +2,7 @@ using Buteco.OutboundDestinations;
 using Buteco.Workers.Infrastructure;
 using Buteco.Workers.Mcp.Entities;
 using Buteco.Workers.Mcp.OAuth;
+using Buteco.Workers.OutboundAuth;
 using Buteco.Workers.Mcp.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
@@ -10,7 +11,7 @@ using ModelContextProtocol.Client;
 
 namespace Buteco.Workers.Mcp;
 
-public sealed class McpToolSetResolver(
+public sealed partial class McpToolSetResolver(
     IMcpCredentialCipher credentialCipher,
     McpTransportFactory transportFactory,
     ILogger<McpToolSetResolver> logger) : IMcpToolSetResolver
@@ -110,7 +111,8 @@ public sealed class McpToolSetResolver(
             // A configuração OAuth salva (change mcp-autenticacao-oauth-client-credentials, D7):
             // reconferida antes de qualquer pedido, FORA do try, como o nome de header. Nomeia o
             // campo, nunca o valor.
-            McpOAuthConfiguration? oauth = null;
+            OAuthClientCredentialsConfiguration? oauth = null;
+            OAuthTarget? oauthTarget = null;
             if (authType == McpServerAuthType.OAuthClientCredentials)
             {
                 if (SavedOAuthProblem(server) is { } field)
@@ -123,7 +125,7 @@ public sealed class McpToolSetResolver(
                     continue;
                 }
 
-                oauth = new McpOAuthConfiguration(
+                oauth = new OAuthClientCredentialsConfiguration(
                     serverUrl,
                     McpUrlRules.TrimEdges(server.OAuthTokenUrl),
                     server.OAuthClientId!,
@@ -131,6 +133,7 @@ public sealed class McpToolSetResolver(
                     server.OAuthClientAuthMethod!.Value,
                     server.OAuthAudience,
                     server.OAuthSendResource ?? true);
+                oauthTarget = McpOAuthTargets.From(server, oauth);
             }
 
             McpClient client;
@@ -144,10 +147,29 @@ public sealed class McpToolSetResolver(
                     ? null
                     : credentialCipher.Decrypt(server.EncryptedCredential!);
 
+                // A credencial que vai num header (BearerToken e CustomHeader), reconferida
+                // logo depois de decifrar e ANTES de montar o transporte (#167; change
+                // mcp-credencial-valor-validado, D2 e D4). Sem isso, um CR/LF salvo antes da regra
+                // de entrada, ou por SQL direto, sai cru no header: o SDK copia os
+                // AdditionalHeaders com TryAddWithoutValidation. O servidor sai do conjunto, a
+                // resolução segue para os demais e a execução do agente continua (convenção 4).
+                //
+                // NÃO LANÇA: um throw cairia no catch abaixo, que classifica a exceção, e é o
+                // desvio que a convenção 4 descreve. O log leva só o servidor e o motivo, nunca o
+                // valor nem exceção. Espaço nas pontas não é reconferido: não injeta nada, e
+                // recusá-lo derrubaria um servidor que funciona hoje.
+                if (authType is McpServerAuthType.BearerToken or McpServerAuthType.CustomHeader
+                    && credential is not null
+                    && !HasOnlyHeaderSafeCharacters(credential))
+                {
+                    LogSavedCredentialRejected(logger, server.Id, authType, SavedCredentialInvalidReason);
+                    continue;
+                }
+
                 // No tipo OAuth, o pedido de token acontece na primeira requisição do CreateAsync,
                 // dentro deste try (D11, convenção 4).
-                transport = oauth is not null
-                    ? transportFactory.BuildOAuthTransport(server, serverUrl, oauth, credential!, $"mcp-tool-execution-{server.Id:N}")
+                transport = oauthTarget is not null
+                    ? transportFactory.BuildOAuthTransport(oauthTarget, serverUrl, credential!, $"mcp-tool-execution-{server.Id:N}")
                     : transportFactory.BuildTransport(serverUrl, authType, credential, server.AuthHeaderName, $"mcp-tool-execution-{server.Id:N}");
                 client = await McpClient.CreateAsync(transport, McpTransportFactory.BuildClientOptions(), cancellationToken: cancellationToken);
             }
@@ -237,6 +259,28 @@ public sealed class McpToolSetResolver(
     //
     // Só é parada quando o token DESTA execução foi cancelado — a mesma regra de
     // AgentExecutionService.IsShutdownCancellation.
+    // O motivo do evento, com o mesmo nome do McpConnectionTestFailureReason do apps/api, para a
+    // busca da homologação ser uma só nos dois apps (change mcp-credencial-valor-validado, D4 e
+    // D10). O apps/workers não tem o enum: é texto.
+    private const string SavedCredentialInvalidReason = "SavedCredentialInvalid";
+
+    // Só ASCII visível ou espaço (0x20–0x7E). Mesmo critério de
+    // McpAuthHeaderRules.HasOnlyHeaderSafeCharacters em apps/api — replicado, não compartilhado
+    // (isolamento entre apps; a extração é da #341).
+    private static bool HasOnlyHeaderSafeCharacters(string value) =>
+        !value.Any(character => character is < ' ' or > '~');
+
+    // O PRIMEIRO [LoggerMessage] do apps/workers, que até aqui só usa LogWarning direto (change
+    // mcp-credencial-valor-validado, D4): o EventName fixo é a chave que a homologação procura
+    // nos logs dos dois apps (D10), e o texto livre de uma mensagem não é contrato. O nome do
+    // evento é o mesmo do apps/api; o EventId é deste app.
+    [LoggerMessage(
+        EventId = 5100,
+        EventName = "McpServerSavedCredentialRejected",
+        Level = LogLevel.Warning,
+        Message = "Servidor MCP {McpServerId}: a credencial salva do tipo {AuthType} não foi enviada, e o servidor ficou fora do conjunto de tools desta execução. Motivo {Reason}. Nenhuma requisição foi feita.")]
+    private static partial void LogSavedCredentialRejected(ILogger logger, Guid mcpServerId, McpServerAuthType authType, string reason);
+
     // A MESMA chamada que o SDK faz com cada header adicional
     // (TryAddWithoutValidation), com valor fictício: quando ela devolve false, o
     // SDK lança com o valor real na mensagem. Mesmo critério de
@@ -256,10 +300,10 @@ public sealed class McpToolSetResolver(
     // O log de um servidor OAuthClientCredentials excluído (D10, D11 e D12): id, nome, motivo, host
     // da URL de token, tipo da exceção, status e categoria de rede. Nunca a exceção nem a mensagem
     // dela (o corpo da resposta pode trazer o token, V5), nem o endereço resolvido, nem a
-    // error_description. A falha do token chega como McpOAuthTokenException, com o motivo do D12 (o
+    // error_description. A falha do token chega como OAuthTokenException, com o motivo do D12 (o
     // TokenEndpointBlocked é dela, e não o DestinationBlocked do servidor MCP); o 401 e o 403 do
     // servidor MCP ao token obtido são AccessTokenRejected.
-    private void LogOAuthFailure(string what, McpServer server, McpOAuthConfiguration oauth, Exception exception, CancellationToken cancellationToken)
+    private void LogOAuthFailure(string what, McpServer server, OAuthClientCredentialsConfiguration oauth, Exception exception, CancellationToken cancellationToken)
     {
         var tokenHost = new Uri(oauth.TokenUrl, UriKind.Absolute).Authority;
         string reason;
@@ -271,7 +315,7 @@ public sealed class McpToolSetResolver(
             reason = tokenFailure.Reason;
             status = tokenFailure.TokenStatus;
             network = tokenFailure.NetworkCategory;
-            exceptionType = nameof(McpOAuthTokenException);
+            exceptionType = nameof(OAuthTokenException);
         }
         else
         {
@@ -293,11 +337,11 @@ public sealed class McpToolSetResolver(
             network);
     }
 
-    private static McpOAuthTokenException? FindTokenException(Exception? exception)
+    private static OAuthTokenException? FindTokenException(Exception? exception)
     {
         for (var current = exception; current is not null; current = current.InnerException)
         {
-            if (current is McpOAuthTokenException tokenException)
+            if (current is OAuthTokenException tokenException)
             {
                 return tokenException;
             }

@@ -14,10 +14,13 @@ using Buteco.Workers.Notifications;
 using Buteco.Workers.Options;
 using Buteco.Workers.Tests.Mcp.Support;
 using Buteco.Workers.Tests.Support;
+using Buteco.Workers.OutboundAuth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using System.Collections.Concurrent;
 using Moq;
 using RabbitMQ.Client;
 using TaskStatus = A2A.TaskStatus;
@@ -380,9 +383,102 @@ public class McpToolExecutionEndToEndTests(WorkerInfrastructureFixture fixture) 
 
     private static string UniqueServerUrl() => $"https://fake-mcp-{Guid.NewGuid():N}.test/mcp";
 
-    private IHost BuildHost(IChatClient chatClient, FakeMcpServerHttpMessageHandler mcpHandler, FakeOAuthTokenEndpointHandler? tokenEndpoint = null)
+    // #167 (change mcp-credencial-valor-validado, D4 e cenário "Servidor com credencial salva
+    // inválida sai do conjunto e a execução termina"): pelo caminho de produção (fila, consumidor
+    // e AgentExecutionService), uma credencial Bearer salva com CR/LF tira SÓ aquele servidor do
+    // conjunto entregue ao modelo, nenhuma requisição sai para ele, a task termina, e o log tem o
+    // evento com o servidor e o motivo e nunca a sentinela (convenção 4).
+    [Fact]
+    public async Task SavedBearerWithLineBreak_LeavesOnlyThatServerOut_AndTheExecutionCompletes()
+    {
+        const string sentinel = "sentinela-167";
+        var agentId = Guid.NewGuid();
+        var contextId = Guid.NewGuid().ToString("N");
+        var badUrl = UniqueServerUrl();
+        var goodUrl = UniqueServerUrl();
+        var handler = new FakeMcpServerHttpMessageHandler();
+        handler.ConfigureServer(badUrl, new FakeMcpServerConfig { AvailableTools = [new FakeMcpTool("search")] });
+        handler.ConfigureServer(goodUrl, new FakeMcpServerConfig { AvailableTools = [new FakeMcpTool("search")] });
+
+        await SeedAgentAsync(agentId);
+        var badId = await SeedMcpServerAsync("Ruim", badUrl, authType: "BearerToken", credential: $"{sentinel}\r\nX-Injetado: 1");
+        var goodId = await SeedMcpServerAsync("CRM", goodUrl);
+        await SeedAgentMcpServerAsync(agentId, badId, ["search"]);
+        await SeedAgentMcpServerAsync(agentId, goodId, ["search"]);
+
+        // O modelo recebe o conjunto e responde direto, sem chamar tool: o que se afirma é o
+        // conjunto entregue e o fim da execução.
+        IReadOnlyList<string>? toolsOffered = null;
+        var chatClient = new Mock<IChatClient>();
+        chatClient
+            .Setup(client => client.GetResponseAsync(It.IsAny<IEnumerable<ChatMessage>>(), It.Is<ChatOptions?>(o => o != null), It.IsAny<CancellationToken>()))
+            .Returns((IEnumerable<ChatMessage> _, ChatOptions? options, CancellationToken _) =>
+            {
+                toolsOffered ??= options!.Tools?.Select(tool => tool.Name).ToList() ?? [];
+                return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, "pronto")));
+            });
+
+        var logs = new CapturingLoggerProvider();
+        using var host = BuildHost(chatClient.Object, handler, logs: logs);
+        await host.StartAsync();
+
+        A2ATaskRecord record;
+        try
+        {
+            record = await RunTurnAsync(agentId, contextId, "Quantos clientes ativos temos?");
+        }
+        finally
+        {
+            await host.StopAsync();
+        }
+
+        Assert.Equal(nameof(TaskState.Completed), record.State);
+        Assert.Equal(["CRM__search"], toolsOffered);
+        Assert.Empty(handler.HeadersReceivedBy(badUrl));
+        Assert.NotEmpty(handler.HeadersReceivedBy(goodUrl));
+
+        var events = logs.Entries.Where(entry => entry.EventId.Name == "McpServerSavedCredentialRejected").ToList();
+        var single = Assert.Single(events);
+        Assert.Equal(LogLevel.Warning, single.Level);
+        Assert.Null(single.Exception);
+        Assert.Contains(badId.ToString(), single.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("BearerToken", single.Message);
+        Assert.Contains("SavedCredentialInvalid", single.Message);
+        Assert.DoesNotContain(logs.Entries, entry =>
+            entry.Message.Contains(sentinel, StringComparison.Ordinal)
+            || (entry.Exception?.ToString().Contains(sentinel, StringComparison.Ordinal) ?? false));
+    }
+
+    private sealed class CapturingLoggerProvider : ILoggerProvider
+    {
+        private readonly ConcurrentQueue<(LogLevel Level, EventId EventId, string Message, Exception? Exception)> _entries = new();
+
+        public IReadOnlyList<(LogLevel Level, EventId EventId, string Message, Exception? Exception)> Entries => [.. _entries];
+
+        public ILogger CreateLogger(string categoryName) => new SinkLogger(_entries);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class SinkLogger(ConcurrentQueue<(LogLevel Level, EventId EventId, string Message, Exception? Exception)> entries) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => true;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+                entries.Enqueue((logLevel, eventId, formatter(state, exception), exception));
+        }
+    }
+
+    private IHost BuildHost(IChatClient chatClient, FakeMcpServerHttpMessageHandler mcpHandler, FakeOAuthTokenEndpointHandler? tokenEndpoint = null, ILoggerProvider? logs = null)
     {
         var builder = Host.CreateApplicationBuilder();
+        if (logs is not null)
+        {
+            builder.Logging.AddProvider(logs);
+        }
 
         builder.Configuration["ConnectionStrings:Postgres"] = fixture.Postgres.GetConnectionString();
         builder.Services.AddInfrastructure(builder.Configuration);
@@ -406,10 +502,10 @@ public class McpToolExecutionEndToEndTests(WorkerInfrastructureFixture fixture) 
             .ConfigurePrimaryHttpMessageHandler(() => mcpHandler);
         // O tipo OAuthClientCredentials (change mcp-autenticacao-oauth-client-credentials, 8.8): o
         // mesmo registro do Program.cs, com o endpoint de token falso no lugar do handler primário.
-        builder.Services.AddSingleton<McpOAuthTokenSchedule>();
-        builder.Services.AddSingleton<McpOAuthTokenClient>();
-        builder.Services.AddSingleton<McpOAuthTokenCache>();
-        builder.Services.AddHttpClient(McpOAuthTokenClient.HttpClientName)
+        builder.Services.AddSingleton<OAuthTokenSchedule>();
+        builder.Services.AddSingleton<OAuthTokenClient>();
+        builder.Services.AddSingleton<OAuthTokenCache>();
+        builder.Services.AddHttpClient(OAuthTokenClient.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => (HttpMessageHandler?)tokenEndpoint ?? new FakeOAuthTokenEndpointHandler());
         builder.Services.AddSingleton<McpTransportFactory>();
         builder.Services.AddSingleton<IMcpToolSetResolver, McpToolSetResolver>();

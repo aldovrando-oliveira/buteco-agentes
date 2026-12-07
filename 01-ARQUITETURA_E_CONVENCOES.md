@@ -45,7 +45,12 @@ jsonb por vínculo), `DelegatesTo` (via `AgentDelegation`, **unidirecional**
 **`McpServer`** (`apps/api`): `Name`, `Description`, `Url`, `AuthType`
 (`None`/`BearerToken`/`CustomHeader`/`OAuthClientCredentials`), `EncryptedCredential` (AES-GCM) e
 `AuthHeaderName` (em claro, só no `CustomHeader`: o nome do header em que a
-credencial vai crua, sem `Authorization`). A credencial está vinculada ao tipo e à
+credencial vai crua, sem `Authorization`). A credencial que vai num header
+(`BearerToken` e `CustomHeader`) só aceita caractere de `0x20` a `0x7E`, sem espaço nas
+pontas, na escrita (#167); a salva antes da regra é reconferida no uso, nos dois apps,
+pelo conjunto de caracteres, e a que reprova não sai: o servidor fica de fora com o motivo
+`SavedCredentialInvalid` e o evento `McpServerSavedCredentialRejected`, sem o valor
+(`mcp-credencial-valor-validado`). A credencial está vinculada ao tipo e à
 URL para os quais foi informada: trocar entre `BearerToken` e `CustomHeader` exige
 credencial nova (`mcp-autenticacao-header-customizado`, #160), e, com o tipo
 mantido, qualquer mudança da `Url` também exige, comparada como texto, só sem os
@@ -63,6 +68,22 @@ para os três campos de destino (a `Url`, a URL de token e o client id): o Admin
 papel gravado mantém o secret, com o evento `McpServerOAuthTargetChangedSecretKept`
 no log; os demais recebem 400. O token nunca é gravado: o `apps/api` pede um novo a
 cada conexão, e o `apps/workers` o guarda só em memória, por servidor.
+
+**Onde moram as regras da autenticação de saída** (`autenticacao-de-saida-compartilhada`,
+#341): fora do domínio MCP, para as Ferramentas (#340) usarem as mesmas, numa pasta
+`OutboundAuth/` em cada app, que não importa nada do MCP. No `apps/api`: os tipos
+(`OutboundAuthType`, `OAuthClientAuthMethod`, `OAuthClientCredentialsSettings`,
+`OutboundAuthConfiguration`, com `TargetId` no lugar do id do servidor), as regras de
+entrada (`OutboundAuthHeaderRules`, `OAuthClientCredentialsRules`), a validação
+(`OutboundAuthValidation`, com o padrão do envio do `resource` como parâmetro: `true` no
+MCP), a decisão de limpar a credencial (`OutboundCredentialBinding`), a política do Admin
+(`UrlChangeCredentialPolicyResolver`) e a montagem dos headers (`OutboundAuthHeaders`). A
+entidade `McpServer`, os endpoints, o tester e o cliente de token do `apps/api` ficam no
+MCP e chamam a pasta. No `apps/workers`: um cache de token singleton (`OAuthTokenCache`) e o
+handler de Bearer (`OAuthBearerHandler`) que recebem um alvo (`OAuthTarget`: chave com
+catálogo e id, configuração do pedido e impressão da configuração gravada); o MCP monta o
+seu em `McpOAuthTargets`, com o catálogo `"McpServer"`. O nome do `HttpClient` do pedido de
+token continua `McpOAuthToken`, porque entra na categoria de log.
 
 **`Channel`** (`apps/inbox`): `ChannelType` (string aberta, validada em
 runtime contra adapters efetivamente registrados via DI — não enum
@@ -136,7 +157,7 @@ o estende nem toca sua coleção owned/JSON, justamente para não reabrir a
   renderiza um indicador só, jamais dois, porque o dado não existe.
 
 Os quatro enums de `Message` atravessam a API como **string**
-(`JsonStringEnumConverter` por enum, mesmo padrão de `McpServerAuthType`),
+(`JsonStringEnumConverter` por enum, mesmo padrão de `OutboundAuthType`),
 nunca como inteiro ordinal.
 
 **`KnowledgeBase`** (`apps/api`): `Name`, `Description`, `IsActive`.

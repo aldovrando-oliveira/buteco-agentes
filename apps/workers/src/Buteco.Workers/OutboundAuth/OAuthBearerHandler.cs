@@ -1,12 +1,12 @@
 using System.Net;
 using System.Net.Http.Headers;
-using Buteco.Workers.Mcp.Entities;
 
-namespace Buteco.Workers.Mcp.OAuth;
+namespace Buteco.Workers.OutboundAuth;
 
 /// <summary>
-/// Anexa o access token de UM servidor a cada requisição da sessão MCP dele (change
-/// mcp-autenticacao-oauth-client-credentials, D5), e trata o 401 e o 403 do servidor MCP (D11):
+/// Anexa o access token de UM alvo a cada requisição feita a ele (change
+/// mcp-autenticacao-oauth-client-credentials, D5; generalizado pela change
+/// autenticacao-de-saida-compartilhada, D8), e trata o 401 e o 403 do alvo (D11):
 ///
 /// <list type="bullet">
 /// <item>401 com token do cache, ou guardado nesta sessão: descarta o token, pede um novo e repete a
@@ -20,7 +20,7 @@ namespace Buteco.Workers.Mcp.OAuth;
 /// O token sem <c>expires_in</c> não entra no cache: fica só aqui, até o primeiro 401 ou o fim da
 /// sessão (D8). Um embrulho por transporte: o token de um servidor nunca alcança outro.
 /// </summary>
-public sealed class McpOAuthBearerHandler(McpServer server, McpOAuthConfiguration configuration, string clientSecret, McpOAuthTokenCache cache) : DelegatingHandler
+public sealed class OAuthBearerHandler(OAuthTarget target, string clientSecret, OAuthTokenCache cache) : DelegatingHandler
 {
     private string? _sessionToken;
 
@@ -85,7 +85,7 @@ public sealed class McpOAuthBearerHandler(McpServer server, McpOAuthConfiguratio
             return (kept, Source.Session);
         }
 
-        var lease = await cache.GetAsync(server, configuration, clientSecret, cancellationToken);
+        var lease = await cache.GetAsync(target, clientSecret, cancellationToken);
         if (!lease.Cacheable)
         {
             _sessionToken = lease.AccessToken;
@@ -96,7 +96,7 @@ public sealed class McpOAuthBearerHandler(McpServer server, McpOAuthConfiguratio
 
     private void Discard(string token)
     {
-        cache.Invalidate(server.Id, token);
+        cache.Invalidate(target.Key, token);
         if (_sessionToken == token)
         {
             _sessionToken = null;

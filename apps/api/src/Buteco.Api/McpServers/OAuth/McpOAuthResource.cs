@@ -4,7 +4,7 @@ namespace Buteco.Api.McpServers.OAuth;
 /// O parâmetro <c>resource</c> do pedido de token (change mcp-autenticacao-oauth-client-credentials,
 /// D3): a URL do servidor MCP como <c>scheme://host[:porta]/path</c>, com esquema e host em
 /// minúsculas, sem query (que pode trazer chave) e sem fragmento (RFC 8707 §2). Cópia em
-/// apps/workers (Mcp/OAuth/McpOAuthResource.cs), duplicação registrada (D14).
+/// apps/workers (OutboundAuth/OAuthResource.cs), duplicação registrada (D14).
 /// </summary>
 public static class McpOAuthResource
 {

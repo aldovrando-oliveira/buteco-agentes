@@ -54,6 +54,13 @@ FILTRO_VERSAO = "FullyQualifiedName~ProductVersionCoherenceTests"
 LEITOR_LISTA_ESPACOS = "libs/OutboundDestinations.Tests/EdgeSpaceListAgreementTests.cs"
 FONTE_LISTA_ESPACOS = "apps/frontend/src/features/mcp-servers/utils/urlChanged.ts"
 FILTRO_LISTA_ESPACOS = "FullyQualifiedName~EdgeSpaceListAgreementTests"
+# Acréscimo A4 (#167): o acordo dos motivos do teste de conexão MCP, no api, lê a união e o Record do frontend.
+LEITOR_MOTIVOS_TESTE = "apps/api/tests/Buteco.Api.Tests/McpFailureReasonWireAgreementTests.cs"
+FONTES_MOTIVOS_TESTE = (
+    "apps/frontend/src/features/mcp-servers/types/mcpServer.ts",
+    "apps/frontend/src/features/mcp-servers/components/ConnectionTestResultAlert.tsx",
+)
+FILTRO_MOTIVOS_TESTE = "FullyQualifiedName~McpFailureReasonWireAgreementTests"
 # Lê o appsettings do próprio app: a linha 2 (apps/api/**) já roda a suíte inteira do api.
 LEITOR_APPSETTINGS_API = "apps/api/tests/Buteco.Api.Tests/McpServerDestinationTests.cs"
 
@@ -63,6 +70,7 @@ LEITURAS_CRUZADAS = {
     LEITOR_NGINX_FRONTEND: "linha 4 (apps/frontend/deploy/**) e linha 7 (index.html)",
     LEITOR_VERSAO: "acréscimos A1 (*.csproj) e A2 (apps/frontend/package.json); Directory.Build.props cai em tudo",
     LEITOR_LISTA_ESPACOS: "acréscimo A3 (apps/frontend/src/features/mcp-servers/utils/urlChanged.ts)",
+    LEITOR_MOTIVOS_TESTE: "acréscimo A4 (types/mcpServer.ts e components/ConnectionTestResultAlert.tsx de mcp-servers)",
     LEITOR_APPSETTINGS_API: "linha 2 (apps/api/**): lê o appsettings do próprio app; Directory.Build.props cai em tudo",
 }
 
@@ -229,6 +237,8 @@ def acrescimos(caminho: str) -> list[str]:
         extras.append("A2-package-json")
     if caminho == FONTE_LISTA_ESPACOS:
         extras.append("A3-lista-de-espacos")
+    if caminho in FONTES_MOTIVOS_TESTE:
+        extras.append("A4-motivos-do-teste")
     return extras
 
 
@@ -382,6 +392,13 @@ def _planejar_por_regra(repo: Path, m: _Montagem, por_regra: dict[str, list[str]
         for projeto in _dono(projetos, LEITOR_LISTA_ESPACOS):
             _dotnet_filtrado(m, projeto, "ListaDeEspacos", FILTRO_LISTA_ESPACOS,
                              "acréscimo A3: " + ", ".join(por_regra["A3-lista-de-espacos"]))
+
+    # Acréscimo A4: o acordo dos motivos do teste de conexão, no api, lê dois arquivos do frontend.
+    if "A4-motivos-do-teste" in por_regra:
+        _exigir(repo, LEITOR_MOTIVOS_TESTE)
+        for projeto in _dono(projetos, LEITOR_MOTIVOS_TESTE):
+            _dotnet_filtrado(m, projeto, "MotivosDoTeste", FILTRO_MOTIVOS_TESTE,
+                             "acréscimo A4: " + ", ".join(por_regra["A4-motivos-do-teste"]))
 
     # Linhas 5 a 7: o frontend.
     nucleo = por_regra.get("5-frontend-nucleo", []) + por_regra.get("7-frontend-resto", [])

@@ -1,4 +1,5 @@
 using Buteco.Api.McpServers.Entities;
+using Buteco.Api.OutboundAuth;
 using Mediator;
 
 namespace Buteco.Api.McpServers.Commands.UpdateMcpServer;
@@ -11,9 +12,9 @@ public sealed record UpdateMcpServerCommand(
     string Name,
     string Description,
     string Url,
-    McpServerAuthType AuthType,
+    OutboundAuthType AuthType,
     string? Credential,
     string? AuthHeaderName,
     UrlChangeCredentialPolicy CredentialOnUrlChange = UrlChangeCredentialPolicy.Require,
     Guid? ActorUserId = null,
-    McpOAuthSettings? OAuth = null) : ICommand<UpdateMcpServerResult>;
+    OAuthClientCredentialsSettings? OAuth = null) : ICommand<UpdateMcpServerResult>;
