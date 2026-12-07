@@ -1,0 +1,132 @@
+## ADDED Requirements
+
+### Requirement: Asserção que depende do motor roda contra o motor real
+Todo teste das suítes .NET de `apps/api`, `apps/workers`, `apps/inbox` e `tests/` cuja asserção depende de comportamento do Postgres ou do RabbitMQ (a lista da convenção 5 do `01-ARQUITETURA_E_CONVENCOES.md`: concorrência otimista, índice único e a recuperação do 23505, `CHECK`, FK e cascata, coluna gerada, `jsonb` e conversões do Npgsql, `pgvector`, SQL cru e SQL emitido, transação, locks consultivos, collation, migrations e espelho de schema, acordo entre apps, semântica do broker) SHALL rodar contra Postgres e RabbitMQ reais. Uma classe com ao menos um caso assim SHALL manter, para a classe inteira, o motor de que essa asserção depende e toda infraestrutura que algum caso da classe usa, mesmo só como gatilho. Infraestrutura que nenhum caso da classe usa MAY sair, pela forma "deixar de subir o broker que nenhuma asserção usa". Fora isso, a única mudança de infraestrutura admitida para ela é o reuso de servidor do requisito "Reuso de servidor com banco próprio por classe".
+
+#### Scenario: Classe A não recebe dublê
+- **WHEN** uma change troca a infraestrutura de uma classe de teste por dublê, por publisher em memória ou pela chamada direta da entrada do serviço
+- **THEN** a classe não está na categoria A do inventário dos testes (`docs/inventario-testes.md`)
+
+#### Scenario: Um caso A segura a classe
+- **WHEN** uma classe tem um único caso cuja asserção depende do motor e os demais não
+- **THEN** a classe continua com o motor real enquanto esse caso estiver nela
+
+#### Scenario: Classe A deixa de subir o broker que nenhum caso usa
+- **WHEN** uma classe A cuja asserção depende do Postgres sobe um RabbitMQ que nenhum caso dela acessa
+- **THEN** a classe pode rodar numa fixture só de Postgres, e continua com o Postgres real
+
+#### Scenario: Classe A mantém o broker que usa como gatilho
+- **WHEN** uma classe A usa o RabbitMQ só como gatilho de entrada
+- **THEN** a classe continua subindo o RabbitMQ real e não passa a chamar a entrada do serviço direto
+
+### Requirement: Reuso de servidor com banco próprio por classe
+Quando várias classes de teste compartilham um servidor Postgres, cada classe SHALL receber um banco próprio, criado para ela e nunca dividido com outra classe, copiado de um template migrado pelo mesmo assembly no início do processo. No fim de cada classe, o pool de conexões dela SHALL ser fechado e o banco dela SHALL ser apagado. O servidor compartilhado SHALL manter a configuração do contêiner que substitui, salvo valor justificado por medida registrada na change que o adotar; `max_connections` SHALL ficar no padrão da imagem quando o pico medido de conexões couber na metade dele.
+
+#### Scenario: Duas classes não dividem banco
+- **WHEN** duas classes de teste rodam no mesmo processo com o servidor compartilhado
+- **THEN** cada uma lê e grava num banco cujo nome nenhuma outra classe recebeu
+
+#### Scenario: Banco e pool desfeitos no fim da classe
+- **WHEN** uma classe de teste que usou o servidor compartilhado termina
+- **THEN** o banco dela não existe mais no servidor e nenhuma conexão de cliente aponta para ele
+
+#### Scenario: O servidor compartilhado mantém a configuração
+- **WHEN** a fixture do servidor compartilhado sobe o contêiner com um parâmetro de servidor diferente do padrão da imagem (por exemplo `max_connections`)
+- **THEN** a change que adotou o reuso registra, ao lado do valor, o pico medido com os bancos e pools desfeitos por classe e a folga escolhida
+
+#### Scenario: max_connections volta ao padrão quando o pico cabe
+- **WHEN** o pico de conexões de cliente medido numa rodada da suíte inteira, com os bancos e pools desfeitos por classe, é no máximo 50
+- **THEN** o servidor compartilhado sobe com o `max_connections` padrão da imagem (100)
+
+#### Scenario: Valor da POC não fica sem medida
+- **WHEN** a fixture sobe o servidor com `max_connections=1000`
+- **THEN** a change registra um pico medido que exige esse valor com a folga declarada, ou o valor é trocado pelo menor que a medida justifica
+
+### Requirement: Teste que afirma tempo de execução no Postgres não divide servidor
+Todo teste cuja asserção depende do tempo de execução de um comando no Postgres (por exemplo `EXPLAIN ANALYZE` abaixo de um limite) SHALL rodar num servidor só dele, salvo se a change que o levar a um servidor compartilhado registrar rodadas repetidas da suíte inteira em que o tempo ficou estável, e o inventário registrar a decisão.
+
+#### Scenario: O teste de plano do prune roda em contêiner próprio
+- **WHEN** a suíte do `apps/api` roda com o servidor compartilhado e `BUTECO_MEDICAO=1`
+- **THEN** a `IdentityTokenPruneQueryPlanTests` roda contra um contêiner Postgres que nenhuma outra classe usa, com banco vazio migrado por ela
+
+### Requirement: Teste não altera nem lê o servidor fora do próprio banco
+Num servidor compartilhado, nenhum teste SHALL alterar estado do servidor (roles, configuração do servidor, extensão fora do template, `template1`), e todo teste que lê ou age sobre estado do servidor (`pg_locks`, `pg_stat_activity`, `pg_terminate_backend`) SHALL restringir a leitura ou a ação ao próprio banco.
+
+#### Scenario: Lock de outra classe não satisfaz o guarda
+- **WHEN** outra classe, em outro banco do mesmo servidor, segura um lock consultivo que espera
+- **THEN** o guarda que espera um lock não concedido no próprio banco continua esperando, e não segue por causa do lock da outra classe
+
+#### Scenario: A mesma chave de lock em dois bancos não se bloqueia
+- **WHEN** um banco do servidor segura o `pg_advisory_xact_lock` da chave do anel de chaves e um host sobe com outro banco do mesmo servidor
+- **THEN** o anel do segundo host carrega sem esperar o lock do primeiro banco
+
+#### Scenario: O término de conexão não alcança outra classe
+- **WHEN** um teste encerra a conexão que segura um lock consultivo
+- **THEN** só são encerradas conexões do banco desse teste
+
+#### Scenario: Estado do servidor não é alterado por teste
+- **WHEN** a change que adota o reuso varre os projetos de teste e o código que eles sobem, na baseline e no fechamento, por alteração ou leitura de estado do servidor
+- **THEN** cada ocorrência está restrita ao próprio banco ou a classe dela não usa o servidor compartilhado, e a saída da varredura fica guardada com a change
+
+### Requirement: Migrations e acordo entre apps partem do schema vazio
+Toda classe que afirma a cadeia de migrations a partir do zero, o estado anterior a uma migração, ou o acordo entre apps com as migrations reais (as marcadas `[vazio]` no inventário dos testes, `docs/inventario-testes.md`, e as que vierem depois com o mesmo motivo) SHALL receber banco vazio, nunca o template, mesmo quando usar o servidor compartilhado. O template SHALL ser alcançável só pelo caminho da fixture que migra no início.
+
+#### Scenario: Banco de migration parte vazio
+- **WHEN** um teste de migration pede o banco à fixture de migration no servidor compartilhado
+- **THEN** o banco entregue não tem a tabela `__EFMigrationsHistory` nem nenhuma tabela do schema
+
+#### Scenario: Classe que precisa do banco sem migrar reprova com o template
+- **WHEN** a `IdentityKeyRingGateTests` recebe um banco já migrado
+- **THEN** o caso que afirma o 503 antes da migração reprova
+
+### Requirement: Dublê só nas formas aceitas
+Um teste que deixa de usar o Postgres ou o RabbitMQ real SHALL usar uma destas formas, e só elas: deixar de subir o broker que nenhuma asserção usa; chamar a entrada pública que o consumidor chamaria, ou um publisher em memória atrás de uma porta que já existe em produção, quando o broker é só gatilho ou transporte; EF Core InMemory, só para entidade sem nenhum item da lista da convenção 5 e para fluxo sem `ExecuteUpdate`, `ExecuteDelete`, SQL cru ou transação explícita; ou nenhuma infraestrutura, quando a lógica é pura. Nenhuma interface ou porta SHALL ser criada no código de produção com o teste como único consumidor.
+
+#### Scenario: Entidade com item A não vai para o InMemory
+- **WHEN** a entidade alcançada pelo fluxo do teste tem índice único, `CHECK`, FK, coluna gerada, token de concorrência ou `jsonb`, ou o fluxo usa `ExecuteUpdate`, `ExecuteDelete`, SQL cru ou transação
+- **THEN** o teste não usa EF Core InMemory
+
+#### Scenario: Transporte trocado só com o caminho do consumidor guardado
+- **WHEN** uma classe deixa de publicar no RabbitMQ real e passa a chamar a entrada do serviço ou um publisher em memória
+- **THEN** existe uma classe com broker real que exercita o caminho do consumidor ao serviço, e um defeito reintroduzido nesse caminho a faz reprovar
+
+#### Scenario: Sem porta nova para teste
+- **WHEN** um teste só migraria para dublê com uma interface nova no código de produção
+- **THEN** o teste continua com o motor real
+
+### Requirement: Troca de infraestrutura prova que o teste ainda pega o defeito
+Toda classe que troca o motor real por dublê SHALL ser validada como guarda novo (convenção 15) antes de a troca ficar: o defeito que a asserção decisiva protege é reintroduzido como mudança mínima, a classe com o dublê reprova, e revertido o defeito ela passa. Toda classe A de concorrência (marcada `[conc]` no inventário) cuja fixture muda (servidor compartilhado, fixture sem broker, outro pool) SHALL passar pelo mesmo protocolo com a fixture nova. Uma classe que passa com o defeito SHALL voltar à infraestrutura anterior.
+
+#### Scenario: Com o defeito, reprova
+- **WHEN** o defeito protegido pela asserção decisiva da classe é reintroduzido e a classe roda com o dublê
+- **THEN** ao menos um caso da classe reprova
+
+#### Scenario: Concorrência provada na troca de fixture
+- **WHEN** uma classe marcada `[conc]` passa a rodar no servidor compartilhado ou numa fixture sem broker, e o defeito de concorrência que ela protege é reintroduzido
+- **THEN** ao menos um caso da classe reprova com a fixture nova
+
+#### Scenario: Verde com o defeito volta à infraestrutura anterior
+- **WHEN** a classe com a infraestrutura nova passa com o defeito reintroduzido
+- **THEN** a troca é desfeita e a classe roda como antes
+
+### Requirement: A migração não perde caso nem par
+Uma classe migrada para dublê ou para fixture compartilhada SHALL manter os mesmos casos, com os mesmos nomes, e todo par "com item"/"sem item" (ou vazio) SHALL continuar com os dois lados.
+
+#### Scenario: Mesmos nomes antes e depois
+- **WHEN** a lista de casos da classe na baseline da fatia é comparada, por nome, com a do fechamento
+- **THEN** as duas listas são iguais
+
+#### Scenario: O par continua par
+- **WHEN** um caso "com item" da classe tem o par "sem item" na baseline
+- **THEN** os dois casos existem e passam no fechamento
+
+### Requirement: Fechamento da fatia mede contra a baseline
+Toda change que trocar infraestrutura de teste SHALL registrar, na baseline e no fechamento de cada suíte afetada, a saída completa em arquivo, a duração, o número de casos, o número de contêineres iniciados e o `CPU_Speed_Limit` mínimo e mediano, e, para o `apps/api`, as threads efetivas lidas do `.trx` e o veredito da regra assimétrica; baseline e fechamento SHALL rodar em rodadas alternadas no mesmo regime, e uma série que o regime de CPU não deixe separar SHALL ser registrada como inconclusiva.
+
+#### Scenario: A duração é comparada no mesmo registro
+- **WHEN** a fatia fecha
+- **THEN** o registro traz, por suíte e por rodada, a duração e os contêineres da baseline e do fechamento lado a lado, com a CPU de cada rodada
+
+#### Scenario: Série sem separação é inconclusiva
+- **WHEN** as durações da baseline e do fechamento se sobrepõem e a CPU das rodadas difere a ponto de explicar a diferença
+- **THEN** o registro diz que a série é inconclusiva, em vez de atribuir o ganho à fatia

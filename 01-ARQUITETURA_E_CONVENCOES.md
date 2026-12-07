@@ -1445,11 +1445,46 @@ de propor algo nesta base:
    **todas** as chamadas capazes de falhar antes do resultado esperado
    estão dentro dele, não só a que motivou o `catch` originalmente — não
    é uma checagem restrita a `BackgroundService`.
-5. **Testes de integração com infraestrutura real** — Testcontainers
-   Postgres/RabbitMQ, não mocks, para os caminhos principais; fakes só
-   para dependências HTTP externas. Toda mudança de comportamento pede
-   asserção explícita (nunca "processado corretamente" genérico), e todo
-   caso "com item" ganha o par "sem item"/vazio testado.
+5. **Testes contra infraestrutura real; reuso de contêiner antes de dublê; dublê só onde a asserção não usa a
+   infraestrutura.** Rodam contra Postgres e RabbitMQ reais (Testcontainers) **todos os testes cuja asserção depende
+   de comportamento que só o motor tem**: concorrência otimista (`xmin`, token de concorrência) e o que se faz com o
+   conflito; índice único, inclusive parcial, e a recuperação do 23505 (detach e nova busca); `CHECK`, FK (inclusive
+   composta) e cascata; coluna gerada; `jsonb`, owned/JSON e conversões de tipo do Npgsql; `pgvector` e `<=>`; SQL cru
+   e o SQL emitido (ordenação e desempate, `FOR UPDATE`, `SKIP LOCKED`); transação; locks consultivos e o que se lê de
+   `pg_locks`; collation; migrations e espelho de schema; acordo entre apps (convenção 11); e a semântica do broker
+   (ack, nack, redelivery, prefetch, consumidores concorrentes, publisher confirm). Se **um** caso da classe depende
+   disso, a classe inteira fica com o motor de que essa asserção depende; infraestrutura que **nenhum** caso da classe
+   usa (por exemplo, o broker que a fixture sobe e nenhum caso acessa) pode sair pela forma (a) abaixo, e a que algum
+   caso usa, mesmo só como gatilho, fica.
+
+   **Para baratear a suíte, o primeiro recurso é o reuso de contêiner, que não é dublê**: um servidor Postgres por
+   assembly de teste, com **banco próprio por classe**, copiado de um template migrado, nunca dividido com outra
+   classe. Vale também para as classes da lista acima, com cinco condições: (a) nenhum teste altera estado do
+   servidor (roles, configuração, extensão fora do template), e todo teste que lê ou age sobre o servidor
+   (`pg_locks`, `pg_stat_activity`, `pg_terminate_backend`) se restringe ao próprio banco; (b) teste de migration e
+   teste de acordo entre apps que migra do zero **partem do schema vazio** (ou do passo intermediário que escolhem),
+   nunca do template; (c) a classe que afirma concorrência (`xmin`, índice único parcial com detach e nova busca,
+   owned/JSON com token) é provada contra o defeito (convenção 15) na change que muda a fixture dela; (d) o servidor
+   compartilhado mantém a configuração do contêiner que substitui, salvo o que a change justificar com medida; (e) teste
+   que afirma tempo de execução no Postgres (por exemplo `EXPLAIN ANALYZE` abaixo de um limite, como a
+   `IdentityTokenPruneQueryPlanTests`) não divide servidor, porque o cache e o I/O de outros bancos mudam o tempo.
+
+   **Dublê só onde a asserção não usa a infraestrutura**, em três formas e só nelas: (a) a classe que não usa o broker
+   deixa de subi-lo, e a que só o usa como gatilho de entrada chama a entrada pública que o consumidor chamaria (ou um
+   publisher em memória atrás de uma porta **que já existe em produção**), enquanto o caminho do consumidor continua
+   guardado por uma classe com broker real; (b) EF Core InMemory, **só** para entidade sem nenhum item da lista acima
+   e para fluxo sem `ExecuteUpdate`, `ExecuteDelete`, SQL cru ou transação explícita, e a change que acrescentar a uma
+   entidade qualquer item da lista acima move os testes InMemory dessa entidade para o motor real na mesma change; (c)
+   nenhuma infraestrutura, quando a lógica é pura e estava num host por conveniência. **Porta de produção criada só
+   para o teste não é forma aceita** (convenção 2): se o teste precisa dela, fica com o motor real.
+
+   **Todo teste que troca infraestrutura real por dublê é um guarda novo pela convenção 15**: o defeito que a asserção
+   protege é reintroduzido de propósito, o teste com o dublê reprova, e só então a troca fica. Teste que passa com o
+   dublê e com o defeito é regressão de cobertura, e volta ao motor real. Os casos saem com os mesmos nomes, e todo
+   par "com item"/"sem item" continua par.
+
+   Fakes de dependência HTTP externa continuam como estão. Toda mudança de comportamento pede asserção explícita (nunca
+   "processado corretamente" genérico), e todo caso "com item" ganha o par "sem item"/vazio testado.
 6. **Nunca confiar em SDK de terceiro de memória** — decompilar
    (`ilspycmd`) ou buscar documentação real antes de codificar contra
    qualquer comportamento não verificado. Vale também para nomes de
@@ -1836,6 +1871,13 @@ de propor algo nesta base:
     a expectativa escrita **à parte**, a partir da spec (a matriz no próprio teste), mais um caso
     que afirma a tabela de produção igual a ela. A régua: se o guarda e o código leem a mesma
     fonte, o guarda não testa a fonte.
+
+    **Trocar a infraestrutura de um teste também faz dele um guarda novo** (convenção 5,
+    `suites-dotnet-mais-leves`, #352). Vale para o teste que troca Postgres ou RabbitMQ real por
+    dublê e para a classe de concorrência cuja fixture muda (servidor compartilhado, fixture sem
+    broker, outro pool). Os dois passam por esta convenção antes de a troca ficar: o defeito que a
+    asserção protege é reintroduzido e a classe reprova com a infraestrutura nova. Verde com o
+    defeito devolve a classe à infraestrutura anterior.
 
 16. **Papel visual que troca de ponta da escala precisa de variável
     declarada por esquema** — `gray[n]` é claro nos dois esquemas e

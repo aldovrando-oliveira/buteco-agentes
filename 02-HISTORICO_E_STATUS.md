@@ -8792,9 +8792,23 @@ implementação (o custo de DI da causa 1 não era visível antes de injetar).
   - **O que cobre:** o fechamento completo, antes do archive (convenção 19).
   - **Refinamento possível, sem gatilho:** `tests/Shared/**` selecionar só os três
     projetos que linkam o arquivo, em vez de tudo.
+    A F2 (#354, `suites-dotnet-mais-leves`) faz esse refinamento para o arquivo
+    vinculado novo do servidor Postgres compartilhado: ele seleciona só as suítes que
+    o vinculam, com teste do próprio seletor. O resto de `tests/Shared/` continua
+    como está.
   - **Limite do `.gitignore`:** se ele passar a esconder um projeto de teste, a
     descoberta do script e a do guarda de alcance (G3) deixam de vê-lo juntas,
     porque as duas partem da mesma lista de arquivos.
+
+- **Portas de produção para trocar testes B por dublê (`suites-dotnet-mais-leves`, #352, design D8 e D9).** Nenhuma é
+  proposta: o teste seria o único consumidor (convenção 2), e o reuso de contêiner já tira o que o dublê tiraria.
+  **Gatilho:** um consumidor real de produção para uma das portas da lista da D9. Aí a porta nasce pela necessidade de
+  produção, e os B que ela destravaria são reavaliados.
+- **Não trocar o banco da `DebounceSweepServiceTests` antes de discriminar a #61 (`suites-dotnet-mais-leves`, #352).**
+  O caso com 2 `SendMessage` só aparece com a suíte cheia e pode ser defeito de produção (despacho duplo). Um dublê sem
+  latência real esconderia a carga que o reproduz. **Gatilho:** qualquer change que toque a fixture dessa classe.
+- **Classes de host do `apps/workers` fora da `WorkerHostCollection`** (#358, achado do inventário da #352). Não
+  bloqueia nenhuma fatia. **Gatilho:** o fim da F5 (#355).
 
 ## Próximo passo
 
@@ -20276,3 +20290,122 @@ A OpenAI foi medida contra o gateway compatível do ambiente local: o `GET {Base
 - **A #342 consome três pontos desta change:** o `TargetId` da `OutboundAuthConfiguration`, o catálogo do alvo no `apps/workers` (a `HttpTool` escreve o seu e a sua impressão), e o `defaultSendResource: false` da validação. E decide dois: o cliente de token do `apps/api` (D7: `McpOAuthTokenClient` e o resultado com os motivos do MCP ficaram no MCP, porque generalizá-los é escolher o vocabulário do teste de token da Ferramenta) e o prefixo `Mcp-` no header da Ferramenta. Avisar a #342 com o commit do merge.
 - **Dívida de nome:** o `HttpClient` do pedido de token continua `"McpOAuthToken"` no `apps/workers`, porque o nome é a categoria de log do `IHttpClientFactory`. Mesma família do `Mcp:Destinations`. Trocar só junto com a busca de log que o usa.
 - **Rename por mapa se prova por script, não por leitura.** Aplicar à versão de `main` só o mapa declarado e comparar as linhas de asserção mostra numa linha que nada mais mudou, e pega o que a leitura do diff não pega.
+
+## `suites-dotnet-mais-leves` — Suítes .NET mais leves: reuso de contêiner primeiro; dublê só onde a asserção não usa a infraestrutura (#352)
+
+**Change proposta em 06/12/2026** sobre `49d3d66` (merge do PR #339), na branch `test/suites-dotnet-mais-leves`, num
+worktree próprio. **Só documentação:**
+- a convenção 5 e a 15 do `01`;
+- a subseção "Teste novo: infraestrutura real, reuso de contêiner e dublê" do `docs/development.md`;
+- o inventário, que vira o documento vivo `docs/inventario-testes.md`, com entrada no `docs/README.md`;
+- a spec nova `test-infrastructure`.
+
+Nenhum código de produção, teste ou script mudou. O código muda nas fatias, cada uma em change própria, com issue e baseline
+próprias na `main` do dia.
+
+### O objetivo mudou durante a proposta, e por quê
+
+A pergunta de partida era trocar Testcontainers por dublês onde isso não tirasse o valor da asserção. A medição
+desmentiu a premissa. No `apps/api`, **o contêiner é ~30% do custo fixo de uma classe**: 2,6–2,7 s de 8,5–9,2 s, medido
+isolado. O resto é migração e subida do host com o anel de chaves, que os testes B (o banco como armazenamento) continuam
+precisando, porque afirmam status HTTP, autorização e fio.
+
+O reuso tira o contêiner e a migração sem trocar o motor: um servidor por assembly, com banco próprio por classe
+copiado de um template migrado. Já o dublê só chegaria lá criando portas de produção para o teste, que a convenção 2
+proíbe. **Objetivo novo: reuso de contêiner primeiro; dublê só onde a infraestrutura não é usada pela asserção.**
+
+### A regra nova
+
+**A convenção 5 do `01`** foi reescrita, no lugar de "Testcontainers, não mocks, para os caminhos principais":
+
+- motor real para toda asserção que depende do motor, numa lista fechada; a classe com um caso assim fica com o motor e
+  com o que algum caso usa, e pode deixar de subir o que nenhum caso usa;
+- reuso de contêiner como primeiro recurso, inclusive para essas classes, com cinco condições:
+  - banco próprio do template;
+  - nada lê nem altera o servidor fora do próprio banco;
+  - migrations e acordo entre apps partem do schema vazio;
+  - concorrência provada contra o defeito quando a fixture muda;
+  - teste que afirma tempo de execução no Postgres não divide servidor;
+- dublê só onde a asserção não usa a infraestrutura, em três formas, sem porta de produção criada para teste;
+- prova pela convenção 15 em toda troca.
+
+**A convenção 15** ganhou a remissão: trocar a infraestrutura de um teste, ou a fixture de uma classe de concorrência,
+faz dele um guarda novo. **Spec nova:** `test-infrastructure`.
+
+### A baseline (06/12/2026, `49d3d66`, uma suíte por vez, saída completa em `~/.cache/buteco-agents/suites-leves-baseline/`)
+
+| Suíte | Casos | Duração | Contêineres | CPU mín. / mediana | Veredito |
+|---|---|---|---|---|---|
+| `apps/api` | 2133 (2132 + 1 ignorado) | 443,2 s | 186 Postgres + 2 RabbitMQ | 48 / 62 | APROVADA, 6 threads (`.trx`) |
+| `apps/workers` | 484 | 314,4 s | 25 Postgres + 25 RabbitMQ | 88 / 100 | APROVADA |
+| `apps/inbox` | 362 | 43,6 s | 27 Postgres | 100 / 100 | APROVADA |
+| `tests/CrossAppTaskStoreCompatibility` | 10 | 21,5 s | 10 Postgres | 100 / 100 | APROVADA |
+| `tests/InboxOrchestratorRoundTrip` | 16 | 53,2 s | 12 Postgres + 6 RabbitMQ | 100 / 100 | APROVADA |
+| `tests/ApiConnectorsRoundTrip` | 12 | 36,3 s | 5 Postgres | 100 / 100 | APROVADA |
+| **Total** | **3017** | **912 s** | **298** | | |
+
+A maior parte do tempo não é teste. No `apps/api`, 69% das vagas de execução passam sem corpo de teste rodando; no
+`apps/workers`, 36% da parede da suíte (113,8 de 312,5 s). O caminho crítico do workers é a `WorkerHostCollection`
+serial: 271 s de janela, 130 s deles de intervalo entre classes.
+
+### A série baseline × POC do `apps/api`
+
+A POC é descartável e nunca foi commitada. Ela roda num servidor Postgres por processo, com o template migrado uma vez e
+um banco por classe. As rodadas foram alternadas, sobre `49d3d66`, com 6 threads e as seis aprovadas
+(`~/.cache/buteco-agents/suites-leves-rodadas/`):
+
+| Rodada | Lado | Duração | Contêineres | CPU mín. / mediana |
+|---|---|---|---|---|
+| b1 | baseline | 520,5 s | 188 | 53 / 65 |
+| p1 | POC | 328,7 s | 45 | 65 / 72 |
+| p2 | POC | 326,5 s | 45 | 62 / 91,5 |
+| b2 | baseline | 420,4 s | 188 | 62 / 67 |
+| b3 | baseline | 410,0 s | 188 | 62 / 67 |
+| p3 | POC | 333,7 s | 45 | 62 / 74 |
+
+**`apps/api`: 6 rodadas, 0 inconclusivas, 6 threads.**
+
+- **Mediana:** 420,4 → 328,7 s, **−91,7 s**.
+- **Com CPU comparável:** de −76 a −92 s (b2 e b3 contra p1 e p3).
+- **O que a série não mostra:** a POC com CPU baixa. Nenhuma rodada dela teve CPU mínima abaixo de 62. A b1 foi a
+  primeira da série, e cache frio é explicação possível ao lado da CPU mais baixa.
+- **Diagnóstico:** uma rodada à parte, aprovada em 315,1 s, mediu pico de **263 conexões em 145 bancos** (no máximo 3
+  ativas), com a CPU do contêiner na mediana de 19%. A POC só aprova porque sobe o servidor com `max_connections=1000`.
+  Daí os critérios da F2: fechar o pool e apagar o banco por classe, medir o pico de novo e fixar `max_connections`
+  por ele, preferindo 100.
+
+### O ganho projetado, com o medido [M] e o estimado [E] separados
+
+| Fatia | Issue | [M] | [E] |
+|---|---|---|---|
+| F1 `apps/workers`: tirar o RabbitMQ que a asserção não usa | #353 | −35,4 s (teto) | −30,3 s |
+| F2 `apps/api`: Postgres compartilhado com template | #354 | −91,7 s | −10 a −15 s |
+| F5 `apps/workers`: Postgres compartilhado com template | #355 | −31,6 s | — |
+| F3 `apps/inbox` e `tests/`: reuso | #356 | — | −10 a −20 s |
+| F4: classes de lógica pura fora do contêiner | #357 | — | −7 a −15 s |
+| **Total** | | **−158,7 s** | **−57 a −80 s** |
+
+**Ordem: F1 → F2 → F5 → F3 → F4.**
+
+- **Total sobre a baseline:** −216 a −239 s dos 912 s (24–26%).
+- **Proporção reuso / resto:** 78 / 22 só com o [M], 66 / 34 com o [E]. O [M] da F1 é teto: a rodada que o mediu também
+  tirou o RabbitMQ de duas classes `[MCP]` que a F1 não toca, o que desloca as duas proporções a favor do reuso.
+- **Fixture do servidor compartilhado:** nasce em `tests/Shared/` e entra em cada projeto de teste por arquivo
+  vinculado, sem `ProjectReference` cruzado, como o `NginxRouting.cs`.
+
+### O que fica fora, e por quê
+
+- **Classes `[MCP]`:** fora de todas as fatias até a frente das Ferramentas (#340–#349) fechar.
+- **Migrar B para dublê no `apps/api` e no `apps/inbox`:** recusado. O ganho seria de 10–20 s e 5–10 s [E], e quase
+  sempre exigiria porta de produção criada para teste.
+- **Portas de produção para dublê:** nenhuma é proposta. A lista do que cada uma destravaria está no design (D9).
+- **RabbitMQ compartilhado no workers:** exigiria `RabbitMqOptions.VirtualHost` em produção. Não proposto.
+- **O paralelismo do `apps/api`** (#302) não muda; a série rodou com 6 threads.
+
+### Issues
+
+- Change: #352.
+- Fatias: F1 #353, F2 #354, F5 #355, F3 #356, F4 #357.
+- Inventário: `docs/inventario-testes.md`, atualizado por cada fatia e por toda classe nova com contêiner.
+- Achado do inventário: #358 (quatro classes de host do workers fora da `WorkerHostCollection`; não bloqueia nenhuma
+  fatia e se decide logo depois da F5).
