@@ -1,0 +1,25 @@
+{
+  "input": {
+    "functionName": "buscar_pedido",
+    "functionDescription": "Busca um pedido pelo número.",
+    "askConfirmation": false,
+    "parameters": [
+      { "name": "numero", "location": "Path", "type": "String", "source": "Model", "required": true, "description": "Número do pedido." },
+      { "name": "detalhado", "location": "Query", "type": "Boolean", "source": "Model", "required": false, "description": null }
+    ],
+    "body": null
+  },
+  "expected": {
+    "name": "buscar_pedido",
+    "description": "Busca um pedido pelo número.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "numero": { "type": "string", "description": "Número do pedido." },
+        "detalhado": { "type": "boolean" }
+      },
+      "required": ["numero"],
+      "additionalProperties": false
+    }
+  }
+}

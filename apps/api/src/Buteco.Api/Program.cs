@@ -309,6 +309,7 @@ app.MapProviderEndpoints();
 app.MapProviderCurationEndpoints();
 app.MapMcpServerEndpoints();
 app.MapHttpToolEndpoints();
+app.MapHttpToolOperationEndpoints();
 app.MapAgentMcpBindingEndpoints();
 app.MapAgentDelegationEndpoints();
 app.MapAgentKnowledgeBindingEndpoints();

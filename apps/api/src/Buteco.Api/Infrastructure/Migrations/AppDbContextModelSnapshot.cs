@@ -615,6 +615,68 @@ namespace Buteco.Api.Infrastructure.Migrations
                     b.ToTable("http_tools", (string)null);
                 });
 
+            modelBuilder.Entity("Buteco.Api.HttpTools.Entities.HttpToolOperation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AskConfirmation")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("BodySchema")
+                        .HasColumnType("json");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FunctionDescription")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("FunctionName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("HttpToolId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Parameters")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<string>("PathTemplate")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int?>("ResponseMaxCharacters")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TimeoutSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HttpToolId", "FunctionName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_http_tool_operations_tool_function_name");
+
+                    b.HasIndex("HttpToolId", "Method", "PathTemplate")
+                        .IsUnique()
+                        .HasDatabaseName("IX_http_tool_operations_tool_method_path");
+
+                    b.ToTable("http_tool_operations", (string)null);
+                });
+
             modelBuilder.Entity("Buteco.Api.Identity.Keys.IdentityKey", b =>
                 {
                     b.Property<string>("Kid")
@@ -1565,6 +1627,15 @@ namespace Buteco.Api.Infrastructure.Migrations
                     b.HasOne("Buteco.Api.ExternalApplications.ExternalApplication", null)
                         .WithMany()
                         .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Buteco.Api.HttpTools.Entities.HttpToolOperation", b =>
+                {
+                    b.HasOne("Buteco.Api.HttpTools.Entities.HttpTool", null)
+                        .WithMany()
+                        .HasForeignKey("HttpToolId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

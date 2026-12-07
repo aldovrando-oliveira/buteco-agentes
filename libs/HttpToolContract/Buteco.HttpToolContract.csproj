@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Só BCL (change operacoes-de-ferramenta, D8): o contrato operação → função que o apps/api mostra na
+       prévia e o apps/workers vai entregar ao modelo (#345). Nesta change, só a projeção. -->
+
+</Project>

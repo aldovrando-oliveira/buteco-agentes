@@ -90,6 +90,13 @@ public class RoleMatrixTests(RoleMatrixTests.Fixture factory) : IClassFixture<Ro
         [("POST", "/http-tools/{id:guid}/deactivate")] = "A O",
         [("POST", "/http-tools/token-test")] = "A",
         [("POST", "/http-tools/{id:guid}/token-test")] = "A O",
+        [("GET", "/http-tools/{id:guid}/operations/")] = "A O L",
+        [("GET", "/http-tools/{id:guid}/operations/{operationId:guid}")] = "A O L",
+        [("GET", "/http-tools/{id:guid}/operations/{operationId:guid}/preview")] = "A O L",
+        [("POST", "/http-tools/{id:guid}/operations/")] = "A O",
+        [("PUT", "/http-tools/{id:guid}/operations/{operationId:guid}")] = "A O",
+        [("DELETE", "/http-tools/{id:guid}/operations/{operationId:guid}")] = "A O",
+        [("POST", "/http-tools/{id:guid}/operations/preview")] = "A O",
         [("GET", "/knowledge-bases/")] = "A O L",
         [("GET", "/knowledge-bases/indexing-summary")] = "A O L",
         [("GET", "/knowledge-bases/{id:guid}")] = "A O L",
@@ -218,6 +225,7 @@ public class RoleMatrixTests(RoleMatrixTests.Fixture factory) : IClassFixture<Ro
             .Replace("{knowledgeBaseId:guid}", Guid.NewGuid().ToString(), StringComparison.Ordinal)
             .Replace("{secretId:guid}", Guid.NewGuid().ToString(), StringComparison.Ordinal)
             .Replace("{agentId:guid}", Guid.NewGuid().ToString(), StringComparison.Ordinal)
+            .Replace("{operationId:guid}", Guid.NewGuid().ToString(), StringComparison.Ordinal)
             .Replace("{chave}", "corporativo", StringComparison.Ordinal)
             // Provedor fora de LlmProviders.All: o Admin passa pela autorização e recebe o 404 da
             // rota, sem nenhuma chamada a fornecedor.

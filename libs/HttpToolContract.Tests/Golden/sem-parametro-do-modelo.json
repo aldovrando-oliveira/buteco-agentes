@@ -1,0 +1,21 @@
+{
+  "input": {
+    "functionName": "status_da_loja",
+    "functionDescription": "Diz se a loja está aberta agora.",
+    "askConfirmation": false,
+    "parameters": [
+      { "name": "token", "location": "Header", "type": "String", "source": "Fixed", "required": true, "description": null }
+    ],
+    "body": null
+  },
+  "expected": {
+    "name": "status_da_loja",
+    "description": "Diz se a loja está aberta agora.",
+    "parameters": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  }
+}

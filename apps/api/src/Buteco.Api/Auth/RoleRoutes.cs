@@ -77,6 +77,15 @@ public static class RoleRoutes
             [("POST", "/http-tools/{id:guid}/deactivate")] = Operate,
             [("POST", "/http-tools/token-test")] = AdminOnly,
             [("POST", "/http-tools/{id:guid}/token-test")] = Operate,
+            // Operações da Ferramenta (change operacoes-de-ferramenta, D2): o Operador cria, edita e exclui
+            // dentro de uma Ferramenta que o Admin aprovou; a prévia do rascunho é parte da edição.
+            [("GET", "/http-tools/{id:guid}/operations/")] = All,
+            [("GET", "/http-tools/{id:guid}/operations/{operationId:guid}")] = All,
+            [("GET", "/http-tools/{id:guid}/operations/{operationId:guid}/preview")] = All,
+            [("POST", "/http-tools/{id:guid}/operations/")] = Operate,
+            [("PUT", "/http-tools/{id:guid}/operations/{operationId:guid}")] = Operate,
+            [("DELETE", "/http-tools/{id:guid}/operations/{operationId:guid}")] = Operate,
+            [("POST", "/http-tools/{id:guid}/operations/preview")] = Operate,
 
             // Conhecimento.
             [("GET", "/knowledge-bases/")] = All,

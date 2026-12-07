@@ -1,0 +1,23 @@
+{
+  "input": {
+    "functionName": "cancelar_pedido",
+    "functionDescription": "Cancela um pedido.  ",
+    "askConfirmation": true,
+    "parameters": [
+      { "name": "numero", "location": "Path", "type": "Integer", "source": "Model", "required": true, "description": null }
+    ],
+    "body": null
+  },
+  "expected": {
+    "name": "cancelar_pedido",
+    "description": "Cancela um pedido. Antes de chamar esta função, peça ao contato que confirme a ação.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "numero": { "type": "integer" }
+      },
+      "required": ["numero"],
+      "additionalProperties": false
+    }
+  }
+}

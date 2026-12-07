@@ -59,6 +59,17 @@ public static class OutboundCredentialBinding
     }
 
     /// <summary>
+    /// O valor fixo secreto de uma operação da Ferramenta (V7 da #340) na troca da URL base: a mesma regra
+    /// da credencial, inclusive a exceção do Admin da #324 (change operacoes-de-ferramenta, D6; decisão do
+    /// dono em 07/12/2026). O segredo é credencial guardada num parâmetro (<c>?api_key=</c>) e vai para a
+    /// URL base, então o destino dele é só a URL base, comparada por <see cref="Differs"/>; URL de token e
+    /// client id do OAuth não o mudam. Mantém com o destino igual; com o destino trocado, só com a política
+    /// de manter, que é a do Admin pelo papel gravado.
+    /// </summary>
+    public static bool KeepsFixedSecrets(string? previousUrl, string? informedUrl, bool keepWhenDestinationChanges) =>
+        !Differs(previousUrl, informedUrl) || keepWhenDestinationChanges;
+
+    /// <summary>
     /// A comparação de qualquer dos campos de destino: ordinal, depois de aparar as pontas pela lista
     /// da lib nos dois lados (change mcp-destino-das-requisicoes, D15). A linha persistida pode ser
     /// anterior à regra, por isso os dois lados. Trocar por <c>Trim()</c> sem argumento reprova o caso
