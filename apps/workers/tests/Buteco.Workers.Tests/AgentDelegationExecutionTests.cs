@@ -18,44 +18,49 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
-using RabbitMQ.Client;
 using TaskStatus = A2A.TaskStatus;
 
 namespace Buteco.Workers.Tests;
 
 /// <summary>
 /// Cobre a change apps-workers-delegacao-execucao: execução real de
-/// delegação entre agentes durante o processamento de uma task. Mesmo
-/// estilo de <c>McpToolExecutionEndToEndTests</c> — pipeline real
-/// (RabbitMQ + Postgres + <see cref="TaskJobConsumer"/> +
-/// <see cref="AgentExecutionService"/>) com a tool de delegação real
-/// (<see cref="AgentDelegationToolSetResolver"/>) sendo de fato chamada
-/// pelo <c>FunctionInvokingChatClient</c> que o <c>ChatClientAgent</c>
+/// delegação entre agentes durante o processamento de uma task. Pipeline real
+/// de execução (Postgres + <see cref="AgentExecutionService"/>) com a tool de
+/// delegação real (<see cref="AgentDelegationToolSetResolver"/>) sendo de fato
+/// chamada pelo <c>FunctionInvokingChatClient</c> que o <c>ChatClientAgent</c>
 /// insere automaticamente.
 ///
-/// A maioria dos cenários usa DUAS instâncias de host (Source e Target) —
-/// não por escolha de estilo, mas porque uma única instância nunca
-/// consegue completar uma delegação de verdade COM UM SLOT (design.md, Decision 1:
-/// o harness fixa `N = 1`, e aí a instância que aguarda a task do Target é a
-/// mesma que precisaria consumi-la; em produção o default é 4 slots, change
-/// workers-consumo-concorrente, e uma instância basta). Só os cenários em que a tool retorna
-/// falha ANTES de publicar qualquer mensagem para o Target (Target
+/// Sem RabbitMQ (change workers-sem-rabbitmq-nao-usado, D6): aqui o broker era só
+/// transporte entre o Source e o Target. O job do Source entra pela chamada direta
+/// a <see cref="AgentExecutionService.ExecuteAsync"/>, e o do Target sai pelo
+/// <see cref="InMemoryTaskJobPublisher"/>, atrás do <see cref="ITaskJobPublisher"/>
+/// de produção. Nos cenários de duas instâncias, ele despacha o Target para a
+/// segunda, como o broker entregaria à instância livre enquanto a primeira espera
+/// o resultado. Nos de uma instância, ele retém o Target, como a mensagem que fica
+/// na fila enquanto o único slot está ocupado pelo Source. Os cenários que
+/// retornam falha antes de publicar qualquer mensagem para o Target (Target
 /// inválido, Source inválido) dispensam a segunda instância.
 ///
-/// Importante: as duas instâncias consomem da MESMA fila `agent-tasks` —
-/// não há afinidade de mensagem por agente, o RabbitMQ entrega para
-/// QUALQUER instância livre (mesma razão da Decision 1: nenhuma noção de
-/// "mesmo agentId → mesma instância"). Por isso as duas instâncias são
-/// configuradas de forma IDÊNTICA — o <see cref="IChatClientResolver"/>
-/// resolve por <c>(provider, model)</c>, exatamente como o resolver real,
-/// nunca "esta instância sempre processa o Source". Dar cada instância um
-/// mock fixo, como se ela só fosse processar um agente específico, é o
-/// oposto do que a arquitetura garante e produz falhas espúrias quando o
-/// RabbitMQ entrega a mensagem errada para a instância "errada".
+/// As duas instâncias de um cenário são configuradas de forma IDÊNTICA — o
+/// <see cref="IChatClientResolver"/> resolve por <c>(provider, model)</c>,
+/// exatamente como o resolver real, nunca "esta instância sempre processa o
+/// Source": nenhuma asserção depende de qual instância processou qual task. A
+/// entrega a consumidores concorrentes na mesma fila (slots, prefetch) continua
+/// afirmada com broker real pela <c>AgentDelegationConcurrencyTests</c>, e o
+/// caminho consumidor → serviço pela <c>TaskJobConsumerTests</c>.
 /// </summary>
 [Collection(WorkerHostCollection.Name)]
-public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) : IClassFixture<WorkerInfrastructureFixture>
+public class AgentDelegationExecutionTests(WorkerPostgresFixture fixture) : IClassFixture<WorkerPostgresFixture>, IAsyncLifetime
 {
+    // Um por caso (o xUnit cria a classe de novo a cada caso), compartilhado pelas
+    // instâncias do caso. Retém por padrão; despacha para a segunda instância nos casos
+    // que têm duas (D6).
+    private readonly InMemoryTaskJobPublisher delegationPublisher = new();
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await delegationPublisher.DisposeAsync();
+
     private const string SourceProvider = "openai";
     private const string SourceModel = "gpt-5.6-sol";
     private const string TargetProvider = "anthropic";
@@ -86,13 +91,14 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
 
         using var instanceA = BuildHost(clients);
         using var instanceB = BuildHost(clients);
+        delegationPublisher.DispatchTo(instanceB);
 
         await instanceA.StartAsync();
         await instanceB.StartAsync();
 
         try
         {
-            await PublishJobAsync(sourceTaskId, sourceId, contextId);
+            await ExecuteJobAsync(instanceA, sourceTaskId, sourceId, contextId);
             var sourceRecord = await PollUntilTerminalAsync(sourceTaskId);
 
             Assert.Equal(nameof(TaskState.Completed), sourceRecord.State);
@@ -136,13 +142,14 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
 
         using var instanceA = BuildHost(clients, delegationTimeout: TimeSpan.FromSeconds(20));
         using var instanceB = BuildHost(clients, delegationTimeout: TimeSpan.FromSeconds(20));
+        delegationPublisher.DispatchTo(instanceB);
 
         await instanceA.StartAsync();
         await instanceB.StartAsync();
 
         try
         {
-            await PublishJobAsync(sourceTaskId, sourceId, contextId);
+            await ExecuteJobAsync(instanceA, sourceTaskId, sourceId, contextId);
             var sourceRecord = await PollUntilTerminalAsync(sourceTaskId);
 
             // A task do Source segue seu fluxo normal — a profundidade
@@ -193,12 +200,13 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
 
         using var instanceA = BuildHost(clients, delegationTimeout: TimeSpan.FromSeconds(20));
         using var instanceB = BuildHost(clients, delegationTimeout: TimeSpan.FromSeconds(20));
+        delegationPublisher.DispatchTo(instanceB);
         await instanceA.StartAsync();
         await instanceB.StartAsync();
 
         try
         {
-            await PublishJobAsync(sourceTaskId, sourceId, contextId);
+            await ExecuteJobAsync(instanceA, sourceTaskId, sourceId, contextId);
             await ExecutionMetricsReader.WaitForClosedExecutionAsync(ConnectionString, sourceTaskId);
         }
         finally
@@ -228,13 +236,12 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
     /// inteiro da task pelo metadata terminal — as chaves de origem, e o próprio
     /// <c>delegationDepth</c>, somem da task concluída. (Quem precisa delas é o
     /// worker do alvo, que as lê ANTES de qualquer escrita.) Por isso: uma
-    /// instância só, prazo curto, e nenhum client para o provedor do alvo. O
-    /// alvo fica em <c>Submitted</c> ou, se a mesma instância o consumir depois
-    /// que o Source terminar, em <c>Failed</c> na resolução do client — e o
-    /// caminho de falha sem push notification preserva o <c>Metadata</c>. Os
-    /// dois estados servem; <c>Completed</c> não. A primeira versão deste guarda
-    /// ancorava em <c>Submitted</c> e reprovou pelo arranjo, não pela
-    /// propriedade: a instância consumiu o alvo antes da leitura.
+    /// instância só, prazo curto, e nenhum client para o provedor do alvo. Com o
+    /// publisher em memória retendo o job do alvo, ele fica em <c>Submitted</c>.
+    /// A asserção continua aceitando também <c>Failed</c> (o caminho de falha sem
+    /// push notification preserva o <c>Metadata</c>), que era o estado quando o
+    /// broker real entregava o alvo à mesma instância depois de o Source terminar;
+    /// o que ela recusa é <c>Completed</c>.
     /// </remarks>
     [Fact]
     public async Task DelegatedTask_CarriesSourceAgentAndSourceTask_InItsMetadata()
@@ -256,7 +263,7 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
 
         try
         {
-            await PublishJobAsync(sourceTaskId, sourceId, contextId);
+            await ExecuteJobAsync(singleInstance, sourceTaskId, sourceId, contextId);
             await PollUntilTerminalAsync(sourceTaskId);
         }
         finally
@@ -296,7 +303,7 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
 
         try
         {
-            await PublishJobAsync(sourceTaskId, sourceId, contextId);
+            await ExecuteJobAsync(host, sourceTaskId, sourceId, contextId);
             await ExecutionMetricsReader.WaitForClosedExecutionAsync(ConnectionString, sourceTaskId);
         }
         finally
@@ -337,7 +344,7 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
 
         try
         {
-            await PublishJobAsync(sourceTaskId, sourceId, contextId);
+            await ExecuteJobAsync(host, sourceTaskId, sourceId, contextId);
             var sourceRecord = await PollUntilTerminalAsync(sourceTaskId);
 
             Assert.Equal(nameof(TaskState.Completed), sourceRecord.State);
@@ -372,7 +379,7 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
 
         try
         {
-            await PublishJobAsync(sourceTaskId, sourceId, contextId);
+            await ExecuteJobAsync(host, sourceTaskId, sourceId, contextId);
             var sourceRecord = await PollUntilTerminalAsync(sourceTaskId);
 
             Assert.Equal(nameof(TaskState.Completed), sourceRecord.State);
@@ -418,7 +425,7 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
 
         try
         {
-            await PublishJobAsync(sourceTaskId, sourceId, contextId);
+            await ExecuteJobAsync(host, sourceTaskId, sourceId, contextId);
             var sourceRecord = await PollUntilTerminalAsync(sourceTaskId);
 
             Assert.Equal(nameof(TaskState.Completed), sourceRecord.State);
@@ -448,16 +455,16 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
         var toolName = ExpectedToolName("Financeiro");
         var sourceChatClient = BuildDelegationToolCallingChatClientMock(toolName, "Uma tarefa qualquer.");
 
-        // Só uma instância é iniciada — sem uma segunda instância para
-        // consumir a task delegada, ela nunca é processada (mesma
-        // mecânica da Decision 1). Timeout curto para o teste não levar
-        // os 120s de produção.
+        // Só uma instância é iniciada, e o publisher em memória retém a task
+        // delegada: ninguém a processa, como com o único slot ocupado pelo
+        // Source (mesma mecânica da Decision 1). Timeout curto para o teste não
+        // levar os 120s de produção.
         using var host = BuildHost(ClientsByProviderModel(sourceChatClient.Object, null), delegationTimeout: TimeSpan.FromSeconds(3));
         await host.StartAsync();
 
         try
         {
-            await PublishJobAsync(sourceTaskId, sourceId, contextId);
+            await ExecuteJobAsync(host, sourceTaskId, sourceId, contextId);
             var sourceRecord = await PollUntilTerminalAsync(sourceTaskId, maxAttempts: 100);
 
             Assert.Equal(nameof(TaskState.Completed), sourceRecord.State);
@@ -470,18 +477,9 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
             await host.StopAsync();
         }
 
-        // Não afirmamos que a task do Target "fica Submitted para
-        // sempre": uma vez que a mensagem do Source é finalmente
-        // confirmada (Ack) — o que só acontece depois que o timeout
-        // interno expira e ExecuteAsync retorna — a MESMA instância fica
-        // livre de novo e eventualmente consome a mensagem do Target
-        // ainda na fila (aqui ela nem tem um client mapeado para
-        // Target/Provider, então explodiria com falha em vez de
-        // silenciosamente "funcionar"). O que este teste prova é mais
-        // restrito e já suficiente: o timeout expira de fato (ver
-        // asserção de tempo decorrido) e a task do Source não falha por
-        // causa disso — não que o Target nunca é tocado por essa mesma
-        // instância depois que ela se libera.
+        // O teste não afirma nada sobre a task do Target: o que ele prova é
+        // que o timeout expira de fato e que a task do Source não falha por
+        // causa disso.
     }
 
     [Fact]
@@ -509,13 +507,14 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
 
         using var instanceA = BuildHost(clients, delegationTimeout: TimeSpan.FromSeconds(20));
         using var instanceB = BuildHost(clients, delegationTimeout: TimeSpan.FromSeconds(20));
+        delegationPublisher.DispatchTo(instanceB);
 
         await instanceA.StartAsync();
         await instanceB.StartAsync();
 
         try
         {
-            await PublishJobAsync(sourceTaskId, sourceId, contextId);
+            await ExecuteJobAsync(instanceA, sourceTaskId, sourceId, contextId);
             var sourceRecord = await PollUntilTerminalAsync(sourceTaskId);
 
             Assert.Equal(nameof(TaskState.Completed), sourceRecord.State);
@@ -553,7 +552,7 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
 
         try
         {
-            await PublishJobAsync(taskId, sourceId, contextId);
+            await ExecuteJobAsync(host, taskId, sourceId, contextId);
             var record = await PollUntilTerminalAsync(taskId);
 
             Assert.Equal(nameof(TaskState.Completed), record.State);
@@ -600,7 +599,7 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
 
         try
         {
-            await PublishJobAsync(sourceTaskId, sourceId, contextId);
+            await ExecuteJobAsync(host, sourceTaskId, sourceId, contextId);
             var sourceRecord = await PollUntilTerminalAsync(sourceTaskId);
             Assert.Equal(nameof(TaskState.Completed), sourceRecord.State);
         }
@@ -636,7 +635,7 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
 
         try
         {
-            await PublishJobAsync(sourceTaskId, sourceId, contextId);
+            await ExecuteJobAsync(host, sourceTaskId, sourceId, contextId);
             var sourceRecord = await PollUntilTerminalAsync(sourceTaskId);
             Assert.Equal(nameof(TaskState.Completed), sourceRecord.State);
         }
@@ -690,26 +689,23 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
         var clients = ClientsByProviderModel(sourceChatClient.Object, targetChatClient.Object);
 
         // T1 e T2 — instantes de processamento diferentes por instância
-        // (design.md, teste da Tarefa 3.8). Qual instância acaba processando
-        // Source e qual processa Target é não-determinístico (mesma fila,
-        // sem afinidade — ver comentário da classe); o que garante o gap
-        // real é que a instância que processa o Source fica ocupada
-        // aguardando o Target, então necessariamente é a OUTRA instância
-        // que consome a task delegada — T1 e T2 acabam associados a
-        // Source/Target nessa ordem ou na inversa, mas sempre diferentes
-        // entre si.
+        // (design.md, teste da Tarefa 3.8). O Source roda na instância A e o
+        // publisher em memória despacha o Target para a B, como o broker
+        // entregaria à instância livre enquanto A espera o resultado: T1 e T2
+        // ficam associados a Source e Target, sempre diferentes entre si.
         var timeProviderA = new FakeTimeProvider(new DateTimeOffset(2026, 3, 10, 10, 0, 0, TimeSpan.Zero));
         var timeProviderB = new FakeTimeProvider(new DateTimeOffset(2026, 3, 10, 12, 30, 0, TimeSpan.Zero));
 
         using var instanceA = BuildHost(clients, delegationTimeout: TimeSpan.FromSeconds(20), timeProvider: timeProviderA);
         using var instanceB = BuildHost(clients, delegationTimeout: TimeSpan.FromSeconds(20), timeProvider: timeProviderB);
+        delegationPublisher.DispatchTo(instanceB);
 
         await instanceA.StartAsync();
         await instanceB.StartAsync();
 
         try
         {
-            await PublishJobAsync(sourceTaskId, sourceId, contextId);
+            await ExecuteJobAsync(instanceA, sourceTaskId, sourceId, contextId);
             var sourceRecord = await PollUntilTerminalAsync(sourceTaskId);
             Assert.Equal(nameof(TaskState.Completed), sourceRecord.State);
         }
@@ -833,19 +829,6 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
         builder.Configuration["ConnectionStrings:Postgres"] = fixture.Postgres.GetConnectionString();
         builder.Services.AddInfrastructure(builder.Configuration);
 
-        // N = 1 FIXO, e não o default 4 de produção (change workers-consumo-concorrente,
-        // D7): o XML doc da classe afirma que uma instância nunca completa uma delegação,
-        // e isso só é verdade com um slot. Os cenários de duas instâncias continuam
-        // exercitando o consumo entre réplicas, que é o que esta classe prova.
-        builder.Services.Configure<TaskConsumerOptions>(options => options.MaxConcurrentExecutions = 1);
-
-        builder.Services.Configure<RabbitMqOptions>(options =>
-        {
-            options.Host = fixture.RabbitMq.Hostname;
-            options.Port = fixture.RabbitMq.GetMappedPublicPort(5672);
-            options.Username = "buteco";
-            options.Password = "buteco_test_password";
-        });
 
         builder.Services.Configure<AgentDelegationToolOptions>(options =>
         {
@@ -865,7 +848,7 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
             .Returns((string provider, string model) => chatClientsByProviderModel[(provider, model)]);
         builder.Services.AddSingleton(resolverMock.Object);
         builder.Services.AddSingleton<IMcpToolSetResolver, NullMcpToolSetResolver>();
-        builder.Services.AddSingleton<ITaskJobPublisher, RabbitMqTaskJobPublisher>();
+        builder.Services.AddSingleton<ITaskJobPublisher>(delegationPublisher);
         builder.Services.AddSingleton<IAgentDelegationToolSetResolver, AgentDelegationToolSetResolver>();
         builder.Services.AddSingleton<IKnowledgeToolSetResolver, NullKnowledgeToolSetResolver>();
         builder.Services.AddSingleton(timeProvider ?? TimeProvider.System);
@@ -874,7 +857,6 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
         builder.Services.AddSingleton<PushNotificationSender>();
         builder.Services.AddSingleton<ToolNameDeduplicator>();
         builder.Services.AddSingleton<AgentExecutionService>();
-        builder.Services.AddHostedService<TaskJobConsumer>();
 
         return builder.Build();
     }
@@ -912,12 +894,13 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
         // não pela asserção (convenção 15).
         using var host = BuildHost(clients);
         using var replica = BuildHost(clients);
+        delegationPublisher.DispatchTo(replica);
         await host.StartAsync();
         await replica.StartAsync();
 
         try
         {
-            await PublishJobAsync(sourceTaskId, sourceId, contextId);
+            await ExecuteJobAsync(host, sourceTaskId, sourceId, contextId);
             var sourceRecord = await PollUntilTerminalAsync(sourceTaskId);
             Assert.Equal(nameof(TaskState.Completed), sourceRecord.State);
             await ExecutionMetricsReader.WaitForClosedExecutionAsync(ConnectionString, sourceTaskId);
@@ -965,12 +948,13 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
 
         using var instanceA = BuildHost(clients);
         using var instanceB = BuildHost(clients);
+        delegationPublisher.DispatchTo(instanceB);
         await instanceA.StartAsync();
         await instanceB.StartAsync();
 
         try
         {
-            await PublishJobAsync(sourceTaskId, sourceId, contextId);
+            await ExecuteJobAsync(instanceA, sourceTaskId, sourceId, contextId);
             var sourceRecord = await PollUntilTerminalAsync(sourceTaskId);
             Assert.Equal(nameof(TaskState.Completed), sourceRecord.State);
         }
@@ -1018,12 +1002,13 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
         // não pela asserção (convenção 15).
         using var host = BuildHost(clients);
         using var replica = BuildHost(clients);
+        delegationPublisher.DispatchTo(replica);
         await host.StartAsync();
         await replica.StartAsync();
 
         try
         {
-            await PublishJobAsync(sourceTaskId, sourceId, contextId);
+            await ExecuteJobAsync(host, sourceTaskId, sourceId, contextId);
             var sourceRecord = await PollUntilTerminalAsync(sourceTaskId);
             Assert.Equal(nameof(TaskState.Completed), sourceRecord.State);
         }
@@ -1132,29 +1117,14 @@ public class AgentDelegationExecutionTests(WorkerInfrastructureFixture fixture) 
         await dbContext.SaveChangesAsync();
     }
 
-    private async Task PublishJobAsync(string taskId, Guid agentId, string contextId)
+    // Entrada sem broker (change workers-sem-rabbitmq-nao-usado, D5 e D6): o job do Source
+    // vai direto ao AgentExecutionService da instância dada, pela ida e volta JSON do fio; o
+    // do Target sai pelo publisher em memória. Antes de o caso parar os hosts, toda execução
+    // despachada termina, como a parada do consumidor esperaria a execução em voo.
+    private async Task ExecuteJobAsync(IHost host, string taskId, Guid agentId, string contextId)
     {
-        var factory = new ConnectionFactory
-        {
-            HostName = fixture.RabbitMq.Hostname,
-            Port = fixture.RabbitMq.GetMappedPublicPort(5672),
-            UserName = "buteco",
-            Password = "buteco_test_password",
-        };
-
-        await using var connection = await factory.CreateConnectionAsync();
-        await using var channel = await connection.CreateChannelAsync();
-        await channel.QueueDeclareAsync(TaskJobConsumer.QueueName, durable: true, exclusive: false, autoDelete: false);
-
-        var message = new TaskJobMessage(taskId, agentId, contextId);
-        var body = JsonSerializer.SerializeToUtf8Bytes(message);
-
-        await channel.BasicPublishAsync(
-            exchange: string.Empty,
-            routingKey: TaskJobConsumer.QueueName,
-            mandatory: true,
-            basicProperties: new BasicProperties { Persistent = true },
-            body: body);
+        await TaskJobEntry.ExecuteAsync(host, new TaskJobMessage(taskId, agentId, contextId));
+        await delegationPublisher.WaitForDispatchedAsync();
     }
 
     private string ConnectionString => fixture.Postgres.GetConnectionString();

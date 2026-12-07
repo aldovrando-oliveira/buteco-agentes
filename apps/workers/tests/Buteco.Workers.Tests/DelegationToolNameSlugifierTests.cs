@@ -25,7 +25,7 @@ namespace Buteco.Workers.Tests;
 /// não exercitam RabbitMQ/AgentExecutionService — só a montagem da lista de
 /// tools, então usam um container de DI mínimo em vez do host completo.
 /// </summary>
-public class DelegationToolNameSlugifierTests(WorkerInfrastructureFixture fixture) : IClassFixture<WorkerInfrastructureFixture>
+public class DelegationToolNameSlugifierTests(WorkerPostgresFixture fixture) : IClassFixture<WorkerPostgresFixture>
 {
     [Fact]
     public async Task ResolveAsync_TwoTargetsWithCollidingName_ProducesTheSameBaseName()

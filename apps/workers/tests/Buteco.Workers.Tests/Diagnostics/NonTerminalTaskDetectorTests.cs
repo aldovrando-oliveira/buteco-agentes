@@ -41,7 +41,7 @@ namespace Buteco.Workers.Tests.Diagnostics;
 /// </para>
 /// </remarks>
 [Collection(WorkerHostCollection.Name)]
-public class NonTerminalTaskDetectorTests(WorkerInfrastructureFixture fixture) : IClassFixture<WorkerInfrastructureFixture>
+public class NonTerminalTaskDetectorTests(WorkerPostgresFixture fixture) : IClassFixture<WorkerPostgresFixture>
 {
     private static readonly TimeSpan Window = TimeSpan.FromSeconds(120);
 

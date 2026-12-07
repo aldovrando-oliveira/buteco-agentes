@@ -20,7 +20,6 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Moq;
-using RabbitMQ.Client;
 using TaskStatus = A2A.TaskStatus;
 
 namespace Buteco.Workers.Tests.Agents;
@@ -43,8 +42,22 @@ namespace Buteco.Workers.Tests.Agents;
 /// reescrita pelo teste.
 /// </summary>
 [Collection(WorkerHostCollection.Name)]
-public class AgentToolNamespaceTests(WorkerInfrastructureFixture fixture) : IClassFixture<WorkerInfrastructureFixture>
+public class AgentToolNamespaceTests(WorkerPostgresFixture fixture) : IClassFixture<WorkerPostgresFixture>, IAsyncLifetime
 {
+    // As tools de delegação entram no conjunto, mas o LLM falso nunca as chama: nenhum
+    // job de delegação deveria ser publicado. O publisher em memória retém o que
+    // receber, e o fim do caso reprova se recebeu algo (change
+    // workers-sem-rabbitmq-nao-usado, D3).
+    private readonly InMemoryTaskJobPublisher delegationPublisher = new();
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync()
+    {
+        await delegationPublisher.DisposeAsync();
+        Assert.Empty(delegationPublisher.Published);
+    }
+
     private const string EncryptionKey = "NtxqjqnKG3sqy52PFRh/SGk573bsE9TrDtKOsDiR8uc=";
 
     private static readonly float[] FixedQueryVector = BuildFixedQueryVector();
@@ -99,7 +112,7 @@ public class AgentToolNamespaceTests(WorkerInfrastructureFixture fixture) : ICla
         var (chatClient, captured) = BuildToolCapturingChatClient();
         using var host = BuildHost(chatClient, handler);
         await host.StartAsync();
-        await PublishJobAsync(taskId, sourceId, contextId);
+        await ExecuteJobAsync(host, taskId, sourceId, contextId);
         await PollUntilTerminalAsync(taskId);
         await host.StopAsync();
 
@@ -150,7 +163,7 @@ public class AgentToolNamespaceTests(WorkerInfrastructureFixture fixture) : ICla
         var (chatClient, captured) = BuildToolCapturingChatClient();
         using var host = BuildHost(chatClient, handler);
         await host.StartAsync();
-        await PublishJobAsync(taskId, sourceId, contextId);
+        await ExecuteJobAsync(host, taskId, sourceId, contextId);
         await PollUntilTerminalAsync(taskId);
         await host.StopAsync();
 
@@ -188,7 +201,7 @@ public class AgentToolNamespaceTests(WorkerInfrastructureFixture fixture) : ICla
         var (chatClient, captured) = BuildToolCapturingChatClient();
         using var host = BuildHost(chatClient, handler);
         await host.StartAsync();
-        await PublishJobAsync(taskId, agentId, contextId);
+        await ExecuteJobAsync(host, taskId, agentId, contextId);
         await PollUntilTerminalAsync(taskId);
         await host.StopAsync();
 
@@ -228,7 +241,7 @@ public class AgentToolNamespaceTests(WorkerInfrastructureFixture fixture) : ICla
         {
             var taskId = Guid.NewGuid().ToString("N");
             await SeedTaskAsync(taskId, agentId, contextId, "Olá de novo.");
-            await PublishJobAsync(taskId, agentId, contextId);
+            await ExecuteJobAsync(host, taskId, agentId, contextId);
             await PollUntilTerminalAsync(taskId);
         }
 
@@ -264,7 +277,7 @@ public class AgentToolNamespaceTests(WorkerInfrastructureFixture fixture) : ICla
         var (chatClient, captured) = BuildToolCapturingChatClient();
         using var host = BuildHost(chatClient, new FakeMcpServerHttpMessageHandler());
         await host.StartAsync();
-        await PublishJobAsync(taskId, sourceId, contextId);
+        await ExecuteJobAsync(host, taskId, sourceId, contextId);
         await PollUntilTerminalAsync(taskId);
         await host.StopAsync();
 
@@ -305,7 +318,7 @@ public class AgentToolNamespaceTests(WorkerInfrastructureFixture fixture) : ICla
         var chatClient = BuildToolCallingThenAnsweringChatClient("Reservas__search");
         using var host = BuildHost(chatClient, handler);
         await host.StartAsync();
-        await PublishJobAsync(firstTaskId, agentId, contextId);
+        await ExecuteJobAsync(host, firstTaskId, agentId, contextId);
         var first = await PollUntilTerminalAsync(firstTaskId);
         Assert.Equal(nameof(TaskState.Completed), first.State);
 
@@ -318,7 +331,7 @@ public class AgentToolNamespaceTests(WorkerInfrastructureFixture fixture) : ICla
 
         var secondTaskId = Guid.NewGuid().ToString("N");
         await SeedTaskAsync(secondTaskId, agentId, contextId, "E agora, sem a tool?");
-        await PublishJobAsync(secondTaskId, agentId, contextId);
+        await ExecuteJobAsync(host, secondTaskId, agentId, contextId);
         var second = await PollUntilTerminalAsync(secondTaskId);
         await host.StopAsync();
 
@@ -500,7 +513,7 @@ public class AgentToolNamespaceTests(WorkerInfrastructureFixture fixture) : ICla
         var (chatClient, captured) = BuildToolCapturingChatClient();
         using var host = BuildHost(chatClient, mcpHandler ?? new FakeMcpServerHttpMessageHandler());
         await host.StartAsync();
-        await PublishJobAsync(taskId, agentId, contextId);
+        await ExecuteJobAsync(host, taskId, agentId, contextId);
         await PollUntilTerminalAsync(taskId);
         await host.StopAsync();
 
@@ -537,14 +550,6 @@ public class AgentToolNamespaceTests(WorkerInfrastructureFixture fixture) : ICla
         builder.Configuration["ConnectionStrings:Postgres"] = fixture.Postgres.GetConnectionString();
         builder.Services.AddInfrastructure(builder.Configuration);
 
-        builder.Services.Configure<RabbitMqOptions>(options =>
-        {
-            options.Host = fixture.RabbitMq.Hostname;
-            options.Port = fixture.RabbitMq.GetMappedPublicPort(5672);
-            options.Username = "buteco";
-            options.Password = "buteco_test_password";
-        });
-
         builder.Services.Configure<McpCryptoOptions>(options => options.CredentialEncryptionKey = EncryptionKey);
 
         var resolverMock = new Mock<IChatClientResolver>();
@@ -558,7 +563,7 @@ public class AgentToolNamespaceTests(WorkerInfrastructureFixture fixture) : ICla
             .ConfigurePrimaryHttpMessageHandler(() => mcpHandler);
         builder.Services.AddSingleton<McpTransportFactory>();
         builder.Services.AddSingleton<IMcpToolSetResolver, McpToolSetResolver>();
-        builder.Services.AddSingleton<ITaskJobPublisher, RabbitMqTaskJobPublisher>();
+        builder.Services.AddSingleton<ITaskJobPublisher>(delegationPublisher);
         builder.Services.AddSingleton<IAgentDelegationToolSetResolver, AgentDelegationToolSetResolver>();
         builder.Services.AddSingleton<IKnowledgeToolSetResolver, KnowledgeToolSetResolver>();
         // O resolvedor de conhecimento é real; só o PROVEDOR de embedding é
@@ -578,7 +583,6 @@ public class AgentToolNamespaceTests(WorkerInfrastructureFixture fixture) : ICla
         builder.Services.AddSingleton<PushNotificationSender>();
         builder.Services.AddSingleton<ToolNameDeduplicator>();
         builder.Services.AddSingleton<AgentExecutionService>();
-        builder.Services.AddHostedService<TaskJobConsumer>();
 
         return builder.Build();
     }
@@ -655,28 +659,10 @@ public class AgentToolNamespaceTests(WorkerInfrastructureFixture fixture) : ICla
         await store.SaveTaskAsync(taskId, task, CancellationToken.None);
     }
 
-    private async Task PublishJobAsync(string taskId, Guid agentId, string contextId)
-    {
-        var factory = new ConnectionFactory
-        {
-            HostName = fixture.RabbitMq.Hostname,
-            Port = fixture.RabbitMq.GetMappedPublicPort(5672),
-            UserName = "buteco",
-            Password = "buteco_test_password",
-        };
-
-        await using var connection = await factory.CreateConnectionAsync();
-        await using var channel = await connection.CreateChannelAsync();
-        await channel.QueueDeclareAsync(TaskJobConsumer.QueueName, durable: true, exclusive: false, autoDelete: false);
-
-        var body = JsonSerializer.SerializeToUtf8Bytes(new TaskJobMessage(taskId, agentId, contextId));
-        await channel.BasicPublishAsync(
-            exchange: string.Empty,
-            routingKey: TaskJobConsumer.QueueName,
-            mandatory: true,
-            basicProperties: new BasicProperties { Persistent = true },
-            body: body);
-    }
+    // Entrada de gatilho sem broker (change workers-sem-rabbitmq-nao-usado, D5): a mensagem
+    // passa pela ida e volta JSON do fio e vai direto ao AgentExecutionService do host.
+    private static Task ExecuteJobAsync(IHost host, string taskId, Guid agentId, string contextId) =>
+        TaskJobEntry.ExecuteAsync(host, new TaskJobMessage(taskId, agentId, contextId));
 
     private async Task<A2ATaskRecord> PollUntilTerminalAsync(string taskId, int maxAttempts = 60)
     {

@@ -18,7 +18,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
-using RabbitMQ.Client;
 using TaskStatus = A2A.TaskStatus;
 
 namespace Buteco.Workers.Tests;
@@ -30,7 +29,7 @@ namespace Buteco.Workers.Tests;
 /// specs/a2a-task-lifecycle/spec.md daquela change).
 /// </summary>
 [Collection(WorkerHostCollection.Name)]
-public class HistorySummarizationTests(WorkerInfrastructureFixture fixture) : IClassFixture<WorkerInfrastructureFixture>
+public class HistorySummarizationTests(WorkerPostgresFixture fixture) : IClassFixture<WorkerPostgresFixture>
 {
     // Devem bater com as constantes privadas de AgentExecutionService (não
     // vale a pena expor via InternalsVisibleTo só para os testes). Se os
@@ -58,7 +57,7 @@ public class HistorySummarizationTests(WorkerInfrastructureFixture fixture) : IC
         {
             for (var turn = 1; turn <= turns; turn++)
             {
-                var record = await RunTurnAsync(agentId, contextId, $"pergunta {turn}");
+                var record = await RunTurnAsync(host, agentId, contextId, $"pergunta {turn}");
                 Assert.Equal(nameof(TaskState.Completed), record.State);
             }
         }
@@ -96,7 +95,7 @@ public class HistorySummarizationTests(WorkerInfrastructureFixture fixture) : IC
         {
             for (var turn = 1; turn <= turns; turn++)
             {
-                var record = await RunTurnAsync(agentId, contextId, $"pergunta {turn}");
+                var record = await RunTurnAsync(host, agentId, contextId, $"pergunta {turn}");
                 Assert.Equal(nameof(TaskState.Completed), record.State);
             }
         }
@@ -149,7 +148,7 @@ public class HistorySummarizationTests(WorkerInfrastructureFixture fixture) : IC
         {
             for (var turn = 1; turn <= SummarizationTurnThreshold + 1; turn++)
             {
-                var record = await RunTurnAsync(agentId, contextId, $"pergunta {turn}");
+                var record = await RunTurnAsync(host, agentId, contextId, $"pergunta {turn}");
                 taskIds.Add(record.TaskId);
                 await ExecutionMetricsReader.WaitForClosedExecutionAsync(fixture.Postgres.GetConnectionString(), record.TaskId);
             }
@@ -202,7 +201,7 @@ public class HistorySummarizationTests(WorkerInfrastructureFixture fixture) : IC
         {
             for (var turn = 1; turn <= turns; turn++)
             {
-                var record = await RunTurnAsync(agentId, contextId, $"pergunta {turn}");
+                var record = await RunTurnAsync(host, agentId, contextId, $"pergunta {turn}");
                 Assert.Equal(nameof(TaskState.Completed), record.State);
             }
         }
@@ -268,7 +267,7 @@ public class HistorySummarizationTests(WorkerInfrastructureFixture fixture) : IC
         {
             for (var turn = 1; turn <= turns; turn++)
             {
-                var record = await RunTurnAsync(agentId, contextId, $"pergunta {turn}");
+                var record = await RunTurnAsync(host, agentId, contextId, $"pergunta {turn}");
 
                 // (a) e (b): mesmo cruzando o limiar (turno
                 // SummarizationTurnThreshold + 1 em diante, onde a chamada
@@ -307,7 +306,7 @@ public class HistorySummarizationTests(WorkerInfrastructureFixture fixture) : IC
 
             for (var turn = 1; turn <= turnsBeforeRestart; turn++)
             {
-                var record = await RunTurnAsync(agentId, contextId, $"pergunta {turn}");
+                var record = await RunTurnAsync(hostA, agentId, contextId, $"pergunta {turn}");
                 Assert.Equal(nameof(TaskState.Completed), record.State);
             }
 
@@ -326,7 +325,7 @@ public class HistorySummarizationTests(WorkerInfrastructureFixture fixture) : IC
         using (var hostB = BuildHost(chatClientB.Object))
         {
             await hostB.StartAsync();
-            var record = await RunTurnAsync(agentId, contextId, "pergunta depois do restart");
+            var record = await RunTurnAsync(hostB, agentId, contextId, "pergunta depois do restart");
             Assert.Equal(nameof(TaskState.Completed), record.State);
             await hostB.StopAsync();
         }
@@ -373,7 +372,7 @@ public class HistorySummarizationTests(WorkerInfrastructureFixture fixture) : IC
         {
             for (var turn = 1; turn <= turns; turn++)
             {
-                var record = await RunTurnAsync(agentId, contextId, $"pergunta {turn}");
+                var record = await RunTurnAsync(host, agentId, contextId, $"pergunta {turn}");
 
                 // Nenhum crash / task failed por causa da colisão entre
                 // truncamento e compactação além do teto de segurança —
@@ -440,7 +439,7 @@ public class HistorySummarizationTests(WorkerInfrastructureFixture fixture) : IC
         {
             for (var turn = 1; turn <= turns; turn++)
             {
-                var record = await RunTurnAsync(agentId, contextId, $"pergunta {turn}");
+                var record = await RunTurnAsync(host, agentId, contextId, $"pergunta {turn}");
 
                 // O turno do usuário continua chegando a completed: a falha de
                 // resumo aparece, mas não derruba a conversa.
@@ -502,7 +501,7 @@ public class HistorySummarizationTests(WorkerInfrastructureFixture fixture) : IC
         {
             for (var turn = 1; turn <= turns; turn++)
             {
-                var record = await RunTurnAsync(agentId, contextId, $"pergunta {turn}");
+                var record = await RunTurnAsync(host, agentId, contextId, $"pergunta {turn}");
                 Assert.Equal(nameof(TaskState.Completed), record.State);
             }
         }
@@ -734,14 +733,6 @@ public class HistorySummarizationTests(WorkerInfrastructureFixture fixture) : IC
         builder.Configuration["ConnectionStrings:Postgres"] = fixture.Postgres.GetConnectionString();
         builder.Services.AddInfrastructure(builder.Configuration);
 
-        builder.Services.Configure<RabbitMqOptions>(options =>
-        {
-            options.Host = fixture.RabbitMq.Hostname;
-            options.Port = fixture.RabbitMq.GetMappedPublicPort(5672);
-            options.Username = "buteco";
-            options.Password = "buteco_test_password";
-        });
-
         var resolverMock = new Mock<IChatClientResolver>();
         resolverMock.Setup(resolver => resolver.Resolve(It.IsAny<string>(), It.IsAny<string>())).Returns(chatClient);
         builder.Services.AddSingleton(resolverMock.Object);
@@ -754,7 +745,6 @@ public class HistorySummarizationTests(WorkerInfrastructureFixture fixture) : IC
         builder.Services.AddSingleton<PushNotificationSender>();
         builder.Services.AddSingleton<ToolNameDeduplicator>();
         builder.Services.AddSingleton<AgentExecutionService>();
-        builder.Services.AddHostedService<TaskJobConsumer>();
 
         return builder.Build();
     }
@@ -800,30 +790,10 @@ public class HistorySummarizationTests(WorkerInfrastructureFixture fixture) : IC
         await dbContext.SaveChangesAsync();
     }
 
-    private async Task PublishJobAsync(string taskId, Guid agentId, string contextId)
-    {
-        var factory = new ConnectionFactory
-        {
-            HostName = fixture.RabbitMq.Hostname,
-            Port = fixture.RabbitMq.GetMappedPublicPort(5672),
-            UserName = "buteco",
-            Password = "buteco_test_password",
-        };
-
-        await using var connection = await factory.CreateConnectionAsync();
-        await using var channel = await connection.CreateChannelAsync();
-        await channel.QueueDeclareAsync(TaskJobConsumer.QueueName, durable: true, exclusive: false, autoDelete: false);
-
-        var message = new TaskJobMessage(taskId, agentId, contextId);
-        var body = JsonSerializer.SerializeToUtf8Bytes(message);
-
-        await channel.BasicPublishAsync(
-            exchange: string.Empty,
-            routingKey: TaskJobConsumer.QueueName,
-            mandatory: true,
-            basicProperties: new BasicProperties { Persistent = true },
-            body: body);
-    }
+    // Entrada de gatilho sem broker (change workers-sem-rabbitmq-nao-usado, D5): a mensagem
+    // passa pela ida e volta JSON do fio e vai direto ao AgentExecutionService do host.
+    private static Task ExecuteJobAsync(IHost host, string taskId, Guid agentId, string contextId) =>
+        TaskJobEntry.ExecuteAsync(host, new TaskJobMessage(taskId, agentId, contextId));
 
     private async Task<A2ATaskRecord> PollUntilTerminalAsync(string taskId)
     {
@@ -849,11 +819,11 @@ public class HistorySummarizationTests(WorkerInfrastructureFixture fixture) : IC
     /// Seed + publish + poll de um único turno — reduz repetição nos loops
     /// multi-turno acima.
     /// </summary>
-    private async Task<A2ATaskRecord> RunTurnAsync(Guid agentId, string contextId, string userMessage)
+    private async Task<A2ATaskRecord> RunTurnAsync(IHost host, Guid agentId, string contextId, string userMessage)
     {
         var taskId = Guid.NewGuid().ToString("N");
         await SeedTaskAsync(taskId, agentId, contextId, userMessage);
-        await PublishJobAsync(taskId, agentId, contextId);
+        await ExecuteJobAsync(host, taskId, agentId, contextId);
         return await PollUntilTerminalAsync(taskId);
     }
 }

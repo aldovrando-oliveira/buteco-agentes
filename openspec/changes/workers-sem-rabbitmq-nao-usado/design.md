@@ -295,6 +295,96 @@ docs/inventario-testes.md
 
 Nada em `libs/`, em `apps/workers/src/` (os defeitos da D4 são temporários e revertidos pela cópia) nem em outro app.
 
+## O que o apply mudou (06/12/2026)
+
+Saídas completas em `~/.cache/buteco-agents/workers-sem-rabbitmq-nao-usado/` (`verificacao/`, `guardas/`, `serie/`).
+
+**Verificação** (suíte completa da change, antes dos guardas): **493/493 APROVADA, 181,9 s, 33 contêineres** (25
+Postgres + 8 RabbitMQ: as 8 classes que ficam com o broker), CPU 100 / 100. Nomes de caso iguais aos de
+`353-baseline/nomes.txt` (`diff` vazio).
+
+### Os guardas da D4
+
+Protocolo de `~/.cache/buteco-agents/bin/f1-guarda.sh`: cópia do arquivo com `sha256`, defeito mínimo com o `git diff` no
+log, rodadas filtradas, reversão pela cópia com o `sha256` conferido, rodadas filtradas de novo. CPU 100 em todas as
+rodadas. `git status` de `apps/workers/src` vazio depois de cada guarda e no fim.
+
+| Guarda | Defeito (arquivo) | Classe | Com o defeito | Revertido |
+|---|---|---|---|---|
+| `conc-1` | sem `ContentRevision` no `UPDATE` do `CommitAsync` (`KnowledgeIndexingService.cs:321`) | `KnowledgeIndexingConcurrency` | **3/3 reprovadas**, 2/4 casos em cada: `DocumentUpdatedDuringIndexing_DiscardsTheStaleResultEntirely`, `DocumentUpdatedDuringIndexing_StillWritesTheAttemptAndTheCalls` | 3/3 verdes |
+| `conc-2` | `affected == 0` → `affected < 0` (`:330`) | `KnowledgeIndexingConcurrency` | **3/3 reprovadas**, 3/4 casos em cada: `DocumentDeletedDuringIndexing_DiscardsByZeroRowsAffected` e as duas de cima | 3/3 verdes |
+| `dedupe` | `Tools` sem o `Deduplicate` (`AgentExecutionService.cs:419`) | `AgentToolNamespace` | 5/9: `ExecuteAsync_McpToolNameCollidesWithDelegationToolName_BothNamesSurviveDistinct` e as outras 4 de colisão | 9/9 |
+| `resumo` | `TurnsExceed(int.MaxValue)` (`:451`) | `HistorySummarization` | 6/9, entre elas `CrossingThreshold_TriggersSummarization_AndMainCallReceivesSummaryPlusRecentTurns` | 9/9 |
+| `push-envio` | `SendAsync` trocado por nada (`:582`) | `PushNotificationEndToEnd` | 7/8, entre elas `RoundTrip_TaskCompletedWithPushConfig_MetadataPersistedAndFakeReceivesExpectedPayload` | 8/8 |
+| `push-fio` | `[property: JsonIgnore]` no `PushNotificationConfig` (`Messaging/TaskJobMessage.cs:9`) | `PushNotificationEndToEnd` | **7/8**, entre elas `RoundTrip_TaskCompletedWithPushConfig_…` (só a ida e volta JSON da D5 revela) | 8/8 |
+| `delegacao-resultado` | `WaitForTerminalStateAsync` devolve `""` (`AgentDelegationToolSetResolver.cs:374`) | `AgentDelegationExecution` | 1/17: `RoundTrip_ToolCallDecidedByLlm_DelegatesToTarget_AndResultReachesSource` | 17/17 |
+| `canal` | `ChannelContextBlockBuilder.Build(null, null)` (`:382`) | `ChannelContextMessage` | 2/7: `BothFieldsPresent_InstructionsIncludeFullChannelContextBlock`, `OnlyChannelTypePresent_…` | 7/7 |
+| `sessao` | `LoadSessionAsync` cria sessão nova (`:609`) | `ConversationHistory` | 1/5: `SecondMessageInSameContext_ProcessedByDifferentWorkerInstance_IncludesFirstTurnHistory` | 5/5 |
+| `instante` | `TemporalContextBlockBuilder.Build(timeProvider, null)` (`:372`) | `TemporalContextMessageInstant` | 2/7: `MessageInstantPresent_PrecedenceResolvesAgainstMessageInstant_NotProcessingInstant`, `GapAboveThreshold_IncludesGapLine_EndToEnd` | 7/7 |
+| `consumidor` | o consumidor confirma sem chamar `ExecuteAsync` (`TaskJobConsumer.cs:82`) | `TaskJobConsumer` + as 8 trocadas | **`TaskJobConsumerTests` 26/26 reprovados; as 7 de gatilho e a C 62/62 verdes** (deixaram de exercitar o caminho) | 88/88 |
+
+Nenhum verde com defeito: nenhuma classe volta à `WorkerInfrastructureFixture`.
+
+### A conferência das 9 "não usado" (D4.1): o método mudou no apply
+
+- **Planejado:** um teste descartável que enumerasse o `IServiceCollection`. As composições são privadas de cada classe
+  (`BuildHost`, o `KnowledgeIndexingHarness`), e um teste à parte não veria o DI de fato montado.
+- **Tentado e descartado:** uma sonda de carga do assembly `RabbitMQ.Client` (`ModuleInitializer`, rodada e apagada). **Não
+  discrimina:** o assembly já está carregado no início do módulo de teste, porque o projeto o referencia. As 9 "uma carga"
+  eram essa linha. Saída guardada em `guardas/nao-usado/`, com `NOTA-INVALIDA.txt`; não conta como prova.
+- **Feito:**
+  - **estático, pelo DI montado de cada classe:** `AddInfrastructure` registra só o `AppDbContext`; o harness de indexação,
+    `KnowledgeToolSetResolver` e `DelegationToolNameSlugifier` registram `AppDbContext` (e logging); a
+    `EmbeddingIndexConsistency`, `AppDbContext` e `EmbeddingOptions`; a `NonTerminalTaskDetector`, a infraestrutura, o
+    detector e o serviço dele. Nenhum tipo de RabbitMQ, `RabbitMqOptions`, consumidor ou publisher; os espelhos de schema
+    não montam DI;
+  - **na rodada filtrada de cada classe:** um listener em `127.0.0.1:5672` e `[::1]:5672`, o destino do `RabbitMqOptions`
+    padrão (`localhost:5672`) e o único que essas classes ainda poderiam alcançar sem o contêiner. **0 conexões nas 9**,
+    log detalhado com **0 linhas** de `RabbitMQ.Client`, `BrokerUnreachableException` ou `5672`, e o RabbitMQ do compose
+    parado (`Exited (0) 2 weeks ago`) antes e depois. Controle positivo: com o listener de pé, `nc -z` em IPv4 e IPv6
+    registra as duas conexões (`guardas/nao-usado-escuta/controle-positivo.txt`).
+
+### Série de fechamento (06/12/2026, 23h, alternada)
+
+`~/.cache/buteco-agents/bin/f1-serie.sh`: change e baseline (`353-baseline`, `0807ce8`) alternadas, suíte completa, build
+separado, saída completa em `serie/`. Todas com 493/493 e nomes iguais aos de `nomes.txt`.
+
+| Rodada | Árvore | Duração | Contêineres (PG + RMQ) | CPU mín. / mediana | Veredito | Janela da coleção |
+|---|---|---|---|---|---|---|
+| baseline do dia (proposta) | `0807ce8` | 318,5 s | 25 + 25 | 100 / 100 | APROVADA | 272,7 s |
+| verificação | change | 181,9 s | 25 + 8 | 100 / 100 | APROVADA | 155,5 s |
+| change r1 | change | **180,8 s** | 25 + 8 | 100 / 100 | APROVADA | 155,2 s |
+| baseline r1 | `0807ce8` | 297,2 s | 25 + 25 | 100 / 100 | APROVADA | 258,9 s |
+| change r2 | change | **177,5 s** | 25 + 8 | 100 / 100 | APROVADA | 152,2 s |
+| baseline r2 | `0807ce8` | 302,7 s | 25 + 25 | 100 / 100 | APROVADA | 262,0 s |
+
+**As baselines desta série ficaram abaixo da faixa declarada** (314,4–318,5 s, a da #352 e a da proposta): 297,2 e
+302,7 s. A faixa das baselines medidas passa a ser **297,2–318,5 s**. As três rodadas da change (177,5–181,9 s) ficam fora
+dela, abaixo, com 115 s de folga: **ganho declarado**. Contra a baseline alternada imediatamente vizinha: **−116,4 s** (r1)
+e **−125,2 s** (r2); mediana das três baselines do dia (302,7 s) contra a das três rodadas da change (180,8 s):
+**−121,9 s**.
+
+**Contra a D4 da #352** ([M] −35,4 s teto + [E] −30,3 s = −65,7 s): o medido é quase o dobro. Decomposição pelo `.trx`
+(média das duas rodadas de cada lado), nas 14 classes da `WorkerHostCollection`, que é o caminho crítico:
+
+| Parte | Baseline | Change | Diferença |
+|---|---|---|---|
+| Intervalos entre classes da coleção (subida de contêiner e host) | 123,0 s | 67,9 s | **−55,1 s** |
+| Soma dos corpos das 14 classes | 137,5 s | 85,8 s | **−51,7 s** |
+| (dos corpos) `HistorySummarizationTests` | 51,0 s | 5,5 s | −45,5 s |
+| (dos corpos) `AgentDelegationExecutionTests` | 19,5 s | 16,1 s | −3,4 s |
+| (dos corpos) `PushNotificationEndToEndTests`, `AgentToolNamespaceTests` | 7,2 s | 4,6 s | −2,6 s |
+| Janela da coleção | 260,5 s | 153,7 s | −106,8 s |
+
+- **Os intervalos (−55,1 s) são o que a D4 projetava**, abaixo dos −65,7 s, como o [M] teto previa (a medida de lá também
+  aliviou duas `[MCP]` que a F1 não tocou).
+- **Os corpos (−51,7 s) não estavam na D4.** Quase tudo vem da `HistorySummarizationTests`, que roda vários turnos por caso
+  (laços até o limiar de resumo), cada um antes entregue pelo broker ao consumidor e esperado por *polling*; com a chamada direta, cada turno termina
+  dentro do `await`. A `ConversationHistoryTests`, fora da coleção, caiu do mesmo jeito (27,2 → 9,3 s de corpos, média de duas rodadas). É
+  leitura do `.trx`, não medida isolada do custo por turno.
+- **As quatro classes da #358** (mesmo arranjo, fora da coleção): ver o comentário na issue; as três de gatilho ainda
+  sobem `IHost` completo (D5), só sem o `TaskJobConsumer`.
+
 ## Risks / Trade-offs
 
 - **[Um caso de gatilho dependia, sem dizer, do consumidor (ack, `stoppingToken`, ordem)]** → o guarda da D4.3 por

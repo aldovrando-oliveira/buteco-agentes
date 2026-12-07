@@ -16,20 +16,21 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Moq;
-using RabbitMQ.Client;
 using TaskStatus = A2A.TaskStatus;
 
 namespace Buteco.Workers.Tests.Notifications;
 
 /// <summary>
 /// Cobre a change a2a-push-notifications fim a fim: pipeline real
-/// (RabbitMQ + Postgres + <see cref="TaskJobConsumer"/> +
-/// <see cref="AgentExecutionService"/>) com um "webhook do cliente" fake
+/// (Postgres + <see cref="AgentExecutionService"/>, com o job entregue pela
+/// chamada direta em <see cref="TaskJobEntry"/>, que passa a mensagem pela mesma
+/// ida e volta JSON do fio: o <c>PushNotificationConfig</c> continua chegando
+/// desserializado) com um "webhook do cliente" fake
 /// recebendo (ou não) a chamada de notificação — ver design.md, Decisions
 /// 1/2/3/6 e specs/a2a-push-notifications/spec.md.
 /// </summary>
 [Collection(WorkerHostCollection.Name)]
-public class PushNotificationEndToEndTests(WorkerInfrastructureFixture fixture) : IClassFixture<WorkerInfrastructureFixture>
+public class PushNotificationEndToEndTests(WorkerPostgresFixture fixture) : IClassFixture<WorkerPostgresFixture>
 {
     private const string WebhookUrl = "https://cliente.example.com/webhooks/a2a";
 
@@ -53,7 +54,7 @@ public class PushNotificationEndToEndTests(WorkerInfrastructureFixture fixture) 
         A2ATaskRecord record;
         try
         {
-            await PublishJobAsync(taskId, agentId, contextId, config);
+            await ExecuteJobAsync(host, taskId, agentId, contextId, config);
             record = await PollUntilTerminalAsync(taskId);
         }
         finally
@@ -109,7 +110,7 @@ public class PushNotificationEndToEndTests(WorkerInfrastructureFixture fixture) 
         A2ATaskRecord record;
         try
         {
-            await PublishJobAsync(taskId, agentId, contextId, config);
+            await ExecuteJobAsync(host, taskId, agentId, contextId, config);
             record = await PollUntilTerminalAsync(taskId);
         }
         finally
@@ -154,7 +155,7 @@ public class PushNotificationEndToEndTests(WorkerInfrastructureFixture fixture) 
         A2ATaskRecord record;
         try
         {
-            await PublishJobAsync(taskId, agentId, contextId, pushNotificationConfig: null);
+            await ExecuteJobAsync(host, taskId, agentId, contextId, pushNotificationConfig: null);
             record = await PollUntilTerminalAsync(taskId);
         }
         finally
@@ -189,7 +190,7 @@ public class PushNotificationEndToEndTests(WorkerInfrastructureFixture fixture) 
         A2ATaskRecord record;
         try
         {
-            await PublishJobAsync(taskId, agentId, contextId, config);
+            await ExecuteJobAsync(host, taskId, agentId, contextId, config);
             record = await PollUntilTerminalAsync(taskId);
         }
         finally
@@ -221,7 +222,7 @@ public class PushNotificationEndToEndTests(WorkerInfrastructureFixture fixture) 
         A2ATaskRecord record;
         try
         {
-            await PublishJobAsync(taskId, agentId, contextId, config);
+            await ExecuteJobAsync(host, taskId, agentId, contextId, config);
             // Task já está completed no store bem antes de qualquer timeout
             // real de 5s (design.md, Decision 3) — PollUntilTerminalAsync
             // usa o mesmo timeout de teste das outras suítes.
@@ -260,7 +261,7 @@ public class PushNotificationEndToEndTests(WorkerInfrastructureFixture fixture) 
         A2ATaskRecord record;
         try
         {
-            await PublishJobAsync(taskId, agentId, contextId, config);
+            await ExecuteJobAsync(host, taskId, agentId, contextId, config);
             record = await PollUntilTerminalAsync(taskId);
         }
         finally
@@ -306,7 +307,7 @@ public class PushNotificationEndToEndTests(WorkerInfrastructureFixture fixture) 
         A2ATaskRecord record;
         try
         {
-            await PublishJobAsync(taskId, agentId, contextId, config);
+            await ExecuteJobAsync(host, taskId, agentId, contextId, config);
             record = await PollUntilTerminalAsync(taskId);
         }
         finally
@@ -344,7 +345,7 @@ public class PushNotificationEndToEndTests(WorkerInfrastructureFixture fixture) 
 
         try
         {
-            await PublishJobAsync(taskId, agentId, contextId, config);
+            await ExecuteJobAsync(host, taskId, agentId, contextId, config);
             await PollUntilTerminalAsync(taskId);
         }
         finally
@@ -392,14 +393,6 @@ public class PushNotificationEndToEndTests(WorkerInfrastructureFixture fixture) 
         builder.Configuration["ConnectionStrings:Postgres"] = fixture.Postgres.GetConnectionString();
         builder.Services.AddInfrastructure(builder.Configuration);
 
-        builder.Services.Configure<RabbitMqOptions>(options =>
-        {
-            options.Host = fixture.RabbitMq.Hostname;
-            options.Port = fixture.RabbitMq.GetMappedPublicPort(5672);
-            options.Username = "buteco";
-            options.Password = "buteco_test_password";
-        });
-
         var resolverMock = new Mock<IChatClientResolver>();
         resolverMock.Setup(resolver => resolver.Resolve(It.IsAny<string>(), It.IsAny<string>())).Returns(chatClient);
         builder.Services.AddSingleton(resolverMock.Object);
@@ -410,12 +403,11 @@ public class PushNotificationEndToEndTests(WorkerInfrastructureFixture fixture) 
             .ConfigurePrimaryHttpMessageHandler(() => webhookHandler);
         builder.Services.AddSingleton<PushNotificationSender>();
 
-        // AgentExecutionService/TaskJobConsumer passaram a exigir TimeProvider
+        // AgentExecutionService passou a exigir TimeProvider
         // (change apps-workers-contexto-temporal).
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<ToolNameDeduplicator>();
         builder.Services.AddSingleton<AgentExecutionService>();
-        builder.Services.AddHostedService<TaskJobConsumer>();
 
         return builder.Build();
     }
@@ -462,30 +454,10 @@ public class PushNotificationEndToEndTests(WorkerInfrastructureFixture fixture) 
         await dbContext.SaveChangesAsync();
     }
 
-    private async Task PublishJobAsync(string taskId, Guid agentId, string contextId, PushNotificationConfig? pushNotificationConfig)
-    {
-        var factory = new ConnectionFactory
-        {
-            HostName = fixture.RabbitMq.Hostname,
-            Port = fixture.RabbitMq.GetMappedPublicPort(5672),
-            UserName = "buteco",
-            Password = "buteco_test_password",
-        };
-
-        await using var connection = await factory.CreateConnectionAsync();
-        await using var channel = await connection.CreateChannelAsync();
-        await channel.QueueDeclareAsync(TaskJobConsumer.QueueName, durable: true, exclusive: false, autoDelete: false);
-
-        var message = new TaskJobMessage(taskId, agentId, contextId, pushNotificationConfig);
-        var body = JsonSerializer.SerializeToUtf8Bytes(message);
-
-        await channel.BasicPublishAsync(
-            exchange: string.Empty,
-            routingKey: TaskJobConsumer.QueueName,
-            mandatory: true,
-            basicProperties: new BasicProperties { Persistent = true },
-            body: body);
-    }
+    // Entrada de gatilho sem broker (change workers-sem-rabbitmq-nao-usado, D5): a mensagem
+    // passa pela ida e volta JSON do fio e vai direto ao AgentExecutionService do host.
+    private static Task ExecuteJobAsync(IHost host, string taskId, Guid agentId, string contextId, PushNotificationConfig? pushNotificationConfig) =>
+        TaskJobEntry.ExecuteAsync(host, new TaskJobMessage(taskId, agentId, contextId, pushNotificationConfig));
 
     private async Task<A2ATaskRecord> PollUntilTerminalAsync(string taskId)
     {

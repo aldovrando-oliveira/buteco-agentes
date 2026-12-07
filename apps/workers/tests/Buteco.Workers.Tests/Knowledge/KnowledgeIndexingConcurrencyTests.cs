@@ -49,8 +49,8 @@ namespace Buteco.Workers.Tests.Knowledge;
 /// </para>
 /// </summary>
 [Collection(WorkerHostCollection.Name)]
-public class KnowledgeIndexingConcurrencyTests(WorkerInfrastructureFixture fixture)
-    : IClassFixture<WorkerInfrastructureFixture>
+public class KnowledgeIndexingConcurrencyTests(WorkerPostgresFixture fixture)
+    : IClassFixture<WorkerPostgresFixture>
 {
     private const string Original = """
         # Política

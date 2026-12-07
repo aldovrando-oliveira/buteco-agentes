@@ -20419,3 +20419,61 @@ um banco por classe. As rodadas foram alternadas, sobre `49d3d66`, com 6 threads
 - Inventário: `docs/inventario-testes.md`, atualizado por cada fatia e por toda classe nova com contêiner.
 - Achado do inventário: #358 (quatro classes de host do workers fora da `WorkerHostCollection`; não bloqueia nenhuma
   fatia e se decide logo depois da F5).
+
+## `workers-sem-rabbitmq-nao-usado` — F1 da #352: o `apps/workers` sem o RabbitMQ que a asserção não usa (#353)
+
+**Aplicada em 06/12/2026** sobre `0807ce8` (merge do PR #359), na branch `test/353-workers-sem-rabbitmq-nao-usado`. Só
+testes do `apps/workers` e docs; nenhum arquivo de produção mudou (os defeitos dos guardas foram revertidos pela cópia com
+`sha256` conferido, e `apps/workers/src` terminou limpo). Nenhuma classe `[MCP]` mudou, nenhuma classe entrou ou saiu da
+`WorkerHostCollection`, nenhum caso mudou de nome ou de resultado.
+
+### O que mudou
+
+- **Fixture só de Postgres** (`Support/WorkerPostgresFixture.cs`) nas 10 classes em que nenhum caso usa o broker, inclusive
+  as 6 A, que ficam com o Postgres real.
+- **Gatilho pela entrada pública** (`Support/TaskJobEntry.cs`: `AgentExecutionService.ExecuteAsync`, depois da mesma ida e
+  volta JSON do publisher e do consumidor) em `AgentToolNamespace`, `HistorySummarization`, `PushNotificationEndToEnd`,
+  `ChannelContextMessage`, `ConversationHistory` e `TemporalContextMessageInstant`.
+- **A C com publisher em memória** (`Support/InMemoryTaskJobPublisher.cs`, atrás do `ITaskJobPublisher` de produção):
+  `AgentDelegationExecution` despacha o Target para a segunda instância ou o retém, e aguarda as execuções despachadas antes
+  de parar os hosts.
+- Ficam com o broker real 8 classes: as 4 que afirmam semântica do broker (`TaskJobConsumer`,
+  `AgentDelegationConcurrency`, `ConversationContextLockFailure`, `WorkerTests`), a `KnowledgeToolExecutionEndToEnd` (A,
+  usa o broker como gatilho) e as três `[MCP]` com contêiner, que a fatia não toca (duas delas nem usam o broker).
+
+### A prova (convenção 15)
+
+- **`KnowledgeIndexingConcurrencyTests` `[conc]`, com a fixture nova:** cada um dos dois defeitos de concorrência otimista
+  reprovou em 3 de 3 rodadas (o caso nomeado em todas), e revertido passou em 3 de 3.
+- **Cada classe de gatilho e a C** reprovou com o defeito da asserção que decide. A `PushNotificationEndToEnd` também com
+  `[JsonIgnore]` no `PushNotificationConfig`, que só a ida e volta JSON revela.
+- **O caminho consumidor → serviço:** com o consumidor confirmando sem executar, a `TaskJobConsumerTests` reprovou 26/26 e
+  as 8 classes trocadas passaram 62/62. O caminho ficou guardado só pela classe com broker real, como a convenção 5 pede.
+- **As 9 "não usado" sem `[conc]`:** o compilador (a fixture não tem `RabbitMq`), o DI de cada classe lido no código e um
+  listener em `localhost:5672` na rodada filtrada de cada uma: 0 conexões, 0 linhas de RabbitMQ no log, RabbitMQ do compose
+  parado. Uma sonda de carga de assembly foi tentada e descartada: o `RabbitMQ.Client` já vem carregado no início do módulo
+  de teste, e a sonda não discriminava.
+- A tabela completa, defeito a defeito, está no design da change ("O que o apply mudou").
+
+### A medida (`apps/workers`, CPU 100 / 100 em todas, 493/493 em todas)
+
+| | Baseline `0807ce8` | Change |
+|---|---|---|
+| Rodadas | 318,5 (proposta), 297,2, 302,7 s | 181,9 (verificação), 180,8, 177,5 s |
+| Contêineres | 25 Postgres + 25 RabbitMQ | 25 Postgres + 8 RabbitMQ |
+| Janela da `WorkerHostCollection` | 258,9–272,7 s | 152,2–155,5 s |
+
+- **Ganho: −121,9 s na mediana** (302,7 → 180,8 s). As rodadas da change ficam fora da faixa das baselines medidas
+  (297,2–318,5 s; a faixa declarada antes era 314,4–318,5 s, e as baselines alternadas desta série ficaram abaixo dela).
+- **Contra a D4 da #352 (−65,7 s):** os intervalos entre classes da coleção caíram −55,1 s, o que a D4 projetava (abaixo do
+  teto). Os corpos caíram −51,7 s, e isso a D4 não previa: quase todo na `HistorySummarizationTests` (51,0 → 5,5 s), cujos
+  turnos deixaram de passar pelo broker e pela espera do consumidor.
+- **As quatro classes da #358** continuam fora da coleção. As três de gatilho ainda sobem `IHost` completo, agora sem o
+  `TaskJobConsumer`. Os números estão comentados na issue.
+
+### Para as próximas
+
+- **F5 (#355)** mede contra a baseline do dia dela, que já é esta árvore. Na F5, `KnowledgeIndexingConcurrencyTests` passa
+  de novo pelos dois defeitos, agora no servidor compartilhado.
+- **Leitura da convenção 15 para tirar infraestrutura ociosa** (design desta change, D4.1): não é troca por dublê. O que se
+  prova é que nada usa o que saiu. Vale para a F5 e a F3.

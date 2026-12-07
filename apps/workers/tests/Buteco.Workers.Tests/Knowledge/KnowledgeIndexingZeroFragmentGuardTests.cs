@@ -49,8 +49,8 @@ namespace Buteco.Workers.Tests.Knowledge;
 /// </para>
 /// </summary>
 [Collection(WorkerHostCollection.Name)]
-public class KnowledgeIndexingZeroFragmentGuardTests(WorkerInfrastructureFixture fixture)
-    : IClassFixture<WorkerInfrastructureFixture>
+public class KnowledgeIndexingZeroFragmentGuardTests(WorkerPostgresFixture fixture)
+    : IClassFixture<WorkerPostgresFixture>
 {
     /// <summary>
     /// Fragmentador defeituoso: devolve conjunto vazio para QUALQUER entrada,

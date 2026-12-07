@@ -25,7 +25,7 @@ namespace Buteco.Workers.Tests.EmbeddingMetrics;
 /// limiar de carga da suíte (convenção 22).
 /// </para>
 /// </summary>
-public class EmbeddingMetricsSchemaMirrorTests(WorkerInfrastructureFixture fixture) : IClassFixture<WorkerInfrastructureFixture>
+public class EmbeddingMetricsSchemaMirrorTests(WorkerPostgresFixture fixture) : IClassFixture<WorkerPostgresFixture>
 {
     private async Task<T?> ScalarAsync<T>(string sql)
     {
