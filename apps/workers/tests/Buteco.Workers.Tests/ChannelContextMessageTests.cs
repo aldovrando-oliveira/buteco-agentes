@@ -17,7 +17,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
-using RabbitMQ.Client;
 using TaskStatus = A2A.TaskStatus;
 
 namespace Buteco.Workers.Tests;
@@ -28,11 +27,12 @@ namespace Buteco.Workers.Tests;
 /// última mensagem do usuário e repassa para
 /// <see cref="ChannelContextBlockBuilder.Build"/> — mesmo estilo de
 /// <see cref="TemporalContextMessageInstantTests"/> (pipeline real via
-/// <see cref="TaskJobConsumer"/>/<see cref="AgentExecutionService"/>,
+/// <see cref="AgentExecutionService"/>, com o job entregue pela chamada direta em
+/// <see cref="TaskJobEntry"/> em vez do RabbitMQ, que aqui era só gatilho,
 /// asserção contra o <see cref="ChatOptions"/> capturado pelo
 /// <see cref="IChatClient"/> mockado).
 /// </summary>
-public class ChannelContextMessageTests(WorkerInfrastructureFixture fixture) : IClassFixture<WorkerInfrastructureFixture>
+public class ChannelContextMessageTests(WorkerPostgresFixture fixture) : IClassFixture<WorkerPostgresFixture>
 {
     [Fact]
     public async Task BothFieldsPresent_InstructionsIncludeFullChannelContextBlock()
@@ -140,7 +140,7 @@ public class ChannelContextMessageTests(WorkerInfrastructureFixture fixture) : I
         await host.StartAsync();
         try
         {
-            await PublishJobAsync(taskId, agentId, contextId);
+            await ExecuteJobAsync(host, taskId, agentId, contextId);
             var record = await PollUntilTerminalAsync(taskId);
             Assert.Equal(nameof(TaskState.Completed), record.State);
         }
@@ -209,7 +209,7 @@ public class ChannelContextMessageTests(WorkerInfrastructureFixture fixture) : I
         await host.StartAsync();
         try
         {
-            await PublishJobAsync(taskId, agentId, contextId);
+            await ExecuteJobAsync(host, taskId, agentId, contextId);
             var record = await PollUntilTerminalAsync(taskId);
             Assert.Equal(nameof(TaskState.Completed), record.State);
         }
@@ -229,14 +229,6 @@ public class ChannelContextMessageTests(WorkerInfrastructureFixture fixture) : I
         builder.Services.AddInfrastructure(builder.Configuration);
         builder.Logging.AddProvider(new CapturingLoggerProvider(logs));
 
-        builder.Services.Configure<RabbitMqOptions>(options =>
-        {
-            options.Host = fixture.RabbitMq.Hostname;
-            options.Port = fixture.RabbitMq.GetMappedPublicPort(5672);
-            options.Username = "buteco";
-            options.Password = "buteco_test_password";
-        });
-
         var resolverMock = new Mock<IChatClientResolver>();
         resolverMock.Setup(resolver => resolver.Resolve(It.IsAny<string>(), It.IsAny<string>())).Returns(chatClient);
         builder.Services.AddSingleton(resolverMock.Object);
@@ -249,7 +241,6 @@ public class ChannelContextMessageTests(WorkerInfrastructureFixture fixture) : I
         builder.Services.AddSingleton(timeProvider);
         builder.Services.AddSingleton<ToolNameDeduplicator>();
         builder.Services.AddSingleton<AgentExecutionService>();
-        builder.Services.AddHostedService<TaskJobConsumer>();
 
         return builder.Build();
     }
@@ -297,30 +288,10 @@ public class ChannelContextMessageTests(WorkerInfrastructureFixture fixture) : I
         await dbContext.SaveChangesAsync();
     }
 
-    private async Task PublishJobAsync(string taskId, Guid agentId, string contextId)
-    {
-        var factory = new ConnectionFactory
-        {
-            HostName = fixture.RabbitMq.Hostname,
-            Port = fixture.RabbitMq.GetMappedPublicPort(5672),
-            UserName = "buteco",
-            Password = "buteco_test_password",
-        };
-
-        await using var connection = await factory.CreateConnectionAsync();
-        await using var channel = await connection.CreateChannelAsync();
-        await channel.QueueDeclareAsync(TaskJobConsumer.QueueName, durable: true, exclusive: false, autoDelete: false);
-
-        var message = new TaskJobMessage(taskId, agentId, contextId);
-        var body = JsonSerializer.SerializeToUtf8Bytes(message);
-
-        await channel.BasicPublishAsync(
-            exchange: string.Empty,
-            routingKey: TaskJobConsumer.QueueName,
-            mandatory: true,
-            basicProperties: new BasicProperties { Persistent = true },
-            body: body);
-    }
+    // Entrada de gatilho sem broker (change workers-sem-rabbitmq-nao-usado, D5): a mensagem
+    // passa pela ida e volta JSON do fio e vai direto ao AgentExecutionService do host.
+    private static Task ExecuteJobAsync(IHost host, string taskId, Guid agentId, string contextId) =>
+        TaskJobEntry.ExecuteAsync(host, new TaskJobMessage(taskId, agentId, contextId));
 
     private async Task<A2ATaskRecord> PollUntilTerminalAsync(string taskId)
     {

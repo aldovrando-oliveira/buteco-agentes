@@ -26,8 +26,8 @@ namespace Buteco.Workers.Tests.Knowledge;
 /// </para>
 /// </summary>
 [Collection(WorkerHostCollection.Name)]
-public class EmbeddingIndexConsistencyTests(WorkerInfrastructureFixture fixture)
-    : IClassFixture<WorkerInfrastructureFixture>
+public class EmbeddingIndexConsistencyTests(WorkerPostgresFixture fixture)
+    : IClassFixture<WorkerPostgresFixture>
 {
     private const string Markdown = "# Política\n\n## Faixas\n\nAté trinta dias não há desconto.\n";
 

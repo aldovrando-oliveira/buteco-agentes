@@ -16,7 +16,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
-using RabbitMQ.Client;
 using TaskStatus = A2A.TaskStatus;
 
 namespace Buteco.Workers.Tests;
@@ -26,7 +25,7 @@ namespace Buteco.Workers.Tests;
 /// propagado entre tasks do mesmo contextId (ver design.md e
 /// specs/a2a-task-lifecycle/spec.md daquela change).
 /// </summary>
-public class ConversationHistoryTests(WorkerInfrastructureFixture fixture) : IClassFixture<WorkerInfrastructureFixture>
+public class ConversationHistoryTests(WorkerPostgresFixture fixture) : IClassFixture<WorkerPostgresFixture>
 {
     // Deve bater com AgentExecutionService.MaxHistoryMessages (privado de
     // propósito — não vale a pena expor via InternalsVisibleTo só para
@@ -55,12 +54,12 @@ public class ConversationHistoryTests(WorkerInfrastructureFixture fixture) : ICl
         // Instância A: processa a primeira mensagem e é totalmente
         // descartada (host parado e disposed) antes da instância B sequer
         // existir — nenhum objeto é compartilhado entre elas além do
-        // Postgres/RabbitMQ do fixture, provando que o mecanismo não
+        // Postgres do fixture, provando que o mecanismo não
         // depende de estado em memória de uma instância específica.
         using (var hostA = BuildHost(firstChatClient.Object))
         {
             await hostA.StartAsync();
-            await PublishJobAsync(firstTaskId, agentId, contextId);
+            await ExecuteJobAsync(hostA, firstTaskId, agentId, contextId);
             var firstRecord = await PollUntilTerminalAsync(firstTaskId);
             Assert.Equal(nameof(TaskState.Completed), firstRecord.State);
             await hostA.StopAsync();
@@ -80,7 +79,7 @@ public class ConversationHistoryTests(WorkerInfrastructureFixture fixture) : ICl
         using (var hostB = BuildHost(secondChatClient.Object))
         {
             await hostB.StartAsync();
-            await PublishJobAsync(secondTaskId, agentId, contextId);
+            await ExecuteJobAsync(hostB, secondTaskId, agentId, contextId);
             var secondRecord = await PollUntilTerminalAsync(secondTaskId);
             Assert.Equal(nameof(TaskState.Completed), secondRecord.State);
             await hostB.StopAsync();
@@ -118,7 +117,7 @@ public class ConversationHistoryTests(WorkerInfrastructureFixture fixture) : ICl
             {
                 var taskId = Guid.NewGuid().ToString("N");
                 await SeedTaskAsync(taskId, agentId, contextId, $"pergunta {turn}");
-                await PublishJobAsync(taskId, agentId, contextId);
+                await ExecuteJobAsync(host, taskId, agentId, contextId);
 
                 var record = await PollUntilTerminalAsync(taskId);
                 Assert.Equal(nameof(TaskState.Completed), record.State);
@@ -153,7 +152,7 @@ public class ConversationHistoryTests(WorkerInfrastructureFixture fixture) : ICl
         using (var failingHost = BuildHost(failingChatClient.Object))
         {
             await failingHost.StartAsync();
-            await PublishJobAsync(failingTaskId, agentId, contextId);
+            await ExecuteJobAsync(failingHost, failingTaskId, agentId, contextId);
             var failedRecord = await PollUntilTerminalAsync(failingTaskId);
             Assert.Equal(nameof(TaskState.Failed), failedRecord.State);
             await failingHost.StopAsync();
@@ -171,7 +170,7 @@ public class ConversationHistoryTests(WorkerInfrastructureFixture fixture) : ICl
         using (var host = BuildHost(chatClient.Object))
         {
             await host.StartAsync();
-            await PublishJobAsync(nextTaskId, agentId, contextId);
+            await ExecuteJobAsync(host, nextTaskId, agentId, contextId);
             var nextRecord = await PollUntilTerminalAsync(nextTaskId);
             Assert.Equal(nameof(TaskState.Completed), nextRecord.State);
             await host.StopAsync();
@@ -201,7 +200,7 @@ public class ConversationHistoryTests(WorkerInfrastructureFixture fixture) : ICl
         using (var hostA = BuildHost(firstChatClient.Object))
         {
             await hostA.StartAsync();
-            await PublishJobAsync(firstTaskId, agentId, contextId);
+            await ExecuteJobAsync(hostA, firstTaskId, agentId, contextId);
             var firstRecord = await PollUntilTerminalAsync(firstTaskId);
             Assert.Equal(nameof(TaskState.Completed), firstRecord.State);
             await hostA.StopAsync();
@@ -221,7 +220,7 @@ public class ConversationHistoryTests(WorkerInfrastructureFixture fixture) : ICl
         using (var hostB = BuildHost(secondChatClient.Object))
         {
             await hostB.StartAsync();
-            await PublishJobAsync(secondTaskId, agentId, contextId);
+            await ExecuteJobAsync(hostB, secondTaskId, agentId, contextId);
             var secondRecord = await PollUntilTerminalAsync(secondTaskId);
             Assert.Equal(nameof(TaskState.Completed), secondRecord.State);
             await hostB.StopAsync();
@@ -279,7 +278,7 @@ public class ConversationHistoryTests(WorkerInfrastructureFixture fixture) : ICl
         using (var hostA = BuildHost(firstChatClient.Object, sharedTimeProvider))
         {
             await hostA.StartAsync();
-            await PublishJobAsync(firstTaskId, agentId, contextId);
+            await ExecuteJobAsync(hostA, firstTaskId, agentId, contextId);
             var firstRecord = await PollUntilTerminalAsync(firstTaskId);
             Assert.Equal(nameof(TaskState.Completed), firstRecord.State);
             await hostA.StopAsync();
@@ -298,7 +297,7 @@ public class ConversationHistoryTests(WorkerInfrastructureFixture fixture) : ICl
         using (var hostB = BuildHost(secondChatClient.Object, sharedTimeProvider))
         {
             await hostB.StartAsync();
-            await PublishJobAsync(secondTaskId, agentId, contextId);
+            await ExecuteJobAsync(hostB, secondTaskId, agentId, contextId);
             var secondRecord = await PollUntilTerminalAsync(secondTaskId);
             Assert.Equal(nameof(TaskState.Completed), secondRecord.State);
             await hostB.StopAsync();
@@ -330,14 +329,6 @@ public class ConversationHistoryTests(WorkerInfrastructureFixture fixture) : ICl
         builder.Configuration["ConnectionStrings:Postgres"] = fixture.Postgres.GetConnectionString();
         builder.Services.AddInfrastructure(builder.Configuration);
 
-        builder.Services.Configure<RabbitMqOptions>(options =>
-        {
-            options.Host = fixture.RabbitMq.Hostname;
-            options.Port = fixture.RabbitMq.GetMappedPublicPort(5672);
-            options.Username = "buteco";
-            options.Password = "buteco_test_password";
-        });
-
         var resolverMock = new Mock<IChatClientResolver>();
         resolverMock.Setup(resolver => resolver.Resolve(It.IsAny<string>(), It.IsAny<string>())).Returns(chatClient);
         builder.Services.AddSingleton(resolverMock.Object);
@@ -359,7 +350,6 @@ public class ConversationHistoryTests(WorkerInfrastructureFixture fixture) : ICl
         builder.Services.AddSingleton(timeProvider ?? new FakeTimeProvider());
         builder.Services.AddSingleton<ToolNameDeduplicator>();
         builder.Services.AddSingleton<AgentExecutionService>();
-        builder.Services.AddHostedService<TaskJobConsumer>();
 
         return builder.Build();
     }
@@ -417,30 +407,10 @@ public class ConversationHistoryTests(WorkerInfrastructureFixture fixture) : ICl
         await dbContext.SaveChangesAsync();
     }
 
-    private async Task PublishJobAsync(string taskId, Guid agentId, string contextId)
-    {
-        var factory = new ConnectionFactory
-        {
-            HostName = fixture.RabbitMq.Hostname,
-            Port = fixture.RabbitMq.GetMappedPublicPort(5672),
-            UserName = "buteco",
-            Password = "buteco_test_password",
-        };
-
-        await using var connection = await factory.CreateConnectionAsync();
-        await using var channel = await connection.CreateChannelAsync();
-        await channel.QueueDeclareAsync(TaskJobConsumer.QueueName, durable: true, exclusive: false, autoDelete: false);
-
-        var message = new TaskJobMessage(taskId, agentId, contextId);
-        var body = JsonSerializer.SerializeToUtf8Bytes(message);
-
-        await channel.BasicPublishAsync(
-            exchange: string.Empty,
-            routingKey: TaskJobConsumer.QueueName,
-            mandatory: true,
-            basicProperties: new BasicProperties { Persistent = true },
-            body: body);
-    }
+    // Entrada de gatilho sem broker (change workers-sem-rabbitmq-nao-usado, D5): a mensagem
+    // passa pela ida e volta JSON do fio e vai direto ao AgentExecutionService do host.
+    private static Task ExecuteJobAsync(IHost host, string taskId, Guid agentId, string contextId) =>
+        TaskJobEntry.ExecuteAsync(host, new TaskJobMessage(taskId, agentId, contextId));
 
     private async Task<A2ATaskRecord> PollUntilTerminalAsync(string taskId)
     {

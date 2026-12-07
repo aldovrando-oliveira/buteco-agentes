@@ -18,7 +18,7 @@ namespace Buteco.Workers.Tests.ExecutionMetrics;
 /// classe a mais na coleção obrigaria a recalibrar o limiar de carga da suíte.
 /// </para>
 /// </summary>
-public class ExecutionMetricsSchemaMirrorTests(WorkerInfrastructureFixture fixture) : IClassFixture<WorkerInfrastructureFixture>
+public class ExecutionMetricsSchemaMirrorTests(WorkerPostgresFixture fixture) : IClassFixture<WorkerPostgresFixture>
 {
     private async Task<T?> ScalarAsync<T>(string sql)
     {

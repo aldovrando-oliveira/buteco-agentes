@@ -13,7 +13,7 @@ namespace Buteco.Workers.Tests.Knowledge;
 /// a política de tentativas.
 /// </summary>
 [Collection(WorkerHostCollection.Name)]
-public class KnowledgeIndexingTests(WorkerInfrastructureFixture fixture) : IClassFixture<WorkerInfrastructureFixture>
+public class KnowledgeIndexingTests(WorkerPostgresFixture fixture) : IClassFixture<WorkerPostgresFixture>
 {
     private const string Markdown = """
         # Política de cobrança

@@ -32,7 +32,7 @@ namespace Buteco.Workers.Tests.Knowledge;
 /// construtor vinculável fora do provider relacional.
 /// </para>
 /// </summary>
-public class KnowledgeToolSetResolverTests(WorkerInfrastructureFixture fixture) : IClassFixture<WorkerInfrastructureFixture>
+public class KnowledgeToolSetResolverTests(WorkerPostgresFixture fixture) : IClassFixture<WorkerPostgresFixture>
 {
     private const int Dimensions = 4096;
 

@@ -1,0 +1,5 @@
+check-docs	.	python3 scripts/check-docs.py
+scripts-testes	.	python3 -B -m unittest discover -s scripts/tests
+Buteco.Workers.Tests	.	dotnet test apps/workers/tests/Buteco.Workers.Tests/Buteco.Workers.Tests.csproj
+CrossAppTaskStoreCompatibility.Tests	.	dotnet test tests/CrossAppTaskStoreCompatibility.Tests/CrossAppTaskStoreCompatibility.Tests.csproj
+InboxOrchestratorRoundTrip.Tests	.	dotnet test tests/InboxOrchestratorRoundTrip.Tests/InboxOrchestratorRoundTrip.Tests.csproj

@@ -3,7 +3,6 @@
 ## Purpose
 
 O que as suítes .NET com contêiner (`apps/api`, `apps/workers`, `apps/inbox` e `tests/`) rodam contra Postgres e RabbitMQ reais, como o reuso de servidor preserva o isolamento entre classes, o que aceita dublê e o que uma troca de infraestrutura de teste precisa provar. É a forma verificável da convenção 5 do `01-ARQUITETURA_E_CONVENCOES.md`; o inventário por classe fica em `docs/inventario-testes.md`. Definida pela change `suites-dotnet-mais-leves` (#352).
-
 ## Requirements
 ### Requirement: Asserção que depende do motor roda contra o motor real
 Todo teste das suítes .NET de `apps/api`, `apps/workers`, `apps/inbox` e `tests/` cuja asserção depende de comportamento do Postgres ou do RabbitMQ (a lista da convenção 5 do `01-ARQUITETURA_E_CONVENCOES.md`: concorrência otimista, índice único e a recuperação do 23505, `CHECK`, FK e cascata, coluna gerada, `jsonb` e conversões do Npgsql, `pgvector`, SQL cru e SQL emitido, transação, locks consultivos, collation, migrations e espelho de schema, acordo entre apps, semântica do broker) SHALL rodar contra Postgres e RabbitMQ reais. Uma classe com ao menos um caso assim SHALL manter, para a classe inteira, o motor de que essa asserção depende e toda infraestrutura que algum caso da classe usa, mesmo só como gatilho. Infraestrutura que nenhum caso da classe usa MAY sair, pela forma "deixar de subir o broker que nenhuma asserção usa". Fora isso, a única mudança de infraestrutura admitida para ela é o reuso de servidor do requisito "Reuso de servidor com banco próprio por classe".
@@ -135,3 +134,19 @@ Toda change que trocar infraestrutura de teste SHALL registrar, na baseline e no
 #### Scenario: Série sem separação é inconclusiva
 - **WHEN** as durações da baseline e do fechamento se sobrepõem e a CPU das rodadas difere a ponto de explicar a diferença
 - **THEN** o registro diz que a série é inconclusiva, em vez de atribuir o ganho à fatia
+
+### Requirement: Entrada direta no lugar do broker preserva a mensagem do fio
+Um teste do `apps/workers` que troca o RabbitMQ usado só como gatilho ou transporte pela entrada pública do serviço (`AgentExecutionService.ExecuteAsync`) ou por um publisher em memória atrás do `ITaskJobPublisher` SHALL entregar ao serviço o `TaskJobMessage` depois da mesma serialização e desserialização JSON que o `RabbitMqTaskJobPublisher` e o `TaskJobConsumer` fazem, com as mesmas opções. O publisher em memória SHALL ser criado por caso, SHALL aguardar no fim do caso toda execução que despachou, e no modo de retenção SHALL guardar o job sem executá-lo.
+
+#### Scenario: Campo da mensagem que só existe no fio continua exercitado
+- **WHEN** a `PushNotificationEndToEndTests` entra pela chamada direta com um `PushNotificationConfig` na mensagem
+- **THEN** o serviço recebe a configuração desserializada do JSON, e com o `PushNotificationConfig` do `TaskJobMessage` do workers marcado `[JsonIgnore]` (defeito temporário que só a ida e volta JSON revela) a classe reprova
+
+#### Scenario: Execução despachada não sobrevive ao caso
+- **WHEN** um caso da `AgentDelegationExecutionTests` termina com um job despachado pelo publisher em memória ainda em execução
+- **THEN** o caso aguarda essa execução antes de descartar os hosts, e nenhum caso seguinte vê estado dela
+
+#### Scenario: Target retido nunca é executado
+- **WHEN** um caso de uma instância só usa o publisher em memória no modo de retenção
+- **THEN** a task do Target fica em `submitted` com o job guardado, e o Source termina pelo prazo da delegação, como com um slot ocupado no broker
+

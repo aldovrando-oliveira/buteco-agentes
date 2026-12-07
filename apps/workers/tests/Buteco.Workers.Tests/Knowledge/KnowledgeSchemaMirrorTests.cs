@@ -15,7 +15,7 @@ namespace Buteco.Workers.Tests.Knowledge;
 /// contra container descartável. Contra banco real quem migra é <c>apps/api</c>
 /// (design.md, D15).
 /// </summary>
-public class KnowledgeSchemaMirrorTests(WorkerInfrastructureFixture fixture) : IClassFixture<WorkerInfrastructureFixture>
+public class KnowledgeSchemaMirrorTests(WorkerPostgresFixture fixture) : IClassFixture<WorkerPostgresFixture>
 {
     private async Task<T?> ScalarAsync<T>(string sql)
     {
