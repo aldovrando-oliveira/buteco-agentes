@@ -8809,6 +8809,16 @@ implementação (o custo de DI da causa 1 não era visível antes de injetar).
   latência real esconderia a carga que o reproduz. **Gatilho:** qualquer change que toque a fixture dessa classe.
 - **Classes de host do `apps/workers` fora da `WorkerHostCollection`** (#358, achado do inventário da #352). Não
   bloqueia nenhuma fatia. **Gatilho:** o fim da F5 (#355).
+- **`TaskJobMessage` api → workers: coberto só implicitamente pelo round-trip, sem teste de acordo (convenção 11)**
+  (`workers-sem-rabbitmq-nao-usado`, #353). A forma que o `apps/api` publica (`Buteco.Api.Messaging.TaskJobMessage`,
+  pelo `RabbitMqTaskJobPublisher` dele) e a que o `apps/workers` lê (`Buteco.Workers.Messaging.TaskJobMessage`, no
+  `TaskJobConsumer`) são dois records copiados à mão. Só o `tests/InboxOrchestratorRoundTrip.Tests` passa pelas duas
+  pontas reais: o api numa `WebApplicationFactory`, o RabbitMQ real e o consumidor real do workers
+  (`Support/RoundTripFixture.cs`, `BuildWorkersHost`), e o push que volta ao inbox prova que o `PushNotificationConfig`
+  atravessou. Nenhum teste afirma campo a campo que as duas formas concordam; um campo novo só de um lado passa calado
+  se o round-trip não o usar. A F1 tirou o broker de `PushNotificationEndToEndTests`, que serializava o record do
+  próprio workers e por isso nunca cobriu o acordo; a entrada direta dela mantém a ida e volta JSON (design da F1, D5).
+  **Gatilho:** um campo novo no `TaskJobMessage`, de qualquer lado.
 
 ## Próximo passo
 
