@@ -73,8 +73,11 @@ texto mudar.
 - [x] 2.3 (repo) `python3 scripts/selecionar-testes.py --passos`: o plano só com os dois de sempre (`check-docs.py` e os
   testes do script), porque só há docs e `openspec/`. Saída guardada junto da change.
   **Feito:** os dois de sempre, em `selecao-de-testes.txt`; os 12 testes dos scripts aprovados.
-- [ ] 2.4 (repo) Archive com sync (`test-infrastructure` nova), antes do PR. O worktree `poc-pg-compartilhado` sai quando
+- [x] 2.4 (repo) Archive com sync (`test-infrastructure` nova), antes do PR. O worktree `poc-pg-compartilhado` sai quando
   a F2 começar (é a referência dela), com a POC registrada no design e nunca commitada.
+  **Feito em 06/12/2026:** `openspec/specs/test-infrastructure/spec.md` criada pelo sync (9 requisitos, 26 cenários),
+  e a change movida para `openspec/changes/archive/2026-12-06-suites-dotnet-mais-leves/`. O worktree `poc-pg-compartilhado`
+  continua, como referência da F2 (#354).
 
 ## 3. Modelo obrigatório do `tasks.md` de cada fatia (não é tarefa desta change)
 
