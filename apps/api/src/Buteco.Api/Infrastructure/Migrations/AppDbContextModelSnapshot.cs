@@ -86,6 +86,29 @@ namespace Buteco.Api.Infrastructure.Migrations
                     b.ToTable("agent_delegations", (string)null);
                 });
 
+            modelBuilder.Entity("Buteco.Api.AgentHttpToolBindings.Entities.AgentHttpToolOperation", b =>
+                {
+                    b.Property<Guid>("AgentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FunctionName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("AgentId", "OperationId");
+
+                    b.HasIndex("OperationId");
+
+                    b.HasIndex("AgentId", "FunctionName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_agent_http_tool_operations_agent_function_name");
+
+                    b.ToTable("agent_http_tool_operations", (string)null);
+                });
+
             modelBuilder.Entity("Buteco.Api.AgentKnowledgeBindings.Entities.AgentKnowledgeBase", b =>
                 {
                     b.Property<Guid>("AgentId")
@@ -1542,6 +1565,21 @@ namespace Buteco.Api.Infrastructure.Migrations
                     b.HasOne("Buteco.Api.Agents.Entities.Agent", null)
                         .WithMany()
                         .HasForeignKey("TargetAgentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Buteco.Api.AgentHttpToolBindings.Entities.AgentHttpToolOperation", b =>
+                {
+                    b.HasOne("Buteco.Api.Agents.Entities.Agent", null)
+                        .WithMany()
+                        .HasForeignKey("AgentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Buteco.Api.HttpTools.Entities.HttpToolOperation", null)
+                        .WithMany()
+                        .HasForeignKey("OperationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

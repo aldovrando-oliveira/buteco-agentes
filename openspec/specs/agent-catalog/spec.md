@@ -63,7 +63,8 @@ cadastrados, incluindo agentes inativos e agentes sem `provider`/`model`
 configurados. Cada agente na lista SHALL incluir o conjunto de servidores
 MCP atualmente vinculados a ele, o conjunto de agentes para os quais ele
 delega (`delegatesTo`), o conjunto de bases de conhecimento vinculadas a ele
-(`knowledgeBases`), além de `description` e `skills`.
+(`knowledgeBases`), o conjunto de operações de Ferramenta vinculadas a ele,
+agrupadas por Ferramenta (`httpTools`), além de `description` e `skills`.
 
 #### Scenario: Lista retorna todos os agentes cadastrados
 - **WHEN** um cliente envia `GET /agents` e existem agentes cadastrados
@@ -72,8 +73,9 @@ delega (`delegatesTo`), o conjunto de bases de conhecimento vinculadas a ele
   `isActive`, o conjunto de servidores MCP vinculados (`mcpServers`, cada
   item com id e nome), o conjunto de agentes para os quais delega
   (`delegatesTo`, cada item com id e nome) e o conjunto de bases de
-  conhecimento vinculadas (`knowledgeBases`, cada item com id e nome) de
-  cada um
+  conhecimento vinculadas (`knowledgeBases`, cada item com id e nome) e o
+  conjunto de operações de Ferramenta vinculadas (`httpTools`, cada item com
+  o id da Ferramenta e os `operationIds` dela) de cada um
 
 #### Scenario: Lista inclui agentes inativos
 - **WHEN** um cliente envia `GET /agents` e existe pelo menos um agente
@@ -121,13 +123,27 @@ delega (`delegatesTo`), o conjunto de bases de conhecimento vinculadas a ele
 - **THEN** cada agente da resposta traz em `knowledgeBases` exatamente as suas
   próprias bases, sem mistura entre agentes e sem omissão
 
+#### Scenario: Lista inclui agente sem nenhuma operação de Ferramenta vinculada
+- **WHEN** um cliente envia `GET /agents` e existe pelo menos um agente sem
+  nenhuma operação de Ferramenta vinculada
+- **THEN** a API inclui esse agente na resposta com `httpTools` como uma lista
+  vazia, não nula
+
+#### Scenario: Lista reflete as operações de Ferramenta de cada agente
+- **WHEN** um cliente envia `GET /agents` e existem vários agentes, cada um com
+  um conjunto diferente de operações de Ferramenta vinculadas
+- **THEN** cada agente da resposta traz em `httpTools` exatamente as suas
+  próprias operações, agrupadas pela Ferramenta de cada uma, sem mistura entre
+  agentes e sem omissão
+
 ### Requirement: Consulta de agente por id
 O sistema SHALL permitir, via `apps/api`, consultar um agente específico
 pelo seu identificador, incluindo agentes inativos e agentes sem
 `provider`/`model` configurados. A resposta SHALL incluir o conjunto de
 servidores MCP atualmente vinculados a esse agente, o conjunto de agentes
 para os quais ele delega (`delegatesTo`), o conjunto de bases de conhecimento
-vinculadas a ele (`knowledgeBases`), além de `description` e `skills`.
+vinculadas a ele (`knowledgeBases`), o conjunto de operações de Ferramenta
+vinculadas a ele (`httpTools`), além de `description` e `skills`.
 
 #### Scenario: Consulta de agente existente retorna dados completos
 - **WHEN** um cliente envia `GET /agents/{id}` para um id existente
@@ -136,7 +152,8 @@ vinculadas a ele (`knowledgeBases`), além de `description` e `skills`.
   `skills`, `mcpServers` (cada item com id e nome dos servidores MCP
   vinculados), `delegatesTo` (cada item com id e nome dos agentes para os
   quais delega) e `knowledgeBases` (cada item com id e nome das bases de
-  conhecimento vinculadas)
+  conhecimento vinculadas) e `httpTools` (cada item com o id da Ferramenta e
+  os `operationIds` vinculados dela)
 
 #### Scenario: Consulta de agente inexistente retorna 404
 - **WHEN** um cliente envia `GET /agents/{id}` para um id que não existe
@@ -177,6 +194,12 @@ vinculadas a ele (`knowledgeBases`), além de `description` e `skills`.
   base de conhecimento vinculada
 - **THEN** a API responde com HTTP 200 e `knowledgeBases` como uma lista
   vazia, não nula
+
+#### Scenario: Consulta de agente sem nenhuma operação de Ferramenta vinculada
+- **WHEN** um cliente envia `GET /agents/{id}` para um agente sem nenhuma
+  operação de Ferramenta vinculada
+- **THEN** a API responde com HTTP 200 e `httpTools` como uma lista vazia, não
+  nula
 
 ### Requirement: Conjunto de bases de conhecimento nas demais respostas de agente
 O sistema SHALL incluir o conjunto de bases de conhecimento vinculadas
@@ -358,4 +381,41 @@ não se ele aceitará o que receber.
 - **WHEN** um cliente lista os agentes
 - **THEN** cada agente da lista carrega os mesmos endereços que a consulta por
   id devolveria para ele
+
+### Requirement: Conjunto de operações de Ferramenta em todas as respostas de agente
+O sistema SHALL incluir `httpTools` (`agent-http-tool-binding`) em **todas** as
+respostas que representam um agente — criação, atualização, ativação,
+desativação, a substituição das operações de Ferramenta e as substituições de
+servidores MCP, de delegações e de bases de conhecimento —, com o conjunto
+vinculado no momento da resposta. Substituir os outros vínculos SHALL NOT
+alterar `httpTools`, e substituir `httpTools` SHALL NOT alterar os outros.
+
+Os campos de cada item são só os que as telas previstas consomem: `id` (a
+coluna "Agentes" do catálogo de Ferramentas, #347; o "Não vinculado" e o
+contador da aba Ferramentas do agente, #349) e `operationIds` (as caixas por
+função e o "N de M selecionadas" da #349). Nome, URL base e estado da
+Ferramenta, e o total de operações dela, SHALL vir do catálogo
+(`GET /http-tools` e `GET /http-tools/{id}/operations`), e não da resposta de
+agente.
+
+#### Scenario: Agente recém-criado tem o conjunto vazio
+- **WHEN** um cliente envia `POST /agents` e o agente é criado
+- **THEN** a resposta traz `httpTools` como uma lista vazia, não nula
+
+#### Scenario: Atualizar, ativar e desativar preservam o conjunto
+- **WHEN** um cliente atualiza, desativa e reativa um agente com operações de
+  Ferramenta vinculadas
+- **THEN** as três respostas trazem `httpTools` igual ao de antes
+
+#### Scenario: Substituir os outros vínculos não mexe nas Ferramentas
+- **WHEN** um cliente envia `PUT /agents/{id}/mcp-servers`,
+  `PUT /agents/{id}/delegations` e `PUT /agents/{id}/knowledge-bases` para um
+  agente com operações de Ferramenta vinculadas
+- **THEN** as três respostas trazem `httpTools` com as mesmas operações
+
+#### Scenario: Substituir as Ferramentas não mexe nos outros vínculos
+- **WHEN** um cliente envia `PUT /agents/{id}/http-tools` para um agente com
+  servidores MCP, delegações e bases vinculados
+- **THEN** a resposta traz `mcpServers`, `delegatesTo` e `knowledgeBases`
+  inalterados e `httpTools` atualizado
 

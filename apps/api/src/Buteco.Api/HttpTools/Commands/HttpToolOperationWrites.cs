@@ -12,19 +12,28 @@ public enum HttpToolOperationWriteOutcome
     NotFound,
     Conflict,
     SecretMissing,
+
+    // O renomeio colidiria, em algum agente que tem a operação vinculada, com a função de outra Ferramenta
+    // (change vinculo-agente-operacao, D5 e D9). 400 em functionName.
+    FunctionNameCollision,
 }
 
 /// <summary>O resultado neutro do cadastro e da edição da operação, sem tipos de <c>HttpResults</c>.</summary>
 /// <param name="Field">Com <see cref="HttpToolOperationWriteOutcome.SecretMissing"/>: a chave do erro (<c>parameters[i].fixedValue</c>).</param>
+/// <param name="CollisionMessage">Com <see cref="HttpToolOperationWriteOutcome.FunctionNameCollision"/>: a mensagem com os agentes afetados.</param>
 public sealed record HttpToolOperationWriteResult(
     HttpToolOperationWriteOutcome Outcome,
     HttpToolOperationResponse? Operation = null,
     string? ConflictTitle = null,
-    string? Field = null)
+    string? Field = null,
+    string? CollisionMessage = null)
 {
     public static HttpToolOperationWriteResult Written(HttpToolOperationResponse operation) => new(HttpToolOperationWriteOutcome.Written, operation);
 
     public static HttpToolOperationWriteResult Conflict(string title) => new(HttpToolOperationWriteOutcome.Conflict, ConflictTitle: title);
+
+    public static HttpToolOperationWriteResult FunctionNameCollision(string message) =>
+        new(HttpToolOperationWriteOutcome.FunctionNameCollision, CollisionMessage: message);
 }
 
 /// <summary>O que o cadastro e a edição dividem: os campos validados e o 409 pelo nome do índice (D1).</summary>
