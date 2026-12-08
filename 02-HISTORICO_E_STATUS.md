@@ -8824,6 +8824,9 @@ implementação (o custo de DI da causa 1 não era visível antes de injetar).
     response H for SSLRequest (expecting S or N)`. **Hipótese, não conclusão:** a porta mapeada do Postgres da classe
     reaproveitada por algo que responde HTTP.
 
+  Na baseline nova da F2, sobre `bbd40f4` (três rodadas aprovadas, `354-baseline-bbd40f4/`), as duas não
+  reapareceram. Isso não conclui causa.
+
   Se reaparecerem do lado da F2, compara-se com a baseline antes de concluir. Se sumirem, a F2 não conta como correção
   sem prova (design da F2, D10). **Gatilho:** uma terceira ocorrência de qualquer uma, de qualquer lado.
 - **`TaskJobMessage` api → workers: coberto só implicitamente pelo round-trip, sem teste de acordo (convenção 11)**

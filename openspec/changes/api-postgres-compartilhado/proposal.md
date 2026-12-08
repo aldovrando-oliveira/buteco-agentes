@@ -67,7 +67,7 @@ Nenhuma.
   3 `[MCP]` (só o tipo da fixture); `Buteco.Api.Tests.csproj` com o vínculo.
 - **`tests/Shared/`:** `SharedPostgresServer.cs`, novo.
 - **`scripts/`:** `selecionar-testes.py`, `tests/test_selecionar_testes.py`, `tests/selecao-esperada.md`.
-- **Frente das Ferramentas (#340–#349):** em 07/12/2026 nenhum PR aberto; a #343 tem change não commitada em
-  `.claude/worktrees/operacoes-de-ferramenta`, que acrescenta uma migration (entra no template sem mudança aqui) e
-  testes novos no molde da `HttpToolTestFixture`, que esta fatia não toca (design, D6).
+- **Frente das Ferramentas (#340–#349):** a #343 foi mesclada (PR #362, `bbd40f4`) e entrou nesta branch por merge.
+  A migration nova dela entra no template sem mudança aqui, e ela não criou classe com contêiner (design, D1). A
+  frente agora é #344–#349, sem branch que toque as 3 `[MCP]` desta fatia (design, D6).
 - **Ganho esperado:** [M] −91,7 s + [E] −10 a −15 s (D4 da #352), contra a baseline de hoje em rodadas alternadas.

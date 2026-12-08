@@ -40,6 +40,14 @@ Scripts locais (fora do repo): `~/.cache/buteco-agents/bin/suite-leves.sh` (lock
 - [x] 0.3 (apps/api) Lista de casos por nome, por classe, do `.trx` da b2 (a primeira aprovada) em `354-baseline/nomes.txt`; duração por caso
   das classes de prazo (design, D10) em `354-baseline/prazo.txt`.
   **Feito:** 2313 casos em 258 classes, iguais nas cinco rodadas; 32 casos de prazo.
+- [x] 0.3a (repo) Merge da `origin/main` (`bbd40f4`, #343) nesta branch, sem rebase e sem conflito. Conferências contra
+  a `main` nova no design: D1 (contagens iguais; a #343 não criou classe com contêiner), D5 (só o item 3 moveu), D6 (a
+  frente agora é #344–#349, sem branch que altere as 3 `[MCP]`). As 0.1–0.3 acima são histórico de `02077dc`.
+- [x] 0.3b (apps/api) Baseline nova sobre `bbd40f4`, no mesmo worktree (agora destacado em `bbd40f4`, limpo) e no
+  mesmo regime, em `~/.cache/buteco-agents/354-baseline-bbd40f4/`.
+  **Feito:** b1, b2 e b3 APROVADAS e comparáveis: 638,4 / 484,1 / 468,8 s, 189 Postgres + 2 RabbitMQ, 6 threads.
+  `nomes.txt` (da b1) com 2529 casos em 260 classes, iguais nas três; `prazo.txt` com 32 casos. As duas falhas da
+  baseline de `02077dc` não reapareceram.
 - [x] 0.4 (repo) Conferência da frente das Ferramentas (#340–#349) em 07/12/2026: nenhum PR aberto; #341 e #342
   fechadas; a branch `feat/343-operacoes-de-ferramenta` sem commit próprio, com a change não commitada no worktree dela
   (migration nova, testes no molde da `HttpToolTestFixture`). As `[MCP]` que derivam de fixture que a fatia muda: 3 da
@@ -53,8 +61,8 @@ Scripts locais (fora do repo): `~/.cache/buteco-agents/bin/suite-leves.sh` (lock
   No `02`, o item em aberto de `tests/Shared/**` atualizado e as duas falhas da baseline como itens em aberto.
 - [x] 0.5b (repo) Comentário no épico #340 (classe nova com `ApiFactoryFixture` vai para o servidor compartilhado; quem
   precisar de contêiner próprio usa a `OwnContainerApiFactoryFixture`), publicado em 07/12/2026.
-- [ ] 0.7 (repo) Imediatamente antes da 1.1: conferir de novo que nenhuma branch aberta da #343–#349 (remota, local ou
-  trabalho não commitado nos worktrees) altera `AgentMcpBindingEndpointsTests`, `McpServerEndpointsTests` ou
+- [ ] 0.7 (repo) Imediatamente antes da 1.1: conferir de novo que nenhuma branch aberta da #344–#349 (remota, local ou
+  trabalho não commitado nos worktrees; a #343 está mesclada desde `bbd40f4`) altera `AgentMcpBindingEndpointsTests`, `McpServerEndpointsTests` ou
   `HttpClientHeaderRedactionTests`. Se alguma alterar, parar e voltar ao dono.
 - [ ] 0.6 (repo) Worktree `poc-pg-compartilhado` removido antes da tarefa 1.1 (é referência da F2 e está registrado no
   design da #352 e aqui), conferido um a um: nada fora dos 3 arquivos da POC do api e dos 3 do workers já descritos.
@@ -147,7 +155,9 @@ mesmo defeito no worktree da baseline (fixture antiga), revertido lá pela cópi
 - [ ] 5.1 (scripts) `selecionar-testes.py`: `SERVIDOR_PG_COMPARTILHADO`, classificação própria antes de "tudo",
   `_exigir` e suíte completa de cada `_dono` (design, D8). O `NginxRouting.cs` continua em "tudo".
 - [ ] 5.2 (scripts) `test_selecionar_testes.py`: só o arquivo novo seleciona `Buteco.Api.Tests` completo e não
-  `Buteco.Inbox.Tests` nem `Buteco.Connectors.Tests`; arquivo ausente falha. Linha nova em `selecao-esperada.md`.
+  `Buteco.Inbox.Tests` nem `Buteco.Connectors.Tests`; arquivo ausente falha. Linha nova em `selecao-esperada.md`,
+  **partindo da versão da `main` (`bbd40f4`)**, em que o "tudo" já inclui o `Buteco.HttpToolContract.Tests` (#343). A
+  linha nova e as conferências do teste do seletor contam com esse projeto; nenhuma linha da `main` é desfeita.
 - [ ] 5.3 (scripts) `python3 -B -m unittest discover -s scripts/tests` aprovado.
 
 ## 6. `max_connections` (apps/api)
@@ -164,12 +174,13 @@ mesmo defeito no worktree da baseline (fixture antiga), revertido lá pela cópi
   `suite-leves.sh`, saída completa. Tabela por rodada (duração, casos, contêineres por imagem, CPU mín. e mediana,
   threads do `.trx`, veredito, comparável ou não e por quê).
   - A regra de decisão é a da D10, pré-registrada: 3 rodadas comparáveis por lado no mínimo, e a série continua
-    alternando até haver; a baseline comparável parte de b1r e b2, e a b3r fica fora.
+    alternando até haver; a baseline comparável é a b1–b3 de `bbd40f4` (a de `02077dc` é histórico). Se a `main`
+    mudar antes, vale a regra de recomeço da D10.
   - Inconclusiva se repete.
   - As falhas da baseline, se reaparecerem, são comparadas com a baseline antes de concluir.
 - [ ] 7.2 (repo) Varredura do estado do servidor de novo (a mesma da proposta), saída guardada; todo achado filtrado
   pelo banco ou fora do servidor compartilhado.
-- [ ] 7.3 (apps/api) Nomes de caso iguais aos da baseline (`diff` contra `nomes.txt`); pares "com item"/"sem item" do
+- [ ] 7.3 (apps/api) Nomes de caso iguais aos da baseline (`diff` contra `354-baseline-bbd40f4/nomes.txt`, ou o da baseline vigente); pares "com item"/"sem item" do
   inventário com os dois lados; classes de prazo lado a lado com a baseline (D10).
 - [ ] 7.4 (apps/api) A lista das classes que recebem banco vazio (lida do código) igual às 16 da D1 e às `[vazio]` não
   `[MCP]` do inventário; o `podman events` do fechamento sem Postgres de classe fora das `[MCP]`, da `QueryPlan` (só com

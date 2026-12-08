@@ -8,7 +8,76 @@ inventário vivo é o `docs/inventario-testes.md`.
 
 O que é diferente de 06/12/2026, quando a POC foi medida sobre `49d3d66`, está na seção "A POC contra a `main` de hoje".
 
-### Baseline (07/12/2026, `02077dc`)
+### Merge da `main` em `bbd40f4` (#343)
+
+Depois da proposta, a `main` avançou de `02077dc` para `bbd40f4` (#343, PR #362), e a `origin/main` entrou nesta
+branch por merge (não rebase), sem conflito. O `02` ficou com a entrada da #343 como está na `main` e com os itens da
+F2 nos mesmos lugares.
+
+A #343 mudou o `apps/api`:
+
+- migration `AddHttpToolOperations`, `AppDbContext.cs` +49 linhas e snapshot +71;
+- linhas novas em `RoleMatrixTests` e `FederatedClientWithoutProviderTests`;
+- três parciais novos da `HttpToolCatalogTests` `[MCP]`, e duas classes `[MCP]` sem contêiner.
+
+Ela também mudou o `scripts/tests/selecao-esperada.md` (o "tudo" inclui o `Buteco.HttpToolContract.Tests`). Não criou
+classe com contêiner e não mudou fixture de `Support/` nem `tests/Shared/` (D1).
+
+**Consequências para a fatia:**
+
+- as referências da D5 foram conferidas de novo;
+- a frente das Ferramentas agora é #344–#349 (D6);
+- o seletor parte da versão da `main` (tarefa 5.2);
+- a baseline recomeça sobre `bbd40f4`. A de `02077dc` fica abaixo como histórico, e a regra para o resto da fatia está
+  na D10.
+
+### Baseline do dia (07/12/2026, `bbd40f4`)
+
+Mesmo regime da baseline de `02077dc`:
+
+- o mesmo worktree, `.claude/worktrees/baseline-api-pg-compartilhado`, agora destacado em `bbd40f4` e com a árvore
+  limpa;
+- `354-baseline.sh` com `SAIDA` apontando para `~/.cache/buteco-agents/354-baseline-bbd40f4/`;
+- `build-api` e três rodadas `api` pelo `suite-leves.sh`;
+- compose parado, 6 threads, saída completa sem `grep`/`head` no cano.
+
+A b2 e a b3 esperaram ~2 h pelo lock, que estava com a série de outra sessão (#344, `suite-344.sh`). O lock garante uma
+suíte por vez, e o `podman events` de cada janela contou só os contêineres desta suíte.
+
+| Rodada | Início | Duração | Casos | Contêineres (`podman events`) | CPU mín. / mediana | Threads (`.trx`) | Veredito |
+|---|---|---|---|---|---|---|---|
+| b1 | 21:21 | 638,4 s | 2528 + 1 ignorado | 189 Postgres + 2 RabbitMQ | 44 / 55 | 6 | APROVADA |
+| b2 | 23:37 | 484,1 s | 2528 + 1 ignorado | 189 + 2 | 60 / 67 | 6 | APROVADA |
+| b3 | 23:47 | 468,8 s | 2528 + 1 ignorado | 189 + 2 | 62 / 67 | 6 | APROVADA |
+
+**Leitura, como dado:**
+
+- **Três APROVADAS e comparáveis pela D10: 638,4 / 484,1 / 468,8 s.** A mediana é 484,1 s, e a faixa vai de 468,8 a
+  638,4 s (170 s).
+  - A b1 é a mais longa e a de CPU mais baixa (44 / 55).
+  - Ela largou com load 7,2, logo abaixo do limite de 8 da largada, e terminou com load de 5 min em 15,6.
+  - Pela regra pré-registrada ela conta, porque aprovou, rodou com 6 threads e só com os contêineres da suíte. A
+    largura da faixa é registrada como dado, e a D10 decide com ela.
+- **189 Postgres + 2 RabbitMQ**, iguais aos de `02077dc`: a #343 não acrescentou contêiner (D1).
+- **Nomes:** 2529 casos em 260 classes, iguais nas três rodadas. A lista está em `354-baseline-bbd40f4/nomes.txt`,
+  gerada da b1, a primeira aprovada, e os 32 casos de prazo estão em `354-baseline-bbd40f4/prazo.txt`.
+  - **Contra `02077dc`:** +216 casos e nenhum a menos, todos de classes da #343:
+    - `HttpToolOperationUnitTests` +86;
+    - `HttpToolPathRulesTests` +82;
+    - `HttpToolCatalogTests` +27;
+    - `RoleMatrixTests` +21.
+  - +2 classes: as duas U da #343.
+- **As duas falhas registradas da baseline de `02077dc` não reapareceram**, nas três rodadas. Passaram:
+  - `KnowledgeBaseIndexingSummaryTests.SummaryQuery_CostDoesNotGrowWithNumberOfBases`;
+  - `TwoFactorRequiredRenewalTests.Renewal_WithTwoFactor_Renews`;
+  - `TwoFactorRequiredRenewalTests.Renewal_WithoutTwoFactor_IsInvalidGrant_ThePanelEndsTheSession`.
+
+  Isso não conclui causa; os itens em aberto no `02` continuam.
+
+### Baseline histórica (07/12/2026, `02077dc`), fora da comparação
+
+**Histórico.** Estas rodadas e o `354-baseline/nomes.txt` são de `02077dc` e deixaram de ser comparáveis com o merge da
+#343 (D10, regra de recomeço). A baseline comparável é a de `bbd40f4`, na seção seguinte.
 
 Worktree destacado e limpo `.claude/worktrees/baseline-api-pg-compartilhado`, na `main` do dia (com o PR #361 da F1),
 `suite-leves.sh` (lock, CPU 100 e load < 8 na largada, `--no-build`, `podman events`, veredito assimétrico), compose
@@ -125,6 +194,20 @@ O inventário conta 185 classes com contêiner no api (79 na tabela raiz, 106 em
 As 17 `[vazio]` do api fora as `[MCP]` batem com a lista do inventário (19, menos `McpServerAuthHeaderName` e
 `McpServerOAuth`). A lista das que recebem banco vazio é comparada com a do inventário no fechamento (tarefa 7.4).
 
+**Conferência contra `bbd40f4`** (depois do merge da #343). As contagens não mudam: **185** classes com contêiner,
+**144 / 16 / 1 / 24**.
+
+- **Arquivos de teste com fixture:** os arquivos de `apps/api/tests` com `IClassFixture<`, `ICollectionFixture<` ou
+  `[Collection(` são os mesmos 167 em `02077dc` e em `bbd40f4`, sem nenhum a mais ou a menos.
+- **O que a #343 acrescentou:**
+  - três parciais da `HttpToolCatalogTests`, que não declaram fixture: a classe continua uma só, na
+    `HttpToolTestFixture`, entre as 24 `[MCP]`;
+  - duas classes sem contêiner (`HttpToolOperationUnitTests` e `HttpToolPathRulesTests`, U no inventário).
+- **O que a #343 não tocou:** nenhum `PostgreSqlBuilder`/`ContainerBuilder` novo, nenhuma mudança em `Support/` ou
+  `tests/Shared/`. Nas classes `RoleMatrixTests` e `FederatedClientWithoutProviderTests` entraram só linhas de rota.
+- **O inventário da `main`:** a seção "Conferência da #343" diz o mesmo, e os totais de lá ficam em 79 com contêiner e
+  24 `[MCP]` com contêiner.
+
 Contêineres esperados numa rodada (a baseline de 06/12 subiu 186 Postgres + 2 RabbitMQ): 1 Postgres compartilhado +
 os Postgres das `[MCP]` (3 da subclasse de contêiner próprio, 19 das fixtures MCP, 1 da coleção de migration que
 sobra) = **~24 Postgres**, mais os **2 RabbitMQ** da `A2ATaskLifecycleFixture`; +1 Postgres com `BUTECO_MEDICAO=1`. O número exato sai do
@@ -225,7 +308,7 @@ mesma mudança mínima e revertido pela cópia com `sha256`. A fixture antiga é
 |---|---|---|---|
 | 1 | `KnowledgeBaseCatalogTests` | índice da pasta deixa de ser único: `unique: true` → `false` em `Migrations/20261003045343_AddKnowledgeBaseSync.cs:135` (chega ao template, que é migrado no processo; o snapshot não muda e não há mudança pendente de modelo) | `FolderIndex_ConcurrentInsertsOfTheSameFolder_ExactlyOneWins` |
 | 2 | `KnowledgeDocumentCatalogTests` | a varredura sem lock: some o `FOR UPDATE SKIP LOCKED` da consulta sem ids, `KnowledgeIndexingRequestDispatcher.cs:159` | `TwoConcurrentSweeps_PublishEachRequestExactlyOnce` (e o determinístico `DispatchQueries_AreEmittedWithForUpdateSkipLocked`) |
-| 3 | `KnowledgeDocumentCatalogTests` | sem token de concorrência: `.IsConcurrencyToken()` sai de `AppDbContext.cs:381` **e** do snapshot (`AppDbContextModelSnapshot.cs:780`), juntos, para não haver mudança pendente de modelo; o token não gera operação de schema | `DocumentUpdateAndDelete_CarryTheReadRevisionInTheWhereClause` |
+| 3 | `KnowledgeDocumentCatalogTests` | sem token de concorrência: `.IsConcurrencyToken()` sai de `AppDbContext.cs:430` **e** do snapshot (`AppDbContextModelSnapshot.cs:842`), juntos, para não haver mudança pendente de modelo; o token não gera operação de schema | `DocumentUpdateAndDelete_CarryTheReadRevisionInTheWhereClause` |
 | 4 | `UserEditTests` | o 23505 do e-mail não vira 409: sai o `catch` de `Users/Management/UserEndpoints.cs:116` | `AWriteBetweenTheCheckAndTheUpdate_Is409_NotA500` |
 | 5 | `InvitationCreateTests` | idem no convite: sai o `catch` de `Users/AccessLinks/InvitationEndpoints.cs:113` | `AnInsertBetweenTheCheckAndTheWrite_Is409_NotA500` |
 | 6 | `FederatedInvitationConcurrencyTests` | o 23505 do vínculo confirma o consumo: `RollbackAsync` → `CommitAsync` no `catch` de `Identity/Federated/FederatedInvitationEndpoints.cs:162-168` | `TheLinkThatFails_UndoesTheConsumption` |
@@ -235,18 +318,22 @@ mesma mudança mínima e revertido pela cópia com `sha256`. A fixture antiga é
 | 10 | `IdentityTokenPruneConcurrencyTests` | a chave da limpeza trocada pela da rotação em `Identity/Storage/IdentityTokenPruner.cs:46` (o defeito que a própria classe documenta) | `WithThePruneLockHeld_TheCycleSkips_AndRemovesOnceItIsReleased` |
 | 11 | `IdentityKeyRingConcurrencyTests` | sem o `pg_advisory_xact_lock` da carga do anel, `Identity/Keys/IdentityKeyRing.cs:130` | `TwoConcurrentChecks_AgainstAnEmptyTable_CreateOneKeyOfEachUsage` |
 
+**Referências conferidas contra `bbd40f4`** (depois do merge da #343). Só o item 3 moveu: a `ContentRevision` da
+`KnowledgeDocument` passou de `AppDbContext.cs:381` para `:430` e, no snapshot, de `:780` para `:842`. Os outros 10
+itens estão nas mesmas linhas, conferidas uma a uma (o 6 continua em `:162-168`).
+
 São 11 defeitos para 10 classes (a `KnowledgeDocumentCatalogTests` tem dois itens na D5 da #352). As rodadas filtram
 a classe com o servidor compartilhado do jeito que a suíte o usa; o que se prova é a fixture nova, não a carga.
 
 ### D6. As `[MCP]`: quem fica onde, e a frente das Ferramentas
 
-Conferido em 07/12/2026: nenhum PR aberto da #340–#349; #341 e #342 fechadas; #343 a #349 abertas. A única branch é
-`feat/343-operacoes-de-ferramenta`, sem commit próprio, com a change `operacoes-de-ferramenta` **não commitada** no
-worktree dela (outra sessão; não tocado aqui). Pelo `design.md` e `tasks.md` dela: uma migration nova
-(`AddHttpToolOperations`), testes novos `HttpTools/HttpToolOperationTests.*` no molde da `HttpToolTestFixture`, e
-linhas novas em `RoleMatrixTests` e `FederatedClientWithoutProviderTests`. Nenhum arquivo dela é desta fatia; a
-`RoleMatrixTests` e a `FederatedClientWithoutProviderTests` mudam de servidor aqui só pela fixture (sem tocar o
-arquivo), e a migration entra no template sozinha.
+**A #343 está mesclada** (PR #362, `bbd40f4`, já nesta branch pelo merge). A frente agora é **#344–#349**.
+
+O que a #343 trouxe e esta fatia absorve sem tocar o arquivo:
+
+- a migration `AddHttpToolOperations` entra no template sozinha;
+- `RoleMatrixTests` e `FederatedClientWithoutProviderTests` mudam de servidor só pela fixture;
+- os parciais novos da `HttpToolCatalogTests` ficam na `HttpToolTestFixture`.
 
 As 24 `[MCP]` do api com contêiner e as fixtures delas:
 
@@ -261,12 +348,20 @@ As 24 `[MCP]` do api com contêiner e as fixtures delas:
 **Decisão do dono (revisão da proposta):** as 3 da `ApiFactoryFixture` vão para a `OwnContainerApiFactoryFixture`, uma
 linha cada.
 
-- **Branches da frente, conferidas de novo em 07/12/2026:** nenhuma branch remota da #343–#349; a única local é a
-  `feat/343-operacoes-de-ferramenta`. O trabalho não commitado dela, nos testes do api, toca a `RoleMatrixTests`, a
-  `FederatedClientWithoutProviderTests` e arquivos novos de `HttpTools/` (parciais da `HttpToolCatalogTests`,
-  `HttpToolOperationUnitTests`, `HttpToolPathRulesTests`). **Nenhuma altera `AgentMcpBindingEndpointsTests`,
-  `McpServerEndpointsTests` ou `HttpClientHeaderRedactionTests`.** A conferência se repete imediatamente antes do apply
-  (tarefa 0.7).
+- **Branches da frente (#344–#349), conferidas de novo em 07/12/2026, depois do merge de `bbd40f4`:**
+  - **remotas:** nenhuma (`git fetch --prune`);
+  - **local:** só a `feat/344-vinculo-agente-operacao`, no worktree `vinculo-agente-operacao` (outra sessão; só lido).
+    - Ela está em `bbd40f4`, sem commit próprio.
+    - O trabalho não commitado é só a pasta `openspec/changes/vinculo-agente-operacao/` (proposta, sem código).
+    - O `tasks.md` dela cita a `AgentMcpBindingEndpointsTests` só numa regra de parada: se um teste de
+      `AgentMcpBindings` precisar mudar asserção, a sessão para e avisa o dono.
+    - O teste novo dela vai usar a `ApiFactoryFixture` "sem contêiner próprio", citando o aviso desta fatia na #340.
+
+  **Nenhuma altera `AgentMcpBindingEndpointsTests`, `McpServerEndpointsTests` ou `HttpClientHeaderRedactionTests`.**
+  A conferência se repete imediatamente antes do apply (tarefa 0.7).
+
+  Se a #344 for mesclada antes do fechamento, ela muda `apps/api`: vale a regra de recomeço da D10 (merge e baseline
+  nova), e a D1 é recontada, porque a classe nova dela entra no template.
 - **Aviso no épico:** comentário na #340, publicado em 07/12/2026 ([#340, comentário](https://github.com/aldovrando-oliveira/buteco-agentes/issues/340#issuecomment-7472381123)). A partir
   da F2, classe nova com `ApiFactoryFixture` vai para o servidor compartilhado, que é o padrão da convenção 5; quem
   precisar de contêiner próprio usa a `OwnContainerApiFactoryFixture`.
@@ -326,12 +421,13 @@ arquivo `[MCP]` seria o reuso ser opt-in, tocando as ~140 classes do outro lado,
 
 ### D10. Medição: série, nomes e classes de prazo
 
-- **Série alternada:** b1, b2, b3 na proposta (baseline); no fechamento, pares (c1 b4), (b5 c2), (c3 b6), no mesmo
+- **Série alternada:** b1, b2, b3 da baseline do dia, sobre `bbd40f4`, em `354-baseline-bbd40f4/`. As b1–b3r de
+  `02077dc`, em `354-baseline/`, são histórico. No fechamento, pares (c1 b4), (b5 c2), (c3 b6), no mesmo
   worktree de baseline, com `max_connections` no valor final. Mínimo 3 de cada lado no fechamento; as b1–b3 entram na
   tabela como faixa da baseline do dia. Por rodada: duração, casos, contêineres por imagem, CPU mín. e mediana, threads
   do `.trx`, veredito assimétrico. Série cuja diferença o regime de CPU explica é registrada como inconclusiva.
-- **Nomes:** lista de casos por nome e por classe do `.trx` da b2 (`354-baseline/nomes.txt`), comparada com a do
-  fechamento; os pares "com item"/"sem item" do inventário presentes com os dois lados.
+- **Nomes:** lista de casos por nome e por classe do `.trx` da primeira rodada aprovada da baseline de `bbd40f4`
+  (`354-baseline-bbd40f4/nomes.txt`), comparada com a do fechamento; os pares "com item"/"sem item" do inventário presentes com os dois lados.
 - **Classes de prazo** (as que afirmam tempo ou espera): `FederatedProviderHangingTests` (503 em ~10 s),
   `IdentityTokenPruneConcurrencyTests` (`< 30 s`), `KnowledgeDocumentCatalogTests.WriteWithBlockingPublication_…`,
   `RefreshRotationTests`, `ServiceTokenDelegatingHandlerTests` e `VendorModelsEndpointTests`: duração por caso da
@@ -339,12 +435,12 @@ arquivo `[MCP]` seria o reuso ser opt-in, tocando as ~140 classes do outro lado,
 - **Comparação com a D4 da #352:** [M] −91,7 s (faixa −76 a −92) + [E] −10 a −15 s, com o desvio explicado. A
   comparação informa, mas **não decide** se há ganho. Quem decide é a regra abaixo.
 
-**Regra de decisão, pré-registrada antes do fechamento (revisão do dono).** Vale para a série inteira, b1–b3 da
-proposta e as rodadas do fechamento:
+**Regra de decisão, pré-registrada antes do fechamento (revisão do dono).** Vale para a série inteira: as b1–b3 da
+baseline vigente e as rodadas do fechamento.
 
 1. **Rodada comparável:** APROVADA pela `suite-leves.sh`, com threads 6 no `.trx`, e com o `podman events` da janela
-   contando só os contêineres da própria suíte. Do lado da baseline são 189 Postgres + 2 RabbitMQ em `02077dc`; do
-   lado da change, o número da D1, conferido na primeira rodada e fixo depois. Rodada inconclusiva (reprovou com CPU
+   contando só os contêineres da própria suíte. Do lado da baseline, o número da primeira rodada da baseline vigente
+   (189 Postgres + 2 RabbitMQ em `02077dc`; em `bbd40f4`, na tabela da baseline do dia); do lado da change, o número da D1, conferido na primeira rodada e fixo depois. Rodada inconclusiva (reprovou com CPU
    abaixo de 100) não é comparável e se repete. Rodada com contêiner de fora na janela fica registrada, mas fora da
    faixa.
 2. **Mínimo de 3 rodadas comparáveis por lado.** Se faltar, a série continua alternando até haver 3. A CPU de cada
@@ -357,13 +453,28 @@ proposta e as rodadas do fechamento:
    ganho declarado. Não se acrescentam rodadas depois de ver o resultado para desfazer a sobreposição; o mínimo do
    item 2 é decidido antes.
 
-**Baseline comparável hoje (07/12/2026):** duas rodadas, **b1r 407,7 s e b2 491,9 s**. Faltam uma ou mais, que saem
-das b4–b6 do fechamento. Ficam fora:
+**Baseline comparável hoje (07/12/2026, `bbd40f4`):** três rodadas, **b1 638,4 s, b2 484,1 s e b3 468,8 s**, com
+mediana 484,1 s. O mínimo do item 2 está cumprido do lado da baseline. As b4–b6 do fechamento entram na mesma faixa,
+desde que a `main` não mude (regra de recomeço abaixo).
 
-- **b1 e b3:** inconclusivas (reprovaram com CPU abaixo de 100) e repetidas;
-- **b3r:** aprovada, mas com 218 Postgres na janela, 29 a mais que os 189 da suíte. Esperou ~24 min pelo lock de uma
-  rodada de outra sessão (#343), e os 29 contêineres não têm como ser atribuídos. O verde conta como aprovação; a
-  duração (526,5 s) não entra na faixa.
+**Histórico, fora da comparação:** a baseline de `02077dc`, que deixou de valer com o merge da #343.
+
+- A faixa comparável de lá era b1r 407,7 s e b2 491,9 s.
+- b1 e b3 foram inconclusivas.
+- A b3r ficou fora pelos 29 Postgres de outra sessão na janela.
+
+**Regra de recomeço para o resto da fatia (revisão do dono, depois do merge da #343).** Se a `main` ganhar
+mudança antes do fechamento:
+
+- **Em `apps/api/`, `libs/`, `tests/` ou `scripts/`:** merge da `origin/main` nesta branch (não rebase), e a baseline
+  recomeça sobre a `main` nova. O worktree de baseline vai para o commit novo, destacado e limpo, e roda b1–b3 de novo,
+  no mesmo regime, com `nomes.txt` e `prazo.txt` novos. As rodadas anteriores ficam no design como histórico, fora da
+  faixa comparável. Se houver rodadas de fechamento já feitas, elas também deixam de ser comparáveis e a série do
+  fechamento recomeça.
+- **Só em docs ou `openspec/`:** basta o merge, e a baseline continua valendo.
+
+A conferência é `git diff --name-only <base da baseline vigente> origin/main`, feita antes de cada sessão de medição e
+antes da série de fechamento.
 
 **As falhas da baseline, se reaparecerem** (itens em aberto no `02`):
 
