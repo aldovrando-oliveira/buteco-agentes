@@ -1,4 +1,5 @@
 using Buteco.Api.A2A;
+using Buteco.Api.AgentHttpToolBindings;
 using Buteco.Api.AgentKnowledgeBindings;
 using Buteco.Api.Agents.Responses;
 using Buteco.Api.Infrastructure;
@@ -95,12 +96,16 @@ public sealed class ListAgentsQueryHandler(AppDbContext dbContext,
                     .Select(binding => KnowledgeBaseSummaryResponse.FromEntity(binding.KnowledgeBase))
                     .ToList());
 
+        // Quarta consulta em lote (change vinculo-agente-operacao, D6), a ordem também do SQL.
+        var httpToolsByAgentId = await AgentHttpToolLookup.GetLinkedHttpToolsByAgentAsync(dbContext, agentId: null, cancellationToken);
+
         return agents
             .Select(agent => AgentResponse.FromEntity(
                 agent,
                 mcpServersByAgentId.GetValueOrDefault(agent.Id, []),
                 delegatesToBySourceAgentId.GetValueOrDefault(agent.Id, []),
                 knowledgeBasesByAgentId.GetValueOrDefault(agent.Id, []),
+                httpToolsByAgentId.GetValueOrDefault(agent.Id, []),
                 AgentA2AAddressBuilder.Build(publicUrlOptions.Value, agent.Id)))
             .ToList();
     }

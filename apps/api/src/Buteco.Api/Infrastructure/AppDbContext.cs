@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Buteco.Api.A2A;
 using Buteco.Api.AgentDelegations.Entities;
+using Buteco.Api.AgentHttpToolBindings;
+using Buteco.Api.AgentHttpToolBindings.Entities;
 using Buteco.Api.AgentKnowledgeBindings.Entities;
 using Buteco.Api.AgentMcpBindings.Entities;
 using Buteco.Api.Agents.Entities;
@@ -57,6 +59,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<KnowledgeIndexingRequest> KnowledgeIndexingRequests => Set<KnowledgeIndexingRequest>();
 
     public DbSet<AgentKnowledgeBase> AgentKnowledgeBases => Set<AgentKnowledgeBase>();
+
+    public DbSet<AgentHttpToolOperation> AgentHttpToolOperations => Set<AgentHttpToolOperation>();
 
     public DbSet<KnowledgeFragment> KnowledgeFragments => Set<KnowledgeFragment>();
 
@@ -271,6 +275,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             // não tem DELETE; se um dia tiver, terá de decidir o destino das operações em vez de apagá-las em
             // silêncio.
             entity.HasOne<HttpTool>().WithMany().HasForeignKey(operation => operation.HttpToolId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Vínculo agente ↔ operação de Ferramenta (change vinculo-agente-operacao, D1, D5 e D8). As duas FKs em
+        // Cascade, como os outros três vínculos: excluir a operação (exclusão real, #343) ou o agente apaga o
+        // vínculo. O índice único (AgentId, FunctionName) é a recusa da colisão de nome entre Ferramentas do mesmo
+        // agente; a violação dele vira o 400 das duas rotas. Igualdade por bytes, sob a collation determinística do
+        // banco: a mesma comparação ordinal do ToolNameDeduplicator e do índice da operação.
+        modelBuilder.Entity<AgentHttpToolOperation>(entity =>
+        {
+            entity.ToTable("agent_http_tool_operations");
+            entity.HasKey(binding => new { binding.AgentId, binding.OperationId });
+            entity.Property(binding => binding.FunctionName).IsRequired();
+            entity.HasIndex(binding => new { binding.AgentId, binding.FunctionName })
+                .IsUnique()
+                .HasDatabaseName(HttpToolFunctionNameCollisions.IndexName);
+            entity.HasIndex(binding => binding.OperationId);
+            entity.HasOne<Agent>().WithMany().HasForeignKey(binding => binding.AgentId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<HttpToolOperation>().WithMany().HasForeignKey(binding => binding.OperationId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AgentMcpServer>(entity =>

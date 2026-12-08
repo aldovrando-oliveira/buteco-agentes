@@ -16,7 +16,7 @@ public class AgentResponseWireFormatTests
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         var response = new AgentResponse(
             Guid.NewGuid(), "Atendente", "Instruções.", true, "openai", "gpt-5.6-sol",
-            null, [], DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, [], [], [],
+            null, [], DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, [], [], [], [],
             new AgentA2AAddresses("https://api.exemplo.com/a2a", "https://api.exemplo.com/card"));
 
         var json = JsonSerializer.Serialize(response, options);
@@ -43,6 +43,7 @@ public class AgentResponseWireFormatTests
             Guid.NewGuid(), "Atendente", "Instruções.", true, "openai", "gpt-5.6-sol",
             null, [], DateTimeOffset.UtcNow, DateTimeOffset.UtcNow, [], [],
             [new KnowledgeBaseSummaryResponse(knowledgeBaseId, "Política de trocas")],
+            [],
             null);
 
         var json = JsonSerializer.Serialize(response, options);

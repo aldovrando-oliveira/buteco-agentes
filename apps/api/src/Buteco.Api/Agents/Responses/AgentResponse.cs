@@ -20,6 +20,8 @@ public record AgentResponse(
     IReadOnlyList<McpServerSummaryResponse> McpServers,
     IReadOnlyList<AgentSummaryResponse> DelegatesTo,
     IReadOnlyList<KnowledgeBaseSummaryResponse> KnowledgeBases,
+    // Operações de Ferramenta vinculadas, agrupadas por Ferramenta (change vinculo-agente-operacao, D6).
+    IReadOnlyList<AgentHttpToolResponse> HttpTools,
     // Endereços públicos A2A do agente, montados no servidor a partir da URL
     // pública configurada. Nulo quando ela não está configurada: sem ela não
     // existe endereço público, e devolver um relativo faria o painel montar a
@@ -40,6 +42,7 @@ public record AgentResponse(
         IReadOnlyList<McpServerSummaryResponse> mcpServers,
         IReadOnlyList<AgentSummaryResponse> delegatesTo,
         IReadOnlyList<KnowledgeBaseSummaryResponse> knowledgeBases,
+        IReadOnlyList<AgentHttpToolResponse> httpTools,
         AgentA2AAddresses? a2a) =>
         new(
             agent.Id,
@@ -55,5 +58,6 @@ public record AgentResponse(
             mcpServers,
             delegatesTo,
             knowledgeBases,
+            httpTools,
             a2a);
 }
