@@ -9,7 +9,7 @@ using Buteco.Api.Tests.Support;
 
 namespace Buteco.Api.Tests;
 
-public class AgentMcpBindingEndpointsTests(ApiFactoryFixture factory) : IClassFixture<ApiFactoryFixture>
+public class AgentMcpBindingEndpointsTests(OwnContainerApiFactoryFixture factory) : IClassFixture<OwnContainerApiFactoryFixture>
 {
     private const string Provider = "openai";
     private const string Model = "gpt-5.6-sol";

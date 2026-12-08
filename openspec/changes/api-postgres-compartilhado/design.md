@@ -266,7 +266,9 @@ os projetos de teste do api e do workers já têm. Superfície:
     `CreateFromTemplateAsync`** (D6.3 da #352, risco 16).
 - `SharedDatabase : IAsyncDisposable`, com `ConnectionString` e `Name`. Nome único (`t_<guid>` ou `e_<guid>`). O
   `DisposeAsync` faz `NpgsqlConnection.ClearPool` da connection string dele e `DROP DATABASE … WITH (FORCE)` por uma
-  conexão sem pool ao banco `postgres`.
+  conexão sem pool ao banco `postgres`. O `ClearPool` só alcança o pool global do Npgsql (o das conexões que o próprio
+  teste abre); as conexões do pool que o EF monta com o `UseVector()` sobrevivem ao descarte do host, e quem as encerra
+  é o `FORCE` (D9, sonda de pool).
 - O contêiner é descartado no `ProcessExit`. Com o Ryuk desligado nesta máquina, um processo morto à força deixa o
   contêiner; o rótulo serve para achá-lo (risco).
 
@@ -524,6 +526,54 @@ arquivo `[MCP]` seria o reuso ser opt-in, tocando as ~140 classes do outro lado,
   execução (6 vagas), cada uma com poucas conexões ociosas no pool e os hosts derivados no mesmo pool; a POC, sem
   desfazer nada, chegou a 263 em 145 bancos com no máximo 3 ativas.
 
+**Medida (08/12/2026, tarefa 6.1; saída em `~/.cache/buteco-agents/api-postgres-compartilhado/diag/`).**
+`354-diag.sh`, servidor a 1000, amostra a cada 3 s, 93 amostras, suíte aprovada, com 2587 casos verdes e 1
+ignorado.
+
+| Medida | Pico | p95 | Mediana |
+|---|---|---|---|
+| Conexões de cliente | **9** | 8 | 5 |
+| Ativas | 4 | 2 | 1 |
+| Bancos com conexão aberta | 6 | 6 | 4 |
+| Bancos `t_`/`e_` existentes | 63 | 47 | 5 |
+| CPU do contêiner | 43,6 % | 39,9 % | 30,6 % |
+
+**Valor final: o padrão da imagem (100), sem `-c` nenhum** (`ApiSharedPostgres.MaxConnections = null`). O pico de 9
+cabe em 50, e a folga é de 91 conexões.
+
+Os 63 bancos existentes no pico são os da coleção de migration, apagados no fim dela. Depois da correção abaixo, eles
+não têm conexão aberta.
+
+**A primeira medida não valeu, e a correção mudou a fixture.**
+
+- **O que reprovou:** a primeira rodada completa da tarefa 2.7, a 100, reprovou 15 casos das classes de migration com
+  `53300: too many clients already` (`suite-2.7-r1-53300/`).
+- **O que o primeiro diagnóstico mostrou** (`diag-1-com-pool/`), a 1000: pico de 72 conexões em 59 bancos, um banco
+  novo a cada ~4 s no fim da coleção de migration, cada um com uma conexão ociosa.
+- **A causa:** cada teste das classes de migration com `IAsyncLifetime` pede um banco, que só é apagado no fim da
+  coleção, e o pool dele guarda a conexão até lá. O `NpgsqlConnection.ClearPool` não alcança essa conexão, porque, com
+  o `UseVector()`, o EF monta um `NpgsqlDataSource` próprio, com pool separado do global.
+- **A correção:** a `SharedMigrationDatabases` entrega a connection string **sem pool** (`Pooling=false`). Nenhum
+  caso mudou, e o banco de cada classe da `ApiFactoryFixture` continua com pool.
+- **O efeito sobre o descarte:** o `DROP DATABASE … WITH (FORCE)` do `SharedDatabase` encerra as sessões que o
+  `ClearPool` não alcança. O teste `ADisposedDatabase_NoLongerExists_AndNoSessionPointsToIt` prova o estado final.
+- **Sonda de pool** (08/12/2026, `api-postgres-compartilhado/sonda-pool/`, 2 rodadas, sonda temporária apagada depois):
+  uma `ApiFactoryFixture` abre 4 consultas concorrentes pelo `AppDbContext` do host e conta as sessões do banco dela.
+
+  | Momento | Sessões no banco (r1, r2) |
+  |---|---|
+  | Host vivo | 5, 5 |
+  | Depois do descarte do host | 5, 5 |
+  | Depois do `NpgsqlConnection.ClearPool` | 5, 5 |
+  | Depois do `DROP … WITH (FORCE)` | 0, 0 |
+
+  - **O que isso diz:** nem o descarte do host nem o `ClearPool` fecham as conexões do pool do EF. O
+    `NpgsqlDataSource` que o `UseVector()` monta mora no provedor de serviços interno do EF, que é do processo e não
+    do host.
+  - **Quem fecha:** o `FORCE` encerra as sessões, e o banco tem nome único, então o pool nunca reusa a conexão morta.
+  - **O cenário "Banco e pool desfeitos no fim da classe"** passa a dizer isso: delta MODIFIED do requisito "Reuso de
+    servidor com banco próprio por classe".
+
 ### D10. Medição: série, nomes e classes de prazo
 
 - **Série alternada, só no fechamento:** pares (c1 b1), (b2 c2), (c3 b3), com a change e a baseline no **mesmo
@@ -627,6 +677,30 @@ docs/inventario-testes.md, docs/development.md, 02-HISTORICO_E_STATUS.md
 
 Nada vai para `libs/` (D13 da #352: `libs/` é de produção). Nenhum `ProjectReference` novo entre apps.
 
+## O que o apply mudou
+
+- **A coleção de migration entrega banco sem pool** (D9 e tarefa 2.7).
+  - **O que aconteceu:** a primeira rodada completa reprovou por `53300` a 100.
+  - **A causa:** cada banco da coleção guardava uma conexão ociosa até o fim dela, num pool que o `ClearPool` não
+    alcança (o `NpgsqlDataSource` que o EF monta com o `UseVector()`).
+  - **A correção:** a `SharedMigrationDatabases` devolve `Pooling=false`. Nenhum caso mudou. O pico medido depois é de
+    9 conexões.
+- **A suíte sobe 25 Postgres, e não ~24** (D1): o servidor compartilhado, as 23 `[MCP]` de contêiner próprio e o
+  contêiner do teste de apoio `OwnContainerApiFactoryFixtureTests` (tarefa 2.6), que sobe uma
+  `OwnContainerApiFactoryFixture` para provar que ela não toca o servidor.
+- **Guarda fraco pré-existente, defeito 2 da D5.**
+  - **Com a fixture nova:** com a varredura sem `FOR UPDATE SKIP LOCKED`, a corrida
+    `KnowledgeDocumentCatalogTests.TwoConcurrentSweeps_PublishEachRequestExactlyOnce` passou 3/3. O par determinístico
+    `DispatchQueries_AreEmittedWithForUpdateSkipLocked` reprovou 3/3.
+  - **Na fixture antiga** (worktree da baseline em `a272713`, mesmo defeito, 3 rodadas válidas): o mesmo resultado.
+  - **Conclusão:** a fatia não enfraqueceu o guarda, e a classe fica no servidor compartilhado. A metade de corrida
+    nunca pegou o defeito nesta máquina, e o guarda efetivo é o par determinístico, como a própria classe documenta.
+    Item em aberto no `02`.
+- **`LockWaits`** no lugar do `AdvisoryLockWaits` planejado, com as duas consultas (decisão do dono na revisão de
+  `194f325`).
+- **Comentário do arquivo vinculado:** o resumo do `CreateEmptyAsync` citava a tabela de histórico do EF e passou a
+  dizer "sem tabela nenhuma" (tarefa 7.7).
+
 ## Risks / Trade-offs
 
 - **[Uma `[conc]` fica verde por acaso no servidor compartilhado]** → os 14 defeitos da D5, cada um sozinho em 3
@@ -634,8 +708,14 @@ Nada vai para `libs/` (D13 da #352: `libs/` é de produção). Nenhum `ProjectRe
 - **[Classe de migration recebe o template e fica verde testando outro caminho]** → o template só sai do
   `CreateFromTemplateAsync`; a coleção de migration e o `MigratesOnInitialize = false` só chegam ao vazio; o teste da
   fixture afirma o vazio sem `__EFMigrationsHistory`; a lista das que recebem vazio é comparada com o inventário.
-- **[Conexões penduradas estouram `max_connections`]** → pool e banco desfeitos por classe, com teste; pico medido; o
-  valor final é o da medida.
+- **[Conexões penduradas estouram `max_connections`]** → banco desfeito por classe, com teste; pico medido; o valor
+  final é o da medida.
+- **[O `FORCE` esconde um vazamento novo]** → como o `DROP … WITH (FORCE)` encerra qualquer sessão que sobre, um
+  vazamento novo de conexão não reprova nenhum caso no fim da classe: só aparece como `53300` quando as conexões vivas
+  ao mesmo tempo passam do limite. A garantia é a medida de pico: **9 conexões de cliente com `max_connections` 100**
+  (D9, rodada de diagnóstico). Ela deve ser refeita quando a fixture mudar (`SharedPostgresServer`,
+  `ApiFactoryFixture`, `SharedMigrationDatabases` ou as fixtures derivadas), e o valor muda se o pico passar da metade
+  do limite (requisito "Reuso de servidor com banco próprio por classe").
 - **[Host derivado ou processo à parte ainda conectado no `DROP`]** → `WITH (FORCE)` encerra as sessões do banco da
   classe, e só dele; os hosts derivados são descartados antes.
 - **[`CREATE DATABASE … TEMPLATE` recusa template com sessão aberta]** → o template é migrado por conexão sem pool,

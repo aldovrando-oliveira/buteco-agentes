@@ -46,6 +46,10 @@ NUCLEO_FRONTEND = re.compile(r"^apps/frontend/src/(auth/|app/|theme\.ts$)")
 # Artefatos lidos por outra pilha (linha 4 e acréscimos A1/A2 da D4). Cada leitor é um arquivo que tem de existir:
 # se sumir ou mudar de lugar, o plano falha em vez de seguir sem o passo.
 LEITOR_NGINX_DOTNET = "tests/Shared/NginxRouting.cs"  # linkado por Compile Include nos projetos que o usam
+# Regra 9 (#354, change api-postgres-compartilhado, D8): o servidor Postgres compartilhado é compilado por quem o vincula
+# por Compile Include. Mudar só ele roda a suíte completa de cada um desses projetos, e nenhuma outra. O resto de
+# tests/Shared/ (o NginxRouting.cs) continua em "tudo", por decisão do dono.
+SERVIDOR_PG_COMPARTILHADO = "tests/Shared/SharedPostgresServer.cs"
 FILTRO_NGINX = "FullyQualifiedName~Nginx"
 LEITOR_NGINX_FRONTEND = "apps/frontend/src/app/nginxHeaders.test.ts"
 LEITOR_VERSAO = "apps/api/tests/Buteco.Api.Tests/ProductVersionCoherenceTests.cs"
@@ -226,6 +230,8 @@ def classificar(caminho: str, existe: bool) -> str:
         return "7-frontend-resto"
     if partes[0] == "scripts" and len(partes) > 1:
         return "8-scripts"
+    if caminho == SERVIDOR_PG_COMPARTILHADO:
+        return "9-shared-vinculado"
     return "tudo"
 
 
@@ -378,6 +384,13 @@ def _planejar_por_regra(repo: Path, m: _Montagem, por_regra: dict[str, list[str]
         _exigir(repo, LEITOR_NGINX_FRONTEND)
         m.add("fe-nginx", "fe-arquivos", FRONTEND,
               ["npx", "vitest", "run", _relativo_ao_frontend(LEITOR_NGINX_FRONTEND)], motivo)
+
+    # Regra 9: o servidor Postgres compartilhado, compilado por quem o vincula. Se sumir, o plano falha nomeando-o.
+    if "9-shared-vinculado" in por_regra:
+        motivo = "regra 9: " + ", ".join(por_regra["9-shared-vinculado"])
+        _exigir(repo, SERVIDOR_PG_COMPARTILHADO)
+        for projeto in _dono(projetos, SERVIDOR_PG_COMPARTILHADO):
+            _dotnet_completo(m, projeto, motivo)
 
     # Acréscimos A1 e A2: o teste de versão do api lê todo .csproj e o package.json do frontend.
     extras = por_regra.get("A1-csproj", []) + por_regra.get("A2-package-json", [])

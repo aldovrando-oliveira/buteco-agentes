@@ -17,8 +17,8 @@ namespace Buteco.Api.Tests;
 /// de contêiner nova.
 /// </para>
 /// </summary>
-[Collection(MigrationPostgresCollection.Name)]
-public class KnowledgeIndexingRequestsMigrationTests(MigrationPostgresFixture postgres)
+[Collection(SharedMigrationCollection.Name)]
+public class KnowledgeIndexingRequestsMigrationTests(SharedMigrationDatabases postgres)
 {
     private const string MigrationSuffix = "_AddKnowledgeIndexingRequests";
 

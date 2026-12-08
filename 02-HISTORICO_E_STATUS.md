@@ -8829,6 +8829,17 @@ implementação (o custo de DI da causa 1 não era visível antes de injetar).
 
   Se reaparecerem do lado da F2, compara-se com a baseline antes de concluir. Se sumirem, a F2 não conta como correção
   sem prova (design da F2, D10). **Gatilho:** uma terceira ocorrência de qualquer uma, de qualquer lado.
+- **Guarda fraco pré-existente: a corrida das duas varreduras de indexação não pega a varredura sem lock**
+  (`api-postgres-compartilhado`, #354, defeito 2 da D5; saídas em
+  `~/.cache/buteco-agents/api-postgres-compartilhado/guardas/conc-2/`).
+  - **O defeito:** o `FOR UPDATE SKIP LOCKED` sai da varredura (`KnowledgeIndexingRequestDispatcher.cs:159`).
+  - **O que se viu:** a `KnowledgeDocumentCatalogTests.TwoConcurrentSweeps_PublishEachRequestExactlyOnce` passou 3/3,
+    tanto com a fixture nova (servidor compartilhado) quanto com a antiga (contêiner próprio, worktree em `a272713`).
+  - **O guarda efetivo** é o par determinístico `DispatchQueries_AreEmittedWithForUpdateSkipLocked`, que reprovou 3/3
+    nas duas, como a própria classe documenta.
+  - A F2 não enfraqueceu o guarda, e a classe fica no servidor compartilhado.
+  - **Gatilho:** qualquer change que toque a varredura ou esse teste, ou que precise de prova de comportamento (e não
+    só de SQL emitido) da varredura concorrente.
 - **`TaskJobMessage` api → workers: coberto só implicitamente pelo round-trip, sem teste de acordo (convenção 11)**
   (`workers-sem-rabbitmq-nao-usado`, #353). A forma que o `apps/api` publica (`Buteco.Api.Messaging.TaskJobMessage`,
   pelo `RabbitMqTaskJobPublisher` dele) e a que o `apps/workers` lê (`Buteco.Workers.Messaging.TaskJobMessage`, no

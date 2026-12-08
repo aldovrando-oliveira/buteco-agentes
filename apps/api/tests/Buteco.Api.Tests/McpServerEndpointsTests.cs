@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Buteco.Api.Tests;
 
-public class McpServerEndpointsTests(ApiFactoryFixture factory) : IClassFixture<ApiFactoryFixture>
+public class McpServerEndpointsTests(OwnContainerApiFactoryFixture factory) : IClassFixture<OwnContainerApiFactoryFixture>
 {
     private readonly HttpClient _client = factory.CreateClient();
 

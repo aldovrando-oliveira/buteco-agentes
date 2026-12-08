@@ -18,8 +18,8 @@ namespace Buteco.Api.Tests;
 /// — um para o estado parado na migração anterior, outro para o fim.
 /// </para>
 /// </summary>
-[Collection(MigrationPostgresCollection.Name)]
-public class KnowledgeDocumentEventsMigrationTests(MigrationPostgresFixture postgres)
+[Collection(SharedMigrationCollection.Name)]
+public class KnowledgeDocumentEventsMigrationTests(SharedMigrationDatabases postgres)
 {
     private const string MigrationSuffix = "_AddKnowledgeDocumentEvents";
 

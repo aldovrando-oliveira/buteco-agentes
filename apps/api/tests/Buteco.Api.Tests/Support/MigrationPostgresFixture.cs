@@ -23,6 +23,12 @@ namespace Buteco.Api.Tests.Support;
 /// A imagem vai como literal: não há constante para ela nas fixtures de
 /// <c>apps/api</c>, e criá-la é escopo da #110.
 /// </para>
+///
+/// <para>
+/// Desde a change api-postgres-compartilhado (#354, D4), só as 2 classes <c>[MCP]</c> da
+/// <see cref="MigrationPostgresCollection"/> usam este contêiner, até a frente das Ferramentas fechar. O mesmo contrato,
+/// no servidor compartilhado, é o da <see cref="SharedMigrationDatabases"/>.
+/// </para>
 /// </summary>
 public sealed class MigrationPostgresFixture : IAsyncLifetime
 {

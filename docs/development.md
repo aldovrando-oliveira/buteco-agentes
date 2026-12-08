@@ -758,6 +758,19 @@ de teste, com **banco próprio por classe**, copiado de um template migrado, nun
 - **A fixture:** chega pelas fatias (F2 #354 no `apps/api`, F5 #355 no `apps/workers`, F3 #356 no `apps/inbox` e em
   `tests/`), num arquivo de `tests/Shared/` vinculado a cada projeto. Até a fatia do seu app, cada classe ainda sobe o
   próprio contêiner.
+- **No `apps/api` (desde a F2):** o arquivo é o `tests/Shared/SharedPostgresServer.cs`, e a instância do api é a
+  `Support/ApiSharedPostgres.cs`, com a imagem e a migração do `AppDbContext`.
+  - **Classe nova com `ApiFactoryFixture`** recebe o banco do template no servidor compartilhado, sem fazer nada.
+  - **Com `MigratesOnInitialize = false`,** recebe o banco vazio.
+  - **Teste de migration** entra na coleção `SharedMigrationCollection` e pede banco vazio com
+    `CreateDatabaseAsync()`.
+  - **Contêiner próprio** é exceção por tipo:
+    - `OwnContainerApiFactoryFixture`, só para as `[MCP]` anteriores ao aviso da #340;
+    - `QueryPlanPostgresFixture`, para o teste de tempo;
+    - `MigrationPostgresCollection`, para as 2 `[MCP]` de migration.
+  - **Espera por bloqueio:** os guardas que esperam um bloqueio consultam pelo `Support/LockWaits.cs`, filtrado pelo
+    próprio banco.
+  - **`max_connections`:** é o padrão da imagem (100), pelo pico medido de 9 conexões.
 - **No servidor compartilhado:**
   - nenhum teste altera o servidor (roles, configuração, extensão fora do template, `template1`);
   - quem lê ou age sobre o servidor (`pg_locks`, `pg_stat_activity`, `pg_terminate_backend`) filtra pelo próprio banco;
@@ -831,7 +844,8 @@ projeto sem regra para isso. Essas duas coisas mudam em `apps/` e em `tests/`, n
 | `apps/frontend/src/**` (o resto) | `tsc -b`, lint, `vitest related --run <arquivos>` e as varreduras de `src/` |
 | `apps/frontend/**` (o resto: `package.json`, configuração, `index.html`) | `tsc -b`, lint e o Vitest inteiro |
 | `scripts/**` | nada além dos dois de sempre |
-| **qualquer outro** (`Directory.*.props`, `global.json`, `libs/`, `tests/Shared/`, app novo, `deploy/`, compose) | **tudo** |
+| `tests/Shared/SharedPostgresServer.cs` | a suíte inteira de cada projeto que o vincula por `Compile Include` (hoje o api), e nenhuma outra (F2, #354) |
+| **qualquer outro** (`Directory.*.props`, `global.json`, `libs/`, o resto de `tests/Shared/`, app novo, `deploy/`, compose) | **tudo** |
 | acréscimo: qualquer `*.csproj`, e `apps/frontend/package.json` | o `ProductVersionCoherenceTests` do api (filtrado) |
 | acréscimo: `features/mcp-servers/types/mcpServer.ts` e `features/mcp-servers/components/ConnectionTestResultAlert.tsx` do frontend | o `McpFailureReasonWireAgreementTests` do api (filtrado), que compara os motivos do teste de conexão das duas pontas |
 

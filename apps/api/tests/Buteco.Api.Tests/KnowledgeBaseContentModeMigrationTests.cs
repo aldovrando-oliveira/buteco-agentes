@@ -17,8 +17,8 @@ namespace Buteco.Api.Tests;
 /// (D12, autorizada pelo mantenedor em 03/10/2026). Cada teste cria o próprio banco.
 /// </para>
 /// </summary>
-[Collection(MigrationPostgresCollection.Name)]
-public class KnowledgeBaseContentModeMigrationTests(MigrationPostgresFixture postgres)
+[Collection(SharedMigrationCollection.Name)]
+public class KnowledgeBaseContentModeMigrationTests(SharedMigrationDatabases postgres)
 {
     private const string MigrationSuffix = "_AddKnowledgeBaseSync";
 

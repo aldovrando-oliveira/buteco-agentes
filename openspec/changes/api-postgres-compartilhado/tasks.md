@@ -68,65 +68,82 @@ Scripts locais (fora do repo): `~/.cache/buteco-agents/bin/suite-leves.sh` (lock
   No `02`, o item em aberto de `tests/Shared/**` atualizado e as duas falhas da baseline como itens em aberto.
 - [x] 0.5b (repo) Comentário no épico #340 (classe nova com `ApiFactoryFixture` vai para o servidor compartilhado; quem
   precisar de contêiner próprio usa a `OwnContainerApiFactoryFixture`), publicado em 07/12/2026.
-- [ ] 0.7 (repo) Imediatamente antes da 1.1: conferir de novo que nenhuma branch aberta da #345–#349 altera:
+- [x] 0.7 (repo) Imediatamente antes da 1.1: conferir de novo que nenhuma branch aberta da #345–#349 altera:
   - `AgentMcpBindingEndpointsTests`, `McpServerEndpointsTests` ou `HttpClientHeaderRedactionTests` (as 3 da
     `OwnContainerApiFactoryFixture`);
   - nem a `AgentHttpToolBindingTests`.
 
   A conferência cobre branch remota, branch local e trabalho não commitado nos worktrees; a #343 e a #344 estão
   mescladas desde `a272713`. Na conferência da proposta (08/12/2026) não havia branch nenhuma da #345–#349. Se alguma alterar, parar e voltar ao dono.
-- [ ] 0.6 (repo) Worktree `poc-pg-compartilhado` removido antes da tarefa 1.1 (é referência da F2 e está registrado no
+  **Feito (08/12/2026, início do apply):** `main` em `a272713`, sem avanço. Nenhuma branch remota da #345–#349. A única
+  local é a `feat/345-execucao-de-ferramentas`, em `a272713`, sem commit próprio, e o trabalho não commitado dela é só
+  `openspec/changes/execucao-de-ferramentas/`, que não cita nenhuma das quatro classes. Nenhum worktree tem alteração
+  nelas.
+- [x] 0.6 (repo) Worktree `poc-pg-compartilhado` removido antes da tarefa 1.1 (é referência da F2 e está registrado no
   design da #352 e aqui), conferido um a um: nada fora dos 3 arquivos da POC do api e dos 3 do workers já descritos.
+  **Feito:** exatamente os 6 arquivos, nada não rastreado. O diff contra `49d3d66` e o `SharedPostgres.cs` foram guardados
+  em `~/.cache/buteco-agents/api-postgres-compartilhado/poc/` antes do `git worktree remove --force` (o índice tinha o
+  `UU` do `stash apply`).
 
 ## 1. O arquivo vinculado (tests/Shared, apps/api)
 
-- [ ] 1.1 (tests/Shared) `tests/Shared/SharedPostgresServer.cs` (design, D2): servidor por instância, template migrado
+- [x] 1.1 (tests/Shared) `tests/Shared/SharedPostgresServer.cs` (design, D2): servidor por instância, template migrado
   por delegado uma vez e só no primeiro pedido de template, `CreateFromTemplateAsync`/`CreateEmptyAsync` com nome único e
   `CREATE DATABASE` serializado, `SharedDatabase.DisposeAsync` com `ClearPool` e `DROP DATABASE … WITH (FORCE)`, rótulo
   `buteco.tests.shared-postgres`, descarte no `ProcessExit`. Só `Npgsql` e `Testcontainers.PostgreSql`.
-- [ ] 1.2 (apps/api) `Buteco.Api.Tests.csproj` com o `<Compile Include … Link>` do arquivo; `Support/ApiSharedPostgres.cs`
+- [x] 1.2 (apps/api) `Buteco.Api.Tests.csproj` com o `<Compile Include … Link>` do arquivo; `Support/ApiSharedPostgres.cs`
   com a instância do api (imagem `pgvector/pgvector:pg18`, delegado com `AppDbContext.MigrateAsync`) e o
   `max_connections` da D9 (constante; a variável de ambiente só para a rodada de diagnóstico).
-- [ ] 1.3 (apps/api) `SharedPostgresServerTests` (teste da fixture): o banco de uma classe não existe mais depois do
+- [x] 1.3 (apps/api) `SharedPostgresServerTests` (teste da fixture): o banco de uma classe não existe mais depois do
   descarte e nenhuma sessão de `pg_stat_activity` aponta para ele; dois pedidos dão dois nomes; o banco vazio não tem
   `__EFMigrationsHistory` nem tabela do schema; o do template tem a última migration do assembly.
 
 ## 2. As fixtures do api no servidor compartilhado (apps/api, testes)
 
-- [ ] 2.1 (apps/api) `ApiFactoryFixture`: banco do template com `MigratesOnInitialize`, vazio sem ele;
+- [x] 2.1 (apps/api) `ApiFactoryFixture`: banco do template com `MigratesOnInitialize`, vazio sem ele;
   `PostgresConnectionString` do banco da classe; descarte dos hosts derivados e depois do banco; `UsesOwnContainer`
   (design, D3). `NoProviderSameDatabaseHost` sem mudança de comportamento.
-- [ ] 2.2 (apps/api) `Support/OwnContainerApiFactoryFixture.cs`; as 3 `[MCP]` (`AgentMcpBindingEndpointsTests`,
+- [x] 2.2 (apps/api) `Support/OwnContainerApiFactoryFixture.cs`; as 3 `[MCP]` (`AgentMcpBindingEndpointsTests`,
   `McpServerEndpointsTests`, `HttpClientHeaderRedactionTests`) passam a ela, só o tipo.
-- [ ] 2.3 (apps/api) `AgentDeactivationFixture`, `AgentProviderRejectionFixture`, `NoProvidersConfiguredFixture` e o
+- [x] 2.3 (apps/api) `AgentDeactivationFixture`, `AgentProviderRejectionFixture`, `NoProvidersConfiguredFixture` e o
   Postgres da `A2ATaskLifecycleFixture` no banco do template; o RabbitMQ da A2A fica.
-- [ ] 2.4 (apps/api) `Support/LockWaits.cs`: `AdvisoryWaitersAsync` (o `pg_locks`, filtrado pelo próprio banco) e
+- [x] 2.4 (apps/api) `Support/LockWaits.cs`: `AdvisoryWaitersAsync` (o `pg_locks`, filtrado pelo próprio banco) e
   `BlockedBackendsAsync` (o `pg_stat_activity` da #344, com o mesmo texto). A `UserRoleChangeTests` e a
   `AgentHttpToolBindingTests.Concurrency.cs` esperam por ele (design, D7).
-- [ ] 2.5 (apps/api) Cenários de servidor na `SharedPostgresServerTests` (design, D7): a espera vista no banco A não
+- [x] 2.5 (apps/api) Cenários de servidor na `SharedPostgresServerTests` (design, D7): a espera vista no banco A não
   aparece na consulta do guarda rodada no banco B; o lock da chave do anel preso no banco A não impede um host com o
   banco B de carregar o anel; a espera em `pg_stat_activity` (linha em `FOR UPDATE` no banco A, outra sessão do A
   esperando) não aparece no `BlockedBackendsAsync` rodado no banco B e aparece no A.
-- [ ] 2.6 (apps/api) Teste de apoio: uma `OwnContainerApiFactoryFixture` iniciada não cria banco no servidor
+- [x] 2.6 (apps/api) Teste de apoio: uma `OwnContainerApiFactoryFixture` iniciada não cria banco no servidor
   compartilhado (a lista de bancos do servidor antes e depois) e tem connection string de outro host/porta.
-- [ ] 2.7 (apps/api) Rodada da suíte completa de api no worktree da change, uma vez, antes dos guardas: aprovada,
+- [x] 2.7 (apps/api) Rodada da suíte completa de api no worktree da change, uma vez, antes dos guardas: aprovada,
   saída guardada; falha de infraestrutura (banco em uso, conexões) é corrigida aqui, sem tocar caso.
+  **Feito:**
+  - **1ª rodada** (`api-postgres-compartilhado/suite-2.7-r1-53300/`): reprovou 15 casos das classes de migration com
+    `53300` a 100. A causa foi a conexão ociosa de cada banco da coleção de migration, e a correção, a
+    `SharedMigrationDatabases` sem pool (design, D9). Nenhum caso foi tocado.
+  - **Rodada válida** (`suite-2.7/`, a 100): APROVADA, 2587 casos verdes e 1 ignorado, 423,7 s, CPU 60 / 67, 6 threads.
+    Subiram 25 Postgres + 2 RabbitMQ: o servidor compartilhado, as 23 `[MCP]` de contêiner próprio (3 da
+    `OwnContainerApiFactoryFixture`, 19 das fixtures MCP e 1 da coleção de migration antiga) e o contêiner do teste de
+    apoio da 2.6.
 
 ## 3. Migration e o teste de tempo (apps/api, testes)
 
-- [ ] 3.1 (apps/api) `Support/SharedMigrationCollection.cs` e `SharedMigrationDatabases.cs` (design, D4), com o mesmo
+- [x] 3.1 (apps/api) `Support/SharedMigrationCollection.cs` e `SharedMigrationDatabases.cs` (design, D4), com o mesmo
   contrato da `MigrationPostgresFixture` e os bancos apagados no fim da coleção.
-- [ ] 3.2 (apps/api) As 9 classes não `[MCP]` da `MigrationPostgresCollection`, fora a `QueryPlan`, trocam só o nome da
+- [x] 3.2 (apps/api) As 9 classes não `[MCP]` da `MigrationPostgresCollection`, fora a `QueryPlan`, trocam só o nome da
   coleção: `KnowledgeBaseContentMode`, `KnowledgeDocumentEvents`, `KnowledgeIndexingRequests`, `RejectionMetrics`,
   `ExtendIdentityKeyRetention`, `IdentityIssuerMigration`, `UserRoleMigration`, `IdentityTokenPruneConcurrency`,
   `IdentityKeyRingConcurrency`.
-- [ ] 3.3 (apps/api) As 5 de `IAsyncLifetime` na classe (`AgentDescriptionAndSkills`, `AgentMcpServerAllowedTools`,
+- [x] 3.3 (apps/api) As 5 de `IAsyncLifetime` na classe (`AgentDescriptionAndSkills`, `AgentMcpServerAllowedTools`,
   `EmbeddingMetrics`, `ExecutionMetrics`, `LlmEnabledModels`) entram na coleção nova, com `CreateDatabaseAsync()` no
   lugar do contêiner.
-- [ ] 3.4 (apps/api) `IdentityTokenPruneQueryPlanTests` com `QueryPlanPostgresFixture` (contêiner próprio, banco vazio,
+- [x] 3.4 (apps/api) `IdentityTokenPruneQueryPlanTests` com `QueryPlanPostgresFixture` (contêiner próprio, banco vazio,
   sem contêiner quando `BUTECO_MEDICAO` não é `1`); rodada da classe sozinha com `BUTECO_MEDICAO=1`, aprovada, saída em
   `api-postgres-compartilhado/query-plan/`.
-- [ ] 3.5 (apps/api) `MigrationPostgresFixture`/`MigrationPostgresCollection`: o comentário diz que ficam só com as 2
+  **Feito:** aprovada, 1 Postgres na janela (o da classe; o servidor compartilhado não subiu), CPU 100; lote de tokens
+  50,7 ms e revogação por subject 58,6 ms, abaixo dos 100 ms.
+- [x] 3.5 (apps/api) `MigrationPostgresFixture`/`MigrationPostgresCollection`: o comentário diz que ficam só com as 2
   `[MCP]` até a frente fechar.
 
 ## 4. Prova das `[conc]` (apps/api, testes; defeitos temporários em apps/api/src)
@@ -150,42 +167,90 @@ mesmo defeito no worktree da baseline (fixture antiga), revertido lá pela cópi
 - Também falha só às vezes lá: guarda fraco pré-existente, registrado em "O que o apply mudou" e como item em aberto
   no `02`; a classe não volta.
 
-- [ ] 4.1 (apps/api) Defeito 1, `KnowledgeBaseCatalogTests` (índice da pasta não único na migration).
-- [ ] 4.2 (apps/api) Defeito 2, `KnowledgeDocumentCatalogTests` (varredura sem `FOR UPDATE SKIP LOCKED`).
-- [ ] 4.3 (apps/api) Defeito 3, `KnowledgeDocumentCatalogTests` (sem token de concorrência, modelo e snapshot juntos).
-- [ ] 4.4 (apps/api) Defeito 4, `UserEditTests` (sem o `catch` do 23505).
-- [ ] 4.5 (apps/api) Defeito 5, `InvitationCreateTests` (sem o `catch` do 23505).
-- [ ] 4.6 (apps/api) Defeito 6, `FederatedInvitationConcurrencyTests` (commit no lugar do rollback).
-- [ ] 4.7 (apps/api) Defeito 7, `UserBootstrapWithoutEmailTests` (sem o lock do bootstrap).
-- [ ] 4.8 (apps/api) Defeito 8, `UserRoleChangeTests` (troca de papel sem o lock; prova também o filtro do `pg_locks`).
-- [ ] 4.9 (apps/api) Defeito 9, `UserDeactivationRoutesTests` (desativação sem o lock).
-- [ ] 4.10 (apps/api) Defeito 10, `IdentityTokenPruneConcurrencyTests` (chave da rotação na limpeza).
-- [ ] 4.11 (apps/api) Defeito 11, `IdentityKeyRingConcurrencyTests` (carga do anel sem o lock).
-- [ ] 4.12 (apps/api) Defeito 12, `AgentHttpToolBindingTests` (o `PUT` sem o `FOR UPDATE` do agente; reprova a
+- [x] 4.1 (apps/api) Defeito 1, `KnowledgeBaseCatalogTests` (índice da pasta não único na migration).
+- [x] 4.2 (apps/api) Defeito 2, `KnowledgeDocumentCatalogTests` (varredura sem `FOR UPDATE SKIP LOCKED`).
+- [x] 4.3 (apps/api) Defeito 3, `KnowledgeDocumentCatalogTests` (sem token de concorrência, modelo e snapshot juntos).
+- [x] 4.4 (apps/api) Defeito 4, `UserEditTests` (sem o `catch` do 23505).
+- [x] 4.5 (apps/api) Defeito 5, `InvitationCreateTests` (sem o `catch` do 23505).
+- [x] 4.6 (apps/api) Defeito 6, `FederatedInvitationConcurrencyTests` (commit no lugar do rollback).
+- [x] 4.7 (apps/api) Defeito 7, `UserBootstrapWithoutEmailTests` (sem o lock do bootstrap).
+- [x] 4.8 (apps/api) Defeito 8, `UserRoleChangeTests` (troca de papel sem o lock; prova também o filtro do `pg_locks`).
+- [x] 4.9 (apps/api) Defeito 9, `UserDeactivationRoutesTests` (desativação sem o lock).
+- [x] 4.10 (apps/api) Defeito 10, `IdentityTokenPruneConcurrencyTests` (chave da rotação na limpeza).
+- [x] 4.11 (apps/api) Defeito 11, `IdentityKeyRingConcurrencyTests` (carga do anel sem o lock).
+- [x] 4.12 (apps/api) Defeito 12, `AgentHttpToolBindingTests` (o `PUT` sem o `FOR UPDATE` do agente; reprova a
   `Race3_TwoPutsOnTheSameAgent_TheLastWins_WithoutCollision`; prova também a espera filtrada do `pg_stat_activity`).
-- [ ] 4.13 (apps/api) Defeito 13, `AgentHttpToolBindingTests` (índice `(AgentId, FunctionName)` não único na
+- [x] 4.13 (apps/api) Defeito 13, `AgentHttpToolBindingTests` (índice `(AgentId, FunctionName)` não único na
   migration; reprova a `TheIndexRejectsACollisionWrittenStraightIntoTheDatabase`).
-- [ ] 4.14 (apps/api) Defeito 14, `AgentHttpToolBindingTests` (as operações lidas sem o `FOR SHARE`; reprovam a
+- [x] 4.14 (apps/api) Defeito 14, `AgentHttpToolBindingTests` (as operações lidas sem o `FOR SHARE`; reprovam a
   `Race2_PutDuringARename_CopiesTheNewName` e a `Race4_OperationDeletedDuringThePut_Is400_NotA500`, as duas 3/3).
-- [ ] 4.15 (apps/api) `git diff --stat apps/api/src` vazio depois da 4.14.
+- [x] 4.15 (apps/api) `git diff --stat apps/api/src` vazio depois da 4.14.
+
+**Resultado da seção 4 (08/12/2026).**
+
+- **Onde está:** `~/.cache/buteco-agents/bin/354-guarda.py`, saídas em `api-postgres-compartilhado/guardas/conc-<n>/`.
+  Em cada uma: `guarda.log`, `defeito.diff`, as cópias com `sha256` e as rodadas.
+- **Rodadas:** cada defeito teve 6 rodadas válidas (3 com o defeito e 3 revertidas), todas com CPU 100 do início ao fim.
+  **Nenhuma foi descartada.**
+- **Reversão:** em todos, o diff dos arquivos do defeito ficou vazio depois de revertido, com o `sha256` conferido; o
+  build foi refeito.
+- **Fixture das rodadas** (conferido na revisão do apply): os 14 defeitos rodaram de 01:21 a 02:14 de 08/12, todos
+  depois da correção da coleção de migration sem pool (`SharedMigrationDatabases.cs`, 01:04) e com o código final das
+  fixtures. Depois das rodadas mudou só o resumo XML do `CreateEmptyAsync` em `tests/Shared/SharedPostgresServer.cs`
+  (02:15, comentário, tarefa 7.7). Nenhuma rodada foi refeita.
+
+| # | Classe | Caso nomeado com o defeito | Também reprovaram (3/3) | Revertido |
+|---|---|---|---|---|
+| 1 | `KnowledgeBaseCatalogTests` | `FolderIndex_ConcurrentInsertsOfTheSameFolder_ExactlyOneWins` 3/3 | `FolderIndex_RefusesSecondBaseWithTheSameFolder`, `FolderIndex_InactiveBaseStillHoldsTheFolder`, `CreateSynced_TwoConcurrentCreatesOfTheSameFolder_OneCreatesTheOtherGets409` | 3/3 verdes |
+| 2 | `KnowledgeDocumentCatalogTests` | `DispatchQueries_AreEmittedWithForUpdateSkipLocked` 3/3; **`TwoConcurrentSweeps_PublishEachRequestExactlyOnce` 0/3** | `SweepQueryFailure_Throws_AndDoesNotOpenTheWindow`, `SweepService_SurvivesAFailedCycle_AndPublishesInALaterOne_WithoutAnyCall` | 3/3 verdes |
+| 3 | `KnowledgeDocumentCatalogTests` | `DocumentUpdateAndDelete_CarryTheReadRevisionInTheWhereClause` 3/3 | `ConcurrentOperatorUpdates_WithDifferentTexts_GetDistinctRevisions`, `ConcurrentUpserts_WithDifferentTexts_OnAnExistingDocument_GetDistinctRevisions` | 3/3 verdes |
+| 4 | `UserEditTests` | `AWriteBetweenTheCheckAndTheUpdate_Is409_NotA500` 3/3 | `TwoConcurrentEdits_ToTheSameEmail_AreOneOkAndOne409_NeverA500` | 3/3 verdes |
+| 5 | `InvitationCreateTests` | `AnInsertBetweenTheCheckAndTheWrite_Is409_NotA500` 3/3 | `TwoConcurrentInvitations_ForTheSameEmail_AreOne201AndOne409_NeverA500` | 3/3 verdes |
+| 6 | `FederatedInvitationConcurrencyTests` | `TheLinkThatFails_UndoesTheConsumption` 3/3 | — | 3/3 verdes |
+| 7 | `UserBootstrapWithoutEmailTests` | `WithoutTheEmail_OnlyWarns_ThenTwoConcurrentBootstrapsCreateOneUser` 3/3 | — | 3/3 verdes |
+| 8 | `UserRoleChangeTests` | `AWriteWaitingOnTheLock_RereadsTheCallerAsAdmin` 3/3 | `AChange_TakesTheLock_ThenRereadsTheCaller_ThenWrites`, `TheTwoLastAdmins_DemotingThemselvesAtOnce_LeaveOneAdmin`, `TwoAdminsDeactivatingAndDemotingEachOther_LeaveOneActiveAdmin`, `TwoAdminsDemotingEachOther_OneWins_OneIs403_AndOneStaysAdmin` | 3/3 verdes |
+| 9 | `UserDeactivationRoutesTests` | `ADeactivation_TakesTheLock_ThenRereadsTheCaller_ThenWrites` 3/3 | `TwoUsersDeactivatingEachOther_OneWins_OneIs403_AndOneStaysActive` | 3/3 verdes |
+| 10 | `IdentityTokenPruneConcurrencyTests` | `WithThePruneLockHeld_TheCycleSkips_AndRemovesOnceItIsReleased` 3/3 | `WithTheRotationLockHeld_TheCycleStillRuns` | 3/3 verdes |
+| 11 | `IdentityKeyRingConcurrencyTests` | `TwoConcurrentChecks_AgainstAnEmptyTable_CreateOneKeyOfEachUsage` 3/3 | — | 3/3 verdes |
+| 12 | `AgentHttpToolBindingTests` | `Race3_TwoPutsOnTheSameAgent_TheLastWins_WithoutCollision` 3/3 | — | 3/3 verdes |
+| 13 | `AgentHttpToolBindingTests` | `TheIndexRejectsACollisionWrittenStraightIntoTheDatabase` 3/3 | `Put_SameFunctionInTwoTools_…`, `Put_InactiveToolCountsInTheCollision`, `Rename_ToTheFunctionOfAnotherToolOfTheAgent_…`, `Rename_ListsEveryAffectedAgent`, `Race1_…`, `Race2_…` | 3/3 verdes |
+| 14 | `AgentHttpToolBindingTests` | `Race2_PutDuringARename_CopiesTheNewName` 3/3 **e** `Race4_OperationDeletedDuringThePut_Is400_NotA500` 3/3 | — | 3/3 verdes |
+
+**Discriminação do defeito 2** (`guardas/conc-2/antiga/`, worktree da baseline movido para `a272713`, a mesma `main`).
+
+- **Fixture antiga, com o mesmo defeito:** a corrida passou 3/3 e o par determinístico reprovou 3/3, o mesmo resultado
+  da fixture nova. Revertido, 3/3 verdes.
+- **O que isso diz:** a fatia não enfraqueceu esse guarda. A metade de corrida não pegava o defeito nem antes, e a
+  própria classe o documenta ("a corrida pode não acontecer numa execução… por isso o par determinístico vem no teste
+  seguinte").
+- **O que fica:** pela regra da D5, é guarda fraco pré-existente, registrado no design ("O que o apply mudou") e no
+  `02` como item em aberto. A classe não volta à fixture antiga.
 
 ## 5. O seletor (scripts)
 
-- [ ] 5.1 (scripts) `selecionar-testes.py`: `SERVIDOR_PG_COMPARTILHADO`, classificação própria antes de "tudo",
+- [x] 5.1 (scripts) `selecionar-testes.py`: `SERVIDOR_PG_COMPARTILHADO`, classificação própria antes de "tudo",
   `_exigir` e suíte completa de cada `_dono` (design, D8). O `NginxRouting.cs` continua em "tudo".
-- [ ] 5.2 (scripts) `test_selecionar_testes.py`: só o arquivo novo seleciona `Buteco.Api.Tests` completo e não
+- [x] 5.2 (scripts) `test_selecionar_testes.py`: só o arquivo novo seleciona `Buteco.Api.Tests` completo e não
   `Buteco.Inbox.Tests` nem `Buteco.Connectors.Tests`; arquivo ausente falha. Linha nova em `selecao-esperada.md`,
   **partindo da versão da `main` (`bbd40f4`, igual em `a272713`)**, em que o "tudo" já inclui o `Buteco.HttpToolContract.Tests` (#343). A
   linha nova e as conferências do teste do seletor contam com esse projeto; nenhuma linha da `main` é desfeita.
-- [ ] 5.3 (scripts) `python3 -B -m unittest discover -s scripts/tests` aprovado.
+- [x] 5.3 (scripts) `python3 -B -m unittest discover -s scripts/tests` aprovado.
+  **Feito:** 16 testes aprovados, entre eles a G5 nova. Prova contra o defeito, com uma cópia do script sem a regra 9
+  (`SELECIONAR_TESTES_SCRIPT`), saídas em `api-postgres-compartilhado/seletor/`:
+  - reprovaram a linha nova da G1 e três casos da G5 (seleção, só quem vincula e o arquivo ausente);
+  - o `Determinismo` deu erro só porque a cópia roda de fora do repo;
+  - com o script versionado, 16/16.
 
 ## 6. `max_connections` (apps/api)
 
-- [ ] 6.1 (apps/api) Amostrador adaptado (`~/.cache/buteco-agents/bin/354-diag.sh`, pelo rótulo do contêiner); rodada
+- [x] 6.1 (apps/api) Amostrador adaptado (`~/.cache/buteco-agents/bin/354-diag.sh`, pelo rótulo do contêiner); rodada
   de diagnóstico da suíte completa, fora da série, com o servidor a 1000; pico, p95 e mediana de conexões de cliente,
   ativas e bancos abertos, e a CPU do contêiner, em `api-postgres-compartilhado/diag/`.
-- [ ] 6.2 (apps/api) `max_connections` final pela regra (100 se o pico ≤ 50), escrito no design com o pico e a folga; a
+  **Feito:** pico de 9 conexões de cliente (p95 8, mediana 5), 4 ativas e 6 bancos com conexão (design, D9). A 1ª medida
+  (`diag-1-com-pool/`, pico de 72) foi antes da correção da 2.7.
+- [x] 6.2 (apps/api) `max_connections` final pela regra (100 se o pico ≤ 50), escrito no design com o pico e a folga; a
   constante da 1.2 ajustada; sem 1000.
+  **Feito:** 100, o padrão da imagem (`MaxConnections = null`, sem `-c`), com folga de 91 sobre o pico.
 
 ## 7. Fechamento
 
@@ -199,8 +264,16 @@ mesmo defeito no worktree da baseline (fixture antiga), revertido lá pela cópi
     nova (D10).
   - Inconclusiva se repete.
   - As falhas da baseline, se reaparecerem, são comparadas com a baseline antes de concluir.
-- [ ] 7.2 (repo) Varredura do estado do servidor de novo (a mesma da proposta), saída guardada; todo achado filtrado
+- [x] 7.2 (repo) Varredura do estado do servidor de novo (a mesma da proposta), saída guardada; todo achado filtrado
   pelo banco ou fora do servidor compartilhado.
+  **Feito (08/12/2026), saída em `api-postgres-compartilhado/varredura/varredura.txt`:** nenhum achado vaza entre bancos.
+  - **Filtrados pelo próprio banco:** o `pg_locks` e o `pg_stat_activity` dos guardas, agora no `LockWaits`; o
+    `pg_stat_activity` da `SharedPostgresServerTests`, pelo nome do banco do teste.
+  - **Fora do servidor compartilhado:** os `CREATE DATABASE` da `MigrationPostgresFixture` (as 2 `[MCP]`) e da
+    `QueryPlanPostgresFixture`, cada uma no próprio contêiner. Os `Command Timeout` são do `RejectionMetricsWriterTests`,
+    em `127.0.0.1:1`, e do `tests/InboxOrchestratorRoundTrip.Tests`, outra suíte.
+  - **O próprio servidor:** `template1`, `CREATE`/`DROP DATABASE`, `ClearPool` e `max_connections`, no
+    `tests/Shared/SharedPostgresServer.cs`.
 - [ ] 7.3 (apps/api) Nomes de caso iguais entre os dois lados da série (`diff` dos `.trx`); pares "com item"/"sem item" do
   inventário com os dois lados; classes de prazo lado a lado com a baseline (D10).
 - [ ] 7.4 (apps/api) A lista das classes que recebem banco vazio (lida do código) igual às 16 da D1 e às `[vazio]` não
@@ -213,11 +286,17 @@ mesmo defeito no worktree da baseline (fixture antiga), revertido lá pela cópi
 
   Depois, a comparação com a D4 da #352 ([M] −91,7 s, faixa −76 a −92, + [E] −10 a −15 s), com o desvio explicado.
 - [ ] 7.6 (repo) Frente das Ferramentas conferida de novo; interseção nova registrada no design e na #354.
-- [ ] 7.7 (tests/Shared, apps/workers) O arquivo vinculado sem tipo de app (grep guardado); compilado sem alteração num
+- [x] 7.7 (tests/Shared, apps/workers) O arquivo vinculado sem tipo de app (grep guardado); compilado sem alteração num
   vínculo de prova no projeto do workers, desfeito depois (a F5 faz o vínculo de verdade).
+  **Feito:** o grep por tipo, namespace, `DbContext`, migration ou opção de app não acha nada no arquivo
+  (`vinculo-workers/grep-tipos-de-app.txt`). Antes disso, um comentário citava a tabela de histórico do EF; foi
+  reescrito, para não deixar dúvida diante do cenário da spec.
+
+  O vínculo de prova no `Buteco.Workers.Tests.csproj` compilou sem erro. O `.csproj` voltou pela cópia, com o `sha256`
+  conferido, e os dois projetos foram recompilados.
 - [ ] 7.8 (docs) `docs/inventario-testes.md`: destino das 161 classes do api que a fatia mudou (template, vazio,
   contêiner próprio) e as `[MCP]` com a fixture em que ficaram.
-- [ ] 7.9 (docs) `docs/development.md`: a fixture do servidor compartilhado do api ("Rodar os testes") e a exceção do
+- [x] 7.9 (docs) `docs/development.md`: a fixture do servidor compartilhado do api ("Rodar os testes") e a exceção do
   arquivo vinculado na tabela do seletor.
 - [ ] 7.10 (docs) `02-HISTORICO_E_STATUS.md`, antes do archive:
   - a entrada da fatia (baseline, guardas, `max_connections`, série pela regra da D10, comparação com a D4);

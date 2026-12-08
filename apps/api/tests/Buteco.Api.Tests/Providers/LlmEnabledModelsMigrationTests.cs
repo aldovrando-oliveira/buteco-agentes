@@ -3,7 +3,6 @@ using Buteco.Api.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Testcontainers.PostgreSql;
 
 namespace Buteco.Api.Tests.Providers;
 
@@ -19,7 +18,8 @@ namespace Buteco.Api.Tests.Providers;
 /// rodasse ali ficaria verde com e sem a parte da carga que ele existe para provar.
 /// </para>
 /// </summary>
-public class LlmEnabledModelsMigrationTests : IAsyncLifetime
+[Collection(SharedMigrationCollection.Name)]
+public class LlmEnabledModelsMigrationTests(SharedMigrationDatabases postgres) : IAsyncLifetime
 {
     private const string PreviousMigrationId = "20261113033350_AddUserFederatedIdentities";
 
@@ -36,15 +36,13 @@ public class LlmEnabledModelsMigrationTests : IAsyncLifetime
         ("openai", "gpt-5.6-terra"),
     ];
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("pgvector/pgvector:pg18")
-        .WithDatabase("buteco_agents_enabled_models_migration_test")
-        .WithUsername("buteco")
-        .WithPassword("buteco_test_password")
-        .Build();
+    // Um banco vazio por teste no servidor compartilhado, onde antes subia um contêiner por teste (change
+    // api-postgres-compartilhado, #354, D4).
+    private string _connectionString = string.Empty;
 
-    public Task InitializeAsync() => _postgres.StartAsync();
+    public async Task InitializeAsync() => _connectionString = await postgres.CreateDatabaseAsync();
 
-    public Task DisposeAsync() => _postgres.DisposeAsync().AsTask();
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
     public async Task OnADatabaseWithoutAgents_TheListIsExactlyTheNineOfTheStaticCatalog()
@@ -83,7 +81,7 @@ public class LlmEnabledModelsMigrationTests : IAsyncLifetime
     }
 
     private DbContextOptions<AppDbContext> Options() =>
-        new DbContextOptionsBuilder<AppDbContext>().UseButecoAgentsNpgsql(_postgres.GetConnectionString()).Options;
+        new DbContextOptionsBuilder<AppDbContext>().UseButecoAgentsNpgsql(_connectionString).Options;
 
     private async Task MigrateAsync(string? target)
     {

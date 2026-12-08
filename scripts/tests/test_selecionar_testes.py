@@ -9,6 +9,7 @@ checklist antes do PR, porque o G3 e o G4 acusam mudanças em apps/ e tests/, e 
 - G2: os 13 fixes de fixes-da-amostra.md, pelo diff de produção de cada um.
 - G3: todo projeto de teste do repositório é alcançado por uma regra.
 - G4: todo teste que lê arquivo de fora do próprio projeto tem regra que o alcance.
+- G5: o servidor Postgres compartilhado de tests/Shared/ seleciona só quem o vincula (#354).
 
 SELECIONAR_TESTES_SCRIPT, se definida, aponta outro arquivo do script (uma cópia mutada, para provar que um guarda
 reprova contra o defeito; convenção 15). Sem ela, o script versionado.
@@ -222,6 +223,48 @@ class G4LeituraCruzada(unittest.TestCase):
         sem_regra = sorted(self.achados() - cobertos)
         self.assertEqual(sem_regra, [], "leitura de arquivo de fora do projeto sem regra na seleção (design, D4): "
                                         + ", ".join(sem_regra))
+
+
+# Quem vincula o servidor compartilhado, lido aqui direto dos .csproj, sem o parser do script (convenção 15, sexta forma).
+VINCULO_DO_SERVIDOR = re.compile(r'<Compile\s+Include="[^"]*[\\/]tests[\\/]Shared[\\/]SharedPostgresServer\.cs"')
+
+
+class G5ServidorCompartilhado(unittest.TestCase):
+    """Regra 9 (#354, change api-postgres-compartilhado, D8): mudar só o servidor Postgres compartilhado roda a suíte
+    completa de cada projeto que o vincula, e nenhuma outra."""
+
+    def _quem_vincula(self):
+        return {Path(c).stem for c in ARQUIVOS if c.endswith(".csproj")
+                and VINCULO_DO_SERVIDOR.search((REPO / c).read_text(encoding="utf-8"))}
+
+    def test_seleciona_cada_projeto_que_o_vincula_e_nenhum_outro(self):
+        quem_vincula = self._quem_vincula()
+        self.assertIn("Buteco.Api.Tests", quem_vincula)
+        plano = _plano([sel.SERVIDOR_PG_COMPARTILHADO])
+        self.assertFalse(plano.tudo)
+        self.assertEqual(_ids(plano) - SEMPRE, quem_vincula)
+        for passo in plano.passos:
+            if passo.id in quem_vincula:
+                self.assertNotIn("--filter", passo.comando, "a suíte do projeto que vincula roda completa")
+
+    def test_nao_seleciona_quem_vincula_so_outro_arquivo_de_tests_shared(self):
+        obtido = _ids(_plano([sel.SERVIDOR_PG_COMPARTILHADO]))
+        self.assertNotIn("Buteco.Inbox.Tests", obtido)
+        self.assertNotIn("Buteco.Connectors.Tests", obtido)
+
+    def test_o_resto_de_tests_shared_continua_em_tudo(self):
+        self.assertTrue(_plano([sel.LEITOR_NGINX_DOTNET]).tudo)
+
+    def test_arquivo_ausente_faz_o_plano_falhar_nomeando_o(self):
+        original = sel.SERVIDOR_PG_COMPARTILHADO
+        ausente = "tests/Shared/ServidorQueNaoExiste.cs"
+        sel.SERVIDOR_PG_COMPARTILHADO = ausente
+        try:
+            with self.assertRaises(sel.ErroDeSelecao) as erro:
+                _plano([ausente])
+            self.assertIn(ausente, str(erro.exception))
+        finally:
+            sel.SERVIDOR_PG_COMPARTILHADO = original
 
 
 class Determinismo(unittest.TestCase):

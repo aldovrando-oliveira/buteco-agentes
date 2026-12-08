@@ -16,8 +16,8 @@ namespace Buteco.Api.Tests.Users;
 /// já existe vira <c>admin</c>; o <c>DEFAULT 'reader'</c> fica só no banco, para a imagem
 /// anterior numa volta atrás; o código nunca depende dele.
 /// </summary>
-[Collection(MigrationPostgresCollection.Name)]
-public class UserRoleMigrationTests(MigrationPostgresFixture postgres)
+[Collection(SharedMigrationCollection.Name)]
+public class UserRoleMigrationTests(SharedMigrationDatabases postgres)
 {
     private const string PreviousMigrationId = "20261102053419_AddUserAccessLinks";
 
