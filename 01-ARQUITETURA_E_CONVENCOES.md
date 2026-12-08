@@ -1933,7 +1933,10 @@ de propor algo nesta base:
     dublê e para a classe de concorrência cuja fixture muda (servidor compartilhado, fixture sem
     broker, outro pool). Os dois passam por esta convenção antes de a troca ficar: o defeito que a
     asserção protege é reintroduzido e a classe reprova com a infraestrutura nova. Verde com o
-    defeito devolve a classe à infraestrutura anterior.
+    defeito devolve a classe à infraestrutura anterior. Se o mesmo defeito também passa na
+    infraestrutura anterior (discriminação no worktree da baseline), o guarda já era fraco: vira
+    item em aberto no `02` e a classe não volta por isso (`api-postgres-compartilhado`, #354: a
+    corrida das varreduras da `KnowledgeDocumentCatalogTests`).
 
 16. **Papel visual que troca de ponta da escala precisa de variável
     declarada por esquema** — `gray[n]` é claro nos dois esquemas e

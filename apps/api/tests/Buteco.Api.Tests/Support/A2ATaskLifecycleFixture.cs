@@ -6,19 +6,20 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
 using Buteco.Api.Tests.Support;
+using Buteco.Tests.Shared;
 
 namespace Buteco.Api.Tests.Support;
 
 public sealed class A2ATaskLifecycleFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("pgvector/pgvector:pg18")
-        .WithDatabase("buteco_agents_a2a_test")
-        .WithUsername("buteco")
-        .WithPassword("buteco_test_password")
-        .Build();
+    // O banco do template desta classe no servidor compartilhado do processo (change api-postgres-compartilhado, #354,
+    // D3), no lugar do contêiner próprio de antes.
+    private SharedDatabase? _database;
+
+    private string DatabaseConnectionString =>
+        _database?.ConnectionString ?? throw new InvalidOperationException("o banco da classe ainda não foi criado");
 
     private readonly RabbitMqContainer _rabbitMq = new RabbitMqBuilder("rabbitmq:4.3-management")
         .WithUsername("buteco")
@@ -39,7 +40,7 @@ public sealed class A2ATaskLifecycleFixture : WebApplicationFactory<Program>, IA
                 services.Remove(descriptor);
             }
 
-            services.AddDbContext<AppDbContext>(options => options.UseButecoAgentsNpgsql(_postgres.GetConnectionString()));
+            services.AddDbContext<AppDbContext>(options => options.UseButecoAgentsNpgsql(DatabaseConnectionString));
 
             services.Configure<RabbitMqOptions>(options =>
             {
@@ -59,7 +60,9 @@ public sealed class A2ATaskLifecycleFixture : WebApplicationFactory<Program>, IA
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        await Task.WhenAll(_postgres.StartAsync(), _rabbitMq.StartAsync());
+        var database = ApiSharedPostgres.Server.CreateFromTemplateAsync();
+        await Task.WhenAll(database, _rabbitMq.StartAsync());
+        _database = await database;
 
         using var scope = Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -72,7 +75,13 @@ public sealed class A2ATaskLifecycleFixture : WebApplicationFactory<Program>, IA
 
     async Task IAsyncLifetime.DisposeAsync()
     {
-        await _postgres.DisposeAsync();
+        // O host antes do banco: os serviços de fundo param de usar o pool, e só então o banco é apagado.
+        await DisposeAsync();
+        if (_database is not null)
+        {
+            await _database.DisposeAsync();
+        }
+
         await _rabbitMq.DisposeAsync();
     }
 }

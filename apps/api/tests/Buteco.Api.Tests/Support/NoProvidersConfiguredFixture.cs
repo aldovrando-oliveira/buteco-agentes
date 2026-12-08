@@ -5,8 +5,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Testcontainers.PostgreSql;
 using Buteco.Api.Tests.Support;
+using Buteco.Tests.Shared;
 
 namespace Buteco.Api.Tests.Support;
 
@@ -20,11 +20,12 @@ namespace Buteco.Api.Tests.Support;
 /// </summary>
 public sealed class NoProvidersConfiguredFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("pgvector/pgvector:pg18")
-        .WithDatabase("buteco_agents_no_providers_test")
-        .WithUsername("buteco")
-        .WithPassword("buteco_test_password")
-        .Build();
+    // O banco do template desta classe no servidor compartilhado do processo (change api-postgres-compartilhado, #354,
+    // D3), no lugar do contêiner próprio de antes.
+    private SharedDatabase? _database;
+
+    private string DatabaseConnectionString =>
+        _database?.ConnectionString ?? throw new InvalidOperationException("o banco da classe ainda não foi criado");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -47,7 +48,7 @@ public sealed class NoProvidersConfiguredFixture : WebApplicationFactory<Program
                 services.Remove(descriptor);
             }
 
-            services.AddDbContext<AppDbContext>(options => options.UseButecoAgentsNpgsql(_postgres.GetConnectionString()));
+            services.AddDbContext<AppDbContext>(options => options.UseButecoAgentsNpgsql(DatabaseConnectionString));
         });
     }
 
@@ -59,7 +60,7 @@ public sealed class NoProvidersConfiguredFixture : WebApplicationFactory<Program
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        await _postgres.StartAsync();
+        _database = await ApiSharedPostgres.Server.CreateFromTemplateAsync();
 
         using var scope = Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -72,6 +73,11 @@ public sealed class NoProvidersConfiguredFixture : WebApplicationFactory<Program
 
     async Task IAsyncLifetime.DisposeAsync()
     {
-        await _postgres.DisposeAsync();
+        // O host antes do banco: os serviços de fundo param de usar o pool, e só então o banco é apagado.
+        await DisposeAsync();
+        if (_database is not null)
+        {
+            await _database.DisposeAsync();
+        }
     }
 }

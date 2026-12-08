@@ -14,8 +14,8 @@ namespace Buteco.Api.Tests.Identity;
 /// emissor-oidc-api, D7). Cada anel aqui é o de uma instância: processo próprio, banco
 /// comum, e nada em comum além do lock do Postgres.
 /// </summary>
-[Collection(MigrationPostgresCollection.Name)]
-public class IdentityKeyRingConcurrencyTests(MigrationPostgresFixture postgres)
+[Collection(SharedMigrationCollection.Name)]
+public class IdentityKeyRingConcurrencyTests(SharedMigrationDatabases postgres)
 {
     [Fact]
     public async Task TwoConcurrentChecks_AgainstAnEmptyTable_CreateOneKeyOfEachUsage()

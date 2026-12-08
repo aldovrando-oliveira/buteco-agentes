@@ -17,8 +17,8 @@ namespace Buteco.Api.Tests.Identity;
 /// <c>Skipped</c> e reprova (registro no tasks.md, 3.7).
 /// </para>
 /// </summary>
-[Collection(MigrationPostgresCollection.Name)]
-public class IdentityTokenPruneConcurrencyTests(MigrationPostgresFixture postgres)
+[Collection(SharedMigrationCollection.Name)]
+public class IdentityTokenPruneConcurrencyTests(SharedMigrationDatabases postgres)
 {
     // Mais que um lote de 1.000, para os ciclos concorrentes se cruzarem entre lotes.
     private const int Dead = 2_500;

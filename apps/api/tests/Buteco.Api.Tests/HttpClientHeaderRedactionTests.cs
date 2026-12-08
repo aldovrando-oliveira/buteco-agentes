@@ -24,7 +24,7 @@ namespace Buteco.Api.Tests;
 /// um guarda por varredura de linhas de log exigiria.
 /// </para>
 /// </summary>
-public class HttpClientHeaderRedactionTests(ApiFactoryFixture factory) : IClassFixture<ApiFactoryFixture>
+public class HttpClientHeaderRedactionTests(OwnContainerApiFactoryFixture factory) : IClassFixture<OwnContainerApiFactoryFixture>
 {
     [Theory]
     [InlineData("X-API-TOKEN")]

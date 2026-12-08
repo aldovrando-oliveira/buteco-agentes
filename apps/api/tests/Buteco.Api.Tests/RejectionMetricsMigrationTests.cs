@@ -21,8 +21,8 @@ namespace Buteco.Api.Tests;
 /// (#110). Só a fonte do contêiner mudou; nenhuma asserção.
 /// </para>
 /// </summary>
-[Collection(MigrationPostgresCollection.Name)]
-public class RejectionMetricsMigrationTests(MigrationPostgresFixture postgres) : IAsyncLifetime
+[Collection(SharedMigrationCollection.Name)]
+public class RejectionMetricsMigrationTests(SharedMigrationDatabases postgres) : IAsyncLifetime
 {
     private string _connectionString = null!;
 

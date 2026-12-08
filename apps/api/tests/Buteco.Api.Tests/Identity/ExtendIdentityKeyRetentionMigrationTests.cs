@@ -17,8 +17,8 @@ namespace Buteco.Api.Tests.Identity;
 /// reprova na chave de 24 h (registro no tasks.md, 6.9).
 /// </para>
 /// </summary>
-[Collection(MigrationPostgresCollection.Name)]
-public class ExtendIdentityKeyRetentionMigrationTests(MigrationPostgresFixture postgres)
+[Collection(SharedMigrationCollection.Name)]
+public class ExtendIdentityKeyRetentionMigrationTests(SharedMigrationDatabases postgres)
 {
     private const string PreviousMigrationId = "20261031144517_AddLocalUsers";
 

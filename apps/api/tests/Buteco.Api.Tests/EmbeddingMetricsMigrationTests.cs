@@ -2,7 +2,6 @@ using Buteco.Api.Infrastructure;
 using Buteco.Api.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
-using Testcontainers.PostgreSql;
 
 namespace Buteco.Api.Tests;
 
@@ -14,31 +13,30 @@ namespace Buteco.Api.Tests;
 /// sincronizados por disciplina, e é o par de testes que transforma a disciplina
 /// em verificação. Mesmo molde de <see cref="ExecutionMetricsMigrationTests"/>.
 /// </summary>
-public class EmbeddingMetricsMigrationTests : IAsyncLifetime
+[Collection(SharedMigrationCollection.Name)]
+public class EmbeddingMetricsMigrationTests(SharedMigrationDatabases postgres) : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("pgvector/pgvector:pg18")
-        .WithDatabase("buteco_agents_embedding_metrics_test")
-        .WithUsername("buteco")
-        .WithPassword("buteco_test_password")
-        .Build();
+    // Um banco vazio por teste no servidor compartilhado, onde antes subia um contêiner por teste (change
+    // api-postgres-compartilhado, #354, D4).
+    private string _connectionString = string.Empty;
 
     public async Task InitializeAsync()
     {
-        await _postgres.StartAsync();
+        _connectionString = await postgres.CreateDatabaseAsync();
 
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseButecoAgentsNpgsql(_postgres.GetConnectionString())
+            .UseButecoAgentsNpgsql(_connectionString)
             .Options;
 
         await using var dbContext = new AppDbContext(options);
         await dbContext.Database.MigrateAsync();
     }
 
-    public Task DisposeAsync() => _postgres.DisposeAsync().AsTask();
+    public Task DisposeAsync() => Task.CompletedTask;
 
     private async Task<T?> ScalarAsync<T>(string sql)
     {
-        await using var connection = new NpgsqlConnection(_postgres.GetConnectionString());
+        await using var connection = new NpgsqlConnection(_connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand(sql, connection);
         var value = await command.ExecuteScalarAsync();

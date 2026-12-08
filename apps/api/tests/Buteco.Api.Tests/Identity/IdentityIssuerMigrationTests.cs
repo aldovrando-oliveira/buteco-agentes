@@ -10,8 +10,8 @@ namespace Buteco.Api.Tests.Identity;
 /// no molde de <see cref="RejectionMetricsMigrationTests"/>. Como lá, não há espelho em
 /// <c>apps/workers</c>: ninguém lá lê tabela de identidade.
 /// </summary>
-[Collection(MigrationPostgresCollection.Name)]
-public class IdentityIssuerMigrationTests(MigrationPostgresFixture postgres) : IAsyncLifetime
+[Collection(SharedMigrationCollection.Name)]
+public class IdentityIssuerMigrationTests(SharedMigrationDatabases postgres) : IAsyncLifetime
 {
     private string _connectionString = null!;
 

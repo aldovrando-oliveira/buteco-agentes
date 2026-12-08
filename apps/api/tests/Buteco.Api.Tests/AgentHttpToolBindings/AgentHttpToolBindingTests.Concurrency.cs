@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Buteco.Api.Tests.Support;
 using Npgsql;
 
 namespace Buteco.Api.Tests.AgentHttpToolBindings;
@@ -36,11 +37,7 @@ public partial class AgentHttpToolBindingTests
     {
         for (var attempt = 0; attempt < 300; attempt++)
         {
-            await using var command = new NpgsqlCommand(
-                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()",
-                connection,
-                transaction);
-            if ((long)(await command.ExecuteScalarAsync())! > 0)
+            if (await LockWaits.BlockedBackendsAsync(connection, transaction) > 0)
             {
                 return;
             }

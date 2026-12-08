@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Testcontainers.PostgreSql;
 using Buteco.Api.Tests.Support;
+using Buteco.Tests.Shared;
 using Buteco.Api.Knowledge.Indexing;
 
 namespace Buteco.Api.Tests.Support;
@@ -24,9 +25,9 @@ public class ApiFactoryFixture : WebApplicationFactory<Program>, IAsyncLifetime
     protected virtual string? ConfiguredPublicBaseUrl => PublicBaseUrl;
 
     /// <summary>
-    /// O banco de OUTRO host, em vez do contêiner próprio: o host que volta "depois de um reinício", no mesmo banco e
-    /// com o mesmo anel (change conectar-falha-minha-conta, #281, D4). Nulo: o contêiner próprio, como sempre.
-    /// Com valor, este host não sobe nem apaga contêiner; só confere a migração e carrega o anel.
+    /// O banco de OUTRO host, em vez de um banco próprio: o host que volta "depois de um reinício", no mesmo banco e
+    /// com o mesmo anel (change conectar-falha-minha-conta, #281, D4). Nulo: o banco próprio da classe, como sempre.
+    /// Com valor, este host não pede nem apaga banco; só confere a migração e carrega o anel.
     /// </summary>
     protected virtual string? SharedDatabaseConnectionString => null;
 
@@ -34,11 +35,16 @@ public class ApiFactoryFixture : WebApplicationFactory<Program>, IAsyncLifetime
     // diretamente nesta fixture — mesmos valores de TestAuthentication.
     public const string KnownOperatorPassword = TestAuthentication.KnownOperatorPassword;
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("pgvector/pgvector:pg18")
-        .WithDatabase("buteco_agents_test")
-        .WithUsername("buteco")
-        .WithPassword("buteco_test_password")
-        .Build();
+    /// <summary>
+    /// <c>true</c> sobe um contêiner Postgres só desta classe, como antes da F2. É a exceção, por tipo, para as classes
+    /// que a change api-postgres-compartilhado (#354, D6) deixa fora do servidor compartilhado: as <c>[MCP]</c>
+    /// anteriores ao aviso da #340, pela <see cref="OwnContainerApiFactoryFixture"/>. O padrão é o banco próprio da
+    /// classe no servidor compartilhado do processo (<see cref="ApiSharedPostgres"/>; convenção 5 do 01).
+    /// </summary>
+    protected virtual bool UsesOwnContainer => false;
+
+    private PostgreSqlContainer? _postgres;
+    private SharedDatabase? _database;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -149,10 +155,14 @@ public class ApiFactoryFixture : WebApplicationFactory<Program>, IAsyncLifetime
     private volatile bool _migrated;
 
     /// <summary>
-    /// A conexão do Postgres do contêiner, para um processo à parte, como o comando de emergência
+    /// A conexão do banco desta classe, para um processo à parte, como o comando de emergência
     /// das 2 etapas rodado pelo binário (change verificacao-2-etapas-obrigatoria, D6).
     /// </summary>
-    public string PostgresConnectionString => SharedDatabaseConnectionString ?? _postgres.GetConnectionString();
+    public string PostgresConnectionString =>
+        SharedDatabaseConnectionString
+        ?? _database?.ConnectionString
+        ?? _postgres?.GetConnectionString()
+        ?? throw new InvalidOperationException("o banco da classe ainda não foi criado (InitializeAsync)");
 
     /// <summary>
     /// <c>false</c> deixa o banco sem migrar depois de subir o host: é o estado em que o
@@ -165,7 +175,23 @@ public class ApiFactoryFixture : WebApplicationFactory<Program>, IAsyncLifetime
     {
         if (SharedDatabaseConnectionString is null)
         {
-            await _postgres.StartAsync();
+            if (UsesOwnContainer)
+            {
+                _postgres = new PostgreSqlBuilder(ApiSharedPostgres.Image)
+                    .WithDatabase("buteco_agents_test")
+                    .WithUsername("buteco")
+                    .WithPassword("buteco_test_password")
+                    .Build();
+                await _postgres.StartAsync();
+            }
+            else
+            {
+                // Banco do template, já migrado, quando a fixture migra; vazio do template1 quando não migra (o gate do
+                // anel antes da migração). O MigrateAsync abaixo continua: com o template ele não aplica nada.
+                _database = MigratesOnInitialize
+                    ? await ApiSharedPostgres.Server.CreateFromTemplateAsync()
+                    : await ApiSharedPostgres.Server.CreateEmptyAsync();
+            }
         }
 
         if (MigratesOnInitialize)
@@ -226,6 +252,18 @@ public class ApiFactoryFixture : WebApplicationFactory<Program>, IAsyncLifetime
             return;
         }
 
-        await _postgres.DisposeAsync();
+        if (_postgres is not null)
+        {
+            await _postgres.DisposeAsync();
+            return;
+        }
+
+        if (_database is not null)
+        {
+            // O host antes do banco: os serviços de fundo (anel, varredura, limpeza de tokens) param de usar o pool, e só
+            // então o banco é apagado. O Dispose que o xUnit chama depois encontra o host já descartado.
+            await DisposeAsync();
+            await _database.DisposeAsync();
+        }
     }
 }

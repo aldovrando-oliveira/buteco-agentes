@@ -37,8 +37,8 @@ public sealed class MeasurementFactAttribute : FactAttribute
 /// </para>
 /// </summary>
 [Trait("Category", "Medicao")]
-[Collection(MigrationPostgresCollection.Name)]
-public class IdentityTokenPruneQueryPlanTests(MigrationPostgresFixture postgres, ITestOutputHelper output)
+public class IdentityTokenPruneQueryPlanTests(QueryPlanPostgresFixture postgres, ITestOutputHelper output)
+    : IClassFixture<QueryPlanPostgresFixture>
 {
     private const int Tokens = 150_000;
     private const int Authorizations = 1_500;

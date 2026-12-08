@@ -223,8 +223,7 @@ public class UserRoleChangeTests(UserRoleChangeTests.Fixture factory) : IClassFi
     {
         for (var attempt = 0; attempt < 200; attempt++)
         {
-            await using var waiting = new Npgsql.NpgsqlCommand("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted", holder);
-            if ((long)(await waiting.ExecuteScalarAsync())! > 0)
+            if (await LockWaits.AdvisoryWaitersAsync(holder) > 0)
             {
                 return;
             }

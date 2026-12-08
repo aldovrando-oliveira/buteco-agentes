@@ -2,7 +2,6 @@ using Buteco.Api.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Testcontainers.PostgreSql;
 using Buteco.Api.Tests.Support;
 
 namespace Buteco.Api.Tests;
@@ -15,25 +14,24 @@ namespace Buteco.Api.Tests;
 /// `AddMcpServerCatalog`, depois até a última) para simular um vínculo
 /// pré-existente no ambiente, em vez de migrar direto para o schema atual.
 /// </summary>
-public class AgentMcpServerAllowedToolsMigrationTests : IAsyncLifetime
+[Collection(SharedMigrationCollection.Name)]
+public class AgentMcpServerAllowedToolsMigrationTests(SharedMigrationDatabases postgres) : IAsyncLifetime
 {
     private const string PreviousMigrationId = "20260802163110_AddMcpServerCatalog";
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("pgvector/pgvector:pg18")
-        .WithDatabase("buteco_agents_migration_test")
-        .WithUsername("buteco")
-        .WithPassword("buteco_test_password")
-        .Build();
+    // Um banco vazio por teste no servidor compartilhado, onde antes subia um contêiner por teste (change
+    // api-postgres-compartilhado, #354, D4).
+    private string _connectionString = string.Empty;
 
-    public Task InitializeAsync() => _postgres.StartAsync();
+    public async Task InitializeAsync() => _connectionString = await postgres.CreateDatabaseAsync();
 
-    public Task DisposeAsync() => _postgres.DisposeAsync().AsTask();
+    public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
     public async Task ExistingAgentMcpServerBinding_MigratesToEmptyAllowedTools()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseButecoAgentsNpgsql(_postgres.GetConnectionString())
+            .UseButecoAgentsNpgsql(_connectionString)
             .Options;
 
         await using (var dbContext = new AppDbContext(options))

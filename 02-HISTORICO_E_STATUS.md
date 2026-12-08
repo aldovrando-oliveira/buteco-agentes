@@ -8790,12 +8790,17 @@ implementação (o custo de DI da causa 1 não era visível antes de injetar).
   - a amostra dos 13 fixes mede se o guarda do defeito está na seleção, e não se um
     defeito novo seria pego, e é enviesada para o que é isolável.
   - **O que cobre:** o fechamento completo, antes do archive (convenção 19).
-  - **Refinamento possível, sem gatilho:** `tests/Shared/**` selecionar só os três
-    projetos que linkam o arquivo, em vez de tudo.
-    A F2 (#354, `suites-dotnet-mais-leves`) faz esse refinamento para o arquivo
-    vinculado novo do servidor Postgres compartilhado: ele seleciona só as suítes que
-    o vinculam, com teste do próprio seletor. O resto de `tests/Shared/` continua
-    como está.
+  - **Refinamento possível, sem gatilho:** `tests/Shared/**` selecionar só os
+    projetos que vinculam o arquivo, em vez de tudo.
+    - **O mecanismo existe** desde a F2 (#354, `api-postgres-compartilhado`): o
+      `_dono` do script, que lê os `<Compile Include … Link>` dos `.csproj` (até aqui só
+      para achar o dono de um leitor nas linhas de leitura cruzada), passa a decidir a seleção de um arquivo de
+      `tests/Shared/`. A regra vale só para o `tests/Shared/SharedPostgresServer.cs`,
+      que seleciona a suíte completa de quem o vincula, com teste do próprio seletor.
+    - **O `NginxRouting.cs` e o resto de `tests/Shared/` continuam em "tudo"**
+      (decisão do dono na revisão da F2).
+    - **Gatilho para generalizar:** um segundo arquivo de `tests/Shared/` que caia em
+      "tudo" sem precisar.
   - **Limite do `.gitignore`:** se ele passar a esconder um projeto de teste, a
     descoberta do script e a do guarda de alcance (G3) deixam de vê-lo juntas,
     porque as duas partem da mesma lista de arquivos.
@@ -8809,6 +8814,44 @@ implementação (o custo de DI da causa 1 não era visível antes de injetar).
   latência real esconderia a carga que o reproduz. **Gatilho:** qualquer change que toque a fixture dessa classe.
 - **Classes de host do `apps/workers` fora da `WorkerHostCollection`** (#358, achado do inventário da #352). Não
   bloqueia nenhuma fatia. **Gatilho:** o fim da F5 (#355).
+- **Duas falhas da baseline do `apps/api` da F2, sem conclusão de causa** (`api-postgres-compartilhado`, #354; baseline
+  em `02077dc`, 07/12/2026, saída em `~/.cache/buteco-agents/354-baseline/`). As duas rodadas foram inconclusivas pela
+  regra assimétrica, repetidas e aprovadas:
+  - `KnowledgeBaseIndexingSummaryTests.SummaryQuery_CostDoesNotGrowWithNumberOfBases` (b1, `:152`): `Expected: 2,
+    Actual: 3` consultas, com CPU 41 / 52, a mais baixa da série;
+  - `TwoFactorRequiredRenewalTests.Renewal_WithoutTwoFactor_IsInvalidGrant_ThePanelEndsTheSession` e
+    `TwoFactorRequiredRenewalTests.Renewal_WithTwoFactor_Renews` (b3): `Npgsql.NpgsqlException: Received unknown
+    response H for SSLRequest (expecting S or N)`. **Hipótese, não conclusão:** a porta mapeada do Postgres da classe
+    reaproveitada por algo que responde HTTP.
+
+  Na baseline nova da F2, sobre `bbd40f4` (três rodadas aprovadas, `354-baseline-bbd40f4/`), as duas não
+  reapareceram. Isso não conclui causa.
+
+  Na série do fechamento da F2 (08/12/2026, sete rodadas aprovadas, três da change em `8090349` e quatro da baseline
+  em `a272713`), as três passaram em todas. Isso também não conclui causa, e o item continua.
+
+  Se reaparecerem do lado da F2, compara-se com a baseline antes de concluir. Se sumirem, a F2 não conta como correção
+  sem prova (design da F2, D10). **Gatilho:** uma terceira ocorrência de qualquer uma, de qualquer lado.
+- **Compose de outro projeto na VM do Podman invalida rodada de medição** (`api-postgres-compartilhado`, #354, série do
+  fechamento de 08/12/2026, `~/.cache/buteco-agents/api-postgres-compartilhado/fechamento/b1/api-events.txt`).
+  - **O que aconteceu:** na b1 da baseline, o `buteco-portal_web_1`, compose de outro projeto, foi criado e removido 6
+    vezes na mesma VM.
+  - **O efeito:** a rodada aprovou (708,4 s), mas saiu da faixa, e a série precisou da b4.
+  - **O que vale daqui em diante:** a medição exige a VM sem outros composes. O roteiro de suíte registra o
+    `podman events` da janela, mas não impede que outro projeto suba nela.
+  - **Gatilho:** qualquer série de fechamento ou baseline de duração (F5 #355, F3 #356), ou um roteiro que confira e
+    recuse a VM com compose de fora antes da rodada (regra em `docs/development.md`, "Rodar os testes").
+- **Guarda fraco pré-existente: a corrida das duas varreduras de indexação não pega a varredura sem lock**
+  (`api-postgres-compartilhado`, #354, defeito 2 da D5; saídas em
+  `~/.cache/buteco-agents/api-postgres-compartilhado/guardas/conc-2/`).
+  - **O defeito:** o `FOR UPDATE SKIP LOCKED` sai da varredura (`KnowledgeIndexingRequestDispatcher.cs:159`).
+  - **O que se viu:** a `KnowledgeDocumentCatalogTests.TwoConcurrentSweeps_PublishEachRequestExactlyOnce` passou 3/3,
+    tanto com a fixture nova (servidor compartilhado) quanto com a antiga (contêiner próprio, worktree em `a272713`).
+  - **O guarda efetivo** é o par determinístico `DispatchQueries_AreEmittedWithForUpdateSkipLocked`, que reprovou 3/3
+    nas duas, como a própria classe documenta.
+  - A F2 não enfraqueceu o guarda, e a classe fica no servidor compartilhado.
+  - **Gatilho:** qualquer change que toque a varredura ou esse teste, ou que precise de prova de comportamento (e não
+    só de SQL emitido) da varredura concorrente.
 - **`TaskJobMessage` api → workers: coberto só implicitamente pelo round-trip, sem teste de acordo (convenção 11)**
   (`workers-sem-rabbitmq-nao-usado`, #353). A forma que o `apps/api` publica (`Buteco.Api.Messaging.TaskJobMessage`,
   pelo `RabbitMqTaskJobPublisher` dele) e a que o `apps/workers` lê (`Buteco.Workers.Messaging.TaskJobMessage`, no
@@ -20606,3 +20649,66 @@ O `docs/inventario-testes.md` ganhou a conferência da #343 por cima da versão 
 - **#345:** o espelho de `agent_http_tool_operations` no `apps/workers` (nome, PK, as duas FKs `Cascade`, o índice único e a coluna `FunctionName`, que a execução não deve ler: o nome é o da operação); a Ferramenta inativa filtrada na resolução; o dedupe ainda trata MCP, conhecimento e delegação, com as Ferramentas por último.
 - **#349:** o que a tela recebe (D7 do design arquivado), a divergência do protótipo, a operação nova desmarcada, as mensagens de colisão em `operationIds` e uma chamada de operações por Ferramenta.
 - **#348:** a recusa do renomeio em `functionName`, com os agentes afetados na mensagem.
+
+## `api-postgres-compartilhado` — F2 da #352: o `apps/api` no servidor Postgres compartilhado com template (#354)
+
+**Change proposta em 07/12/2026 e implementada em 08/12/2026**, na branch `test/354-api-postgres-compartilhado`.
+- **Merges da `main`:** a branch recebeu merge de `bbd40f4` (#343) e de `a272713` (#344), sem rebase.
+- **Escopo:** só testes do `apps/api`, `tests/Shared/`, `scripts/` e docs. O diff de `apps/api/src` é vazio.
+- **Arquivada** em `openspec/changes/archive/2026-12-08-api-postgres-compartilhado/`, com sync da spec `test-infrastructure`.
+
+**O que entrou:**
+
+- **`tests/Shared/SharedPostgresServer.cs`, vinculado ao `Buteco.Api.Tests`:** um servidor Postgres por processo de teste.
+  - O banco de cada classe é copiado de um template migrado uma vez, ou é vazio, do `template1`.
+  - No fim da classe, o banco é apagado com `DROP DATABASE … WITH (FORCE)`.
+  - O arquivo não tem tipo de app; a imagem e a migração chegam pelo `ApiSharedPostgres`.
+- **As fixtures, por destino:**
+  - **Banco do template:** a `ApiFactoryFixture` e as derivadas, 145 classes.
+  - **Banco vazio:** 16 classes, numa coleção de migration nova, cujos bancos não usam pool.
+  - **Contêiner próprio:** a `QueryPlanPostgresFixture`, que só sobe com `BUTECO_MEDICAO=1`, e as `[MCP]` anteriores ao
+    aviso da #340.
+  - **Contêineres por rodada:** a suíte passa de 190 Postgres para 25.
+- **`Support/LockWaits.cs`:** o `pg_locks` e o `pg_stat_activity` dos guardas, filtrados pelo próprio banco.
+- **`selecionar-testes.py`, regra 9:** uma mudança só no arquivo vinculado seleciona a suíte completa de quem o vincula
+  (testes G5).
+- **Spec `test-infrastructure` (deltas MODIFIED):**
+  - **O descarte do banco, como medido:** o host é descartado e o `FORCE` encerra as sessões do pool que o `UseVector()`
+    mantém no processo. O descarte do host e o `ClearPool` não fecham essas sessões; a sonda mediu 5 sessões antes e
+    depois do descarte, e 0 depois do `DROP`.
+  - **A exceção do guarda que já era fraco**, também na convenção 15 do `01`.
+
+**O que o apply mediu:**
+
+- **`max_connections` 100, o padrão da imagem.**
+  - **O pico medido** foi de 9 conexões de cliente, com 4 ativas e 6 bancos conectados.
+  - **A primeira rodada completa reprovou 15 casos por `53300`:** cada banco da coleção de migration guardava uma conexão
+    ociosa, num pool que o `ClearPool` não alcança. A correção foi entregar os bancos dessa coleção sem pool.
+  - **O `FORCE` pode esconder um vazamento novo.** A garantia é a medida de pico, a refazer quando a fixture mudar.
+- **Guardas (convenção 15), 14 defeitos em 11 classes `[conc]`:** cada defeito teve 3 rodadas válidas com o defeito e 3
+  revertidas, com CPU 100 do início ao fim e nenhuma descartada.
+  - Todos reprovaram nos casos nomeados.
+  - **No defeito 2**, a corrida das varreduras passou também na fixture antiga: é guarda fraco pré-existente, com item em
+    aberto, e a classe fica.
+  - As saídas estão em `~/.cache/buteco-agents/api-postgres-compartilhado/guardas/`.
+
+**Série do fechamento, pela D10 (08/12/2026; tabela no design da change, seção "Série do fechamento", em
+`openspec/changes/archive/2026-12-08-api-postgres-compartilhado/`):**
+
+- **Os dois lados:** change em `8090349`, baseline em `a272713`, alternadas.
+  - **Change:** c1 432,8 s, c2 333,5 s e c3 322,1 s.
+  - **Baseline:** b2 701,7 s, b3 417,5 s e b4 413,2 s.
+  - **A b1 (708,4 s) ficou fora da faixa:** o compose de outro projeto, `buteco-portal_web_1`, subiu na janela. Por isso
+    a b4 entrou, pela regra 2.
+  - Todas as rodadas foram aprovadas com 6 threads.
+- **Decisão: série inconclusiva, ganho não demonstrado pela D10 (84,0 s nas medianas, faixas sobrepostas pela c1 com CPU mín. 30); nas rodadas com CPU mín. 60–62, −87,6 s, só como leitura, coerente com a POC da #352.** Sem nova medição (decisão do dono). As faixas se sobrepõem: a c1,
+  com CPU mínima 30, passa da b4.
+  - A diferença das medianas é **84,0 s** (417,5 contra 333,5 s).
+  - Contra a D4 da #352, ela cai dentro da faixa [M] (−76 a −92 s), sem a parte [E] por cima.
+  - O regime de CPU explica a sobreposição. Nenhuma rodada foi acrescentada nem retirada depois do resultado.
+- **Os casos:** nenhum caso da baseline falta na change; ela tem 8 casos a mais, que são os de apoio.
+  - Nenhum caso mudou de resultado.
+  - As classes de prazo ficaram no mesmo patamar dos dois lados.
+  - As falhas registradas da baseline não reapareceram, e o item em aberto continua.
+- **Round-trips pedidos pelo seletor:** `CrossAppTaskStoreCompatibility` 10/10, `InboxOrchestratorRoundTrip` 16/16 e
+  `ApiConnectorsRoundTrip` 12/12; `check-docs`, os testes de `scripts/` e o `openspec validate --strict` passaram.
