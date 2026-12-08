@@ -571,7 +571,8 @@ não têm conexão aberta.
     `NpgsqlDataSource` que o `UseVector()` monta mora no provedor de serviços interno do EF, que é do processo e não
     do host.
   - **Quem fecha:** o `FORCE` encerra as sessões, e o banco tem nome único, então o pool nunca reusa a conexão morta.
-  - **O cenário "Banco e pool desfeitos no fim da classe"** passa a dizer isso: delta MODIFIED do requisito "Reuso de
+  - **O cenário "Host descartado e banco apagado com FORCE no fim da classe" (antes "Banco e pool desfeitos no fim
+    da classe")** passa a dizer isso: delta MODIFIED do requisito "Reuso de
     servidor com banco próprio por classe".
 
 ### D10. Medição: série, nomes e classes de prazo
@@ -700,6 +701,74 @@ Nada vai para `libs/` (D13 da #352: `libs/` é de produção). Nenhum `ProjectRe
   `194f325`).
 - **Comentário do arquivo vinculado:** o resumo do `CreateEmptyAsync` citava a tabela de histórico do EF e passou a
   dizer "sem tabela nenhuma" (tarefa 7.7).
+
+## Série do fechamento (08/12/2026)
+
+- **Os dois lados:** change em `8090349` (o commit do apply), baseline em `a272713`; nos dois, o worktree estava limpo
+  e no mesmo commit da `main`.
+  - A `main` foi conferida antes de cada rodada, e continuou em `a272713` do começo ao fim.
+- **Ordem:** (c1 b1), (b2 c2), (c3 b3) e depois a b4.
+- **Onde está:** a saída fica em `~/.cache/buteco-agents/api-postgres-compartilhado/fechamento/`, e os roteiros são o
+  `354-fechamento.sh` e o `354-fechamento-b4.sh`.
+- **Em todas as rodadas:** 6 threads no `.trx`, 1 caso ignorado e veredito APROVADA.
+
+| Rodada | Lado | Duração | Casos | Contêineres iniciados | CPU mín. / mediana | Comparável |
+|---|---|---|---|---|---|---|
+| c1 | change | 432,8 s | 2587 + 1 ignorado | 25 Postgres + 2 RabbitMQ | 30 / 53 | sim |
+| b1 | baseline | 708,4 s | 2579 + 1 ignorado | 190 Postgres + 2 RabbitMQ + 6 `buteco-portal_web_1` | 34 / 46 | **não**: o compose de outro projeto subiu e caiu 6 vezes na janela (regra 1) |
+| b2 | baseline | 701,7 s | 2579 + 1 ignorado | 190 Postgres + 2 RabbitMQ | 30 / 46 | sim |
+| c2 | change | 333,5 s | 2587 + 1 ignorado | 25 Postgres + 2 RabbitMQ | 62 / 79 | sim |
+| c3 | change | 322,1 s | 2587 + 1 ignorado | 25 Postgres + 2 RabbitMQ | 60 / 69 | sim |
+| b3 | baseline | 417,5 s | 2579 + 1 ignorado | 190 Postgres + 2 RabbitMQ | 62 / 67 | sim |
+| b4 | baseline | 413,2 s | 2579 + 1 ignorado | 190 Postgres + 2 RabbitMQ | 62 / 67 | sim; rodada pela regra 2, porque a b1 saiu da faixa |
+
+**Decisão pela D10: inconclusiva, ganho não afirmado.**
+
+- **As faixas se sobrepõem:**
+  - change: 322,1 a 432,8 s;
+  - baseline: 413,2 a 701,7 s.
+
+  A rodada mais longa da change (c1) passa da mais curta da baseline (b4).
+- **Diferença das medianas, sem ganho declarado** (regra 5): 417,5 − 333,5 = **84,0 s**.
+- **O regime de CPU explica a sobreposição:**
+  - a c1 e a b2 rodaram com CPU mínima 30 e mediana 53 e 46;
+  - as outras quatro comparáveis, com mínima 60 a 62 e mediana 67 a 79.
+  - Isso só descreve a série: nenhuma rodada foi acrescentada nem retirada depois do resultado.
+- **Contra a D4 da #352** ([M] −91,7 s, faixa −76 a −92, mais [E] −10 a −15 s): a diferença das medianas, −84,0 s,
+  cai dentro da faixa [M] e fica 7,7 s abaixo da mediana dela.
+  - **A parte [E] não apareceu por cima:** o total ficou abaixo da soma (−102 a −107 s).
+  - **O desvio que a série permite explicar:** as medianas misturam os dois regimes de CPU.
+  - **Só no regime alto** (c2 e c3 contra b3 e b4) as medianas dão 327,8 contra 415,4 s, ou −87,6 s. Esse número é
+    só leitura e não substitui o declarado.
+- **Nomes (7.3):** a lista da b1, a primeira aprovada da baseline, tem 2580 casos.
+  - Nas três rodadas da change, nenhum caso dela falta, e há 8 a mais: os 7 da `SharedPostgresServerTests` e o
+    `OwnContainerApiFactoryFixtureTests`.
+  - Nenhum caso muda de resultado entre os lados: o único não executado é o mesmo ignorado.
+  - Os pares "com item"/"sem item" continuam com os dois lados, porque nenhum nome da baseline falta.
+- **Classes de prazo:** soma das durações por rodada, em segundos, e o caso mais longo de cada lado.
+
+  | Classe | b1 b2 b3 | c1 c2 c3 | Caso mais longo (baseline / change) |
+  |---|---|---|---|
+  | `FederatedProviderHangingTests` | 12,9 11,7 10,8 | 11,5 10,8 10,6 | 12,9 / 11,5 |
+  | `IdentityTokenPruneConcurrencyTests` | 9,3 3,7 3,0 | 9,1 3,6 3,9 | 3,3 / 3,7 |
+  | `KnowledgeDocumentCatalogTests.WriteWithBlockingPublication_…` | 9,4 12,3 6,4 | 8,0 7,5 9,4 | 12,3 / 9,4 |
+  | `RefreshRotationTests` | 4,3 4,9 3,7 | 4,1 2,6 2,6 | 2,4 / 2,2 |
+  | `ServiceTokenDelegatingHandlerTests` | 0,1 0,1 0,1 | 0,2 0,1 0,1 | 0,1 / 0,1 |
+  | `VendorModelsEndpointTests` | 15,2 15,2 15,2 | 15,2 15,2 15,2 | 15,0 / 15,0 |
+
+  Nenhum caso de prazo reprovou, e os dois lados ficaram no mesmo patamar.
+- **Falhas registradas da baseline:** o `SummaryQuery_CostDoesNotGrowWithNumberOfBases` e os dois da
+  `TwoFactorRequiredRenewalTests` passaram nas 7 rodadas, dos dois lados.
+  - Não reapareceram, mas isso não conta como correção: o item em aberto do `02` continua (D10).
+- **`podman events` (7.4):**
+  - **change:** 25 Postgres em cada rodada (o servidor, as 23 `[MCP]` de contêiner próprio e o teste de apoio), sem a
+    `QueryPlanPostgresFixture`, porque a série roda sem `BUTECO_MEDICAO`;
+  - **baseline:** 190 Postgres, o número esperado em `a272713`.
+- **Contêineres de sonda:** duas rodadas de um caso só, da sonda de pool, deixaram o contêiner do servidor de pé. O
+  descarte no `ProcessExit` não terminou antes de o processo sair.
+  - Os dois foram removidos antes da série.
+  - Nas rodadas completas, todo contêiner criado foi removido (é o risco "Contêiner do servidor sobra depois de um
+    processo morto").
 
 ## Risks / Trade-offs
 

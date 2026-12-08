@@ -113,6 +113,13 @@ passam a significar "banco do template no servidor compartilhado", e não mais "
   - Antes eram 190 Postgres, com a #344.
 - **`[conc]`:** 11 classes, as 10 de antes e a `AgentHttpToolBindingTests`, provadas com a fixture nova em 14
   defeitos (design da change, D5).
+  - **Resultado dos guardas (08/12/2026):** os 14 reprovaram nos casos nomeados, 3 rodadas válidas com o defeito e 3
+    revertidas para cada um, CPU 100 do início ao fim, nenhuma descartada.
+  - **Exceção:** no defeito 2, a corrida `KnowledgeDocumentCatalogTests.TwoConcurrentSweeps_PublishEachRequestExactlyOnce`
+    passou 3/3 também na fixture antiga; a classe reprova pelo par determinístico. É guarda fraco pré-existente, e a
+    classe fica no servidor compartilhado (convenção 15; item em aberto no `02`).
+- **Série do fechamento:** 25 Postgres e 2 RabbitMQ em cada rodada da change; nenhum Postgres de classe fora das
+  `[MCP]`, do teste de apoio e do servidor.
 - **Classe nova** com `ApiFactoryFixture` vai para o banco do template sem fazer nada. Contêiner próprio é exceção por
   tipo: `OwnContainerApiFactoryFixture`, só para as `[MCP]` anteriores ao aviso.
 

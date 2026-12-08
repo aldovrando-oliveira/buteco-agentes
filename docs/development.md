@@ -774,7 +774,9 @@ de teste, com **banco próprio por classe**, copiado de um template migrado, nun
 - **No servidor compartilhado:**
   - nenhum teste altera o servidor (roles, configuração, extensão fora do template, `template1`);
   - quem lê ou age sobre o servidor (`pg_locks`, `pg_stat_activity`, `pg_terminate_backend`) filtra pelo próprio banco;
-  - a classe fecha o pool e apaga o banco no fim.
+  - no fim da classe, o host é descartado e o banco é apagado com `DROP DATABASE … WITH (FORCE)`, que encerra as
+    sessões do pool que o `UseVector()` mantém no processo (o descarte do host e o `ClearPool` não as fecham); a
+    garantia contra conexão acumulada é o pico medido de conexões, refeito quando a fixture mudar.
 - **Exceções ao template** (marcadas `[vazio]` no inventário): o teste de migration, o que afirma o estado antes de
   migrar e o de acordo entre apps que migra do zero recebem **banco vazio**, nunca o template. Um teste de migration
   que recebesse o template poderia ficar verde testando outro caminho.

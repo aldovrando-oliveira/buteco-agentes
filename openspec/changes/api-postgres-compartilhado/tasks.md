@@ -254,7 +254,7 @@ mesmo defeito no worktree da baseline (fixture antiga), revertido lá pela cópi
 
 ## 7. Fechamento
 
-- [ ] 7.1 (apps/api) Série alternada no regime da baseline, `max_connections` final, change e baseline no mesmo commit
+- [x] 7.1 (apps/api) Série alternada no regime da baseline, `max_connections` final, change e baseline no mesmo commit
   da `main` (worktree de baseline destacado nele e limpo): (c1 b1), (b2 c2), (c3 b3), pelo `suite-leves.sh`, saída
   completa. Tabela por rodada (duração, casos, contêineres por imagem, CPU mín. e mediana,
   threads do `.trx`, veredito, comparável ou não e por quê).
@@ -264,6 +264,9 @@ mesmo defeito no worktree da baseline (fixture antiga), revertido lá pela cópi
     nova (D10).
   - Inconclusiva se repete.
   - As falhas da baseline, se reaparecerem, são comparadas com a baseline antes de concluir.
+  **Feito (08/12/2026):** c1 b1 b2 c2 c3 b3, mais a b4 pela regra 2, porque a b1 ficou fora da faixa (o compose de
+  outro projeto, `buteco-portal_web_1`, subiu na janela). Todas as rodadas foram aprovadas com 6 threads, e a `main`
+  ficou em `a272713` do começo ao fim. A tabela está no design, em "Série do fechamento".
 - [x] 7.2 (repo) Varredura do estado do servidor de novo (a mesma da proposta), saída guardada; todo achado filtrado
   pelo banco ou fora do servidor compartilhado.
   **Feito (08/12/2026), saída em `api-postgres-compartilhado/varredura/varredura.txt`:** nenhum achado vaza entre bancos.
@@ -274,18 +277,26 @@ mesmo defeito no worktree da baseline (fixture antiga), revertido lá pela cópi
     em `127.0.0.1:1`, e do `tests/InboxOrchestratorRoundTrip.Tests`, outra suíte.
   - **O próprio servidor:** `template1`, `CREATE`/`DROP DATABASE`, `ClearPool` e `max_connections`, no
     `tests/Shared/SharedPostgresServer.cs`.
-- [ ] 7.3 (apps/api) Nomes de caso iguais entre os dois lados da série (`diff` dos `.trx`); pares "com item"/"sem item" do
+- [x] 7.3 (apps/api) Nomes de caso iguais entre os dois lados da série (`diff` dos `.trx`); pares "com item"/"sem item" do
   inventário com os dois lados; classes de prazo lado a lado com a baseline (D10).
-- [ ] 7.4 (apps/api) A lista das classes que recebem banco vazio (lida do código) igual às 16 da D1 e às `[vazio]` não
+  **Feito:** os 2580 nomes da b1 estão todos nas três rodadas da change, que têm só os 8 casos de apoio a mais. Nenhum
+  caso mudou de resultado, e as classes de prazo estão lado a lado no design.
+- [x] 7.4 (apps/api) A lista das classes que recebem banco vazio (lida do código) igual às 16 da D1 e às `[vazio]` não
   `[MCP]` do inventário; o `podman events` do fechamento sem Postgres de classe fora das `[MCP]`, da `QueryPlan` (só com
   `BUTECO_MEDICAO`) e do servidor.
-- [ ] 7.5 (apps/api) Decisão pela regra da D10, que não muda depois de ver os números:
+  **Feito:** cada rodada da change subiu 25 Postgres, e a baseline, 190.
+- [x] 7.5 (apps/api) Decisão pela regra da D10, que não muda depois de ver os números:
   - ganho afirmado só se as faixas comparáveis não se sobrepõem;
   - o número declarado é a diferença das medianas, com as duas faixas;
   - faixas sobrepostas: série inconclusiva, ganho não afirmado.
 
   Depois, a comparação com a D4 da #352 ([M] −91,7 s, faixa −76 a −92, + [E] −10 a −15 s), com o desvio explicado.
-- [ ] 7.6 (repo) Frente das Ferramentas conferida de novo; interseção nova registrada no design e na #354.
+  **Feito: série inconclusiva, ganho não afirmado.** As faixas se sobrepõem (change 322,1 a 432,8 s; baseline 413,2 a
+  701,7 s). A diferença das medianas é 84,0 s, dentro da faixa [M] da D4 (−76 a −92 s), sem a parte [E] por cima.
+- [x] 7.6 (repo) Frente das Ferramentas conferida de novo; interseção nova registrada no design e na #354.
+  **Feito (08/12/2026, depois da série):** a `main` está em `a272713`, e a `feat/345-execucao-de-ferramentas` tem 0
+  commits sobre ela. O worktree da #345 tem só a proposta, em `openspec/`, sem fixture do api: **nenhuma interseção
+  nova**.
 - [x] 7.7 (tests/Shared, apps/workers) O arquivo vinculado sem tipo de app (grep guardado); compilado sem alteração num
   vínculo de prova no projeto do workers, desfeito depois (a F5 faz o vínculo de verdade).
   **Feito:** o grep por tipo, namespace, `DbContext`, migration ou opção de app não acha nada no arquivo
@@ -294,17 +305,24 @@ mesmo defeito no worktree da baseline (fixture antiga), revertido lá pela cópi
 
   O vínculo de prova no `Buteco.Workers.Tests.csproj` compilou sem erro. O `.csproj` voltou pela cópia, com o `sha256`
   conferido, e os dois projetos foram recompilados.
-- [ ] 7.8 (docs) `docs/inventario-testes.md`: destino das 161 classes do api que a fatia mudou (template, vazio,
+- [x] 7.8 (docs) `docs/inventario-testes.md`: destino das 161 classes do api que a fatia mudou (template, vazio,
   contêiner próprio) e as `[MCP]` com a fixture em que ficaram.
+  **Feito:** a seção F2 do inventário ganhou o resultado dos guardas, a exceção do defeito 2 e os contêineres da série.
 - [x] 7.9 (docs) `docs/development.md`: a fixture do servidor compartilhado do api ("Rodar os testes") e a exceção do
   arquivo vinculado na tabela do seletor.
-- [ ] 7.10 (docs) `02-HISTORICO_E_STATUS.md`, antes do archive:
+- [x] 7.10 (docs) `02-HISTORICO_E_STATUS.md`, antes do archive:
   - a entrada da fatia (baseline, guardas, `max_connections`, série pela regra da D10, comparação com a D4);
   - os itens em aberto das falhas da baseline atualizados com o que o fechamento viu, sem contar como corrigidas sem
     prova;
   - os guardas fracos pré-existentes, se a discriminação da D5 achar algum.
-- [ ] 7.11 (repo) `python3 scripts/check-docs.py`; `python3 scripts/selecionar-testes.py --passos` guardado em
+  **Feito:** entrada `api-postgres-compartilhado` no fim do `02`; o item das falhas da baseline ganhou o que a série
+  viu; o guarda fraco do defeito 2 já estava registrado.
+- [x] 7.11 (repo) `python3 scripts/check-docs.py`; `python3 scripts/selecionar-testes.py --passos` guardado em
   `selecao-de-testes.txt`, e os passos que ele pedir além do api rodados uma vez; `openspec validate
   api-postgres-compartilhado --strict`.
+  **Feito (08/12/2026):** o seletor, contra `a272713`, pede `check-docs`, os testes de `scripts/`, o api e os três
+  round-trips. O api é a série do fechamento. Os round-trips rodaram uma vez, pelo lock, e passaram:
+  `CrossAppTaskStoreCompatibility` 10/10, `InboxOrchestratorRoundTrip` 16/16 e `ApiConnectorsRoundTrip` 12/12
+  (`api-postgres-compartilhado/rt/`). `check-docs`, os testes de `scripts/` e o `validate --strict` passaram.
 - [ ] 7.12 (repo) Archive com sync antes do PR (o requisito novo de `test-infrastructure`); worktree
   `baseline-api-pg-compartilhado` removido depois de a série estar no `02`.

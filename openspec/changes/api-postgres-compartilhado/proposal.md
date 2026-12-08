@@ -43,7 +43,7 @@ temporários e voltam pela cópia com `sha256`). **As `[MCP]` anteriores ao avis
   bancos.
 - **Prova pela convenção 15** das 11 classes `[conc]` do api com a fixture nova (14 defeitos): cada defeito sozinho, em
   pelo menos 3 rodadas, revertido pela cópia com `sha256` (design, D5).
-- **`max_connections`** pelo pico medido com bancos e pools desfeitos, preferindo o padrão da imagem (100).
+- **`max_connections`** pelo pico medido com os bancos apagados por classe, preferindo o padrão da imagem (100).
 - **`scripts/selecionar-testes.py`**: o arquivo novo seleciona a suíte completa de cada projeto que o vincula, e nenhuma
   outra, com teste do seletor. O `tests/Shared/NginxRouting.cs` continua em "tudo" (decisão anterior do dono).
 - **Docs:** `docs/inventario-testes.md` (destino das classes), `docs/development.md` (a fixture e a regra do seletor),

@@ -28,18 +28,37 @@ Quando várias classes de teste compartilham um servidor Postgres, cada classe S
 - **WHEN** duas classes de teste rodam no mesmo processo com o servidor compartilhado
 - **THEN** cada uma lê e grava num banco cujo nome nenhuma outra classe recebeu
 
-#### Scenario: Banco e pool desfeitos no fim da classe
+#### Scenario: Host descartado e banco apagado com FORCE no fim da classe
 - **WHEN** uma classe de teste que usou o servidor compartilhado termina, e o pool que o EF monta com o `UseVector()` ainda guarda conexões abertas para o banco dela depois do descarte do host e do `ClearPool`
 - **THEN** o `DROP DATABASE … WITH (FORCE)` encerra essas sessões, o banco dela não existe mais no servidor e nenhuma conexão de cliente aponta para ele
 
 #### Scenario: O servidor compartilhado mantém a configuração
 - **WHEN** a fixture do servidor compartilhado sobe o contêiner com um parâmetro de servidor diferente do padrão da imagem (por exemplo `max_connections`)
-- **THEN** a change que adotou o reuso registra, ao lado do valor, o pico medido com os bancos e pools desfeitos por classe e a folga escolhida
+- **THEN** a change que adotou o reuso registra, ao lado do valor, o pico medido com os bancos apagados por classe e a folga escolhida
 
 #### Scenario: max_connections volta ao padrão quando o pico cabe
-- **WHEN** o pico de conexões de cliente medido numa rodada da suíte inteira, com os bancos e pools desfeitos por classe, é no máximo 50
+- **WHEN** o pico de conexões de cliente medido numa rodada da suíte inteira, com os bancos apagados por classe, é no máximo 50
 - **THEN** o servidor compartilhado sobe com o `max_connections` padrão da imagem (100)
 
 #### Scenario: Valor da POC não fica sem medida
 - **WHEN** a fixture sobe o servidor com `max_connections=1000`
 - **THEN** a change registra um pico medido que exige esse valor com a folga declarada, ou o valor é trocado pelo menor que a medida justifica
+
+### Requirement: Troca de infraestrutura prova que o teste ainda pega o defeito
+Toda classe que troca o motor real por dublê SHALL ser validada como guarda novo (convenção 15) antes de a troca ficar: o defeito que a asserção decisiva protege é reintroduzido como mudança mínima, a classe com o dublê reprova, e revertido o defeito ela passa. Toda classe A de concorrência (marcada `[conc]` no inventário) cuja fixture muda (servidor compartilhado, fixture sem broker, outro pool) SHALL passar pelo mesmo protocolo com a fixture nova. Uma classe que passa com o defeito SHALL voltar à infraestrutura anterior. A exceção é o guarda que já era fraco: se o mesmo defeito, reintroduzido na infraestrutura anterior (discriminação no worktree da baseline, no mesmo protocolo), também passa, a classe SHALL ficar na infraestrutura nova e o guarda fraco SHALL ser registrado como item em aberto no `02-HISTORICO_E_STATUS.md`.
+
+#### Scenario: Com o defeito, reprova
+- **WHEN** o defeito protegido pela asserção decisiva da classe é reintroduzido e a classe roda com o dublê
+- **THEN** ao menos um caso da classe reprova
+
+#### Scenario: Concorrência provada na troca de fixture
+- **WHEN** uma classe marcada `[conc]` passa a rodar no servidor compartilhado ou numa fixture sem broker, e o defeito de concorrência que ela protege é reintroduzido
+- **THEN** ao menos um caso da classe reprova com a fixture nova
+
+#### Scenario: Verde com o defeito volta à infraestrutura anterior
+- **WHEN** a classe com a infraestrutura nova passa com o defeito reintroduzido
+- **THEN** a troca é desfeita e a classe roda como antes
+
+#### Scenario: Verde com o defeito também na infraestrutura anterior não volta
+- **WHEN** um caso da classe passa com o defeito reintroduzido na infraestrutura nova, e a discriminação no worktree da baseline, com a infraestrutura anterior e o mesmo defeito, também passa (por exemplo a `KnowledgeDocumentCatalogTests.TwoConcurrentSweeps_PublishEachRequestExactlyOnce` sem o `FOR UPDATE SKIP LOCKED` da varredura, verde 3/3 no servidor compartilhado e 3/3 no contêiner próprio, com o par determinístico reprovando 3/3 nos dois)
+- **THEN** a classe fica na infraestrutura nova, e o guarda fraco vira item em aberto no `02-HISTORICO_E_STATUS.md`
