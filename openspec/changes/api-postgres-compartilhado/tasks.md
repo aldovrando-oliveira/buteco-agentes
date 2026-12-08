@@ -165,7 +165,9 @@ mesmo defeito no worktree da baseline (fixture antiga), revertido lá pela cópi
   `Race3_TwoPutsOnTheSameAgent_TheLastWins_WithoutCollision`; prova também a espera filtrada do `pg_stat_activity`).
 - [ ] 4.13 (apps/api) Defeito 13, `AgentHttpToolBindingTests` (índice `(AgentId, FunctionName)` não único na
   migration; reprova a `TheIndexRejectsACollisionWrittenStraightIntoTheDatabase`).
-- [ ] 4.14 (apps/api) `git diff --stat apps/api/src` vazio depois da 4.13.
+- [ ] 4.14 (apps/api) Defeito 14, `AgentHttpToolBindingTests` (as operações lidas sem o `FOR SHARE`; reprovam a
+  `Race2_PutDuringARename_CopiesTheNewName` e a `Race4_OperationDeletedDuringThePut_Is400_NotA500`, as duas 3/3).
+- [ ] 4.15 (apps/api) `git diff --stat apps/api/src` vazio depois da 4.14.
 
 ## 5. O seletor (scripts)
 

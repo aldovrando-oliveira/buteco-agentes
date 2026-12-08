@@ -353,6 +353,7 @@ mesma mudança mínima e revertido pela cópia com `sha256`. A fixture antiga é
 | 11 | `IdentityKeyRingConcurrencyTests` | sem o `pg_advisory_xact_lock` da carga do anel, `Identity/Keys/IdentityKeyRing.cs:130` | `TwoConcurrentChecks_AgainstAnEmptyTable_CreateOneKeyOfEachUsage` |
 | 12 | `AgentHttpToolBindingTests` (corrida) | o `PUT` sem o bloqueio de linha do agente: sai o `FOR UPDATE` da leitura do agente em `AgentHttpToolBindings/Commands/ReplaceAgentHttpTools/ReplaceAgentHttpToolsCommandHandler.cs:45` (o `SELECT * FROM agents … FOR UPDATE` vira `SELECT * FROM agents …`) | `Race3_TwoPutsOnTheSameAgent_TheLastWins_WithoutCollision` |
 | 13 | `AgentHttpToolBindingTests` (colisão) | o índice `(AgentId, FunctionName)` deixa de ser único: `unique: true` → `false` em `Migrations/20261208003249_AddAgentHttpToolOperations.cs:43` (chega ao template; o snapshot não muda e não há mudança pendente de modelo, como no defeito 1) | `TheIndexRejectsACollisionWrittenStraightIntoTheDatabase` (e, pela mesma causa, `Put_SameFunctionInTwoTools_Is400_NamingFunctionAndTools_AndKeepsThePreviousSet`) |
+| 14 | `AgentHttpToolBindingTests` (corridas 2 e 4) | as operações lidas sem bloqueio: sai o `FOR SHARE` de `AgentHttpToolBindings/Commands/ReplaceAgentHttpTools/ReplaceAgentHttpToolsCommandHandler.cs:56` | `Race2_PutDuringARename_CopiesTheNewName` **e** `Race4_OperationDeletedDuringThePut_Is400_NotA500` (as duas; o porquê está abaixo da tabela) |
 
 **Por que o defeito 12 reprova sempre, e não "com alta probabilidade".** O caso segura numa conexão própria o
 `FOR UPDATE` do agente e um vínculo `corrida3_z` ainda sem commit. Depois espera o `PUT` aparecer bloqueado em
@@ -363,9 +364,35 @@ mesma mudança mínima e revertido pela cópia com `sha256`. A fixture antiga é
 - **Sem o bloqueio:** o `PUT` não espera no agente. O `INSERT` da cópia `corrida3_z` espera a linha sem commit no
   índice único, e o commit do teste a transforma em violação. O resultado é `400` de colisão no lugar do `200`.
 
-**O que fica de fora da D5:** o `FOR SHARE` das operações (`:56`) é o outro bloqueio do handler. As corridas 2 e 4 o
-exercitam, mas ele não entra aqui. A D5 da #352 pede um defeito por guarda nomeado, e o pedido do dono nomeia um na
-corrida e um na colisão.
+**Defeito 14 (revisão do dono): o `FOR SHARE` das operações vira leitura sem bloqueio.** Em
+`ReplaceAgentHttpToolsCommandHandler.cs:56`, o `SELECT * FROM http_tool_operations WHERE "Id" = ANY(…) FOR SHARE` passa
+a `SELECT * FROM http_tool_operations WHERE "Id" = ANY(…)`. Ele é o único guarda da corrida 2 e da corrida 4, e **as
+duas têm de reprovar, sempre**. Nas duas, o teste segura a operação numa transação sua e só a solta depois de ver o
+`PUT` esperando em `pg_stat_activity`.
+
+- **`Race2_PutDuringARename_CopiesTheNewName`.** O teste segura a operação `x` em `FOR UPDATE`.
+  - **Com o `FOR SHARE`:** o `PUT` espera nessa leitura, relê `x` depois do commit do renomeio e copia `corrida2_w`.
+  - **Sem o bloqueio:** a leitura não espera e devolve o nome antigo, `corrida2_x`.
+    - Quem espera é o `INSERT` do vínculo: a checagem da FK pede `FOR KEY SHARE` em `x`, que conflita com o
+      `FOR UPDATE` do teste.
+    - O `UPDATE` da cópia que o teste faz não vê a linha do `PUT`, ainda sem commit, e atualiza zero linhas.
+    - Depois do commit, a FK passa, porque a chave de `x` não mudou, e o `PUT` grava `corrida2_x`.
+  - **Onde reprova:** o `PUT` volta `200` e o nome da operação é `corrida2_w`; quem reprova é o
+    `AssertCopiesInSyncAsync`, com a cópia `corrida2_x` contra a operação `corrida2_w`.
+  - Se a FK não esperasse, o `PUT` terminaria antes de ser visto bloqueado, e o `Assert.False(pending.IsCompleted, …)`
+    reprovaria do mesmo jeito.
+- **`Race4_OperationDeletedDuringThePut_Is400_NotA500`.** O teste apaga a operação `deleted` sem commit.
+  - **Com o `FOR SHARE`:** o `PUT` espera nessa leitura. Depois do commit, a linha não volta, e o resultado é o `400` de
+    id inexistente.
+  - **Sem o bloqueio:** a leitura ainda vê a linha, porque o `DELETE` está sem commit, e a conferência de existência
+    passa.
+    - O `INSERT` do vínculo espera na FK. No commit do `DELETE`, a FK falha com `23503`.
+    - O `catch` do handler só traduz a violação do índice único (`HttpToolFunctionNameCollisions.IsViolation`), então o
+      erro sobe como `500`.
+  - **Onde reprova:** o `ErrorsAsync(…, "operationIds")` do caso, porque a resposta não é o `400` com o campo.
+
+O protocolo é o dos outros: o defeito sozinho, a classe filtrada em ≥3 rodadas válidas com CPU 100 do início ao fim, as
+duas reprovando 3/3, a discriminação na baseline se não reprovarem 3/3, e a reversão pela cópia com `sha256`.
 
 **Referências conferidas contra `a272713`** (depois do merge da #344). De novo, só o item 3 moveu: a `ContentRevision`
 da `KnowledgeDocument` está em `AppDbContext.cs:452` (era `:381` em `02077dc` e `:430` em `bbd40f4`) e, no snapshot, em
@@ -373,7 +400,7 @@ da `KnowledgeDocument` está em `AppDbContext.cs:452` (era `:381` em `02077dc` e
 estão nas mesmas linhas, conferidas uma a uma (o 6 continua em `:162-168`). Os itens 12 e 13 foram lidos em
 `a272713`.
 
-São 13 defeitos para 11 classes: a `KnowledgeDocumentCatalogTests` tem dois itens (D5 da #352), e a `AgentHttpToolBindingTests` tem dois (corrida e colisão). As rodadas filtram
+São 14 defeitos para 11 classes: a `KnowledgeDocumentCatalogTests` tem dois itens (D5 da #352), e a `AgentHttpToolBindingTests` tem três (os dois bloqueios do handler e o índice). As rodadas filtram
 a classe com o servidor compartilhado do jeito que a suíte o usa; o que se prova é a fixture nova, não a carga.
 
 ### D6. As `[MCP]`: quem fica onde, e a frente das Ferramentas
@@ -602,7 +629,7 @@ Nada vai para `libs/` (D13 da #352: `libs/` é de produção). Nenhum `ProjectRe
 
 ## Risks / Trade-offs
 
-- **[Uma `[conc]` fica verde por acaso no servidor compartilhado]** → os 13 defeitos da D5, cada um sozinho em 3
+- **[Uma `[conc]` fica verde por acaso no servidor compartilhado]** → os 14 defeitos da D5, cada um sozinho em 3
   rodadas; verde com o defeito devolve a classe à fixture antiga.
 - **[Classe de migration recebe o template e fica verde testando outro caminho]** → o template só sai do
   `CreateFromTemplateAsync`; a coleção de migration e o `MigratesOnInitialize = false` só chegam ao vazio; o teste da

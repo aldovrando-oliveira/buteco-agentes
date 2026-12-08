@@ -41,7 +41,7 @@ temporários e voltam pela cópia com `sha256`). **As `[MCP]` anteriores ao avis
 
   As duas consultas vão para uma classe de apoio, com os cenários de espera em outro banco e da mesma chave em dois
   bancos.
-- **Prova pela convenção 15** das 11 classes `[conc]` do api com a fixture nova (13 defeitos): cada defeito sozinho, em
+- **Prova pela convenção 15** das 11 classes `[conc]` do api com a fixture nova (14 defeitos): cada defeito sozinho, em
   pelo menos 3 rodadas, revertido pela cópia com `sha256` (design, D5).
 - **`max_connections`** pelo pico medido com bancos e pools desfeitos, preferindo o padrão da imagem (100).
 - **`scripts/selecionar-testes.py`**: o arquivo novo seleciona a suíte completa de cada projeto que o vincula, e nenhuma
