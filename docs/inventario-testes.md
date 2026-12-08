@@ -96,7 +96,8 @@ A change do vínculo entre agente e operação de Ferramenta criou uma classe co
 ## F2 (#354, `api-postgres-compartilhado`): o destino das classes do `apps/api`
 
 A F2 levou o `apps/api` ao servidor Postgres compartilhado por processo, com banco próprio por classe
-(`tests/Shared/SharedPostgresServer.cs`, instância em `Support/ApiSharedPostgres.cs`). Contra `a272713`, são **186**
+(`tests/Shared/SharedPostgresServer.cs`, instância em `Support/ApiSharedPostgres.cs`; change arquivada em
+`openspec/changes/archive/2026-12-08-api-postgres-compartilhado/`). Contra `a272713`, são **186**
 classes com contêiner. Nas tabelas abaixo, as siglas **AF**, **LU**, **EA**, **MC**, **ADF**, **APR** e **A2AF**
 passam a significar "banco do template no servidor compartilhado", e não mais "PG próprio".
 
@@ -118,8 +119,9 @@ passam a significar "banco do template no servidor compartilhado", e não mais "
   - **Exceção:** no defeito 2, a corrida `KnowledgeDocumentCatalogTests.TwoConcurrentSweeps_PublishEachRequestExactlyOnce`
     passou 3/3 também na fixture antiga; a classe reprova pelo par determinístico. É guarda fraco pré-existente, e a
     classe fica no servidor compartilhado (convenção 15; item em aberto no `02`).
-- **Série do fechamento:** 25 Postgres e 2 RabbitMQ em cada rodada da change; nenhum Postgres de classe fora das
-  `[MCP]`, do teste de apoio e do servidor.
+- **Série do fechamento (08/12/2026):** ganho não demonstrado pela D10 (84,0 s nas medianas, faixas sobrepostas pela c1 com CPU mín. 30); nas rodadas com CPU mín. 60–62, −87,6 s, só como leitura, coerente com a POC da #352.
+  - 25 Postgres e 2 RabbitMQ em cada rodada da change; nenhum Postgres de classe fora das `[MCP]`, do teste de apoio
+    e do servidor.
 - **Classe nova** com `ApiFactoryFixture` vai para o banco do template sem fazer nada. Contêiner próprio é exceção por
   tipo: `OwnContainerApiFactoryFixture`, só para as `[MCP]` anteriores ao aviso.
 

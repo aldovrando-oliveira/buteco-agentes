@@ -727,6 +727,23 @@ uma reprovação vale (regra assimétrica); a mediana é a que acompanha a dura�
 normais ficaram com mediana 55–67, e duas rodadas lentas, com 34 e 44. A série fica no
 `02-HISTORICO_E_STATUS.md`, e a regra está na convenção 19 do `01-ARQUITETURA_E_CONVENCOES.md`.
 
+**Rodada comparável numa série de fechamento** (a série alternada change/baseline que decide um
+ganho de tempo): a definição é registrada no design da change **antes** da série e tem dois
+critérios, os dois do início ao fim da rodada.
+
+- **CPU:** por exemplo, `CPU_Speed_Limit` mínimo ≥ 60. Abaixo disso a rodada não conta para a
+  faixa e se repete. A regra assimétrica continua valendo para o veredito: uma rodada aprovada
+  com CPU baixa vale como resultado, mas não como duração.
+- **Contêineres:** na janela da rodada, só os da própria suíte no `podman events`. A VM não pode
+  ter outro compose de pé, nem de outro projeto.
+
+Motivo, da série da F2 (`api-postgres-compartilhado`, #354, 08/12/2026):
+
+- a c1 rodou com CPU mínima 30 e sobrepôs as faixas, e a série ficou inconclusiva;
+- nas rodadas com CPU mínima 60 a 62, a diferença foi de −87,6 s;
+- uma rodada da baseline saiu da faixa porque o `buteco-portal_web_1`, de outro projeto, subiu
+  na mesma VM.
+
 O `apps/workers` e os projetos de `tests/` continuam no padrão do xUnit: o paralelismo deles não
 foi medido.
 

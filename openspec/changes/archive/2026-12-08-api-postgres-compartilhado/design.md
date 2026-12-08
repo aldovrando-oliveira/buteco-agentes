@@ -722,7 +722,7 @@ Nada vai para `libs/` (D13 da #352: `libs/` é de produção). Nenhum `ProjectRe
 | b3 | baseline | 417,5 s | 2579 + 1 ignorado | 190 Postgres + 2 RabbitMQ | 62 / 67 | sim |
 | b4 | baseline | 413,2 s | 2579 + 1 ignorado | 190 Postgres + 2 RabbitMQ | 62 / 67 | sim; rodada pela regra 2, porque a b1 saiu da faixa |
 
-**Decisão pela D10: inconclusiva, ganho não afirmado.**
+**Decisão pela D10: série inconclusiva, ganho não demonstrado pela D10 (84,0 s nas medianas, faixas sobrepostas pela c1 com CPU mín. 30); nas rodadas com CPU mín. 60–62, −87,6 s, só como leitura, coerente com a POC da #352.** Sem nova medição (decisão do dono).
 
 - **As faixas se sobrepõem:**
   - change: 322,1 a 432,8 s;

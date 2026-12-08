@@ -8832,6 +8832,15 @@ implementação (o custo de DI da causa 1 não era visível antes de injetar).
 
   Se reaparecerem do lado da F2, compara-se com a baseline antes de concluir. Se sumirem, a F2 não conta como correção
   sem prova (design da F2, D10). **Gatilho:** uma terceira ocorrência de qualquer uma, de qualquer lado.
+- **Compose de outro projeto na VM do Podman invalida rodada de medição** (`api-postgres-compartilhado`, #354, série do
+  fechamento de 08/12/2026, `~/.cache/buteco-agents/api-postgres-compartilhado/fechamento/b1/api-events.txt`).
+  - **O que aconteceu:** na b1 da baseline, o `buteco-portal_web_1`, compose de outro projeto, foi criado e removido 6
+    vezes na mesma VM.
+  - **O efeito:** a rodada aprovou (708,4 s), mas saiu da faixa, e a série precisou da b4.
+  - **O que vale daqui em diante:** a medição exige a VM sem outros composes. O roteiro de suíte registra o
+    `podman events` da janela, mas não impede que outro projeto suba nela.
+  - **Gatilho:** qualquer série de fechamento ou baseline de duração (F5 #355, F3 #356), ou um roteiro que confira e
+    recuse a VM com compose de fora antes da rodada (regra em `docs/development.md`, "Rodar os testes").
 - **Guarda fraco pré-existente: a corrida das duas varreduras de indexação não pega a varredura sem lock**
   (`api-postgres-compartilhado`, #354, defeito 2 da D5; saídas em
   `~/.cache/buteco-agents/api-postgres-compartilhado/guardas/conc-2/`).
@@ -20646,6 +20655,7 @@ O `docs/inventario-testes.md` ganhou a conferência da #343 por cima da versão 
 **Change proposta em 07/12/2026 e implementada em 08/12/2026**, na branch `test/354-api-postgres-compartilhado`.
 - **Merges da `main`:** a branch recebeu merge de `bbd40f4` (#343) e de `a272713` (#344), sem rebase.
 - **Escopo:** só testes do `apps/api`, `tests/Shared/`, `scripts/` e docs. O diff de `apps/api/src` é vazio.
+- **Arquivada** em `openspec/changes/archive/2026-12-08-api-postgres-compartilhado/`, com sync da spec `test-infrastructure`.
 
 **O que entrou:**
 
@@ -20682,7 +20692,8 @@ O `docs/inventario-testes.md` ganhou a conferência da #343 por cima da versão 
     aberto, e a classe fica.
   - As saídas estão em `~/.cache/buteco-agents/api-postgres-compartilhado/guardas/`.
 
-**Série do fechamento, pela D10 (08/12/2026; tabela no design da change, "Série do fechamento"):**
+**Série do fechamento, pela D10 (08/12/2026; tabela no design da change, seção "Série do fechamento", em
+`openspec/changes/archive/2026-12-08-api-postgres-compartilhado/`):**
 
 - **Os dois lados:** change em `8090349`, baseline em `a272713`, alternadas.
   - **Change:** c1 432,8 s, c2 333,5 s e c3 322,1 s.
@@ -20690,7 +20701,8 @@ O `docs/inventario-testes.md` ganhou a conferência da #343 por cima da versão 
   - **A b1 (708,4 s) ficou fora da faixa:** o compose de outro projeto, `buteco-portal_web_1`, subiu na janela. Por isso
     a b4 entrou, pela regra 2.
   - Todas as rodadas foram aprovadas com 6 threads.
-- **Decisão: inconclusiva, ganho não afirmado.** As faixas se sobrepõem: a c1, com CPU mínima 30, passa da b4.
+- **Decisão: série inconclusiva, ganho não demonstrado pela D10 (84,0 s nas medianas, faixas sobrepostas pela c1 com CPU mín. 30); nas rodadas com CPU mín. 60–62, −87,6 s, só como leitura, coerente com a POC da #352.** Sem nova medição (decisão do dono). As faixas se sobrepõem: a c1,
+  com CPU mínima 30, passa da b4.
   - A diferença das medianas é **84,0 s** (417,5 contra 333,5 s).
   - Contra a D4 da #352, ela cai dentro da faixa [M] (−76 a −92 s), sem a parte [E] por cima.
   - O regime de CPU explica a sobreposição. Nenhuma rodada foi acrescentada nem retirada depois do resultado.

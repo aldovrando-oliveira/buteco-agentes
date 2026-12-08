@@ -291,7 +291,7 @@ mesmo defeito no worktree da baseline (fixture antiga), revertido lá pela cópi
   - faixas sobrepostas: série inconclusiva, ganho não afirmado.
 
   Depois, a comparação com a D4 da #352 ([M] −91,7 s, faixa −76 a −92, + [E] −10 a −15 s), com o desvio explicado.
-  **Feito: série inconclusiva, ganho não afirmado.** As faixas se sobrepõem (change 322,1 a 432,8 s; baseline 413,2 a
+  **Feito: série inconclusiva, ganho não demonstrado pela D10 (84,0 s nas medianas, faixas sobrepostas pela c1 com CPU mín. 30); nas rodadas com CPU mín. 60–62, −87,6 s, só como leitura, coerente com a POC da #352.** As faixas se sobrepõem (change 322,1 a 432,8 s; baseline 413,2 a
   701,7 s). A diferença das medianas é 84,0 s, dentro da faixa [M] da D4 (−76 a −92 s), sem a parte [E] por cima.
 - [x] 7.6 (repo) Frente das Ferramentas conferida de novo; interseção nova registrada no design e na #354.
   **Feito (08/12/2026, depois da série):** a `main` está em `a272713`, e a `feat/345-execucao-de-ferramentas` tem 0
@@ -324,5 +324,8 @@ mesmo defeito no worktree da baseline (fixture antiga), revertido lá pela cópi
   round-trips. O api é a série do fechamento. Os round-trips rodaram uma vez, pelo lock, e passaram:
   `CrossAppTaskStoreCompatibility` 10/10, `InboxOrchestratorRoundTrip` 16/16 e `ApiConnectorsRoundTrip` 12/12
   (`api-postgres-compartilhado/rt/`). `check-docs`, os testes de `scripts/` e o `validate --strict` passaram.
-- [ ] 7.12 (repo) Archive com sync antes do PR (o requisito novo de `test-infrastructure`); worktree
+- [x] 7.12 (repo) Archive com sync antes do PR (o requisito novo de `test-infrastructure`); worktree
   `baseline-api-pg-compartilhado` removido depois de a série estar no `02`.
+  **Feito (08/12/2026):** sync do delta em `openspec/specs/test-infrastructure/spec.md` (1 requisito ADDED e 2
+  MODIFIED), archive em `openspec/changes/archive/2026-12-08-api-postgres-compartilhado/`. O worktree
+  `baseline-api-pg-compartilhado` estava limpo e foi removido; o `poc-pg-compartilhado` já tinha saído na 0.6.
