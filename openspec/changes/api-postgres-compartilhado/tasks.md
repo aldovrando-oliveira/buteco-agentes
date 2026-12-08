@@ -30,7 +30,7 @@ Scripts locais (fora do repo): `~/.cache/buteco-agents/bin/suite-leves.sh` (lock
 ## 0. Baseline e conferências (feitos na proposta)
 
 - [x] 0.1 (repo) Worktree da baseline `.claude/worktrees/baseline-api-pg-compartilhado`, destacado em `02077dc` (`main`
-  do dia, com o PR #361), árvore limpa. **Fica até o fim da série de fechamento** (as rodadas b4–b6 rodam nele).
+  do dia, com o PR #361), árvore limpa. **Fica até o fim da série de fechamento** (o lado da baseline da série do fechamento roda nele, destacado no commit da série; D10).
 - [x] 0.2 (apps/api) Baseline b1, b2 e b3 pelo `354-baseline.sh` (`build-api` e três rodadas `api`), saída completa em
   `~/.cache/buteco-agents/354-baseline/`, sem `grep`/`head` no cano. Por rodada: duração, casos, contêineres por imagem,
   CPU mín. e mediana, threads do `.trx`, veredito. Tabela no design.
@@ -43,7 +43,14 @@ Scripts locais (fora do repo): `~/.cache/buteco-agents/bin/suite-leves.sh` (lock
 - [x] 0.3a (repo) Merge da `origin/main` (`bbd40f4`, #343) nesta branch, sem rebase e sem conflito. Conferências contra
   a `main` nova no design: D1 (contagens iguais; a #343 não criou classe com contêiner), D5 (só o item 3 moveu), D6 (a
   frente agora é #344–#349, sem branch que altere as 3 `[MCP]`). As 0.1–0.3 acima são histórico de `02077dc`.
-- [x] 0.3b (apps/api) Baseline nova sobre `bbd40f4`, no mesmo worktree (agora destacado em `bbd40f4`, limpo) e no
+- [x] 0.3c (repo) Merge da `origin/main` (`a272713`, #344), sem rebase e sem conflito. Reconferências contra a `main`
+  nova no design:
+  - D1 recontada: 186; 145 / 16 / 1 / 24; 11 `[conc]`;
+  - D5: o item 3 moveu de novo (`:452` / `:865`); os itens 12 e 13 entraram;
+  - D6: as `[MCP]` novas seguem o padrão;
+  - D7 e a varredura: o `pg_stat_activity`;
+  - D10 revista: comparação só na série do fechamento; sem baseline nova.
+- [x] 0.3b (apps/api) Baseline nova sobre `bbd40f4` (hoje histórico e orientação, fora da comparação; D10), no mesmo worktree (agora destacado em `bbd40f4`, limpo) e no
   mesmo regime, em `~/.cache/buteco-agents/354-baseline-bbd40f4/`.
   **Feito:** b1, b2 e b3 APROVADAS e comparáveis: 638,4 / 484,1 / 468,8 s, 189 Postgres + 2 RabbitMQ, 6 threads.
   `nomes.txt` (da b1) com 2529 casos em 260 classes, iguais nas três; `prazo.txt` com 32 casos. As duas falhas da
@@ -61,9 +68,13 @@ Scripts locais (fora do repo): `~/.cache/buteco-agents/bin/suite-leves.sh` (lock
   No `02`, o item em aberto de `tests/Shared/**` atualizado e as duas falhas da baseline como itens em aberto.
 - [x] 0.5b (repo) Comentário no épico #340 (classe nova com `ApiFactoryFixture` vai para o servidor compartilhado; quem
   precisar de contêiner próprio usa a `OwnContainerApiFactoryFixture`), publicado em 07/12/2026.
-- [ ] 0.7 (repo) Imediatamente antes da 1.1: conferir de novo que nenhuma branch aberta da #344–#349 (remota, local ou
-  trabalho não commitado nos worktrees; a #343 está mesclada desde `bbd40f4`) altera `AgentMcpBindingEndpointsTests`, `McpServerEndpointsTests` ou
-  `HttpClientHeaderRedactionTests`. Se alguma alterar, parar e voltar ao dono.
+- [ ] 0.7 (repo) Imediatamente antes da 1.1: conferir de novo que nenhuma branch aberta da #345–#349 altera:
+  - `AgentMcpBindingEndpointsTests`, `McpServerEndpointsTests` ou `HttpClientHeaderRedactionTests` (as 3 da
+    `OwnContainerApiFactoryFixture`);
+  - nem a `AgentHttpToolBindingTests`.
+
+  A conferência cobre branch remota, branch local e trabalho não commitado nos worktrees; a #343 e a #344 estão
+  mescladas desde `a272713`. Na conferência da proposta (08/12/2026) não havia branch nenhuma da #345–#349. Se alguma alterar, parar e voltar ao dono.
 - [ ] 0.6 (repo) Worktree `poc-pg-compartilhado` removido antes da tarefa 1.1 (é referência da F2 e está registrado no
   design da #352 e aqui), conferido um a um: nada fora dos 3 arquivos da POC do api e dos 3 do workers já descritos.
 
@@ -89,11 +100,13 @@ Scripts locais (fora do repo): `~/.cache/buteco-agents/bin/suite-leves.sh` (lock
   `McpServerEndpointsTests`, `HttpClientHeaderRedactionTests`) passam a ela, só o tipo.
 - [ ] 2.3 (apps/api) `AgentDeactivationFixture`, `AgentProviderRejectionFixture`, `NoProvidersConfiguredFixture` e o
   Postgres da `A2ATaskLifecycleFixture` no banco do template; o RabbitMQ da A2A fica.
-- [ ] 2.4 (apps/api) `UserRoleChangeTests`: a espera pelo `Support/AdvisoryLockWaits.cs`, filtrada pelo próprio banco
-  (design, D7).
+- [ ] 2.4 (apps/api) `Support/LockWaits.cs`: `AdvisoryWaitersAsync` (o `pg_locks`, filtrado pelo próprio banco) e
+  `BlockedBackendsAsync` (o `pg_stat_activity` da #344, com o mesmo texto). A `UserRoleChangeTests` e a
+  `AgentHttpToolBindingTests.Concurrency.cs` esperam por ele (design, D7).
 - [ ] 2.5 (apps/api) Cenários de servidor na `SharedPostgresServerTests` (design, D7): a espera vista no banco A não
   aparece na consulta do guarda rodada no banco B; o lock da chave do anel preso no banco A não impede um host com o
-  banco B de carregar o anel.
+  banco B de carregar o anel; a espera em `pg_stat_activity` (linha em `FOR UPDATE` no banco A, outra sessão do A
+  esperando) não aparece no `BlockedBackendsAsync` rodado no banco B e aparece no A.
 - [ ] 2.6 (apps/api) Teste de apoio: uma `OwnContainerApiFactoryFixture` iniciada não cria banco no servidor
   compartilhado (a lista de bancos do servidor antes e depois) e tem connection string de outro host/porta.
 - [ ] 2.7 (apps/api) Rodada da suíte completa de api no worktree da change, uma vez, antes dos guardas: aprovada,
@@ -148,7 +161,11 @@ mesmo defeito no worktree da baseline (fixture antiga), revertido lá pela cópi
 - [ ] 4.9 (apps/api) Defeito 9, `UserDeactivationRoutesTests` (desativação sem o lock).
 - [ ] 4.10 (apps/api) Defeito 10, `IdentityTokenPruneConcurrencyTests` (chave da rotação na limpeza).
 - [ ] 4.11 (apps/api) Defeito 11, `IdentityKeyRingConcurrencyTests` (carga do anel sem o lock).
-- [ ] 4.12 (apps/api) `git diff --stat apps/api/src` vazio depois da 4.11.
+- [ ] 4.12 (apps/api) Defeito 12, `AgentHttpToolBindingTests` (o `PUT` sem o `FOR UPDATE` do agente; reprova a
+  `Race3_TwoPutsOnTheSameAgent_TheLastWins_WithoutCollision`; prova também a espera filtrada do `pg_stat_activity`).
+- [ ] 4.13 (apps/api) Defeito 13, `AgentHttpToolBindingTests` (índice `(AgentId, FunctionName)` não único na
+  migration; reprova a `TheIndexRejectsACollisionWrittenStraightIntoTheDatabase`).
+- [ ] 4.14 (apps/api) `git diff --stat apps/api/src` vazio depois da 4.13.
 
 ## 5. O seletor (scripts)
 
@@ -156,7 +173,7 @@ mesmo defeito no worktree da baseline (fixture antiga), revertido lá pela cópi
   `_exigir` e suíte completa de cada `_dono` (design, D8). O `NginxRouting.cs` continua em "tudo".
 - [ ] 5.2 (scripts) `test_selecionar_testes.py`: só o arquivo novo seleciona `Buteco.Api.Tests` completo e não
   `Buteco.Inbox.Tests` nem `Buteco.Connectors.Tests`; arquivo ausente falha. Linha nova em `selecao-esperada.md`,
-  **partindo da versão da `main` (`bbd40f4`)**, em que o "tudo" já inclui o `Buteco.HttpToolContract.Tests` (#343). A
+  **partindo da versão da `main` (`bbd40f4`, igual em `a272713`)**, em que o "tudo" já inclui o `Buteco.HttpToolContract.Tests` (#343). A
   linha nova e as conferências do teste do seletor contam com esse projeto; nenhuma linha da `main` é desfeita.
 - [ ] 5.3 (scripts) `python3 -B -m unittest discover -s scripts/tests` aprovado.
 
@@ -170,17 +187,19 @@ mesmo defeito no worktree da baseline (fixture antiga), revertido lá pela cópi
 
 ## 7. Fechamento
 
-- [ ] 7.1 (apps/api) Série alternada no regime da baseline, `max_connections` final: (c1 b4), (b5 c2), (c3 b6), pelo
-  `suite-leves.sh`, saída completa. Tabela por rodada (duração, casos, contêineres por imagem, CPU mín. e mediana,
+- [ ] 7.1 (apps/api) Série alternada no regime da baseline, `max_connections` final, change e baseline no mesmo commit
+  da `main` (worktree de baseline destacado nele e limpo): (c1 b1), (b2 c2), (c3 b3), pelo `suite-leves.sh`, saída
+  completa. Tabela por rodada (duração, casos, contêineres por imagem, CPU mín. e mediana,
   threads do `.trx`, veredito, comparável ou não e por quê).
   - A regra de decisão é a da D10, pré-registrada: 3 rodadas comparáveis por lado no mínimo, e a série continua
-    alternando até haver; a baseline comparável é a b1–b3 de `bbd40f4` (a de `02077dc` é histórico). Se a `main`
-    mudar antes, vale a regra de recomeço da D10.
+    alternando até haver. Só a série entra na comparação; as baselines de `02077dc` e `bbd40f4` são histórico.
+  - `main` com mudança em `apps/api/`, `libs/`, `tests/` ou `scripts/` durante a série: a série recomeça sobre a `main`
+    nova (D10).
   - Inconclusiva se repete.
   - As falhas da baseline, se reaparecerem, são comparadas com a baseline antes de concluir.
 - [ ] 7.2 (repo) Varredura do estado do servidor de novo (a mesma da proposta), saída guardada; todo achado filtrado
   pelo banco ou fora do servidor compartilhado.
-- [ ] 7.3 (apps/api) Nomes de caso iguais aos da baseline (`diff` contra `354-baseline-bbd40f4/nomes.txt`, ou o da baseline vigente); pares "com item"/"sem item" do
+- [ ] 7.3 (apps/api) Nomes de caso iguais entre os dois lados da série (`diff` dos `.trx`); pares "com item"/"sem item" do
   inventário com os dois lados; classes de prazo lado a lado com a baseline (D10).
 - [ ] 7.4 (apps/api) A lista das classes que recebem banco vazio (lida do código) igual às 16 da D1 e às `[vazio]` não
   `[MCP]` do inventário; o `podman events` do fechamento sem Postgres de classe fora das `[MCP]`, da `QueryPlan` (só com

@@ -8,6 +8,23 @@ inventário vivo é o `docs/inventario-testes.md`.
 
 O que é diferente de 06/12/2026, quando a POC foi medida sobre `49d3d66`, está na seção "A POC contra a `main` de hoje".
 
+### Merge da `main` em `a272713` (#344)
+
+A `main` avançou de novo, para `a272713` (#344, PR #363), e entrou nesta branch por merge (não rebase), sem conflito.
+O `02` ficou com a entrada da #344 como está na `main` e com os itens da F2 nos mesmos lugares. A #344 mudou o
+`apps/api`:
+
+- migration `AddAgentHttpToolOperations`, `AppDbContext.cs` +22 linhas e snapshot +38;
+- o handler de substituição `ReplaceAgentHttpToolsCommandHandler`;
+- uma classe `[MCP]` nova com contêiner, a `AgentHttpToolBindingTests`, na `ApiFactoryFixture` padrão, seguindo o aviso
+  da F2 na #340;
+- uma `[MCP]` nova sem contêiner, a `HttpToolFunctionNameCollisionsTests`;
+- linhas novas em `RoleMatrixTests`, `FederatedClientWithoutProviderTests` e `AgentResponseWireFormatTests`.
+
+Não mudou `Support/` nem `tests/Shared/`. Conferências contra `a272713`: D1 (recontada), D5 (referências de linha e a
+`[conc]` nova), D6 (a regra das `[MCP]` novas e a frente #345–#349), D7 e a varredura (o `pg_stat_activity`). **Sem
+baseline nova** (D10, regra revista).
+
 ### Merge da `main` em `bbd40f4` (#343)
 
 Depois da proposta, a `main` avançou de `02077dc` para `bbd40f4` (#343, PR #362), e a `origin/main` entrou nesta
@@ -31,7 +48,10 @@ classe com contêiner e não mudou fixture de `Support/` nem `tests/Shared/` (D1
 - a baseline recomeça sobre `bbd40f4`. A de `02077dc` fica abaixo como histórico, e a regra para o resto da fatia está
   na D10.
 
-### Baseline do dia (07/12/2026, `bbd40f4`)
+### Baseline de `bbd40f4` (07/12/2026): histórico e orientação, fora da comparação
+
+**Histórico e orientação.** Pela regra revista da D10, a comparação usa só a série alternada do fechamento, no mesmo
+commit; esta baseline não entra nela. Ela dá ordem de grandeza e mostra a largura da faixa.
 
 Mesmo regime da baseline de `02077dc`:
 
@@ -145,7 +165,7 @@ Entre `49d3d66` e `02077dc`, a #167, a #341 e a #342 mudaram nos testes do api (
 **O que isso muda no plano:** nada no desenho da POC. Muda o que a POC não precisava decidir: as `[MCP]` que derivam
 das fixtures que a fatia muda (D6). A POC as levava ao servidor compartilhado junto com as outras; esta change não.
 
-### Varredura do estado do servidor (`02077dc`)
+### Varredura do estado do servidor (`02077dc`, refeita em `a272713`)
 
 `grep` em `apps/api`, `libs/` e `tests/` (código e testes) por roles, `ALTER SYSTEM`, `ALTER DATABASE`,
 `CREATE EXTENSION`, `pg_locks`, `pg_stat_*`, `pg_terminate_backend`, `pg_cancel_backend`, `set_config`, `WithCommand`,
@@ -154,7 +174,8 @@ das fixtures que a fatia muda (D6). A POC as levava ao servidor compartilhado ju
 | Ocorrência | Vaza entre bancos? |
 |---|---|
 | `UserRoleChangeTests.cs:226`: `SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted` | **Sim**: conta o servidor inteiro. Filtrado pelo banco (D7) |
-| `AppDbContext.cs:103`: `HasPostgresExtension("vector")` | Não: vai no template, por banco |
+| `AgentHttpToolBindingTests.Concurrency.cs:40` (#344, refeita em `a272713`): `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()` | Não: já filtrada pelo próprio banco. Vai para o `LockWaits`, com o cenário de outro banco (D7) |
+| `AppDbContext.cs:110` (`:103` em `02077dc`): `HasPostgresExtension("vector")` | Não: vai no template, por banco |
 | `MigrationPostgresFixture.cs:50`: `CREATE DATABASE` sem `TEMPLATE` | Não: parte do `template1`, como deve (D4) |
 | `RejectionMetricsWriterTests.cs:83`: `Command Timeout=1` para `127.0.0.1:1` | Não: não usa servidor nenhum |
 
@@ -168,7 +189,7 @@ fechamento (tarefa 7.2), com a saída guardada.
 - Toda classe do `apps/api` com contêiner, salvo as `[MCP]` e a `IdentityTokenPruneQueryPlanTests`, num servidor
   Postgres por processo, com banco próprio por classe (template ou vazio), nunca dividido.
 - O arquivo do servidor em `tests/Shared/`, sem tipo de app, pronto para a F5 e a F3 vincularem sem alteração.
-- Os quatro critérios da seção 4 da #352 cumpridos e registrados; as 10 `[conc]` do api provadas contra o defeito.
+- Os quatro critérios da seção 4 da #352 cumpridos e registrados; as 11 `[conc]` do api provadas contra o defeito.
 - A série alternada de fechamento comparada com a D4 da #352.
 
 **Non-Goals:**
@@ -182,14 +203,14 @@ fechamento (tarefa 7.2), com a saída guardada.
 
 ### D1. Escopo por classe, a partir do inventário
 
-O inventário conta 185 classes com contêiner no api (79 na tabela raiz, 106 em Identity/Users). Delas:
+O inventário conta 186 classes com contêiner no api em `a272713` (80 na tabela raiz, 106 em Identity/Users). Delas:
 
 | Destino | Classes | Quantas |
 |---|---|---|
-| **Banco do template**, servidor compartilhado | todas as que usam `ApiFactoryFixture` ou derivada (`LocalUsers`, `UserBootstrap`, `FederatedLogin` e derivadas, `ExternalApplications`, `ModelCuration`, as `Fixture` aninhadas, a `ApiHostCompositionCollection`), mais `AgentDeactivationFixture` (2), `AgentProviderRejectionFixture` (1), `NoProvidersConfiguredFixture` (1) e o Postgres da `A2ATaskLifecycleFixture` (2), salvo as linhas abaixo | **144** |
+| **Banco do template**, servidor compartilhado | todas as que usam `ApiFactoryFixture` ou derivada (`LocalUsers`, `UserBootstrap`, `FederatedLogin` e derivadas, `ExternalApplications`, `ModelCuration`, as `Fixture` aninhadas, a `ApiHostCompositionCollection`), mais `AgentDeactivationFixture` (2), `AgentProviderRejectionFixture` (1), `NoProvidersConfiguredFixture` (1) e o Postgres da `A2ATaskLifecycleFixture` (2), salvo as linhas abaixo. Inclui a `AgentHttpToolBindingTests`, `[MCP]` nova da #344 (D6) | **145** |
 | **Banco vazio**, servidor compartilhado | as `[vazio]` não `[MCP]`: `IdentityKeyRingGateTests` e `AgentBeforeCurationMigrationTests` (`MigratesOnInitialize = false`); `AgentDescriptionAndSkills`, `AgentMcpServerAllowedTools`, `EmbeddingMetrics`, `ExecutionMetrics`, `LlmEnabledModels` (`*MigrationTests` com `IAsyncLifetime` na classe); `KnowledgeBaseContentMode`, `KnowledgeDocumentEvents`, `KnowledgeIndexingRequests`, `RejectionMetrics`, `ExtendIdentityKeyRetention`, `IdentityIssuer`, `UserRole` (`*MigrationTests` da coleção), `IdentityTokenPruneConcurrencyTests` e `IdentityKeyRingConcurrencyTests` | **16** |
 | **Contêiner próprio, banco vazio** (D4) | `IdentityTokenPruneQueryPlanTests` | **1** |
-| **Fica como está** (`[MCP]`, D6) | 3 na `ApiFactoryFixture`, 2 na `MigrationPostgresCollection`, 14 na `McpConnectionTestFixture`, 4 na `McpDestinationFixture` e derivada, 1 na `HttpToolTestFixture` | **24** |
+| **Fica como está** (`[MCP]` anteriores ao aviso da #340, D6) | 3 na `ApiFactoryFixture` (passam à `OwnContainerApiFactoryFixture`), 2 na `MigrationPostgresCollection`, 14 na `McpConnectionTestFixture`, 4 na `McpDestinationFixture` e derivada, 1 na `HttpToolTestFixture` | **24** |
 
 As 17 `[vazio]` do api fora as `[MCP]` batem com a lista do inventário (19, menos `McpServerAuthHeaderName` e
 `McpServerOAuth`). A lista das que recebem banco vazio é comparada com a do inventário no fechamento (tarefa 7.4).
@@ -207,6 +228,19 @@ As 17 `[vazio]` do api fora as `[MCP]` batem com a lista do inventário (19, men
   `tests/Shared/`. Nas classes `RoleMatrixTests` e `FederatedClientWithoutProviderTests` entraram só linhas de rota.
 - **O inventário da `main`:** a seção "Conferência da #343" diz o mesmo, e os totais de lá ficam em 79 com contêiner e
   24 `[MCP]` com contêiner.
+
+**Conferência contra `a272713`** (depois do merge da #344): **186** classes com contêiner, **145 / 16 / 1 / 24**.
+
+- **Arquivos de teste com fixture:** 168, contra 167 em `bbd40f4`. O único novo é
+  `AgentHttpToolBindings/AgentHttpToolBindingTests.cs`, com `IClassFixture<ApiFactoryFixture>`. Os quatro parciais
+  dela não declaram fixture.
+- **A `AgentHttpToolBindingTests` vai para o banco do template** (+1 nos 145), pela regra das `[MCP]` novas (D6). As
+  24 `[MCP]` que ficam como estão são as anteriores ao aviso.
+- **A #344 não tocou** em nenhum `PostgreSqlBuilder`/`ContainerBuilder` novo, nem em `Support/` ou `tests/Shared/`.
+- **A `HttpToolFunctionNameCollisionsTests` é U**, sem contêiner.
+- **`[conc]`:** 11 classes, as 10 de antes mais a `AgentHttpToolBindingTests` (D5).
+- **O inventário da `main`** (seção "Conferência da #344") diz o mesmo: 80 com contêiner, 25 `[MCP]` com contêiner.
+  Uma delas, a nova, segue o padrão.
 
 Contêineres esperados numa rodada (a baseline de 06/12 subiu 186 Postgres + 2 RabbitMQ): 1 Postgres compartilhado +
 os Postgres das `[MCP]` (3 da subclasse de contêiner próprio, 19 das fixtures MCP, 1 da coleção de migration que
@@ -280,10 +314,10 @@ instância.
 - **Teste da fixture (risco 16):** o banco vazio não tem `__EFMigrationsHistory` nem tabela do schema; o banco do
   template tem `__EFMigrationsHistory` com a última migration do assembly.
 
-### D5. As 10 `[conc]` do api: o defeito de cada uma
+### D5. As 11 `[conc]` do api: o defeito de cada uma
 
 **O pedido citava "as 18 `[conc]` do api"; 18 é o total do inventário** (api 10, workers 4, inbox 4, D5 da #352).
-Todas as 10 do api mudam de fixture nesta fatia. Protocolo (convenção 15, D5 da #352):
+Eram 10 no api; com a `AgentHttpToolBindingTests` da #344 (D6) são **11**, e todas mudam de fixture nesta fatia. Protocolo (convenção 15, D5 da #352):
 
 1. **Cada defeito sozinho**, com a fixture nova, como mudança mínima no código de produção, listada no log.
 2. **A classe filtrada em 3 rodadas válidas, e o caso nomeado reprova em todas (3/3).**
@@ -308,7 +342,7 @@ mesma mudança mínima e revertido pela cópia com `sha256`. A fixture antiga é
 |---|---|---|---|
 | 1 | `KnowledgeBaseCatalogTests` | índice da pasta deixa de ser único: `unique: true` → `false` em `Migrations/20261003045343_AddKnowledgeBaseSync.cs:135` (chega ao template, que é migrado no processo; o snapshot não muda e não há mudança pendente de modelo) | `FolderIndex_ConcurrentInsertsOfTheSameFolder_ExactlyOneWins` |
 | 2 | `KnowledgeDocumentCatalogTests` | a varredura sem lock: some o `FOR UPDATE SKIP LOCKED` da consulta sem ids, `KnowledgeIndexingRequestDispatcher.cs:159` | `TwoConcurrentSweeps_PublishEachRequestExactlyOnce` (e o determinístico `DispatchQueries_AreEmittedWithForUpdateSkipLocked`) |
-| 3 | `KnowledgeDocumentCatalogTests` | sem token de concorrência: `.IsConcurrencyToken()` sai de `AppDbContext.cs:430` **e** do snapshot (`AppDbContextModelSnapshot.cs:842`), juntos, para não haver mudança pendente de modelo; o token não gera operação de schema | `DocumentUpdateAndDelete_CarryTheReadRevisionInTheWhereClause` |
+| 3 | `KnowledgeDocumentCatalogTests` | sem token de concorrência: `.IsConcurrencyToken()` sai de `AppDbContext.cs:452` **e** do snapshot (`AppDbContextModelSnapshot.cs:865`), juntos, para não haver mudança pendente de modelo; o token não gera operação de schema | `DocumentUpdateAndDelete_CarryTheReadRevisionInTheWhereClause` |
 | 4 | `UserEditTests` | o 23505 do e-mail não vira 409: sai o `catch` de `Users/Management/UserEndpoints.cs:116` | `AWriteBetweenTheCheckAndTheUpdate_Is409_NotA500` |
 | 5 | `InvitationCreateTests` | idem no convite: sai o `catch` de `Users/AccessLinks/InvitationEndpoints.cs:113` | `AnInsertBetweenTheCheckAndTheWrite_Is409_NotA500` |
 | 6 | `FederatedInvitationConcurrencyTests` | o 23505 do vínculo confirma o consumo: `RollbackAsync` → `CommitAsync` no `catch` de `Identity/Federated/FederatedInvitationEndpoints.cs:162-168` | `TheLinkThatFails_UndoesTheConsumption` |
@@ -317,25 +351,54 @@ mesma mudança mínima e revertido pela cópia com `sha256`. A fixture antiga é
 | 9 | `UserDeactivationRoutesTests` | a desativação sem o lock: sai o `LockAsync` de `Users/Management/UserEndpoints.cs:145` | `ADeactivation_TakesTheLock_ThenRereadsTheCaller_ThenWrites` (e a corrida `TwoUsersDeactivatingEachOther_…`) |
 | 10 | `IdentityTokenPruneConcurrencyTests` | a chave da limpeza trocada pela da rotação em `Identity/Storage/IdentityTokenPruner.cs:46` (o defeito que a própria classe documenta) | `WithThePruneLockHeld_TheCycleSkips_AndRemovesOnceItIsReleased` |
 | 11 | `IdentityKeyRingConcurrencyTests` | sem o `pg_advisory_xact_lock` da carga do anel, `Identity/Keys/IdentityKeyRing.cs:130` | `TwoConcurrentChecks_AgainstAnEmptyTable_CreateOneKeyOfEachUsage` |
+| 12 | `AgentHttpToolBindingTests` (corrida) | o `PUT` sem o bloqueio de linha do agente: sai o `FOR UPDATE` da leitura do agente em `AgentHttpToolBindings/Commands/ReplaceAgentHttpTools/ReplaceAgentHttpToolsCommandHandler.cs:45` (o `SELECT * FROM agents … FOR UPDATE` vira `SELECT * FROM agents …`) | `Race3_TwoPutsOnTheSameAgent_TheLastWins_WithoutCollision` |
+| 13 | `AgentHttpToolBindingTests` (colisão) | o índice `(AgentId, FunctionName)` deixa de ser único: `unique: true` → `false` em `Migrations/20261208003249_AddAgentHttpToolOperations.cs:43` (chega ao template; o snapshot não muda e não há mudança pendente de modelo, como no defeito 1) | `TheIndexRejectsACollisionWrittenStraightIntoTheDatabase` (e, pela mesma causa, `Put_SameFunctionInTwoTools_Is400_NamingFunctionAndTools_AndKeepsThePreviousSet`) |
 
-**Referências conferidas contra `bbd40f4`** (depois do merge da #343). Só o item 3 moveu: a `ContentRevision` da
-`KnowledgeDocument` passou de `AppDbContext.cs:381` para `:430` e, no snapshot, de `:780` para `:842`. Os outros 10
-itens estão nas mesmas linhas, conferidas uma a uma (o 6 continua em `:162-168`).
+**Por que o defeito 12 reprova sempre, e não "com alta probabilidade".** O caso segura numa conexão própria o
+`FOR UPDATE` do agente e um vínculo `corrida3_z` ainda sem commit. Depois espera o `PUT` aparecer bloqueado em
+`pg_stat_activity`, filtrado pelo próprio banco, e só então faz o commit.
 
-São 11 defeitos para 10 classes (a `KnowledgeDocumentCatalogTests` tem dois itens na D5 da #352). As rodadas filtram
+- **Com o bloqueio:** o `PUT` espera no agente. Quando é solto, apaga o vínculo já com commit e grava só o da outra
+  Ferramenta, e o caso passa.
+- **Sem o bloqueio:** o `PUT` não espera no agente. O `INSERT` da cópia `corrida3_z` espera a linha sem commit no
+  índice único, e o commit do teste a transforma em violação. O resultado é `400` de colisão no lugar do `200`.
+
+**O que fica de fora da D5:** o `FOR SHARE` das operações (`:56`) é o outro bloqueio do handler. As corridas 2 e 4 o
+exercitam, mas ele não entra aqui. A D5 da #352 pede um defeito por guarda nomeado, e o pedido do dono nomeia um na
+corrida e um na colisão.
+
+**Referências conferidas contra `a272713`** (depois do merge da #344). De novo, só o item 3 moveu: a `ContentRevision`
+da `KnowledgeDocument` está em `AppDbContext.cs:452` (era `:381` em `02077dc` e `:430` em `bbd40f4`) e, no snapshot, em
+`:865`, dentro da entidade `KnowledgeDocument` que começa em `:850` (era `:780` e depois `:842`). Os outros 10 itens
+estão nas mesmas linhas, conferidas uma a uma (o 6 continua em `:162-168`). Os itens 12 e 13 foram lidos em
+`a272713`.
+
+São 13 defeitos para 11 classes: a `KnowledgeDocumentCatalogTests` tem dois itens (D5 da #352), e a `AgentHttpToolBindingTests` tem dois (corrida e colisão). As rodadas filtram
 a classe com o servidor compartilhado do jeito que a suíte o usa; o que se prova é a fixture nova, não a carga.
 
 ### D6. As `[MCP]`: quem fica onde, e a frente das Ferramentas
 
-**A #343 está mesclada** (PR #362, `bbd40f4`, já nesta branch pelo merge). A frente agora é **#344–#349**.
+**A regra (revisão do dono, depois do merge da #344):**
 
-O que a #343 trouxe e esta fatia absorve sem tocar o arquivo:
+- **As `[MCP]` que já existiam antes do aviso da #340 ficam na fixture de hoje.** São as 24 da tabela abaixo; as 3 da
+  `ApiFactoryFixture` vão para a `OwnContainerApiFactoryFixture`, que mantém o contêiner próprio.
+- **As `[MCP]` novas, escritas depois sob a convenção 5 e o aviso da #340, seguem o padrão, como qualquer classe
+  nova.** Hoje é uma, a `AgentHttpToolBindingTests` (#344): ela usa a `ApiFactoryFixture` padrão e vai para o banco do
+  template no servidor compartilhado (D1).
+  - Ela é `[conc]` e entra na D5 com dois defeitos.
+  - A espera dela em `pg_stat_activity` entra na D7 e na varredura.
 
-- a migration `AddHttpToolOperations` entra no template sozinha;
-- `RoleMatrixTests` e `FederatedClientWithoutProviderTests` mudam de servidor só pela fixture;
+**A #343 e a #344 estão mescladas** (PRs #362 e #363, `a272713`, nesta branch pelo merge). A frente agora é
+**#345–#349**. O que as duas trouxeram, esta fatia absorve sem tocar o arquivo:
+
+- as migrations `AddHttpToolOperations` e `AddAgentHttpToolOperations` entram no template sozinhas;
+- `RoleMatrixTests`, `FederatedClientWithoutProviderTests` e `AgentResponseWireFormatTests` mudam de servidor só pela
+  fixture, ou não têm contêiner;
 - os parciais novos da `HttpToolCatalogTests` ficam na `HttpToolTestFixture`.
 
-As 24 `[MCP]` do api com contêiner e as fixtures delas:
+A exceção é a `AgentHttpToolBindingTests`, que tem uma linha tocada pela D7.
+
+As 24 `[MCP]` do api com contêiner anteriores ao aviso, e as fixtures delas:
 
 | Fixture | Classes `[MCP]` | O que a fatia faz com a fixture |
 |---|---|---|
@@ -348,26 +411,25 @@ As 24 `[MCP]` do api com contêiner e as fixtures delas:
 **Decisão do dono (revisão da proposta):** as 3 da `ApiFactoryFixture` vão para a `OwnContainerApiFactoryFixture`, uma
 linha cada.
 
-- **Branches da frente (#344–#349), conferidas de novo em 07/12/2026, depois do merge de `bbd40f4`:**
-  - **remotas:** nenhuma (`git fetch --prune`);
-  - **local:** só a `feat/344-vinculo-agente-operacao`, no worktree `vinculo-agente-operacao` (outra sessão; só lido).
-    - Ela está em `bbd40f4`, sem commit próprio.
-    - O trabalho não commitado é só a pasta `openspec/changes/vinculo-agente-operacao/` (proposta, sem código).
-    - O `tasks.md` dela cita a `AgentMcpBindingEndpointsTests` só numa regra de parada: se um teste de
-      `AgentMcpBindings` precisar mudar asserção, a sessão para e avisa o dono.
-    - O teste novo dela vai usar a `ApiFactoryFixture` "sem contêiner próprio", citando o aviso desta fatia na #340.
+- **Branches da frente (#345–#349), conferidas de novo em 08/12/2026, depois do merge de `a272713`:**
+  - **remotas:** nenhuma da #345–#349 (`git fetch --prune`). Só resta a `origin/feat/344-vinculo-agente-operacao`, já
+    mesclada;
+  - **locais:** nenhuma da #345–#349. Só resta a `feat/344-vinculo-agente-operacao`, mesclada;
+  - **trabalho não commitado:** nenhum nos worktrees fora desta fatia (checkout principal, `vinculo-agente-operacao`,
+    `baseline-344`, `buteco-agentes-estudo-testes`).
 
-  **Nenhuma altera `AgentMcpBindingEndpointsTests`, `McpServerEndpointsTests` ou `HttpClientHeaderRedactionTests`.**
-  A conferência se repete imediatamente antes do apply (tarefa 0.7).
+  **Nenhuma altera `AgentMcpBindingEndpointsTests`, `McpServerEndpointsTests`, `HttpClientHeaderRedactionTests` (as 3
+  da `OwnContainerApiFactoryFixture`) nem a `AgentHttpToolBindingTests`.** A conferência se repete imediatamente antes
+  do apply (tarefa 0.7).
 
-  Se a #344 for mesclada antes do fechamento, ela muda `apps/api`: vale a regra de recomeço da D10 (merge e baseline
-  nova), e a D1 é recontada, porque a classe nova dela entra no template.
+  Se uma branch da frente for mesclada antes do fechamento: merge, e reconferência de D1, D5 e D6, sem baseline nova.
+  Se for mesclada durante o fechamento, a série do fechamento recomeça (D10).
 - **Aviso no épico:** comentário na #340, publicado em 07/12/2026 ([#340, comentário](https://github.com/aldovrando-oliveira/buteco-agentes/issues/340#issuecomment-7472381123)). A partir
   da F2, classe nova com `ApiFactoryFixture` vai para o servidor compartilhado, que é o padrão da convenção 5; quem
   precisar de contêiner próprio usa a `OwnContainerApiFactoryFixture`.
 
-Nenhuma dessas fixtures deriva da `ApiFactoryFixture` (são `WebApplicationFactory<Program>` próprias), e nenhuma chama
-o servidor compartilhado: **a fixture compartilhada não alcança nenhuma `[MCP]`**. O custo é tocar as 3 classes
+Nenhuma das fixtures das 24 deriva da `ApiFactoryFixture` (são `WebApplicationFactory<Program>` próprias), e nenhuma chama
+o servidor compartilhado: **a fixture compartilhada não alcança nenhuma das 24 `[MCP]` anteriores ao aviso**; a única `[MCP]` que ela alcança é a nova, por decisão. O custo é tocar as 3 classes
 `[MCP]` da `ApiFactoryFixture` numa linha cada (o tipo no `IClassFixture<…>` e no construtor primário), sem caso,
 nome ou asserção mudando. É a escolha "manter na fixture antiga" da D10 da #352. A alternativa sem tocar nenhum
 arquivo `[MCP]` seria o reuso ser opt-in, tocando as ~140 classes do outro lado, e foi recusada. Conferência: o
@@ -378,7 +440,7 @@ arquivo `[MCP]` seria o reuso ser opt-in, tocando as ~140 classes do outro lado,
 
 - **`UserRoleChangeTests.WaitForAnotherSessionOnTheLockAsync`** passa a contar só o próprio banco:
   `… AND NOT granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`, como na POC.
-  A consulta vai para um método estático da classe de apoio do api (`AdvisoryLockWaits`), para o teste de cenário
+  A consulta vai para um método estático da classe de apoio do api (`LockWaits.AdvisoryWaitersAsync`), para o teste de cenário
   exercitar a mesma linha.
 - **Cenário "lock de outra classe não satisfaz o guarda"** (spec, requisito "Teste não altera nem lê o servidor fora
   do próprio banco"): no teste da fixture, uma sessão do banco A segura `pg_advisory_xact_lock(k)` e outra sessão do
@@ -387,6 +449,22 @@ arquivo `[MCP]` seria o reuso ser opt-in, tocando as ~140 classes do outro lado,
   (`IdentityKeyRotationPolicy.AdvisoryLockKey`); um `ApiFactoryFixture` com o banco B sobe e carrega o anel dentro de
   um prazo curto.
 - A prova da convenção 15 do guarda filtrado é o defeito 8 da D5.
+- **A espera da `AgentHttpToolBindingTests` em `pg_stat_activity`** (`AgentHttpToolBindingTests.Concurrency.cs:40`,
+  `WaitUntilSomeoneIsBlockedAsync`): `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND
+  wait_event_type = 'Lock' AND pid <> pg_backend_pid()`.
+  - Ela já vem filtrada pelo próprio banco, da #344.
+  - **A mudança é de lugar, não de texto:** a consulta vai para a mesma classe de apoio do `pg_locks`, para o cenário
+    exercitar a mesma linha que o guarda usa.
+  - A classe de apoio passa a se chamar `Support/LockWaits.cs`, com `AdvisoryWaitersAsync` (o `pg_locks`) e
+    `BlockedBackendsAsync` (o `pg_stat_activity`).
+  - A `AgentHttpToolBindingTests` muda numa linha, a chamada. Nenhum caso, nome ou asserção muda, como em qualquer
+    classe nova (D6).
+- **Cenário "espera de outra classe em outro banco não satisfaz a espera"**, igual ao do `pg_locks`, na
+  `SharedPostgresServerTests`:
+  - no banco A, uma sessão segura `FOR UPDATE` numa linha e outra sessão do banco A fica esperando por ela;
+  - o `BlockedBackendsAsync` rodado no banco B devolve 0, e no banco A devolve 1.
+- A prova da convenção 15 dessa espera é o defeito 12 da D5. A espera é o que torna a corrida 3 determinística: sem o
+  filtro, o bloqueio de outra classe em outro banco soltaria o commit antes de o `PUT` chegar ao bloqueio.
 
 ### D8. O seletor conhece o arquivo vinculado
 
@@ -421,13 +499,14 @@ arquivo `[MCP]` seria o reuso ser opt-in, tocando as ~140 classes do outro lado,
 
 ### D10. Medição: série, nomes e classes de prazo
 
-- **Série alternada:** b1, b2, b3 da baseline do dia, sobre `bbd40f4`, em `354-baseline-bbd40f4/`. As b1–b3r de
-  `02077dc`, em `354-baseline/`, são histórico. No fechamento, pares (c1 b4), (b5 c2), (c3 b6), no mesmo
-  worktree de baseline, com `max_connections` no valor final. Mínimo 3 de cada lado no fechamento; as b1–b3 entram na
-  tabela como faixa da baseline do dia. Por rodada: duração, casos, contêineres por imagem, CPU mín. e mediana, threads
+- **Série alternada, só no fechamento:** pares (c1 b1), (b2 c2), (c3 b3), com a change e a baseline no **mesmo
+  commit** da `main`. O worktree de baseline fica destacado nesse commit e limpo, e o `max_connections` está no valor
+  final. Mínimo 3 de cada lado.
+  - As baselines de `02077dc` (`354-baseline/`) e de `bbd40f4` (`354-baseline-bbd40f4/`) são histórico e orientação,
+    fora da comparação. Por rodada: duração, casos, contêineres por imagem, CPU mín. e mediana, threads
   do `.trx`, veredito assimétrico. Série cuja diferença o regime de CPU explica é registrada como inconclusiva.
-- **Nomes:** lista de casos por nome e por classe do `.trx` da primeira rodada aprovada da baseline de `bbd40f4`
-  (`354-baseline-bbd40f4/nomes.txt`), comparada com a do fechamento; os pares "com item"/"sem item" do inventário presentes com os dois lados.
+- **Nomes:** lista de casos por nome e por classe do `.trx` da primeira rodada aprovada do lado da baseline da série
+  do fechamento, comparada com a do lado da change; os pares "com item"/"sem item" do inventário presentes com os dois lados.
 - **Classes de prazo** (as que afirmam tempo ou espera): `FederatedProviderHangingTests` (503 em ~10 s),
   `IdentityTokenPruneConcurrencyTests` (`< 30 s`), `KnowledgeDocumentCatalogTests.WriteWithBlockingPublication_…`,
   `RefreshRotationTests`, `ServiceTokenDelegatingHandlerTests` e `VendorModelsEndpointTests`: duração por caso da
@@ -435,12 +514,12 @@ arquivo `[MCP]` seria o reuso ser opt-in, tocando as ~140 classes do outro lado,
 - **Comparação com a D4 da #352:** [M] −91,7 s (faixa −76 a −92) + [E] −10 a −15 s, com o desvio explicado. A
   comparação informa, mas **não decide** se há ganho. Quem decide é a regra abaixo.
 
-**Regra de decisão, pré-registrada antes do fechamento (revisão do dono).** Vale para a série inteira: as b1–b3 da
-baseline vigente e as rodadas do fechamento.
+**Regra de decisão, pré-registrada antes do fechamento (revisão do dono, revista depois do merge da #344).** Vale só
+para a série alternada do fechamento, com os dois lados no mesmo commit.
 
 1. **Rodada comparável:** APROVADA pela `suite-leves.sh`, com threads 6 no `.trx`, e com o `podman events` da janela
-   contando só os contêineres da própria suíte. Do lado da baseline, o número da primeira rodada da baseline vigente
-   (189 Postgres + 2 RabbitMQ em `02077dc`; em `bbd40f4`, na tabela da baseline do dia); do lado da change, o número da D1, conferido na primeira rodada e fixo depois. Rodada inconclusiva (reprovou com CPU
+   contando só os contêineres da própria suíte. Do lado da baseline, o número da primeira rodada dela na série (189 Postgres
+   + 2 RabbitMQ em `02077dc` e em `bbd40f4`; em `a272713` espera-se 190, com a `AgentHttpToolBindingTests`); do lado da change, o número da D1, conferido na primeira rodada e fixo depois. Rodada inconclusiva (reprovou com CPU
    abaixo de 100) não é comparável e se repete. Rodada com contêiner de fora na janela fica registrada, mas fora da
    faixa.
 2. **Mínimo de 3 rodadas comparáveis por lado.** Se faltar, a série continua alternando até haver 3. A CPU de cada
@@ -453,28 +532,24 @@ baseline vigente e as rodadas do fechamento.
    ganho declarado. Não se acrescentam rodadas depois de ver o resultado para desfazer a sobreposição; o mínimo do
    item 2 é decidido antes.
 
-**Baseline comparável hoje (07/12/2026, `bbd40f4`):** três rodadas, **b1 638,4 s, b2 484,1 s e b3 468,8 s**, com
-mediana 484,1 s. O mínimo do item 2 está cumprido do lado da baseline. As b4–b6 do fechamento entram na mesma faixa,
-desde que a `main` não mude (regra de recomeço abaixo).
+**Histórico e orientação, fora da comparação:**
 
-**Histórico, fora da comparação:** a baseline de `02077dc`, que deixou de valer com o merge da #343.
+- `02077dc`: b1r 407,7 s e b2 491,9 s aprovadas; b1 e b3 inconclusivas; a b3r fora pelos 29 Postgres de outra sessão;
+- `bbd40f4`: b1 638,4 s, b2 484,1 s e b3 468,8 s, mediana 484,1 s.
 
-- A faixa comparável de lá era b1r 407,7 s e b2 491,9 s.
-- b1 e b3 foram inconclusivas.
-- A b3r ficou fora pelos 29 Postgres de outra sessão na janela.
+As duas mostram a largura da faixa do api (até 170 s entre rodadas aprovadas), e nenhuma entra na comparação.
 
-**Regra de recomeço para o resto da fatia (revisão do dono, depois do merge da #343).** Se a `main` ganhar
-mudança antes do fechamento:
+**Mudança na `main` (revisão do dono, depois do merge da #344; substitui a regra de recomeço anterior):**
 
-- **Em `apps/api/`, `libs/`, `tests/` ou `scripts/`:** merge da `origin/main` nesta branch (não rebase), e a baseline
-  recomeça sobre a `main` nova. O worktree de baseline vai para o commit novo, destacado e limpo, e roda b1–b3 de novo,
-  no mesmo regime, com `nomes.txt` e `prazo.txt` novos. As rodadas anteriores ficam no design como histórico, fora da
-  faixa comparável. Se houver rodadas de fechamento já feitas, elas também deixam de ser comparáveis e a série do
-  fechamento recomeça.
-- **Só em docs ou `openspec/`:** basta o merge, e a baseline continua valendo.
+- **Antes do fechamento:** basta o merge da `origin/main` nesta branch (não rebase) e a reconferência de D1, D5 e D6.
+  Não há baseline nova.
+- **Durante o fechamento, mudança em `apps/api/`, `libs/`, `tests/` ou `scripts/`:** a série do fechamento recomeça
+  sobre a `main` nova.
+  - As rodadas já feitas ficam registradas, fora da comparação.
+  - O worktree de baseline vai para o commit novo, destacado e limpo.
+- **Durante o fechamento, mudança só em docs ou `openspec/`:** basta o merge, e a série continua.
 
-A conferência é `git diff --name-only <base da baseline vigente> origin/main`, feita antes de cada sessão de medição e
-antes da série de fechamento.
+A conferência é `git diff --name-only <commit da série> origin/main`, feita antes de cada rodada da série.
 
 **As falhas da baseline, se reaparecerem** (itens em aberto no `02`):
 
@@ -483,7 +558,8 @@ antes da série de fechamento.
   reaproveitada, sem conclusão).
 
 Se reaparecerem do lado da change, a rodada é julgada pela regra assimétrica como qualquer outra. Antes de atribuir a
-falha à fatia, compara-se com a baseline: mesmo caso, mesma mensagem, CPU da rodada. **Se não reaparecerem do lado da
+falha à fatia, compara-se com o lado da baseline da série e com as baselines históricas: mesmo caso, mesma mensagem,
+CPU da rodada. **Se não reaparecerem do lado da
 change, a F2 não conta como correção delas sem prova**: o item em aberto continua, e o fechamento diz só que não
 reapareceram em N rodadas.
 
@@ -496,7 +572,7 @@ apps/api/tests/Buteco.Api.Tests/
   Buteco.Api.Tests.csproj                              (<Compile Include …SharedPostgresServer.cs Link=…>)
   Support/
     ApiSharedPostgres.cs                               (novo: a instância do api, imagem e migração do AppDbContext)
-    AdvisoryLockWaits.cs                               (novo: a consulta do pg_locks filtrada pelo banco)
+    LockWaits.cs                                       (novo: o pg_locks e o pg_stat_activity filtrados pelo banco)
     ApiFactoryFixture.cs                               (banco do template ou vazio; UsesOwnContainer)
     OwnContainerApiFactoryFixture.cs                   (novo: contêiner próprio, para as 3 [MCP])
     AgentDeactivationFixture.cs, AgentProviderRejectionFixture.cs,
@@ -512,7 +588,8 @@ apps/api/tests/Buteco.Api.Tests/
   Identity/ExtendIdentityKeyRetention…, Identity/IdentityIssuerMigration…, Users/UserRoleMigration…,
   Identity/IdentityTokenPruneConcurrencyTests.cs, Identity/IdentityKeyRingConcurrencyTests.cs   (nome da coleção)
   Identity/IdentityTokenPruneQueryPlanTests.cs         (fixture própria)
-  Users/Management/UserRoleChangeTests.cs              (a espera pelo AdvisoryLockWaits)
+  Users/Management/UserRoleChangeTests.cs              (a espera pelo LockWaits)
+  AgentHttpToolBindings/AgentHttpToolBindingTests.Concurrency.cs   (a espera pelo LockWaits; [MCP] nova, D6)
   AgentMcpBindingEndpointsTests.cs, McpServerEndpointsTests.cs,
   HttpClientHeaderRedactionTests.cs                    ([MCP]: só o tipo da fixture)
 scripts/
@@ -525,7 +602,7 @@ Nada vai para `libs/` (D13 da #352: `libs/` é de produção). Nenhum `ProjectRe
 
 ## Risks / Trade-offs
 
-- **[Uma `[conc]` fica verde por acaso no servidor compartilhado]** → os 11 defeitos da D5, cada um sozinho em 3
+- **[Uma `[conc]` fica verde por acaso no servidor compartilhado]** → os 13 defeitos da D5, cada um sozinho em 3
   rodadas; verde com o defeito devolve a classe à fixture antiga.
 - **[Classe de migration recebe o template e fica verde testando outro caminho]** → o template só sai do
   `CreateFromTemplateAsync`; a coleção de migration e o `MigratesOnInitialize = false` só chegam ao vazio; o teste da

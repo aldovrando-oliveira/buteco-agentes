@@ -12,15 +12,16 @@ servidor por processo e banco por classe copiado de um template, levou a suíte 
 ## What Changes
 
 Só `apps/api/tests/`, `tests/Shared/`, `scripts/` e docs. **Nenhum arquivo de produção muda** (os defeitos da prova são
-temporários e voltam pela cópia com `sha256`). **Nenhuma classe `[MCP]` muda nem sai da fixture em que está.** Nenhum
-caso sai, muda de nome ou de asserção.
+temporários e voltam pela cópia com `sha256`). **As `[MCP]` anteriores ao aviso da #340 ficam no contêiner em que estão**: as 3 da
+`ApiFactoryFixture` passam à `OwnContainerApiFactoryFixture`, uma linha cada. A `[MCP]` nova da #344
+(`AgentHttpToolBindingTests`) segue o padrão (design, D6). Nenhum caso sai, muda de nome ou de asserção.
 
 - **Arquivo vinculado novo, `tests/Shared/SharedPostgresServer.cs`**, por `<Compile Include … Link>` no projeto de
   teste do api: um servidor Postgres por processo, o template migrado uma vez por um delegado do app, banco do template
   ou banco vazio por pedido, nome único, e o pool fechado e o banco apagado no fim (`ClearPool`,
   `DROP DATABASE … WITH (FORCE)`). Não referencia tipo de app nenhum: recebe a imagem e o delegado da migração.
 - **Banco do template por classe** nas fixtures que montam o próprio Postgres e migram:
-  - a `ApiFactoryFixture` e todas as derivadas;
+  - a `ApiFactoryFixture` e todas as derivadas, inclusive a `AgentHttpToolBindingTests`, `[MCP]` nova da #344;
   - `AgentDeactivationFixture`, `AgentProviderRejectionFixture`, `NoProvidersConfiguredFixture`;
   - o Postgres da `A2ATaskLifecycleFixture` (o RabbitMQ dela fica).
 - **Banco vazio no mesmo servidor** para as exceções `[vazio]` do api que não são `[MCP]`:
@@ -34,10 +35,14 @@ caso sai, muda de nome ou de asserção.
     mantém o contêiner próprio (troca só do tipo no `IClassFixture`), e as 2 da `MigrationPostgresCollection`
     continuam nela, que mantém o contêiner. É o "manter na fixture antiga" da D10 da #352 (design, D6);
   - as fixtures `[MCP]` (`McpConnectionTestFixture`, `McpDestinationFixture`, `HttpToolTestFixture`), intocadas.
-- **Guarda que lê o servidor filtrado pelo próprio banco:** o `pg_locks` da `UserRoleChangeTests` (a varredura de hoje
-  só acha esse), com os cenários do lock de outro banco e da mesma chave em dois bancos.
-- **Prova pela convenção 15** das 10 classes `[conc]` do api com a fixture nova: cada defeito sozinho, em pelo menos 3
-  rodadas, revertido pela cópia com `sha256` (design, D5).
+- **Guarda que lê o servidor filtrado pelo próprio banco:**
+  - o `pg_locks` da `UserRoleChangeTests`, que vaza para os outros bancos;
+  - o `pg_stat_activity` da `AgentHttpToolBindingTests`, já filtrado.
+
+  As duas consultas vão para uma classe de apoio, com os cenários de espera em outro banco e da mesma chave em dois
+  bancos.
+- **Prova pela convenção 15** das 11 classes `[conc]` do api com a fixture nova (13 defeitos): cada defeito sozinho, em
+  pelo menos 3 rodadas, revertido pela cópia com `sha256` (design, D5).
 - **`max_connections`** pelo pico medido com bancos e pools desfeitos, preferindo o padrão da imagem (100).
 - **`scripts/selecionar-testes.py`**: o arquivo novo seleciona a suíte completa de cada projeto que o vincula, e nenhuma
   outra, com teste do seletor. O `tests/Shared/NginxRouting.cs` continua em "tudo" (decisão anterior do dono).
@@ -67,7 +72,11 @@ Nenhuma.
   3 `[MCP]` (só o tipo da fixture); `Buteco.Api.Tests.csproj` com o vínculo.
 - **`tests/Shared/`:** `SharedPostgresServer.cs`, novo.
 - **`scripts/`:** `selecionar-testes.py`, `tests/test_selecionar_testes.py`, `tests/selecao-esperada.md`.
-- **Frente das Ferramentas (#340–#349):** a #343 foi mesclada (PR #362, `bbd40f4`) e entrou nesta branch por merge.
-  A migration nova dela entra no template sem mudança aqui, e ela não criou classe com contêiner (design, D1). A
-  frente agora é #344–#349, sem branch que toque as 3 `[MCP]` desta fatia (design, D6).
-- **Ganho esperado:** [M] −91,7 s + [E] −10 a −15 s (D4 da #352), contra a baseline de hoje em rodadas alternadas.
+- **Frente das Ferramentas (#340–#349):** a #343 e a #344 foram mescladas (PRs #362 e #363, `a272713`) e entraram
+  nesta branch por merge.
+  - As migrations delas entram no template sem mudança aqui.
+  - A classe nova da #344 com contêiner, `AgentHttpToolBindingTests`, segue o padrão (design, D1 e D6).
+  - A frente agora é #345–#349, sem branch que toque as 3 `[MCP]` da `OwnContainerApiFactoryFixture` nem a
+    `AgentHttpToolBindingTests`.
+- **Ganho esperado:** [M] −91,7 s + [E] −10 a −15 s (D4 da #352). A comparação é só a série alternada do fechamento,
+  com os dois lados no mesmo commit (design, D10).
