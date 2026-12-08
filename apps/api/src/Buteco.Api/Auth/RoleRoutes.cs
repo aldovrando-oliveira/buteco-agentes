@@ -42,6 +42,7 @@ public static class RoleRoutes
             [("PUT", "/agents/{id:guid}/mcp-servers")] = Operate,
             [("PUT", "/agents/{id:guid}/delegations")] = Operate,
             [("PUT", "/agents/{id:guid}/knowledge-bases")] = Operate,
+            [("PUT", "/agents/{id:guid}/http-tools")] = Operate,
             [("GET", "/providers")] = All,
 
             // Curadoria de modelos por provedor (design.md da change modelos-curados-por-provedor,

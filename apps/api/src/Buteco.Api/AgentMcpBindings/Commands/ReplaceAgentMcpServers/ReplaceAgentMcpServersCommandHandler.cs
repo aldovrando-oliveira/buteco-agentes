@@ -1,5 +1,6 @@
 using Buteco.Api.A2A;
 using Buteco.Api.AgentDelegations;
+using Buteco.Api.AgentHttpToolBindings;
 using Buteco.Api.AgentKnowledgeBindings;
 using Buteco.Api.AgentMcpBindings.Entities;
 using Buteco.Api.Agents.Responses;
@@ -95,8 +96,9 @@ public sealed class ReplaceAgentMcpServersCommandHandler(
         var linkedMcpServers = await AgentMcpServerLookup.GetLinkedMcpServersAsync(dbContext, agent.Id, cancellationToken);
         var delegatesTo = await AgentDelegationLookup.GetDelegateTargetsAsync(dbContext, agent.Id, cancellationToken);
         var knowledgeBases = await AgentKnowledgeBaseLookup.GetLinkedKnowledgeBasesAsync(dbContext, agent.Id, cancellationToken);
+        var httpTools = await AgentHttpToolLookup.GetLinkedHttpToolsAsync(dbContext, agent.Id, cancellationToken);
 
-        return ReplaceAgentMcpServersResult.Success(AgentResponse.FromEntity(agent, linkedMcpServers, delegatesTo, knowledgeBases, AgentA2AAddressBuilder.Build(publicUrlOptions.Value, agent.Id)));
+        return ReplaceAgentMcpServersResult.Success(AgentResponse.FromEntity(agent, linkedMcpServers, delegatesTo, knowledgeBases, httpTools, AgentA2AAddressBuilder.Build(publicUrlOptions.Value, agent.Id)));
     }
 
     private async Task<(McpServerHandshakeFailure? Failure, IReadOnlyList<string>? AvailableToolNames)> DiscoverToolsAsync(McpServer mcpServer, CancellationToken cancellationToken)

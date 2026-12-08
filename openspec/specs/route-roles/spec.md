@@ -15,7 +15,7 @@ A tabela SHALL ser esta (A = `admin`, O = `operator`, L = `reader`):
 | app | rotas | papéis |
 |---|---|---|
 | `apps/api` | leituras de agentes, provedores (`GET /providers`; a curadoria de modelos fica na linha só do Admin), MCP (inclusive `GET /mcp-servers/{id}/tools`), bases, documentos, eventos de documento, diagnóstico do índice, resumo de indexação e `/insights/*` | A O L |
-| `apps/api` | escritas de agentes (inclusive vínculos de MCP, delegação e bases), MCP (inclusive `POST /mcp-servers/test` e `POST /mcp-servers/{id}/test`), bases e documentos (inclusive reindexar) | A O |
+| `apps/api` | escritas de agentes (inclusive vínculos de MCP, delegação, bases e operações de Ferramenta), MCP (inclusive `POST /mcp-servers/test` e `POST /mcp-servers/{id}/test`), bases e documentos (inclusive reindexar) | A O |
 | `apps/api` | `/users/*` (inclusive convite, novo link, cancelamento, redefinição de senha, redefinição de 2 etapas, `PUT /users/{id}/role` e `DELETE /users/{id}/federated/{chave}`), `GET /identity` e `GET /identity/federated-providers` | A |
 | `apps/api` | `/account/*` (inclusive `POST /account/federated/{chave}/connect` e `DELETE /account/federated/{chave}`) | A O L |
 | `apps/api` | `/applications/*` (listar, ver, criar, editar, desativar, reativar, gerar e revogar segredo; listar, liberar, mudar operações e retirar agentes da aplicação) e `GET /agents/{id}/applications` | A |
@@ -102,6 +102,12 @@ Com token do painel válido e papel válido, a requisição a uma rota inexisten
   `POST /http-tools/{id}/operations` com corpo válido, numa Ferramenta existente
 - **THEN** os três papéis não recebem `401` nem `403` na lista; na criação, o `admin` e o
   `operator` não recebem `401` nem `403`, e o `reader` recebe `403`, sem nenhuma operação gravada
+
+#### Scenario: Vínculo de operações de Ferramenta por papel
+- **WHEN** um token do painel de cada papel chama `PUT /agents/{id}/http-tools` com corpo válido,
+  para um agente existente
+- **THEN** o `admin` e o `operator` não recebem `401` nem `403`, e o `reader` recebe `403`, sem
+  nenhum vínculo gravado
 
 ### Requirement: Guarda da matriz por app, sobre a tabela real
 Cada app SHALL ter um teste com a matriz desta spec escrita à parte da `RoleRoutes` de produção, que afirma que a tabela de produção tem exatamente as entradas e os papéis dela e, para cada entrada e cada um dos três papéis, chama a rota no host construído com um token do painel daquele papel e afirma o `403` vazio da autorização quando o papel não está na entrada da matriz, e uma resposta que não é o `401` nem o `403` vazios quando está. A expectativa SHALL NOT ser lida da própria `RoleRoutes`, o que faria o guarda circular. O teste SHALL afirmar que a matriz percorrida não é vazia.

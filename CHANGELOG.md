@@ -46,6 +46,13 @@ o versionamento segue
 
 ### Changed
 
+- **Vínculo entre agente e operação de Ferramenta no `apps/api`** (#344, fatia 3 da #340):
+  `PUT /agents/{id}/http-tools` com `{ "operationIds": [...] }` substitui o conjunto inteiro, e toda resposta de
+  agente traz `httpTools` (`[{ id, operationIds }]`). O vínculo é por operação: uma operação criada depois numa
+  Ferramenta já usada não entra sozinha no agente. Duas Ferramentas do mesmo agente com função de mesmo nome são
+  recusadas com `400`, no vínculo e ao renomear a função, inclusive com a Ferramenta inativa. Excluir a operação
+  tira o vínculo dela de todos os agentes. Admin e Operador vinculam; o Leitor recebe `403`. A execução vem na
+  #345 e a tela na #349.
 - **A credencial `BearerToken` de servidor MCP passa pela mesma regra de valor do `CustomHeader`** (#167).
   **BREAKING** para clientes da API: em `POST /mcp-servers`, `PUT /mcp-servers/{id}` com credencial nova e
   `POST /mcp-servers/test`, uma credencial `BearerToken` com caractere fora de `0x20`–`0x7E` (quebra de linha,

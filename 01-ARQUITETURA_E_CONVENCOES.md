@@ -40,7 +40,8 @@ autenticadas (ver "Autenticação", abaixo).
 `Description` (nullable), `Skills` (jsonb, `{ Name, Description? }`),
 vínculos N:N: `McpServers` (via `AgentMcpServer`, com `AllowedTools`
 jsonb por vínculo), `DelegatesTo` (via `AgentDelegation`, **unidirecional**
-— A→B não implica B→A) e `KnowledgeBases` (via `AgentKnowledgeBase`).
+— A→B não implica B→A), `KnowledgeBases` (via `AgentKnowledgeBase`) e as operações
+de Ferramenta (via `AgentHttpToolOperation`).
 
 **`McpServer`** (`apps/api`): `Name`, `Description`, `Url`, `AuthType`
 (`None`/`BearerToken`/`CustomHeader`/`OAuthClientCredentials`), `EncryptedCredential` (AES-GCM) e
@@ -108,6 +109,30 @@ cifrada com chave **própria**, `HttpTools:CredentialEncryptionKey`, conferida n
 teste de token (`POST /http-tools/{id}/token-test`) obtém o token pelo client
 `HttpToolOAuthToken`, sem nenhuma conexão à URL base, e responde com os motivos de
 `HttpToolTokenTestFailureReason`. Operações, vínculo, execução e telas: #343 a #349.
+
+**`AgentHttpToolOperation`** (`apps/api`; `vinculo-agente-operacao`, #344, fatia 3 da #340): vínculo
+N:N entre `Agent` e a operação da Ferramenta (`HttpToolOperation`, #343). `AgentId`, `OperationId` e
+uma cópia do `FunctionName` da operação, que existe **só** para o índice único `(AgentId,
+FunctionName)`: é ele que recusa duas Ferramentas do mesmo agente com função de mesmo nome (V3 da
+#340), no `PUT /agents/{id}/http-tools` e no renomeio da operação, com a violação traduzida em `400`.
+A recusa é do banco, sem bloqueio global: o `PUT` trava o agente (`FOR UPDATE`) e lê as operações em
+`FOR SHARE`, e o renomeio trava a operação e atualiza a cópia na mesma transação. O que não se
+adivinha lendo a tabela:
+
+- **O vínculo é por operação, explícito.** Não existe "Ferramenta vinculada" gravada: ela é derivada
+  (pelo menos uma operação vinculada). Operação criada depois numa Ferramenta já usada **não** entra
+  sozinha no agente. Divergência do protótipo registrada para a #349: a Ferramenta marcada sem
+  nenhuma função não é representável.
+- **Ferramenta inativa continua vinculável e vinculada**, e conta na colisão (volta a valer na
+  reativação); quem a ignora é a execução (#345). Operação não tem estado inativo.
+- **FKs em `Cascade` nos dois lados.** A da operação é alcançada pela exclusão real dela (#343); a do
+  agente continua inerte (`Agent` não tem rota de exclusão).
+- **Colisão com tool MCP, conhecimento e delegação não é conferida aqui**: `__` é proibido no nome da
+  função (#343), e o resto é do `ToolNameDeduplicator` da execução (#345), com as Ferramentas por
+  último (D2 da #340).
+- `AgentResponse.httpTools` é `[{ id, operationIds }]`, na ordem do catálogo de Ferramentas e da lista
+  de operações, sem nome: nome, URL, estado e o total de operações vêm de `GET /http-tools` e
+  `GET /http-tools/{id}/operations`.
 
 **`Channel`** (`apps/inbox`): `ChannelType` (string aberta, validada em
 runtime contra adapters efetivamente registrados via DI — não enum
@@ -493,7 +518,9 @@ vínculos de agente (#344) apontam para ela, a execução (#345) a registrará, 
 recurso exclusivo (nome e URL base podem repetir). A **operação** da Ferramenta é o caso
 inverso, registrado para a #343: referenciada pelo vínculo, mas retendo recurso exclusivo
 (os índices únicos de nome da função e de verbo e caminho), o que pede exclusão real com os
-vínculos pela cascata, desde que a execução não leia o passado pelo id dela.
+vínculos pela cascata, desde que a execução não leia o passado pelo id dela. Desde a #344 a
+cascata é alcançada: excluir a operação apaga os vínculos de agente com ela, sem recusa por haver
+agente vinculado.
 
 O que a exclusão faz, e o que não se adivinha lendo a rota:
 

@@ -78,6 +78,21 @@ A change das operações da Ferramenta não criou classe com contêiner. Todas a
 - **Sem mudar de categoria:** `RoleMatrixTests` (as sete rotas na matriz) e `FederatedClientWithoutProviderTests` (as
   sete rotas na lista).
 
+## Conferência da #344 (`vinculo-agente-operacao`, sobre `bbd40f4`)
+
+A change do vínculo entre agente e operação de Ferramenta criou uma classe com contêiner e uma sem. As duas são
+`[MCP]` (frente das Ferramentas):
+
+- **Uma nova com contêiner:** `AgentHttpToolBindings/AgentHttpToolBindingTests` (cinco arquivos parciais, `ApiFactoryFixture`,
+  sem contêiner próprio, pelo aviso da F2 da #354 na #340), **A**: a recusa da colisão é o índice único do motor
+  (inclusive um `INSERT` em SQL cru que precisa reprovar), as quatro corridas seguram bloqueio de linha numa conexão
+  própria e esperam o pedido em `pg_stat_activity` filtrado pelo próprio banco, a cascata é conferida por `DELETE` em
+  SQL cru e o empate de `CreatedAt` é forçado por `UPDATE`.
+- **Uma nova sem contêiner (U):** `AgentHttpToolBindings/HttpToolFunctionNameCollisionsTests` (a colisão do conjunto,
+  as mensagens e o reconhecimento da violação do índice).
+- **Sem mudar de categoria:** `RoleMatrixTests` (a rota na matriz), `FederatedClientWithoutProviderTests` (a rota na
+  lista) e `AgentResponseWireFormatTests` (U; o argumento novo no construtor).
+
 ## Leitura de 06/12/2026 (Etapa 2 da #352)
 
 Leitura estática do código em `49d3d66` (main de 06/12/2026), feita em quatro partes (api raiz e Knowledge; api
@@ -182,6 +197,7 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 | AgentDelegationEndpointsTests | AgentDelegationEndpointsTests.cs | AF | A | `DelegatesToQuery_EmitsTieBreakAsLastOrderByTerm` (:418) SqlCapture do ORDER BY; `DelegatesTo_OrderedByDatabaseCollation_MatchesAcrossBothSurfaces` (:436) collation PG | mantém | não |
 | AgentDescriptionAndSkillsMigrationTests [vazio] | AgentDescriptionAndSkillsMigrationTests.cs | PG próprio via IAsyncLifetime **na classe** (1 por teste) | A | `ExistingAgent_MigratesToNullDescriptionAndEmptySkills` (:37) migration | mantém; mover para MPC | não |
 | AgentEndpointsTests | AgentEndpointsTests.cs | AF | A | `AgentListQuery_EmitsTieBreakAsLastOrderByTerm` (:45) SqlCapture; `AgentsWithEqualCreatedAt_AreTieBrokenById` (:24) empate forçado por UPDATE SQL | mantém | não |
+| AgentHttpToolBindings/AgentHttpToolBindingTests [MCP] | AgentHttpToolBindings/AgentHttpToolBindingTests.cs e os parciais .Replace, .Collision, .Response, .Concurrency | AF | A | `TheIndexRejectsACollisionWrittenStraightIntoTheDatabase` (.Collision.cs): o índice único recusa o `INSERT` em SQL cru; `Race2_PutDuringARename_CopiesTheNewName` e os outros três `Race*` (.Concurrency.cs): bloqueio de linha seguro pelo teste e o pedido visto esperando em `pg_stat_activity`; `TiedCreatedAt_IsOrderedById_InBothRoutes` (.Response.cs): empate forçado por `UPDATE` | mantém; entrou com a #344 | não |
 | AgentInsightsEndpointsTests | AgentInsightsEndpointsTests.cs | AgentInsightsFixture : AF | A | `DailyBucket_UsesTheLocalDay_NotTheUtcDay` (:381): handler é SQL cru (`SqlQuery`, bucket por fuso) | mantém | não |
 | AgentKnowledgeBindingEndpointsTests | AgentKnowledgeBindingEndpointsTests.cs | AF | A | `KnowledgeBases_OrderedByDatabaseCollation_MatchesAcrossBothSurfaces` (:383) ordem pela collation do PG | mantém | não |
 | AgentMcpBindingEndpointsTests [MCP] | AgentMcpBindingEndpointsTests.cs | AF | A | `McpServersQuery_EmitsTieBreakAsLastOrderByTerm` (:259) SqlCapture; collation (:291) | mantém | não |
@@ -323,13 +339,13 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 
 ### Contagem (classes com contêiner, 1 linha = 1 classe)
 
-- **A: 35** (34 na leitura; +1 `HttpToolCatalogTests`, da #342)
+- **A: 36** (34 na leitura; +1 `HttpToolCatalogTests`, da #342; +1 `AgentHttpToolBindingTests`, da #344)
 - **B: 31** (30 na leitura; +1 `McpServerSavedCredentialRecheckTests`, conferência contra `41c0d09`)
 - **C: 0** (A2ATaskLifecycleTests.cs principal viraria C se a classe for separada)
 - **D: 13** (12 na leitura; +1 `HttpToolTokenDestinationTests`, da #342)
-- Total com contêiner: 79
-- U (sem contêiner): 44 (32 na leitura; +5 da #167 e da #341; +5 da #342; +2 da #343)
-- Marcadas [MCP] com contêiner: 24 (A 6, B 13, D 5); unitárias [MCP]: 16 (+2 da #343)
+- Total com contêiner: 80
+- U (sem contêiner): 45 (32 na leitura; +5 da #167 e da #341; +5 da #342; +2 da #343; +1 da #344)
+- Marcadas [MCP] com contêiner: 25 (A 7, B 13, D 5; +1 da #344); unitárias [MCP]: 17 (+2 da #343; +1 da #344)
 
 ---
 

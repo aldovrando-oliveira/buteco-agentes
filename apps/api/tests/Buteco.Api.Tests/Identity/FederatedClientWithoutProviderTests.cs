@@ -134,6 +134,7 @@ public class FederatedClientWithoutProviderTests(WithoutProviderCountingFixture 
         "POST /users/{id:guid}/two-factor/reset",
         "PUT /agents/{id:guid}",
         "PUT /agents/{id:guid}/delegations",
+        "PUT /agents/{id:guid}/http-tools",
         "PUT /agents/{id:guid}/knowledge-bases",
         "PUT /agents/{id:guid}/mcp-servers",
         "PUT /applications/{id:guid}",

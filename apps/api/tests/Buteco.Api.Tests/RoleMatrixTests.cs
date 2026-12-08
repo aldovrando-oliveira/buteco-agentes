@@ -67,6 +67,7 @@ public class RoleMatrixTests(RoleMatrixTests.Fixture factory) : IClassFixture<Ro
         [("PUT", "/agents/{id:guid}/mcp-servers")] = "A O",
         [("PUT", "/agents/{id:guid}/delegations")] = "A O",
         [("PUT", "/agents/{id:guid}/knowledge-bases")] = "A O",
+        [("PUT", "/agents/{id:guid}/http-tools")] = "A O",
         [("GET", "/providers")] = "A O L",
         // Curadoria de modelos por provedor (change modelos-curados-por-provedor, D6): só o Admin.
         [("GET", "/providers/models")] = "A",

@@ -130,6 +130,10 @@ public static class HttpToolOperationEndpoints
         {
             [result.Field!] = [HttpToolOperationRules.SecretValueMissingMessage],
         }),
+        HttpToolOperationWriteOutcome.FunctionNameCollision => TypedResults.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["functionName"] = [result.CollisionMessage!],
+        }),
         _ => throw new InvalidOperationException($"Resultado inesperado da escrita da operação: {result.Outcome}."),
     };
 }
