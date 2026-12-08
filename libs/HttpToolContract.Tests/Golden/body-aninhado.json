@@ -1,0 +1,73 @@
+{
+  "input": {
+    "functionName": "criar_pedido",
+    "functionDescription": "Cria um pedido de delivery.",
+    "askConfirmation": false,
+    "parameters": [
+      { "name": "lojaId", "location": "Path", "type": "String", "source": "Model", "required": true, "description": "Loja." }
+    ],
+    "body": {
+      "type": "object",
+      "properties": {
+        "itens": {
+          "description": "Itens do pedido.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "produto": { "type": "string", "maxLength": 80 },
+              "quantidade": { "type": "integer", "minimum": 1 }
+            },
+            "required": ["produto", "quantidade"]
+          }
+        },
+        "pagamento": { "type": "string", "enum": ["pix", "cartao", "dinheiro"] },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "entrega": {
+          "type": "object",
+          "properties": { "agendada": { "type": "boolean" } }
+        }
+      },
+      "required": ["itens"]
+    }
+  },
+  "expected": {
+    "name": "criar_pedido",
+    "description": "Cria um pedido de delivery.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "lojaId": { "type": "string", "description": "Loja." },
+        "body": {
+          "type": "object",
+          "properties": {
+            "itens": {
+              "description": "Itens do pedido.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "produto": { "type": "string", "maxLength": 80 },
+                  "quantidade": { "type": "integer", "minimum": 1 }
+                },
+                "required": ["produto", "quantidade"],
+                "additionalProperties": false
+              }
+            },
+            "pagamento": { "type": "string", "enum": ["pix", "cartao", "dinheiro"] },
+            "tags": { "type": "array", "items": { "type": "string" } },
+            "entrega": {
+              "type": "object",
+              "properties": { "agendada": { "type": "boolean" } },
+              "additionalProperties": false
+            }
+          },
+          "required": ["itens"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["lojaId", "body"],
+      "additionalProperties": false
+    }
+  }
+}

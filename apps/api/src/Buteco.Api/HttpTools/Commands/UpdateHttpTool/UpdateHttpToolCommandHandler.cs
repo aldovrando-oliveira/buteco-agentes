@@ -34,6 +34,19 @@ public sealed partial class UpdateHttpToolCommandHandler(
             return new UpdateHttpToolResult(UpdateHttpToolOutcome.DestinationChangeForbidden);
         }
 
+        // O valor fixo secreto das operações segue a regra da credencial na troca da URL base, inclusive a
+        // exceção do Admin da #324 (change operacoes-de-ferramenta, D6). Quem chega aqui com a URL base
+        // trocada é sempre o Admin (o 403 acima vem antes), e o Admin mantém. Se um dia não for, o erro é
+        // alto e nada é gravado: manter ou limpar em silêncio deixaria o segredo escapar da regra, e o
+        // estado "segredo pendente" não existe (é o gatilho registrado no design).
+        if (!OutboundCredentialBinding.KeepsFixedSecrets(tool.BaseUrl, command.BaseUrl, command.CallerIsAdmin))
+        {
+            throw new InvalidOperationException("A URL base da Ferramenta mudou sem a política de manter os valores secretos das operações.");
+        }
+
+        var baseUrlChanged = OutboundCredentialBinding.Differs(tool.BaseUrl, command.BaseUrl);
+        var keptFixedSecrets = baseUrlChanged ? await CountFixedSecretsAsync(tool.Id, cancellationToken) : 0;
+
         var previousBaseUrl = tool.BaseUrl;
         var previousTokenUrl = tool.OAuthTokenUrl;
         var previousClientId = tool.OAuthClientId;
@@ -76,7 +89,22 @@ public sealed partial class UpdateHttpToolCommandHandler(
             }
         }
 
+        // Os valores secretos das operações passaram a valer numa URL base para a qual não foram informados:
+        // quem, de qual origem para qual e quantos. Nunca caminho, query, nome nem valor do parâmetro.
+        if (keptFixedSecrets > 0)
+        {
+            LogBaseUrlChangedFixedSecretsKept(logger, tool.Id, command.AdminUserId, OriginOf(previousBaseUrl), OriginOf(tool.BaseUrl), keptFixedSecrets);
+        }
+
         return new UpdateHttpToolResult(UpdateHttpToolOutcome.Updated, HttpToolResponse.FromEntity(tool));
+    }
+
+    private async Task<int> CountFixedSecretsAsync(Guid httpToolId, CancellationToken cancellationToken)
+    {
+        var operations = await dbContext.HttpToolOperations.AsNoTracking()
+            .Where(operation => operation.HttpToolId == httpToolId)
+            .ToListAsync(cancellationToken);
+        return operations.Sum(operation => operation.Parameters.Count(parameter => parameter.IsFixedSecret));
     }
 
     private static string OriginOf(string? url) =>
@@ -116,4 +144,11 @@ public sealed partial class UpdateHttpToolCommandHandler(
         Level = LogLevel.Information,
         Message = "Ferramenta {HttpToolId}: o client secret salvo foi mantido com a troca de {Changes}, pelo Admin {UserId}.")]
     private static partial void LogOAuthTargetChangedSecretKept(ILogger logger, Guid httpToolId, Guid? userId, string changes);
+
+    [LoggerMessage(
+        EventId = 3302,
+        EventName = "HttpToolBaseUrlChangedFixedSecretsKept",
+        Level = LogLevel.Information,
+        Message = "Ferramenta {HttpToolId}: a URL base mudou de {PreviousOrigin} para {NewOrigin} e {Count} valores secretos de operações foram mantidos, pelo Admin {UserId}.")]
+    private static partial void LogBaseUrlChangedFixedSecretsKept(ILogger logger, Guid httpToolId, Guid? userId, string previousOrigin, string newOrigin, int count);
 }

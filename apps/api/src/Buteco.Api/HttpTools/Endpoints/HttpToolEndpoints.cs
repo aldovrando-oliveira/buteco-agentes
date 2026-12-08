@@ -127,7 +127,8 @@ public static class HttpToolEndpoints
             responseMax,
             CallerIsAdmin: admin is not null,
             policy,
-            actorUserId);
+            actorUserId,
+            AdminUserId: admin?.Id);
         var result = await mediator.Send(command, cancellationToken);
 
         return result.Outcome switch

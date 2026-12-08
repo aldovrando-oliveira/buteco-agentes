@@ -11,6 +11,7 @@ using Buteco.Api.Knowledge.Indexing;
 using Buteco.Api.KnowledgeBases.Entities;
 using Buteco.Api.KnowledgeDocuments.Entities;
 using Buteco.Api.KnowledgeFragments.Entities;
+using Buteco.Api.HttpTools.Commands;
 using Buteco.Api.HttpTools.Entities;
 using Buteco.Api.McpServers.Entities;
 using Buteco.Api.Providers.Entities;
@@ -40,6 +41,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<McpServer> McpServers => Set<McpServer>();
 
     public DbSet<HttpTool> HttpTools => Set<HttpTool>();
+
+    public DbSet<HttpToolOperation> HttpToolOperations => Set<HttpToolOperation>();
 
     public DbSet<AgentMcpServer> AgentMcpServers => Set<AgentMcpServer>();
 
@@ -222,6 +225,52 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(tool => tool.IsActive).IsRequired().HasDefaultValue(true);
             entity.Property(tool => tool.CreatedAt).IsRequired();
             entity.Property(tool => tool.UpdatedAt).IsRequired();
+        });
+
+        // Operações da Ferramenta (change operacoes-de-ferramenta, D1, D5, D7 e D10). Parâmetros em jsonb no
+        // molde de Agent.Skills (D6 da #340): HasConversion + ValueComparer, o valor inteiro serializado a cada
+        // SaveChanges. O body em json, e não jsonb: o jsonb reordena as chaves de objeto, e a ordem das
+        // propriedades do body é a ordem dos campos que o modelo recebe (divergência registrada no design).
+        modelBuilder.Entity<HttpToolOperation>(entity =>
+        {
+            entity.ToTable("http_tool_operations");
+            entity.HasKey(operation => operation.Id);
+            entity.Property(operation => operation.HttpToolId).IsRequired();
+            entity.Property(operation => operation.Method).IsRequired();
+            entity.Property(operation => operation.PathTemplate).IsRequired();
+            entity.Property(operation => operation.FunctionName).IsRequired();
+            entity.Property(operation => operation.FunctionDescription).IsRequired();
+            entity.Property(operation => operation.AskConfirmation).IsRequired();
+            entity.Property(operation => operation.TimeoutSeconds).IsRequired(false);
+            entity.Property(operation => operation.ResponseMaxCharacters).IsRequired(false);
+            entity.Property(operation => operation.BodySchema).HasColumnType("json").IsRequired(false);
+            entity.Property(operation => operation.CreatedAt).IsRequired();
+            entity.Property(operation => operation.UpdatedAt).IsRequired();
+
+            var parametersProperty = entity.Property(operation => operation.Parameters)
+                .HasColumnType("jsonb")
+                .IsRequired()
+                .HasDefaultValueSql("'[]'::jsonb")
+                .HasConversion(
+                    parameters => JsonSerializer.Serialize(parameters, (JsonSerializerOptions?)null),
+                    json => JsonSerializer.Deserialize<List<HttpToolOperationParameter>>(json, (JsonSerializerOptions?)null) ?? new List<HttpToolOperationParameter>());
+
+            parametersProperty.Metadata.SetValueComparer(new ValueComparer<IReadOnlyList<HttpToolOperationParameter>>(
+                (left, right) => (left ?? new List<HttpToolOperationParameter>()).SequenceEqual(right ?? new List<HttpToolOperationParameter>()),
+                parameters => parameters.Aggregate(0, (hash, parameter) => HashCode.Combine(hash, parameter.GetHashCode())),
+                parameters => parameters.ToList()));
+
+            entity.HasIndex(operation => new { operation.HttpToolId, operation.Method, operation.PathTemplate })
+                .IsUnique()
+                .HasDatabaseName(HttpToolOperationWrites.MethodPathIndexName);
+            entity.HasIndex(operation => new { operation.HttpToolId, operation.FunctionName })
+                .IsUnique()
+                .HasDatabaseName(HttpToolOperationWrites.FunctionNameIndexName);
+
+            // Restrict, e não Cascade (herança da #342, a razão do Restrict de KnowledgeDocument): a Ferramenta
+            // não tem DELETE; se um dia tiver, terá de decidir o destino das operações em vez de apagá-las em
+            // silêncio.
+            entity.HasOne<HttpTool>().WithMany().HasForeignKey(operation => operation.HttpToolId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<AgentMcpServer>(entity =>

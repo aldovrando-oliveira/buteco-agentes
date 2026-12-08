@@ -10,8 +10,9 @@ Ao mudar uma regra, mude esta tabela primeiro, à mão. Caminhos separados por `
 que não existe na árvore conta como apagado.
 
 `TUDO` = `Buteco.Api.Tests`, `Buteco.Workers.Tests`, `Buteco.Inbox.Tests`, `Buteco.Connectors.Tests`,
-`Buteco.ProviderCatalog.Tests`, `Buteco.OutboundDestinations.Tests`, `CrossAppTaskStoreCompatibility.Tests`,
-`InboxOrchestratorRoundTrip.Tests`, `ApiConnectorsRoundTrip.Tests`, `fe-tsc`, `fe-lint`, `fe-completa`
+`Buteco.ProviderCatalog.Tests`, `Buteco.OutboundDestinations.Tests`, `Buteco.HttpToolContract.Tests`,
+`CrossAppTaskStoreCompatibility.Tests`, `InboxOrchestratorRoundTrip.Tests`, `ApiConnectorsRoundTrip.Tests`, `fe-tsc`,
+`fe-lint`, `fe-completa`
 
 `FE-FOLHA` = `fe-tsc`, `fe-lint`, `fe-related`, `fe-varreduras`
 
