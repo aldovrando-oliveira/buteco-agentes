@@ -93,6 +93,30 @@ A change do vínculo entre agente e operação de Ferramenta criou uma classe co
 - **Sem mudar de categoria:** `RoleMatrixTests` (a rota na matriz), `FederatedClientWithoutProviderTests` (a rota na
   lista) e `AgentResponseWireFormatTests` (U; o argumento novo no construtor).
 
+## Conferência da #345 (`execucao-de-ferramentas`, rebase sobre `e28abb9`)
+
+A execução das Ferramentas criou uma classe sem contêiner no `apps/api`, quatro com contêiner e uma sem no
+`apps/workers`, e uma com contêiner em `tests/`. Todas são `[MCP]` (frente das Ferramentas):
+
+- **`apps/api`, uma nova sem contêiner (U):** `HttpTools/HttpToolHeaderAgreementTests` (o cadastro e a execução
+  reservam os mesmos nomes de header de parâmetro). Não sobe host nem banco: fora do servidor compartilhado da F2.
+- **`apps/workers`, quatro novas com contêiner** (`WorkerPostgresFixture` ou `WorkerInfrastructureFixture`, na
+  `WorkerHostCollection`; o worker ainda não tem servidor compartilhado, que é a F5, #355):
+  `HttpTools/HttpToolSetResolverTests` (**A**: as linhas gravadas por SQL cru nas colunas `jsonb` e `json` do espelho,
+  e os índices únicos do espelho recusando o que o de produção recusa), `HttpTools/HttpToolResponseTests` (**A**: o R8
+  segura o `pg_advisory_lock` real da conversa e mede a segunda execução adquirindo-o; a sessão salva é lida do
+  `jsonb`), `HttpTools/HttpToolInvocationTests` (**B**: o banco só guarda o cadastro e a task; o que decide é o
+  servidor falso de linha bruta) e `HttpTools/HttpToolEndToEndTests` (**B**, com RabbitMQ: a entrada pela fila é o
+  ponto do teste, como no `McpToolExecutionEndToEndTests`).
+- **`apps/workers`, uma nova sem contêiner (U):** `HttpTools/HttpToolRegistrationTests` (o registro dos dois clients,
+  o alvo OAuth e a checagem de boot da chave).
+- **`tests/`, uma nova com contêiner:** `CrossAppTaskStoreCompatibility.Tests/HttpToolCrossAppCompatibilityTests`
+  (**A**, `[vazio]`, no molde do `McpServerCrossAppCompatibilityTests`: migração real do `apps/api`, um contêiner por
+  teste, 2).
+- **A lib `libs/HttpToolContract.Tests`** ganhou cinco classes e continua fora deste inventário: não sobe contêiner.
+- **Sem mudar de categoria:** `AgentToolNamespaceTests` (casos novos do R10, com o resolvedor real das Ferramentas
+  pelo `AddHttpTools`) e os harness que só ganharam o registro do resolvedor nulo.
+
 ## F2 (#354, `api-postgres-compartilhado`): o destino das classes do `apps/api`
 
 A F2 levou o `apps/api` ao servidor Postgres compartilhado por processo, com banco próprio por classe
@@ -352,6 +376,7 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 - HttpTools/OutboundAuthHeaderRulesMcpPrefixTests [MCP] — U (sem contêiner; entrou com a #342)
 - HttpTools/HttpToolOperationUnitTests [MCP] — U (sem contêiner; entrou com a #343)
 - HttpTools/HttpToolPathRulesTests [MCP] — U (sem contêiner; entrou com a #343)
+- HttpTools/HttpToolHeaderAgreementTests [MCP] — U (sem contêiner; entrou com a #345)
 
 (Infrastructure/ e KnowledgeSync/ não têm classe com contêiner. Knowledge/KnowledgeSyncTestSeed.cs e Knowledge/KnowledgeTestClient.cs são helpers.)
 
@@ -376,8 +401,8 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 - **C: 0** (A2ATaskLifecycleTests.cs principal viraria C se a classe for separada)
 - **D: 13** (12 na leitura; +1 `HttpToolTokenDestinationTests`, da #342)
 - Total com contêiner: 80
-- U (sem contêiner): 45 (32 na leitura; +5 da #167 e da #341; +5 da #342; +2 da #343; +1 da #344)
-- Marcadas [MCP] com contêiner: 25 (A 7, B 13, D 5; +1 da #344); unitárias [MCP]: 17 (+2 da #343; +1 da #344)
+- U (sem contêiner): 46 (32 na leitura; +5 da #167 e da #341; +5 da #342; +2 da #343; +1 da #344; +1 da #345)
+- Marcadas [MCP] com contêiner: 25 (A 7, B 13, D 5; +1 da #344); unitárias [MCP]: 18 (+2 da #343; +1 da #344; +1 da #345)
 
 ---
 
@@ -618,6 +643,10 @@ Fatos de produção que pesam em toda a tabela:
 | NonTerminalTaskDetectorTests | Diagnostics/NonTerminalTaskDetectorTests.cs | sim | não | B | `Detect_WithSubmittedTaskOlderThanWindow_CountsItAsSubmitted` (:57-60): filtro por estado e `StatusTimestamp` | **Feito na F1 (#353): fixture só de Postgres; sem RabbitMQ.** Antes: EF Core InMemory viável: `DetectAsync(AppDbContext, ...)` é LINQ simples e não lê `payload`. `Sweep_WithFailingQuery_LogsAndKeepsCycling` (:242) já usa string de conexão inválida, sem banco. A doc da classe (:13-17) prefere o timestamp gravado no banco real: decisão do dono | não (InMemory) |
 | EmbeddingIndexConsistencyTests | Knowledge/EmbeddingIndexConsistencyTests.cs | sim | não | B | `DivergentModel_FailsTheBoot_AndNamesBothSides` (:69-73): o boot reprova lendo modelo/dimensões distintos dos fragmentos | **Feito na F1 (#353): fixture só de Postgres; sem RabbitMQ.** Antes: porta nova "ler (modelo, dimensões) distintos do índice". InMemory não serve: `KnowledgeFragment` é ignorado fora do Npgsql. `DivergenceScenariosRunAgainstAPopulatedIndex_NotACleanOne` (:126) semeia via indexação real e perde sentido com fake | sim (porta) |
 | KnowledgeIndexingZeroFragmentGuardTests | Knowledge/KnowledgeIndexingZeroFragmentGuardTests.cs | sim | não | B | `ChunkerReturningEmptySet_DoesNotProduceIndexedWithZeroFragments`: estado Failed, nunca Indexed (:85-94) | **Feito na F1 (#353): fixture só de Postgres; sem RabbitMQ.** Antes: porta de persistência da indexação. InMemory não serve (ExecuteUpdate/transação/`KnowledgeFragment`). `TheSubstitutionDoesNotReachTheRealChunker` (:127) já é D (void, sem banco) | sim (porta) |
+| HttpToolSetResolverTests [MCP] | HttpTools/HttpToolSetResolverTests.cs | sim | não | A | `SavedOperationThatFailsTheRecheck_LeavesOnlyThatFunctionOut` ("jsonb", "enum"): o `jsonb` dos parâmetros gravado por SQL cru; `Definition_IsTheLibProjection_KeyByKey_WithoutAnyFixedValue`: o body na coluna `json`, com a ordem das chaves | mantém o motor; o Postgres vai ao servidor compartilhado na F5 | — |
+| HttpToolResponseTests [MCP] | HttpTools/HttpToolResponseTests.cs | sim | não | A | `ServerThatNeverResponds_ReleasesTheContextLockWithinTheDeadline`: a segunda mensagem adquire o `pg_advisory_lock` real da conversa dentro da margem; os casos do V1 leem a sessão salva do `jsonb` | mantém o motor; o Postgres vai ao servidor compartilhado na F5 | — |
+| HttpToolInvocationTests [MCP] | HttpTools/HttpToolInvocationTests.cs | sim | não | B | `PathValueFromTheModel_IsASingleSegment_OnTheRawRequestLine`: decide pelo servidor falso de linha bruta; o banco só guarda o cadastro e a task | porta de catálogo das Ferramentas (a assinatura recebe `AppDbContext`) | sim (porta) |
+| HttpToolEndToEndTests [MCP] | HttpTools/HttpToolEndToEndTests.cs | sim | sim | B | `RoundTrip_ModelCallsTheFunction_TheApiReceivesTheRequest_AndTheTaskCompletesWithTheResult`: a entrada pela fila é o ponto do teste | mantém o RabbitMQ (a fila é o que se prova) | — |
 | McpToolSetResolverOAuthTests [MCP] | Mcp/McpToolSetResolverOAuthTests.cs | não | não | B | `AnInvalidSavedConfiguration_DegradesWithoutAskingForAToken` (:127-130). O banco só guarda a config OAuth seedada | porta de catálogo MCP (a assinatura recebe `AppDbContext`). `TheTokenClient_InTheProductionRegistration_*` (:213) e `ThePerServerClient_*` (:240) já são D (void, sem banco) | sim (porta) |
 
 ### Unitárias sem contêiner
@@ -646,6 +675,7 @@ U (sem contêiner): ToolNameDeduplicatorTests
 U (sem contêiner): ToolNameSanitizerTests
 U (sem contêiner): OutboundAuth/OAuthFingerprintCharacterizationTests [MCP] (entrou com a #341)
 U (sem contêiner): OutboundAuth/OAuthTokenCacheTargetTests [MCP] (entrou com a #341)
+U (sem contêiner): HttpTools/HttpToolRegistrationTests [MCP] (entrou com a #345)
 
 ### Observações
 
@@ -660,12 +690,12 @@ U (sem contêiner): OutboundAuth/OAuthTokenCacheTargetTests [MCP] (entrou com a 
 
 ### Contagem
 
-- A: 12. TaskJobConsumer, AgentDelegationConcurrency, ConversationContextLockFailure, KnowledgeIndexing, KnowledgeIndexingConcurrency, KnowledgeToolSetResolver, KnowledgeToolExecutionEndToEnd, KnowledgeSchemaMirror, EmbeddingMetricsSchemaMirror, ExecutionMetricsSchemaMirror, McpToolSetResolver, WorkerTests
-- B: 12. AgentToolNamespace, ChannelContextMessage, ConversationHistory, HistorySummarization, TemporalContextMessageInstant, McpToolExecutionEndToEnd, PushNotificationEndToEnd, DelegationToolNameSlugifier, NonTerminalTaskDetector, EmbeddingIndexConsistency, KnowledgeIndexingZeroFragmentGuard, McpToolSetResolverOAuth
+- A: 14. TaskJobConsumer, AgentDelegationConcurrency, ConversationContextLockFailure, KnowledgeIndexing, KnowledgeIndexingConcurrency, KnowledgeToolSetResolver, KnowledgeToolExecutionEndToEnd, KnowledgeSchemaMirror, EmbeddingMetricsSchemaMirror, ExecutionMetricsSchemaMirror, McpToolSetResolver, WorkerTests; +2 da #345: HttpToolSetResolver, HttpToolResponse
+- B: 14. AgentToolNamespace, ChannelContextMessage, ConversationHistory, HistorySummarization, TemporalContextMessageInstant, McpToolExecutionEndToEnd, PushNotificationEndToEnd, DelegationToolNameSlugifier, NonTerminalTaskDetector, EmbeddingIndexConsistency, KnowledgeIndexingZeroFragmentGuard, McpToolSetResolverOAuth; +2 da #345: HttpToolInvocation, HttpToolEndToEnd
 - C: 1. AgentDelegationExecution
 - D: 0 classes inteiras (6 classes com testes D avulsos, obs. 6)
-- Total com contêiner: 25. WorkerHostCollection: 14. Usa RabbitMQ: 13 sim / 12 não
-- U (sem contêiner): 24 (22 na leitura; +2 da #341)
+- Total com contêiner: 29 (+4 da #345). WorkerHostCollection: 18. Usa RabbitMQ: 14 sim / 15 não
+- U (sem contêiner): 25 (22 na leitura; +2 da #341; +1 da #345)
 
 ---
 
@@ -791,6 +821,7 @@ Fixture `Support/RoundTripFixture.cs`: **1 Postgres pgvector** (:68-72) por clas
 | PostgresTaskStoreCompatibilityTests [vazio] | PostgresTaskStoreCompatibilityTests.cs | próprio / 1 PG **por teste** (2) | **A** | `TaskWrittenByApiStore_IsReadCorrectlyByWorkersStore` (:56-71): comparação de **texto bruto** de `conversationSession` (:168-170) depois da ida e volta pelo jsonb (o comentário :103-108 fala da reordenação do jsonb; já pegou bug real). | mantém PG; trocar por IClassFixture (1 contêiner). | — |
 | EnabledLlmModelsCrossAppCompatibilityTests [vazio] | EnabledLlmModelsCrossAppCompatibilityTests.cs | próprio / 1 PG **por teste** (2) | **A** | `WorkersReads_APairFromTheSeed_AndAPairWrittenByTheApi` (:43-60): migrations reais do api com carga inicial, lidas pelo contexto espelho do workers; `Equal(10, pairs.Count)` (:59). **`TheMirrorMigration_HasTheSameSeedAsTheApiOne` (:67-70) é D**: compara duas constantes `SeedSql` e mesmo assim sobe contêiner e migra. | mantém PG no 1º; o 2º sai para classe sem IAsyncLifetime. | não |
 | TaskOwnerCompatibilityTests [vazio] | TaskOwnerCompatibilityTests.cs | próprio / 1 PG **por teste** (2) | **A** | `TheOwner_SurvivesTheTransitions_OfBothApps` (:57-77): `application_id` mapeado só no api sobrevive às gravações do workers (:75); é compatibilidade de schema entre apps. | mantém PG; IClassFixture. | — |
+| HttpToolCrossAppCompatibilityTests [vazio] [MCP] | HttpToolCrossAppCompatibilityTests.cs | próprio / 1 PG **por teste** (2) | **A** | `OperationWrittenByApi_IsReadByWorkers_AndTheResolvedFunctionIsThePreview`: a operação gravada pelas peças reais do api é lida pelo espelho do workers, com o body na ordem gravada, e a função resolvida é igual à prévia; `EveryToolWrittenByApi_...`: enums pelo nome e a credencial decifrada. Entrou com a #345 | mantém PG; IClassFixture. | — |
 | McpServerCrossAppCompatibilityTests [vazio] | McpServerCrossAppCompatibilityTests.cs | próprio / 1 PG **por teste** (4) | **A** | `EveryAuthTypeWrittenByApi_IsReadByWorkersWithTheSameName` (:67-100): enum gravado pelo api e lido pelo NOME no workers (:98). `OAuthRowWrittenByApi_IsResolvedByWorkers_WithTheTokenFromTheEndpoint` (:181-222): cifra api→workers e token do endpoint falso. | mantém PG; IClassFixture. | — |
 
 ### tests/InboxOrchestratorRoundTrip.Tests
@@ -805,10 +836,10 @@ Fixture `Support/RoundTripFixture.cs`: **3 contêineres por classe** (:60-75): P
 | IssuerTokenRoundTripTests | IssuerTokenRoundTripTests.cs | RoundTripFixture / 3 | **A** | `RealUserToken_IsAcceptedByTheInbox_AndStillAcceptedWithTheApiUnreachable` (:27-62): typ/kid/iss/aud/sub do token real (:39-44) e jwks pelo endereço interno (:53-54). | PG api: necessário. PG inbox: necessário só para `/channels` responder 200. **RabbitMQ e workers: não usados.** | — |
 | RoleRoundTripTests | RoleRoundTripTests.cs | RoundTripFixture / 3 | **A** | `ATokenWithoutRole_Is401WithoutBody_OnBothApps_AndTheRenewalBringsTheRole` (:30-58): papel no token real; 401 sem corpo no api e no inbox; a renovação traz o papel (:47-49). | PG api: necessário. PG inbox: só para `/channels`. **RabbitMQ e workers: não usados.** | — |
 
-### Contagem — tests/ (15 classes, todas A por definição)
-- A: 15 (ApiConnectors 5, CrossApp 4, InboxOrchestrator 6).
+### Contagem — tests/ (16 classes, todas A por definição)
+- A: 16 (ApiConnectors 5, CrossApp 5, InboxOrchestrator 6; +1 da #345 no CrossApp).
 - Dentro delas, por contêiner: RabbitMQ necessário por semântica de broker em **2 classes** (Orphan, SessionSerialization); só transporte (C) em **2** (RoundTrip, ServiceToken[S2]); **não usado** em **2** (IssuerToken, Role). D embutido: **1 teste** (`EnabledLlmModels...TheMirrorMigration_HasTheSameSeedAsTheApiOne`).
-- Contêineres hoje: ApiConnectors 5, CrossApp 10, InboxOrchestrator 18, total **33**.
+- Contêineres hoje: ApiConnectors 5, CrossApp 12 (+2 da #345), InboxOrchestrator 18, total **35**.
 
 ---
 
@@ -828,5 +859,5 @@ Fixture `Support/RoundTripFixture.cs`: **3 contêineres por classe** (:60-75): P
 | Escopo | A | B | C | D | U |
 |---|---|---|---|---|---|
 | apps/inbox | 8 | 13 | 0 | 5 | 20 |
-| tests/ (por classe) | 15 | 0 | 0 | 0 | 0 |
+| tests/ (por classe) | 16 | 0 | 0 | 0 | 0 |
 | tests/ (por contêiner RabbitMQ) | 2 necessários | — | 2 só transporte | — | 2 não usados |

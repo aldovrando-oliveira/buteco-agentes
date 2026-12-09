@@ -534,7 +534,7 @@ Cada risco com a contraparte verificável (convenção 10).
   rodam em série, então o pior caso é **40 × N × 30 s**, sem teto em N. A mensagem seguinte da conversa
   desiste do lock em 30 s, como já acontece com uma tool MCP lenta (que tem o mesmo recorte). É o mesmo recorte do
   `workers-outbound-connect-timeout` ("o prazo limita cada chamada, não a execução"); um teto por execução é
-  decisão de produto, fora desta fatia.
+  decisão de produto, fora desta fatia: é a #366, para as quatro origens de tool (o risco já existia com o MCP).
 - **R10 — a precedência nova renomeia tool existente** → Ferramentas por último; cenário antes/depois; G64.
 - **V1 — divisão da resposta** → tabela do D11, um cenário por linha com o texto exato; G56, G57. **A
   divisão depende de D3 e V2**: se um dos dois cair, o 4xx volta a texto fixo (#340).
