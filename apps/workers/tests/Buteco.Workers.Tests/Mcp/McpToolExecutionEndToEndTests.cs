@@ -511,6 +511,7 @@ public class McpToolExecutionEndToEndTests(WorkerInfrastructureFixture fixture) 
         builder.Services.AddSingleton<IMcpToolSetResolver, McpToolSetResolver>();
         builder.Services.AddSingleton<IAgentDelegationToolSetResolver, NullAgentDelegationToolSetResolver>();
         builder.Services.AddSingleton<IKnowledgeToolSetResolver, NullKnowledgeToolSetResolver>();
+        builder.Services.AddSingleton<Buteco.Workers.HttpTools.IHttpToolSetResolver, NullHttpToolSetResolver>();
         // TimeProvider: AgentExecutionService/TaskJobConsumer passaram a
         // exigi-lo (change apps-workers-contexto-temporal). PushNotificationSender:
         // gap pré-existente deste harness, não introduzido por esta change —

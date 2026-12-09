@@ -1,3 +1,4 @@
+using Buteco.HttpToolContract;
 using Buteco.OutboundDestinations;
 
 namespace Buteco.Api.HttpTools.Validation;
@@ -22,10 +23,6 @@ public static class HttpToolPathRules
     public const string NonAsciiMessage = "O path só aceita caracteres ASCII.";
     public const string DotSegmentMessage = "O path não pode ter os segmentos . ou .. (sairiam do caminho da URL base).";
     public const string BraceMessage = "Variável do path mal formada: use {nome}, sem chave solta nem chave dentro de chave.";
-
-    // Os caracteres de segmento da RFC 3986 que o path aceita, fora letras e dígitos (o % e o @ ficam de
-    // fora de propósito), mais a barra. As chaves são tratadas à parte, como delimitador de variável.
-    private const string AllowedSymbols = "-._~!$&'()*+,;=:/";
 
     public static string InvalidCharacterMessage(char character) => $"O path tem um caractere não aceito: {character}.";
 
@@ -75,7 +72,7 @@ public static class HttpToolPathRules
                 return DoubleSlashMessage;
             }
 
-            if (segment is "." or "..")
+            if (HttpToolPathGuard.IsDotSegment(segment))
             {
                 return DotSegmentMessage;
             }
@@ -94,7 +91,8 @@ public static class HttpToolPathRules
         '{' or '}' => null,
         _ when character <= ' ' || character == '\u007F' => SpaceOrControlMessage,
         _ when character > '\u007F' => NonAsciiMessage,
-        _ when char.IsAsciiLetterOrDigit(character) || AllowedSymbols.Contains(character) => null,
+        // A lista de permitidos é a da lib, a mesma que a execução reconfere (change execucao-de-ferramentas, D6).
+        _ when HttpToolPathGuard.IsAllowedCharacter(character) => null,
         _ => InvalidCharacterMessage(character),
     };
 

@@ -380,6 +380,159 @@ namespace Buteco.Workers.Infrastructure.Migrations
                     b.ToTable("task_executions", (string)null);
                 });
 
+            modelBuilder.Entity("Buteco.Workers.HttpTools.Entities.AgentHttpToolOperation", b =>
+                {
+                    b.Property<Guid>("AgentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FunctionName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("AgentId", "OperationId");
+
+                    b.HasIndex("OperationId");
+
+                    b.HasIndex("AgentId", "FunctionName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_agent_http_tool_operations_agent_function_name");
+
+                    b.ToTable("agent_http_tool_operations", (string)null);
+                });
+
+            modelBuilder.Entity("Buteco.Workers.HttpTools.Entities.HttpTool", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AuthHeaderName")
+                        .HasColumnType("text");
+
+                    b.Property<string>("AuthType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("BaseUrl")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DefaultTimeoutSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("EncryptedCredential")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("OAuthAudience")
+                        .HasColumnType("text");
+
+                    b.Property<string>("OAuthClientAuthMethod")
+                        .HasColumnType("text");
+
+                    b.Property<string>("OAuthClientId")
+                        .HasColumnType("text");
+
+                    b.Property<string>("OAuthScope")
+                        .HasColumnType("text");
+
+                    b.Property<bool?>("OAuthSendResource")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("OAuthTokenUrl")
+                        .HasColumnType("text");
+
+                    b.Property<int>("ResponseMaxCharacters")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("http_tools", (string)null);
+                });
+
+            modelBuilder.Entity("Buteco.Workers.HttpTools.Entities.HttpToolOperation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AskConfirmation")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("BodySchema")
+                        .HasColumnType("json");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FunctionDescription")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("FunctionName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("HttpToolId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Parameters")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<string>("PathTemplate")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int?>("ResponseMaxCharacters")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TimeoutSeconds")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HttpToolId", "FunctionName")
+                        .IsUnique()
+                        .HasDatabaseName("IX_http_tool_operations_tool_function_name");
+
+                    b.HasIndex("HttpToolId", "Method", "PathTemplate")
+                        .IsUnique()
+                        .HasDatabaseName("IX_http_tool_operations_tool_method_path");
+
+                    b.ToTable("http_tool_operations", (string)null);
+                });
+
             modelBuilder.Entity("Buteco.Workers.Knowledge.Entities.AgentKnowledgeBase", b =>
                 {
                     b.Property<Guid>("AgentId")
@@ -674,6 +827,30 @@ namespace Buteco.Workers.Infrastructure.Migrations
                     b.HasOne("Buteco.Workers.ExecutionMetrics.Entities.TaskExecution", null)
                         .WithMany()
                         .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Buteco.Workers.HttpTools.Entities.AgentHttpToolOperation", b =>
+                {
+                    b.HasOne("Buteco.Workers.Agents.Entities.Agent", null)
+                        .WithMany()
+                        .HasForeignKey("AgentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Buteco.Workers.HttpTools.Entities.HttpToolOperation", null)
+                        .WithMany()
+                        .HasForeignKey("OperationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Buteco.Workers.HttpTools.Entities.HttpToolOperation", b =>
+                {
+                    b.HasOne("Buteco.Workers.HttpTools.Entities.HttpTool", null)
+                        .WithMany()
+                        .HasForeignKey("HttpToolId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

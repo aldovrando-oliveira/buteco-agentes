@@ -2,6 +2,8 @@ using Buteco.OutboundDestinations;
 using Buteco.Workers.Agents;
 using Buteco.Workers.AgentDelegations;
 using Buteco.Workers.Diagnostics;
+using Buteco.Workers.HttpTools;
+using Buteco.Workers.HttpTools.Security;
 using Buteco.Workers.Infrastructure;
 using Buteco.Workers.Mcp;
 using Buteco.Workers.OutboundAuth;
@@ -68,6 +70,12 @@ builder.Services.AddSingleton<ITaskJobPublisher, RabbitMqTaskJobPublisher>();
 builder.Services.AddSingleton<IAgentDelegationToolSetResolver, AgentDelegationToolSetResolver>();
 builder.Services.AddSingleton<IKnowledgeToolSetResolver, KnowledgeToolSetResolver>();
 
+// Quarto conjunto: as Ferramentas (change execucao-de-ferramentas, D2, D3, D7): a chave, a cifra, os dois clients
+// nomeados, o invocador e o resolvedor. Numa função própria, que os testes de host também chamam, para o teste
+// resolver o AgentExecutionService com ESTE registro (G75). Esta linha, como as checagens de boot abaixo, não é
+// provada por teste: os testes montam o host à mão, chamando a mesma função.
+builder.Services.AddHttpTools(builder.Configuration);
+
 // Dedupe global do espaço de nome de tool, aplicado no ponto que une os dois
 // conjuntos acima (change dedupe-global-nome-de-tool, Decisão 1) — sem estado,
 // singleton como os resolvedores.
@@ -132,5 +140,12 @@ host.ValidateTaskConsumerConcurrency();
 // Postgres saudável e migrado antes deste processo subir) e para a mudança de
 // comportamento em desenvolvimento fora do compose.
 host.ValidateEmbeddingIndexConsistency();
+
+// Convenção 8 (change execucao-de-ferramentas, D2): a chave das Ferramentas existe, é base64 de 32 bytes e
+// é diferente da do MCP. Sem ela, a Ferramenta só sairia do conjunto na primeira execução.
+//
+// NENHUM TESTE DESTA SUÍTE PROVA ESTE REGISTRO, pelo mesmo motivo das de cima: os testes montam o host à
+// mão. Remover esta linha deixa HttpToolRegistrationTests verde e a produção sem checagem.
+host.ValidateHttpToolCredentialKey();
 
 host.Run();

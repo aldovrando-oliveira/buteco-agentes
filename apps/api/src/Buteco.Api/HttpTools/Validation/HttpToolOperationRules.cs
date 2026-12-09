@@ -76,15 +76,6 @@ public static partial class HttpToolOperationRules
         "O valor fixo de um header só pode ter caracteres ASCII visíveis ou espaço, sem quebra de linha nem caractere de controle.";
     public const string ControlValueMessage = "O valor fixo não pode ter quebra de linha nem caractere de controle.";
 
-    // Os headers do R3 que a lista reservada de OutboundAuthHeaderRules não tem: lá, Authorization é aceito
-    // de propósito para LEVAR a credencial; aqui, um parâmetro nele a sobrescreveria.
-    private static readonly HashSet<string> OperationReservedHeaders = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "Authorization",
-        "Proxy-Authorization",
-        "Cookie",
-    };
-
     public static string TimeoutOutOfRangeMessage =>
         $"O timeout da operação precisa ser um número inteiro de segundos, de {HttpToolRules.TimeoutMinSeconds} a {HttpToolRules.TimeoutMaxSeconds}.";
 
@@ -331,10 +322,13 @@ public static partial class HttpToolOperationRules
             return formatProblem;
         }
 
-        var isToolAuthHeader = tool.AuthType == OutboundAuthType.CustomHeader &&
-            string.Equals(tool.AuthHeaderName, name, StringComparison.OrdinalIgnoreCase);
+        // A lista reservada dos parâmetros de header é a da lib, a mesma que a execução usa (change
+        // execucao-de-ferramentas, D6): ela contém a de OutboundAuthHeaderRules, mais Authorization,
+        // Proxy-Authorization e Cookie (lá, Authorization é aceito de propósito para LEVAR a credencial; aqui,
+        // um parâmetro nele a sobrescreveria), mais o header da autenticação CustomHeader da Ferramenta.
+        var toolAuthHeader = tool.AuthType == OutboundAuthType.CustomHeader ? tool.AuthHeaderName : null;
 
-        return OutboundAuthHeaderRules.IsReservedHeaderName(name) || OperationReservedHeaders.Contains(name) || isToolAuthHeader
+        return HttpToolHeaderRules.IsReservedParameterHeader(name, toolAuthHeader)
             ? ReservedHeaderMessage(name)
             : null;
     }

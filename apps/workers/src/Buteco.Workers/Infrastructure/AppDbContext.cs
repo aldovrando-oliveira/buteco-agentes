@@ -4,6 +4,7 @@ using Buteco.Workers.AgentDelegations.Entities;
 using Buteco.Workers.Agents.Entities;
 using Buteco.Workers.EmbeddingMetrics.Entities;
 using Buteco.Workers.ExecutionMetrics.Entities;
+using Buteco.Workers.HttpTools.Entities;
 using Buteco.Workers.Knowledge.Entities;
 using Buteco.Workers.Mcp.Entities;
 using Buteco.Workers.OutboundAuth;
@@ -51,6 +52,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<KnowledgeIndexingAttempt> KnowledgeIndexingAttempts => Set<KnowledgeIndexingAttempt>();
 
     public DbSet<EmbeddingCall> EmbeddingCalls => Set<EmbeddingCall>();
+
+    public DbSet<HttpTool> HttpTools => Set<HttpTool>();
+
+    public DbSet<HttpToolOperation> HttpToolOperations => Set<HttpToolOperation>();
+
+    public DbSet<AgentHttpToolOperation> AgentHttpToolOperations => Set<AgentHttpToolOperation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -166,6 +173,78 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 (left, right) => (left ?? new List<string>()).SequenceEqual(right ?? new List<string>()),
                 tools => tools.Aggregate(0, (hash, tool) => HashCode.Combine(hash, tool.GetHashCode())),
                 tools => tools.ToList()));
+        });
+
+        // Espelhos das três tabelas das Ferramentas, gravadas pelo apps/api (#342–#344; change
+        // execucao-de-ferramentas, D1), no idioma do McpServer: enums pelo nome com o conversor que lê valor
+        // desconhecido como nulo; Parameters (jsonb) e BodySchema (json) como texto, desserializados na
+        // resolução. Índices e FKs como os do apps/api, para o banco das fixtures (migração espelho
+        // AddHttpToolsMirror, nunca aplicada em runtime) recusar o que o de produção recusa.
+        modelBuilder.Entity<HttpTool>(entity =>
+        {
+            entity.ToTable("http_tools");
+            entity.HasKey(tool => tool.Id);
+            entity.Property(tool => tool.Name).IsRequired();
+            entity.Property(tool => tool.Description).IsRequired();
+            entity.Property(tool => tool.BaseUrl).IsRequired();
+            entity.Property(tool => tool.AuthType).IsRequired().HasConversion(
+                authType => authType!.Value.ToString(),
+                stored => ParseKnownHttpToolAuthType(stored));
+            entity.Property(tool => tool.EncryptedCredential).IsRequired(false);
+            entity.Property(tool => tool.AuthHeaderName).IsRequired(false);
+            entity.Property(tool => tool.OAuthTokenUrl).IsRequired(false);
+            entity.Property(tool => tool.OAuthClientId).IsRequired(false);
+            entity.Property(tool => tool.OAuthScope).IsRequired(false);
+            entity.Property(tool => tool.OAuthClientAuthMethod).IsRequired(false).HasConversion(
+                method => method == null ? null : method.Value.ToString(),
+                stored => ParseKnownAuthMethod(stored));
+            entity.Property(tool => tool.OAuthAudience).IsRequired(false);
+            entity.Property(tool => tool.OAuthSendResource).IsRequired(false);
+            entity.Property(tool => tool.DefaultTimeoutSeconds).IsRequired();
+            entity.Property(tool => tool.ResponseMaxCharacters).IsRequired();
+            entity.Property(tool => tool.IsActive).IsRequired().HasDefaultValue(true);
+            entity.Property(tool => tool.CreatedAt).IsRequired();
+            entity.Property(tool => tool.UpdatedAt).IsRequired();
+        });
+
+        modelBuilder.Entity<HttpToolOperation>(entity =>
+        {
+            entity.ToTable("http_tool_operations");
+            entity.HasKey(operation => operation.Id);
+            entity.Property(operation => operation.HttpToolId).IsRequired();
+            entity.Property(operation => operation.Method).IsRequired();
+            entity.Property(operation => operation.PathTemplate).IsRequired();
+            entity.Property(operation => operation.FunctionName).IsRequired();
+            entity.Property(operation => operation.FunctionDescription).IsRequired();
+            entity.Property(operation => operation.AskConfirmation).IsRequired();
+            entity.Property(operation => operation.TimeoutSeconds).IsRequired(false);
+            entity.Property(operation => operation.ResponseMaxCharacters).IsRequired(false);
+            entity.Property(operation => operation.Parameters).HasColumnType("jsonb").IsRequired().HasDefaultValueSql("'[]'::jsonb");
+            entity.Property(operation => operation.BodySchema).HasColumnType("json").IsRequired(false);
+            entity.Property(operation => operation.CreatedAt).IsRequired();
+            entity.Property(operation => operation.UpdatedAt).IsRequired();
+            entity.HasIndex(operation => new { operation.HttpToolId, operation.Method, operation.PathTemplate })
+                .IsUnique()
+                .HasDatabaseName("IX_http_tool_operations_tool_method_path");
+            entity.HasIndex(operation => new { operation.HttpToolId, operation.FunctionName })
+                .IsUnique()
+                .HasDatabaseName("IX_http_tool_operations_tool_function_name");
+            entity.HasOne<HttpTool>().WithMany().HasForeignKey(operation => operation.HttpToolId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AgentHttpToolOperation>(entity =>
+        {
+            entity.ToTable("agent_http_tool_operations");
+            entity.HasKey(binding => new { binding.AgentId, binding.OperationId });
+            // Propriedade-sombra: a coluna existe no espelho, mas a classe não a expõe (D1). A execução lê o
+            // nome da operação.
+            entity.Property<string>("FunctionName").IsRequired();
+            entity.HasIndex("AgentId", "FunctionName")
+                .IsUnique()
+                .HasDatabaseName("IX_agent_http_tool_operations_agent_function_name");
+            entity.HasIndex(binding => binding.OperationId);
+            entity.HasOne<Agent>().WithMany().HasForeignKey(binding => binding.AgentId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<HttpToolOperation>().WithMany().HasForeignKey(binding => binding.OperationId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AgentDelegation>(entity =>
@@ -379,6 +458,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     // Público porque é chamado de dentro da expression tree do conversor.
     public static McpServerAuthType? ParseKnownAuthType(string stored) =>
         Enum.GetNames<McpServerAuthType>().Contains(stored) ? Enum.Parse<McpServerAuthType>(stored) : null;
+
+    public static HttpToolAuthType? ParseKnownHttpToolAuthType(string stored) =>
+        Enum.GetNames<HttpToolAuthType>().Contains(stored) ? Enum.Parse<HttpToolAuthType>(stored) : null;
 
     public static OAuthClientAuthMethod? ParseKnownAuthMethod(string? stored) =>
         stored is not null && Enum.GetNames<OAuthClientAuthMethod>().Contains(stored) ? Enum.Parse<OAuthClientAuthMethod>(stored) : null;

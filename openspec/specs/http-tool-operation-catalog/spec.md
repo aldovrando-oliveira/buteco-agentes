@@ -87,7 +87,9 @@ base.
 A URL da operação SHALL ser montada assim: esquema, host, porta e query da URL base; o fragmento da
 URL base descartado; o path da URL base sem a barra final, seguido do path da operação. A junção
 SHALL ser concatenação, e SHALL NOT ser a resolução de referência da RFC 3986. A query da URL base
-SHALL ser mantida como está e vir antes dos parâmetros de query da operação.
+SHALL ser mantida como está e vir antes dos parâmetros de query da operação. A junção SHALL ser a de
+`libs/HttpToolContract`, a mesma que a execução no `apps/workers` (`http-tool-execution`) e o
+"Testar" usam; o `apps/api` SHALL NOT ter outra.
 
 #### Scenario: Base com path, query e fragmento
 - **WHEN** a URL base é `https://api.test/v1?tenant=a#topo` e o path é `/pedidos/{id}`
@@ -103,6 +105,12 @@ SHALL ser mantida como está e vir antes dos parâmetros de query da operação.
 #### Scenario: Base sem barra final mantém o último segmento
 - **WHEN** a URL base é `https://api.test/v1` e o path é `/pedidos`
 - **THEN** a URL montada é `https://api.test/v1/pedidos`, e não `https://api.test/pedidos`
+
+#### Scenario: A prévia e a execução usam a mesma junção
+- **WHEN** a prévia de uma operação é pedida ao `apps/api` e a mesma operação é chamada pelo
+  `apps/workers`
+- **THEN** a URL da prévia e a URL da requisição, antes da troca das variáveis e da query da operação,
+  são iguais
 
 ### Requirement: Nome da função
 O nome da função SHALL casar com `^[A-Za-z_][A-Za-z0-9_-]{0,63}$` e SHALL NOT conter `__`.
@@ -205,10 +213,12 @@ mesmo nome, e todo parâmetro `Path` SHALL ter o seu `{x}`. Parâmetro de path S
 ### Requirement: Headers reservados
 O nome de um parâmetro `Header` SHALL passar pelas regras de forma do nome de header de
 `OutboundAuthHeaderRules` (token HTTP e o critério do .NET, que recusa os headers de conteúdo) e
-SHALL ser recusado com `400` quando for da lista reservada de lá ou um de `Authorization`,
-`Proxy-Authorization`, `Cookie`, ou, numa Ferramenta `CustomHeader`, o `AuthHeaderName` gravado
-dela, comparados sem caixa. A recusa do header reservado SHALL ter mensagem própria da operação. As
-regras e as mensagens do nome do header da credencial SHALL continuar as mesmas.
+SHALL ser recusado com `400` quando for da lista reservada dos parâmetros de header, que é a de
+`libs/HttpToolContract`: a lista reservada de `OutboundAuthHeaderRules`, mais `Authorization`,
+`Proxy-Authorization`, `Cookie` e, numa Ferramenta `CustomHeader`, o `AuthHeaderName` gravado dela,
+comparados sem caixa. A execução (`http-tool-execution`) SHALL usar a mesma lista. A recusa do header
+reservado SHALL ter mensagem própria da operação. As regras e as mensagens do nome do header da
+credencial SHALL continuar as mesmas.
 
 #### Scenario: Um caso por header do R3
 - **WHEN** alguém cria operações com um parâmetro de header chamado, um por vez, `Authorization`,
@@ -223,6 +233,11 @@ regras e as mensagens do nome do header da credencial SHALL continuar as mesmas.
 #### Scenario: Credencial inalterada
 - **WHEN** a suíte existente do nome de header da credencial do MCP e da Ferramenta roda
 - **THEN** nenhuma asserção mudou e todas passam
+
+#### Scenario: O cadastro e a execução reservam os mesmos nomes
+- **WHEN** cada nome da lista reservada dos parâmetros, e um nome livre, é conferido pelo cadastro da
+  operação e pela execução
+- **THEN** o cadastro recusa exatamente os nomes que a execução recusa
 
 ### Requirement: Valor fixo sem quebra de linha nem controle
 O valor fixo de um header SHALL ter só ASCII visível ou espaço (`0x20`–`0x7E`), pela mesma regra da

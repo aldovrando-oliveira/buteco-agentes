@@ -9,7 +9,8 @@ namespace Buteco.Workers.Mcp;
 /// <remarks>
 /// A ordem dos valores acompanha a precedência declarada em
 /// <see cref="ToolNameDeduplicator.Deduplicate"/> — MCP mantém o nome,
-/// delegação é renomeada contra MCP, e conhecimento é renomeado contra os dois.
+/// delegação é renomeada contra MCP, conhecimento é renomeado contra os dois, e
+/// as funções das Ferramentas contra os três.
 /// Não é a ordem que implementa a precedência (a ordem dos parâmetros é), mas
 /// mantê-las coerentes evita que alguém leia uma e conclua a outra.
 /// </remarks>
@@ -18,4 +19,7 @@ public enum ToolOrigin
     Mcp,
     Delegation,
     Knowledge,
+
+    // As funções das Ferramentas (change execucao-de-ferramentas, D9): por último, renomeadas contra os três.
+    HttpTool,
 }

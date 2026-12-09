@@ -51,7 +51,7 @@ public sealed class OAuthTokenCache(OAuthTokenClient tokenClient, OAuthTokenSche
             OAuthToken token;
             try
             {
-                token = await tokenClient.RequestAsync(target.Configuration, clientSecret, cancellationToken);
+                token = await tokenClient.RequestAsync(target.Configuration, clientSecret, cancellationToken, target.TokenHttpClientName);
             }
             catch (OAuthTokenException exception)
             {

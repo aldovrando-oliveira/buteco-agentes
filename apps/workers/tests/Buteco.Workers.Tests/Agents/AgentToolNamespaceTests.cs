@@ -3,6 +3,9 @@ using global::A2A;
 using Buteco.Workers.A2A;
 using Buteco.Workers.AgentDelegations;
 using Buteco.Workers.Agents;
+using Buteco.OutboundDestinations;
+using Buteco.Workers.HttpTools;
+using Buteco.Workers.HttpTools.Security;
 using Buteco.Workers.Infrastructure;
 using Buteco.Workers.Knowledge.Execution;
 using Buteco.Workers.Mcp;
@@ -12,6 +15,8 @@ using Buteco.Workers.Mcp.Security;
 using Buteco.Workers.Messaging;
 using Buteco.Workers.Notifications;
 using Buteco.Workers.Options;
+using Buteco.Workers.OutboundAuth;
+using Buteco.Workers.Tests.HttpTools.Support;
 using Buteco.Workers.Tests.Knowledge.Support;
 using Buteco.Workers.Tests.Mcp.Support;
 using Buteco.Workers.Tests.Support;
@@ -19,6 +24,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Moq;
 using TaskStatus = A2A.TaskStatus;
 
@@ -507,6 +513,90 @@ public class AgentToolNamespaceTests(WorkerPostgresFixture fixture) : IClassFixt
         Assert.Equal(first.Select(t => t.Name), second.Select(t => t.Name));
     }
 
+    /// <summary>
+    /// R10 da #340 (change execucao-de-ferramentas, D9): as Ferramentas são o quarto conjunto e ficam por
+    /// último. Com um conjunto já em uso (MCP, delegação e conhecimento), vincular uma função de Ferramenta com o
+    /// nome de cada um NUNCA muda o nome das tools que já existiam: as funções novas são as renomeadas, o aviso
+    /// nomeia a origem HttpTool, e duas execuções do mesmo cadastro dão os mesmos nomes.
+    /// </summary>
+    [Fact]
+    public async Task ExecuteAsync_HttpToolFunctionCollidingWithEachSet_IsTheRenamedOne_AndTheExistingNamesNeverChange()
+    {
+        var sourceId = Guid.NewGuid();
+        var targetId = Guid.NewGuid();
+        var contextId = Guid.NewGuid().ToString("N");
+
+        await SeedAgentAsync(sourceId, "Atendente Geral");
+        await SeedAgentAsync(targetId, "Financeiro");
+        await SeedAgentDelegationAsync(sourceId, targetId);
+        var handler = new FakeMcpServerHttpMessageHandler();
+        var url = UniqueServerUrl();
+        handler.ConfigureServer(url, new FakeMcpServerConfig { AvailableTools = [new FakeMcpTool("search")] });
+        await SeedAgentMcpServerAsync(sourceId, await SeedMcpServerAsync("Reservas", url), ["search"]);
+        await SeedKnowledgeLinkAsync(sourceId, await SeedKnowledgeBaseAsync("Informações Gerais", "Horários e endereços."));
+
+        var existing = new[] { "Reservas__search", "delegate_to_financeiro", "search_informacoes-gerais" };
+        var before = await RunAndCaptureNamesAsync(sourceId, contextId, handler);
+        Assert.Equal(existing, before);
+
+        var harness = new HttpToolHarness(fixture.Postgres.GetConnectionString());
+        var toolId = await harness.SeedToolAsync("https://api.test", name: "Colidente");
+        var path = 0;
+        foreach (var name in existing)
+        {
+            await harness.BindAsync(sourceId, await harness.SeedOperationAsync(toolId, name, $"/p{path++}"), name);
+        }
+
+        var logs = new CapturingLoggerProvider();
+        var after = await RunAndCaptureNamesAsync(sourceId, contextId, handler, logs);
+        var again = await RunAndCaptureNamesAsync(sourceId, contextId, handler);
+
+        // As três tools que já existiam ficam com o nome e a posição; as funções (na ordem dos ids das
+        // operações, que são aleatórios aqui) são as renomeadas.
+        Assert.Equal(existing, after.Take(3));
+        Assert.Equal(["Reservas__search-2", "delegate_to_financeiro-2", "search_informacoes-gerais-2"], after.Skip(3).Order(StringComparer.Ordinal));
+        Assert.Equal(after, again);
+        var warnings = logs.Entries.Where(entry => entry.Message.StartsWith("Colisão de nome de tool", StringComparison.Ordinal)).ToList();
+        Assert.Equal(3, warnings.Count);
+        Assert.All(warnings, warning => Assert.Equal(ToolOrigin.HttpTool, warning.Values["LoserOrigin"]));
+        Assert.Equal(
+            [ToolOrigin.Mcp, ToolOrigin.Delegation, ToolOrigin.Knowledge],
+            warnings.Select(warning => (ToolOrigin)warning.Values["WinnerOrigin"]!).Order().ToArray());
+    }
+
+    /// <summary>
+    /// O par sem colisão (convenção 5): uma função de Ferramenta com nome livre entra com o próprio nome, e as
+    /// tools dos três conjuntos ficam como estavam.
+    /// </summary>
+    [Fact]
+    public async Task ExecuteAsync_HttpToolFunctionWithAFreeName_KeepsItsName_AndNothingElseChanges()
+    {
+        var agentId = Guid.NewGuid();
+        var contextId = Guid.NewGuid().ToString("N");
+        await SeedAgentAsync(agentId, "Atendente Geral");
+        await SeedKnowledgeLinkAsync(agentId, await SeedKnowledgeBaseAsync("Informações Gerais", "Horários."));
+        var harness = new HttpToolHarness(fixture.Postgres.GetConnectionString());
+        var toolId = await harness.SeedToolAsync("https://api.test");
+        await harness.BindAsync(agentId, await harness.SeedOperationAsync(toolId, "buscar_pedidos"), "buscar_pedidos");
+
+        var names = await RunAndCaptureNamesAsync(agentId, contextId, new FakeMcpServerHttpMessageHandler());
+
+        Assert.Equal(["search_informacoes-gerais", "buscar_pedidos"], names);
+    }
+
+    private async Task<string[]> RunAndCaptureNamesAsync(Guid agentId, string contextId, FakeMcpServerHttpMessageHandler handler, CapturingLoggerProvider? logs = null)
+    {
+        var taskId = Guid.NewGuid().ToString("N");
+        await SeedTaskAsync(taskId, agentId, contextId, "Olá.");
+        var (chatClient, captured) = BuildToolCapturingChatClient();
+        using var host = BuildHost(chatClient, handler, logs);
+        await host.StartAsync();
+        await ExecuteJobAsync(host, taskId, agentId, contextId);
+        await PollUntilTerminalAsync(taskId);
+        await host.StopAsync();
+        return [.. Assert.Single(captured).Select(tool => tool.Name)];
+    }
+
     private async Task<IList<AITool>> RunAndCaptureToolsAsync(
         string taskId, Guid agentId, string contextId, FakeMcpServerHttpMessageHandler? mcpHandler = null)
     {
@@ -543,9 +633,13 @@ public class AgentToolNamespaceTests(WorkerPostgresFixture fixture) : IClassFixt
              """);
     }
 
-    private IHost BuildHost(IChatClient chatClient, FakeMcpServerHttpMessageHandler mcpHandler)
+    private IHost BuildHost(IChatClient chatClient, FakeMcpServerHttpMessageHandler mcpHandler, CapturingLoggerProvider? logs = null)
     {
         var builder = Host.CreateApplicationBuilder();
+        if (logs is not null)
+        {
+            builder.Logging.AddProvider(logs);
+        }
 
         builder.Configuration["ConnectionStrings:Postgres"] = fixture.Postgres.GetConnectionString();
         builder.Services.AddInfrastructure(builder.Configuration);
@@ -566,6 +660,14 @@ public class AgentToolNamespaceTests(WorkerPostgresFixture fixture) : IClassFixt
         builder.Services.AddSingleton<ITaskJobPublisher>(delegationPublisher);
         builder.Services.AddSingleton<IAgentDelegationToolSetResolver, AgentDelegationToolSetResolver>();
         builder.Services.AddSingleton<IKnowledgeToolSetResolver, KnowledgeToolSetResolver>();
+        // O quarto resolvedor, das Ferramentas, também real (change execucao-de-ferramentas, D9): os casos que
+        // não vinculam operação seguem com o conjunto de antes, e os do R10 montam a colisão pelo cadastro.
+        builder.Configuration["HttpTools:CredentialEncryptionKey"] = HttpToolHarness.Key;
+        builder.Services.AddHttpTools(builder.Configuration);
+        builder.Services.Configure<DestinationPolicyOptions>(options => options.AllowLoopback = true);
+        builder.Services.AddSingleton<OAuthTokenSchedule>();
+        builder.Services.AddSingleton<OAuthTokenClient>();
+        builder.Services.AddSingleton<OAuthTokenCache>();
         // O resolvedor de conhecimento é real; só o PROVEDOR de embedding é
         // falso, porque chamá-lo de verdade exigiria chave e rede. O que este
         // teste afirma é nome de tool, não recuperação.

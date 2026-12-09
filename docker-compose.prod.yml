@@ -122,10 +122,10 @@ services:
       Anthropic__ApiKey: ${ANTHROPIC_API_KEY:-}
       Gemini__ApiKey: ${GEMINI_API_KEY:-}
       Mcp__CredentialEncryptionKey: ${MCP_CREDENTIAL_ENCRYPTION_KEY:?defina MCP_CREDENTIAL_ENCRYPTION_KEY — use --env-file .env.prod}
-      # Cifra em repouso da credencial das Ferramentas (APIs REST, #342). Só no apps/api
-      # por enquanto (o apps/workers passa a ler na #345), distinta das outras chaves de
-      # cifra: igual a uma delas, ou ausente, o api não sobe. Listada aqui porque o api só
-      # recebe o que está em environment: (#336): pôr no .env.prod não basta.
+      # Cifra em repouso da credencial das Ferramentas (APIs REST, #342), distinta das
+      # outras chaves de cifra: igual a uma delas, ou ausente, o api não sobe. A MESMA
+      # variável vai ao workers, que decifra o que o api cifrou (#345). Listada aqui porque
+      # o api só recebe o que está em environment: (#336): pôr no .env.prod não basta.
       HttpTools__CredentialEncryptionKey: ${HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY:?defina HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY — use --env-file .env.prod}
       # Cifra em repouso das chaves de assinatura do emissor OIDC (#179). Só no
       # apps/api, e com valor distinto da MCP_CREDENTIAL_ENCRYPTION_KEY. O emissor
@@ -233,6 +233,10 @@ services:
       # (docs/configuration.md).
       TaskConsumer__MaxConcurrentExecutions: ${TASK_CONSUMER_MAX_CONCURRENT_EXECUTIONS:-4}
       Mcp__CredentialEncryptionKey: ${MCP_CREDENTIAL_ENCRYPTION_KEY}
+      # A chave das Ferramentas, a mesma do serviço api (#345, change execucao-de-ferramentas,
+      # D2): o workers decifra a credencial e os valores secretos que o api cifrou. Sem ela,
+      # ou igual à do MCP, o workers não sobe (checagem de boot).
+      HttpTools__CredentialEncryptionKey: ${HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY:?defina HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY (a mesma do serviço api) — use --env-file .env.prod}
     # Sem porta — apps/workers nunca serviu HTTP.
 
   connectors:

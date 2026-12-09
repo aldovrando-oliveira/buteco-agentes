@@ -42,7 +42,9 @@ public sealed class OAuthTokenClient(IHttpClientFactory httpClientFactory, TimeP
         "invalid_request", "invalid_client", "invalid_grant", "unauthorized_client", "unsupported_grant_type", "invalid_scope", "invalid_target",
     ];
 
-    public async Task<OAuthToken> RequestAsync(OAuthClientCredentialsConfiguration configuration, string clientSecret, CancellationToken cancellationToken)
+    // httpClientName: o client nomeado do pedido de token, que vem do alvo (OAuthTarget.TokenHttpClientName;
+    // change execucao-de-ferramentas, D7). O padrão é o do MCP, o único consumidor antes das Ferramentas.
+    public async Task<OAuthToken> RequestAsync(OAuthClientCredentialsConfiguration configuration, string clientSecret, CancellationToken cancellationToken, string httpClientName = HttpClientName)
     {
         var host = new Uri(configuration.TokenUrl, UriKind.Absolute).Authority;
 
@@ -54,7 +56,7 @@ public sealed class OAuthTokenClient(IHttpClientFactory httpClientFactory, TimeP
         string body;
         try
         {
-            var client = httpClientFactory.CreateClient(HttpClientName);
+            var client = httpClientFactory.CreateClient(httpClientName);
             using var response = await client.SendAsync(request, HttpCompletionOption.ResponseContentRead, linked.Token);
             status = (int)response.StatusCode;
             body = await response.Content.ReadAsStringAsync(linked.Token);

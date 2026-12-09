@@ -136,6 +136,12 @@ public static class OutboundAuthHeaderRules
     public static bool IsReservedHeaderName(string name) => ReservedHeaderNames.Contains(name);
 
     /// <summary>
+    /// Os nomes reservados para a credencial, para o teste de acordo com a lista dos parâmetros de header da
+    /// lib (change execucao-de-ferramentas, D6): a lista da lib precisa contê-los.
+    /// </summary>
+    public static IReadOnlyCollection<string> ReservedNames => ReservedHeaderNames;
+
+    /// <summary>
     /// Regra 2 isolada: é EXATAMENTE a chamada que o SDK faz em
     /// <c>StreamableHttpClientSessionTransport.CopyAdditionalHeaders</c>
     /// (decompilado, V2), só que com um valor fictício. Quando ela devolve

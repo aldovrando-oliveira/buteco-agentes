@@ -851,6 +851,7 @@ public class AgentDelegationExecutionTests(WorkerPostgresFixture fixture) : ICla
         builder.Services.AddSingleton<ITaskJobPublisher>(delegationPublisher);
         builder.Services.AddSingleton<IAgentDelegationToolSetResolver, AgentDelegationToolSetResolver>();
         builder.Services.AddSingleton<IKnowledgeToolSetResolver, NullKnowledgeToolSetResolver>();
+        builder.Services.AddSingleton<Buteco.Workers.HttpTools.IHttpToolSetResolver, NullHttpToolSetResolver>();
         builder.Services.AddSingleton(timeProvider ?? TimeProvider.System);
         builder.Services.AddHttpClient(PushNotificationSender.HttpClientName)
             .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(5));
