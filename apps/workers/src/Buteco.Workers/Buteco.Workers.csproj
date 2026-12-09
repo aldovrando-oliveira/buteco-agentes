@@ -26,5 +26,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\..\..\libs\ProviderCatalog\Buteco.ProviderCatalog.csproj" />
     <ProjectReference Include="..\..\..\..\libs\OutboundDestinations\Buteco.OutboundDestinations.csproj" />
+    <ProjectReference Include="..\..\..\..\libs\HttpToolContract\Buteco.HttpToolContract.csproj" />
   </ItemGroup>
 </Project>

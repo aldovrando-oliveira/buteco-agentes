@@ -72,8 +72,16 @@ com o que a execução lê. Mapeamento no `AppDbContext` do worker, no idioma de
   é cópia para o índice do `apps/api`, e a execução lê o nome da operação (comentário da #344). Mapear a
   cópia convidaria a usá-la.
 
-Sem migração: o banco é do `apps/api`. A tarefa 1.1 confere se o worker tem teste de modelo × snapshot que
-o mapeamento novo afete, como teve o MCP.
+Sem migração do banco: o banco é do `apps/api`. **Correção da tarefa 1.1:** o worker tem migrações
+**espelho** (`Infrastructure/Migrations`), nunca aplicadas em runtime (`AppDbContext` nunca chama
+`MigrateAsync`), que existem para o ferramental do EF e para o banco das fixtures de teste
+(`WorkerPostgresFixture` e `WorkerInfrastructureFixture` chamam `MigrateAsync`). Precedentes:
+`AddMcpServerAuthHeaderName` e `AddMcpServerOAuthClientCredentials`. Sem o espelho, as três tabelas não
+existiriam no banco dos testes do worker. Então nasce **`AddHttpToolsMirror`** no worker, gerada pelo EF a
+partir do mapeamento (pelo roteiro com lock), com as colunas, chaves, índices e FKs das três migrações do
+`apps/api`; a coluna `FunctionName` do vínculo entra como **propriedade-sombra** (no modelo e no espelho, sem
+propriedade na classe, para a execução não poder lê-la) e o índice único dela também, para o banco das
+fixtures recusar o que o de produção recusa. O `MirroredModel_HasNoPendingModelChanges` continua passando.
 
 **Cifra:** `HttpTools/Security/AesGcmHttpToolCredentialCipher`, cópia do `AesGcmMcpCredentialCipher` do
 worker com a chave `HttpTools:CredentialEncryptionKey` e as próprias mensagens (convenção 3: chave por
@@ -115,8 +123,9 @@ Agente sem vínculo: lista vazia, nenhuma consulta além da primeira, nenhum log
 
 Subclasse de `AIFunction` (não `AIFunctionFactory.Create`): `Name` e `Description` da definição da lib,
 `JsonSchema` = `HttpToolFunctionDefinition.Parameters` serializado, `InvokeCoreAsync` chama o invocador
-(D7). O `JsonSchema` sobrescrito é suportado no `Microsoft.Extensions.AI.Abstractions` em uso (conferido por
-decompilação na #345; a tarefa 1.1 reconfere a versão resolvida). Com isso a definição que vai ao
+(D7). O `JsonSchema` sobrescrito é suportado no `Microsoft.Extensions.AI.Abstractions` em uso (a tarefa 1.1
+reconferiu: a versão resolvida no worker é a **10.8.3**, com `AIFunctionDeclaration.JsonSchema` virtual; o
+`FunctionInvokingChatClient` vem do `Microsoft.Extensions.AI` 10.6.0). Com isso a definição que vai ao
 provedor é, campo a campo, `HttpToolFunctionProjection.Project(shape).ToJson()` — o mesmo que a prévia
 mostra (R7). A única diferença possível é o nome, quando o dedupe renomeia (D9), e ela é logada.
 
@@ -142,6 +151,7 @@ exceção.
 | `BaseUrlInvalid` | `BaseUrl` (aparada pela `McpUrlRules.TrimEdges`) não aceita por `McpUrlRules.IsAccepted` |
 | `AuthHeaderNameInvalid` | `CustomHeader` com nome ausente ou recusado pelo .NET como header de requisição |
 | `OAuthConfigurationInvalid` | a regra de `SavedOAuthProblem` do MCP (URL de token https absoluta sem userinfo e sem fragmento, client id, método conhecido) e `OAuthSendResource` nulo |
+| `CredentialMissing` | tipo com credencial e nenhuma gravada (a troca de destino a limpa, #324); acrescentado na implementação |
 | `CredentialUndecryptable` | a credencial não decifra com a chave atual |
 | `SavedCredentialInvalid` | `BearerToken`/`CustomHeader` com credencial decifrada fora de `0x20`–`0x7E` (evento próprio `HttpToolSavedCredentialRejected`, no idioma do `McpServerSavedCredentialRejected`) |
 | `LimitsInvalid` | `DefaultTimeoutSeconds` fora de 1–30 ou `ResponseMaxCharacters` fora de 1.000–20.000 |
@@ -150,6 +160,7 @@ exceção.
 
 | motivo | condição |
 |---|---|
+| `FunctionNameInvalid` | nome fora da regra do cadastro (`^[A-Za-z_][A-Za-z0-9_-]{0,63}$`): um nome inválido faria o provedor recusar o pedido inteiro; acrescentado na implementação |
 | `MethodInvalid` | `Method` fora de `GET`, `POST`, `PUT`, `PATCH` (D4 da #340) |
 | `PathInvalid` | path que a regra da lib (D6) recusa, ou cuja montagem troca esquema, host ou porta |
 | `ParametersUnreadable` | `jsonb` que não desserializa, enum desconhecido, nome repetido, `{x}` sem parâmetro |
@@ -205,8 +216,8 @@ mudar asserção.
   `.`/`..` como `%2E` não basta: servidores decodificam e normalizam. Depois vem a query: a da base como
   está, e cada parâmetro de query presente como `EscapeDataString(nome)=EscapeDataString(valor)`, na ordem
   cadastrada.
-- **`Uri` sem canonicalização:** criada com `UriCreationOptions { DangerousDisablePathAndQueryCanonicalization = true }`,
-  para o .NET não desfazer o escape nem compactar nada do que foi montado. Antes de enviar, a lib confere o
+- **`Uri`:** proposta com `UriCreationOptions { DangerousDisablePathAndQueryCanonicalization = true }`, para o .NET
+  não desfazer o escape; o G51 mostrou que a opção não é necessária, e ela saiu (divergência 9). Antes de enviar, a lib confere o
   critério do R1 sobre o resultado (mesmo esquema, host e porta da base; path começando com o da base); se
   falhar, nada é enviado e o motivo é `PathInvalid` (não deve acontecer com path aceito: é a rede de
   segurança do critério).
@@ -443,8 +454,9 @@ docker-compose.prod.yml, docs/configuration.md, docs/deployment.md
 - **Ponta a ponta:** pela fila, consumidor e `AgentExecutionService`, com `IChatClient` falso que chama a
   função e um servidor falso, como o `McpToolExecutionEndToEndTests`.
 - **Postgres real** para resolver e acordo (convenção 5): resolução e espelhos leem linhas gravadas por
-  SQL direto e pelo `apps/api`; banco por classe no contêiner compartilhado do worker, se a suíte do worker já
-  o tiver (a tarefa 1.1 confere).
+  SQL direto e pelo `apps/api`. A tarefa 1.1 conferiu: em `a272713` o worker ainda não tem contêiner
+  compartilhado (a #355 está no Backlog), e cada classe usa a `WorkerPostgresFixture`, que monta o banco
+  pelas migrações espelho.
 
 ### D17. Guardas (convenção 15)
 
@@ -546,6 +558,48 @@ Cada risco com a contraparte verificável (convenção 10).
 Sem migração de banco. Ordem do deploy: definir `HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY` (já existe para o
 `api` desde a #342) e subir o compose; o worker novo exige a variável. Rollback: voltar a imagem do worker;
 as tabelas continuam do `apps/api`, e as Ferramentas simplesmente deixam de ser oferecidas.
+
+## Divergências da implementação (convenção 9)
+
+1. **Migração espelho no worker** (achado da 1.1, D1): `AddHttpToolsMirror`, gerada pelo EF pelo roteiro com
+   lock, nunca aplicada em runtime; existe para o banco das fixtures, como as do MCP.
+2. **`HttpToolPathGuard`, e não `HttpToolPathRules`, na lib** (D6, D15): o `apps/api` já tem um
+   `HttpToolPathRules`, e um arquivo de teste que importa os dois namespaces não compilaria. O
+   `HttpToolPathRules` do `apps/api` passa a usar a lista de caracteres permitidos e o segmento-ponto da lib.
+3. **A sln não lista a lib** (3.1): nem o `Workers.sln` lista as duas libs que o worker já usa, nem o
+   `Api.sln` lista a `HttpToolContract`; o precedente é a referência no `.csproj` e no `Dockerfile`.
+4. **Dois motivos novos na reconferência** (D5): `CredentialMissing` (a troca de destino limpa a credencial,
+   #324, e a linha fica sem uso até o Admin informar outra) e `FunctionNameInvalid` (um nome fora da regra
+   faria o provedor recusar o pedido inteiro, e não só a função).
+5. **Parâmetros opcionais em vez de assinatura nova**: o `Deduplicate` ganha `httpTools` opcional, o
+   `OAuthTarget` ganha `TokenHttpClientName` com o padrão `"McpOAuthToken"`, e o
+   `OAuthTokenClient.RequestAsync` ganha o nome do client opcional. Nenhum chamador nem teste existente do
+   MCP, do conhecimento, da delegação ou do dedupe muda.
+6. **Os harness existentes ganham só um registro**: os doze que montam o `AgentExecutionService` registram o
+   `NullHttpToolSetResolver`, como fizeram com o `NullKnowledgeToolSetResolver`; o `AgentToolNamespaceTests`
+   registra o resolvedor real das Ferramentas (os casos dele que não vinculam operação ficam iguais).
+7. **A reconferência da montagem na resolução** (D5, `PathInvalid`): a resolução monta a requisição pela lib
+   com um valor qualquer em cada variável do modelo, e a recusa da montagem vira o motivo correspondente;
+   é a rede de segurança do critério do R1 sobre a linha salva.
+8. **O acordo dos headers reservados** (D6): o `OutboundAuthHeaderRules` do `apps/api` expõe a lista dele
+   (`ReservedNames`) só para o teste que confere que a da lib a contém.
+9. **A `Uri` sem `DangerousDisablePathAndQueryCanonicalization`** (D6a, G51): o guarda que tirou a opção
+   não reprovou. Em todos os valores do R1 a linha de requisição bruta ficou igual, porque o .NET mantém
+   escapado o que a montagem escapou. Pela regra do D17, a opção saiu; a conferência pós-montagem do R1
+   (mesmo esquema, host e porta, path sob o da base) continua.
+10. **A chave de desenvolvimento igual à do `apps/api`** (D2, cenário "Composição de desenvolvimento sobe"): o
+    teste do worker lê o `appsettings.Development.json` do worker e o do `apps/api` e compara as duas chaves. É
+    leitura cruzada: o `scripts/selecionar-testes.py` ganhou o acréscimo A5 (mexer no `appsettings` do `apps/api`
+    roda esse teste do worker, filtrado), com a linha na tabela esperada dos testes do seletor e no
+    `docs/development.md`.
+11. **O registro de produção das Ferramentas numa função** (`AddHttpTools`): o `Program.cs` e os hosts dos testes
+    chamam a mesma função (a chave pela configuração, a cifra, os clients, o invocador e o resolvedor), e o ponta a
+    ponta pela fila resolve o `AgentExecutionService` com o resolvedor de verdade por ela. O G75 tira o resolvedor
+    dessa função e reprova os 2 casos de ponta a ponta. A linha do `Program.cs`, como as checagens de boot, segue
+    sem teste que a prove (os testes montam o host à mão).
+12. **Montagem recusada na invocação**: com argumentos conferidos e linha reconferida não acontece; se
+   acontecer, o modelo recebe o texto de argumento inválido com a linha "argumentos: a requisição não pôde
+   ser montada com estes argumentos", e o log registra `InvalidArguments`.
 
 ## Open Questions
 

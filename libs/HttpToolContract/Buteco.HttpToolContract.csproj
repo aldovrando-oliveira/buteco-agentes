@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- Só BCL (change operacoes-de-ferramenta, D8): o contrato operação → função que o apps/api mostra na
-       prévia e o apps/workers vai entregar ao modelo (#345). Nesta change, só a projeção. -->
+       prévia e o apps/workers entrega ao modelo. Desde a #345 (change execucao-de-ferramentas, D6), também
+       a junção da URL, os headers reservados dos parâmetros, a conferência dos argumentos, a montagem da
+       requisição e a resposta → texto: funções puras que o worker, a prévia e o "Testar" (#346) produzem
+       igual. Nada de rede, relógio, configuração, cifra ou log aqui. -->
 
 </Project>

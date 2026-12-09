@@ -335,6 +335,7 @@ public class ConversationHistoryTests(WorkerPostgresFixture fixture) : IClassFix
         builder.Services.AddSingleton<IMcpToolSetResolver, NullMcpToolSetResolver>();
         builder.Services.AddSingleton<IAgentDelegationToolSetResolver, NullAgentDelegationToolSetResolver>();
         builder.Services.AddSingleton<IKnowledgeToolSetResolver, NullKnowledgeToolSetResolver>();
+        builder.Services.AddSingleton<Buteco.Workers.HttpTools.IHttpToolSetResolver, NullHttpToolSetResolver>();
         // Gap pré-existente deste harness (não introduzido por esta change):
         // AgentExecutionService já dependia de PushNotificationSender antes,
         // e BuildHost nunca registrava — achado rodando os testes desta

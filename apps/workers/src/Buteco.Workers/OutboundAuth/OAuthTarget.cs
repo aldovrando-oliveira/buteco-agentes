@@ -14,4 +14,10 @@ public readonly record struct OAuthTargetKey(string Catalog, Guid Id);
 /// troca a impressão, e o token da impressão anterior não é reaproveitado. O secret em claro NÃO entra
 /// aqui: o <c>ToString</c> gerado de um record lista todas as propriedades.
 /// </summary>
-public sealed record OAuthTarget(OAuthTargetKey Key, OAuthClientCredentialsConfiguration Configuration, string Fingerprint);
+// TokenHttpClientName (change execucao-de-ferramentas, D7): o HttpClient nomeado do pedido de token, por
+// catálogo. Os alvos do MCP usam o padrão, "McpOAuthToken"; os das Ferramentas, "HttpToolOAuthToken".
+public sealed record OAuthTarget(
+    OAuthTargetKey Key,
+    OAuthClientCredentialsConfiguration Configuration,
+    string Fingerprint,
+    string TokenHttpClientName = OAuthTokenClient.HttpClientName);

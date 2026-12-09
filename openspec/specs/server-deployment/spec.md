@@ -467,7 +467,7 @@ cenário discrimina.
 
 ### Requirement: Segredos compartilhados vêm de fonte única
 O sistema SHALL garantir que segredos que precisam ser byte-idênticos
-entre processos (`Mcp__CredentialEncryptionKey` entre
+entre processos (`Mcp__CredentialEncryptionKey` e `HttpTools__CredentialEncryptionKey` entre
 `apps/api`/`apps/workers`; o segredo de cada cliente de serviço entre o
 `apps/api` e o serviço dele) sejam declarados uma única vez num arquivo de
 ambiente do host, e injetados nos serviços correspondentes via interpolação de
@@ -495,6 +495,12 @@ do emissor, e os outros apps só conhecem as chaves públicas.
   com `PUBLIC_DOMAIN` vazio
 - **THEN** o compose falha citando `PUBLIC_DOMAIN`, antes de subir qualquer contêiner,
   e por isso o `apps/inbox` e o `apps/connectors` nunca sobem sem `Identity__Issuer`
+
+#### Scenario: A chave das Ferramentas chega ao api e ao workers pela mesma variável
+- **WHEN** `docker compose -f docker-compose.prod.yml --env-file .env.prod config` roda com
+  `HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY` definida, e depois com ela vazia
+- **THEN** na primeira, os serviços `api` e `workers` recebem `HttpTools__CredentialEncryptionKey`
+  com o mesmo valor; na segunda, o compose falha citando `HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY`
 
 ### Requirement: apps/api não redireciona HTTPS internamente no stack
 O sistema SHALL remover o middleware `UseHttpsRedirection` de `apps/api`,

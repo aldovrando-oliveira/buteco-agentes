@@ -244,6 +244,7 @@ public class KnowledgeToolExecutionEndToEndTests(WorkerInfrastructureFixture fix
         builder.Services.AddSingleton<IMcpToolSetResolver, NullMcpToolSetResolver>();
         builder.Services.AddSingleton<IAgentDelegationToolSetResolver, NullAgentDelegationToolSetResolver>();
         builder.Services.AddSingleton<IKnowledgeToolSetResolver, KnowledgeToolSetResolver>();
+        builder.Services.AddSingleton<Buteco.Workers.HttpTools.IHttpToolSetResolver, NullHttpToolSetResolver>();
         builder.Services.AddSingleton(embeddings ?? new FakeEmbeddingGeneratorResolver(Vector(0.0)));
 
         builder.Services.AddSingleton(TimeProvider.System);

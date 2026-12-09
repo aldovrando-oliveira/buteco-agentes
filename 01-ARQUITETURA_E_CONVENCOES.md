@@ -110,6 +110,33 @@ teste de token (`POST /http-tools/{id}/token-test`) obtém o token pelo client
 `HttpToolOAuthToken`, sem nenhuma conexão à URL base, e responde com os motivos de
 `HttpToolTokenTestFailureReason`. Operações, vínculo, execução e telas: #343 a #349.
 
+**Execução das Ferramentas** (`apps/workers`; `execucao-de-ferramentas`, #345, fatia 4 da #340): o worker
+lê as três tabelas por espelhos somente-leitura (enum desconhecido lido como ausente; a cópia do
+`FunctionName` do vínculo só como propriedade-sombra: a execução usa o nome da **operação**) e decifra
+a credencial e os valores secretos com a mesma `HttpTools:CredentialEncryptionKey`, conferida também
+no boot do worker. Cada operação vinculada de Ferramenta **ativa** vira uma `AIFunction` cujo nome,
+descrição e schema são, campo a campo, os de `HttpToolFunctionProjection` (o que a prévia mostra). O
+que não se adivinha lendo o código:
+
+- **A linha salva é reconferida antes de entrar no conjunto**, sem rede: o que reprova tira a
+  Ferramenta inteira ou só a função, com `Warning` de evento fixo (`HttpToolSavedConfigurationRejected`,
+  `HttpToolSavedCredentialRejected`, `HttpToolOperationRejected`, faixa 5200) e só id, nome da função e
+  motivo. Um parâmetro de header que passou a ter o nome do header da autenticação tira a função (a
+  recusa na edição da Ferramenta é a #365).
+- **A montagem da requisição, a conferência dos argumentos e a resposta → texto são da
+  `libs/HttpToolContract`**, que o "Testar" (#346) usa igual: cada valor de path vira **um** segmento
+  escapado (`..`, `.` e vazio são argumento inválido), a URL montada é reconferida
+  contra a base, e o texto ao modelo é `HTTP <status>` + o corpo só em 2xx/4xx JSON UTF-8; o resto é
+  texto fixo, sem corpo. O argumento inválido volta ao modelo como resultado da função, sem repetir
+  valor nem nome não declarado.
+- **Um prazo só por chamada** (1 a 30 s) cobre token, conexão, resposta e leitura do corpo, e é o que
+  libera o `ConversationContextLock`. O limite é por chamada, não por execução (pior caso: 40 rodadas
+  do `FunctionInvokingChatClient` × as chamadas de cada rodada × 30 s).
+- **Segredos ecoados pela API saem do texto** (`[segredo omitido]`, a forma literal e a escapada em
+  JSON; não pega base64, URL-encoding nem trecho parcial). A chamada é registrada pelo nome da
+  função e pela Ferramenta (`HttpToolInvoked`), **nunca pelo id da operação**: é a condição da
+  exclusão real da operação.
+
 **`AgentHttpToolOperation`** (`apps/api`; `vinculo-agente-operacao`, #344, fatia 3 da #340): vínculo
 N:N entre `Agent` e a operação da Ferramenta (`HttpToolOperation`, #343). `AgentId`, `OperationId` e
 uma cópia do `FunctionName` da operação, que existe **só** para o índice único `(AgentId,
@@ -422,13 +449,15 @@ etapa de execução não as reabra:
   distância explícita para o agente decidir. Não há flag "injetar sempre" — o
   acesso é sob demanda, decidido pelo modelo a partir de
   `KnowledgeBase.Description`.
-**O conjunto de tools entregue ao LLM é a união de TRÊS conjuntos**, desde a
-etapa 4: tools MCP (por `AgentMcpServer`, filtradas por `AllowedTools`), tools de
-delegação (uma por `AgentDelegation`) e tools de conhecimento (uma por
-`AgentKnowledgeBase` cuja base está **ativa**). Os três dividem um espaço de nome
+**O conjunto de tools entregue ao LLM é a união de QUATRO conjuntos**: tools MCP
+(por `AgentMcpServer`, filtradas por `AllowedTools`), tools de delegação (uma por
+`AgentDelegation`), tools de conhecimento (uma por `AgentKnowledgeBase` cuja base está
+**ativa**, desde a etapa 4) e, desde a #345, as funções das Ferramentas (uma por
+operação vinculada de Ferramenta **ativa**). Os quatro dividem um espaço de nome
 único, e `ToolNameDeduplicator` é o único ponto que sabe disso — a precedência na
-colisão é **MCP → delegação → conhecimento**, declarada pela ordem dos parâmetros
-e não pela ordem de concatenação.
+colisão é **MCP → delegação → conhecimento → Ferramentas**, declarada pela ordem dos
+parâmetros e não pela ordem de concatenação. As Ferramentas por último garantem que
+vincular uma função nunca muda o nome de uma tool que já existia (R10 da #340).
 
 **A tool de conhecimento se chama `search_<slug do nome da base>`**, e o esquema
 foi escolhido por censo, não por gosto: o alternativo (`<Nome>__search`) colide
@@ -1474,7 +1503,9 @@ de propor algo nesta base:
    `AesGcmEnvelope`, extraído no terceiro consumidor pela convenção 2 (#218), cada um
    com a própria chave e as próprias mensagens, e o formato `nonce || ciphertext || tag` intacto: a cópia do
    cifrador de MCP no `apps/workers` lê o que o `apps/api` grava, e o
-   `McpServerCrossAppCompatibilityTests` é o acordo. O segredo do TOTP é a única
+   `McpServerCrossAppCompatibilityTests` é o acordo. Desde a #345, o `apps/workers` tem
+   também a cópia do cifrador das Ferramentas, com `HttpTools:CredentialEncryptionKey` e as
+   próprias mensagens, e o `HttpToolCrossAppCompatibilityTests` é o acordo dela. O segredo do TOTP é a única
    credencial devolvida numa resposta, uma vez, no início do cadastro, porque sem
    ele não há cadastro.
 4. **Degradação graciosa**: falha de dependência externa (MCP, alvo de

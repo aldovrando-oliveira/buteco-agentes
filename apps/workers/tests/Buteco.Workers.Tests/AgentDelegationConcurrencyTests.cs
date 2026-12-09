@@ -639,6 +639,7 @@ public class AgentDelegationConcurrencyTests(WorkerInfrastructureFixture fixture
         builder.Services.AddSingleton<ITaskJobPublisher, RabbitMqTaskJobPublisher>();
         builder.Services.AddSingleton<IAgentDelegationToolSetResolver, AgentDelegationToolSetResolver>();
         builder.Services.AddSingleton<IKnowledgeToolSetResolver, NullKnowledgeToolSetResolver>();
+        builder.Services.AddSingleton<Buteco.Workers.HttpTools.IHttpToolSetResolver, NullHttpToolSetResolver>();
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddHttpClient(PushNotificationSender.HttpClientName)
             .ConfigureHttpClient(client => client.Timeout = TimeSpan.FromSeconds(5));

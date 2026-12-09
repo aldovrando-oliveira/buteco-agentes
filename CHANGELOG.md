@@ -44,6 +44,18 @@ o versionamento segue
   Admin cadastrou. Sem variável nova: o valor secreto usa a chave da credencial das Ferramentas. Vínculo com
   agente, execução e telas vêm nas próximas fatias (#344 a #349).
 
+- **Execução das Ferramentas no `apps/workers`** (#345, fatia 4 da #340): uma operação vinculada a um agente vira
+  uma função que o modelo chama de verdade. A definição é a da prévia "O que o agente vê"; os argumentos são
+  conferidos antes de qualquer requisição; cada valor de path é um segmento escapado, sem trocar o host; a
+  chamada leva a autenticação da Ferramenta, passa pela guarda de destino, não segue redirect e tem um prazo
+  único de 1 a 30 s. O modelo recebe `HTTP <status>` e o corpo só em 2xx/4xx JSON, com o limite da operação e os
+  segredos ecoados omitidos; o resto vira texto fixo, e a conversa segue. As funções das Ferramentas entram por
+  último no espaço de nome de tools: nunca renomeiam uma tool MCP, de delegação ou de conhecimento.
+- **Implantação: o `workers` passa a exigir `HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY`** (#345), a mesma do `api`, já no
+  `.env.prod` desde a #342 e agora repassada também ao `workers` pelo `docker-compose.prod.yml`. Sem ela, ou igual
+  a `MCP_CREDENTIAL_ENCRYPTION_KEY`, o `workers` não sobe. Conferência em `docs/deployment.md`, "A chave das
+  Ferramentas também no `workers` (#345)".
+
 ### Changed
 
 - **Vínculo entre agente e operação de Ferramenta no `apps/api`** (#344, fatia 3 da #340):

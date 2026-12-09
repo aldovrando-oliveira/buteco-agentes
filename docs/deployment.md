@@ -451,7 +451,7 @@ a `MCP_CREDENTIAL_ENCRYPTION_KEY` ou às chaves do emissor, com uma mensagem que
      | grep -c 'HttpTools__CredentialEncryptionKey'
    ```
 
-   Esperado: `1`. Sem a variável no `.env.prod`, o próprio `config` recusa, com a mensagem
+   Esperado: `1` até a #345, e `2` desde ela (o `api` e o `workers`). Sem a variável no `.env.prod`, o próprio `config` recusa, com a mensagem
    "defina HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY".
 
 **Depois de subir:** conferir que a variável chegou ao contêiner do `api`, **sem imprimir o
@@ -466,8 +466,30 @@ docker compose -f docker-compose.prod.yml --env-file .env.prod ps api
 Esperado: `45` (os 44 caracteres do base64 de 32 bytes e a quebra de linha) e o `api` `healthy`.
 
 **Guardar a chave junto do backup do banco.** Perdê-la torna as credenciais de Ferramenta salvas
-ilegíveis; a resposta é informar a credencial de novo em cada Ferramenta. O `workers` ainda não a
-recebe: passa a recebê-la com a execução das Ferramentas (#345), com o mesmo valor.
+ilegíveis; a resposta é informar a credencial de novo em cada Ferramenta.
+
+### A chave das Ferramentas também no `workers` (#345)
+
+Com a execução das Ferramentas, o `workers` decifra a credencial e os valores secretos que o `api`
+cifrou: recebe a **mesma** `HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY`, pelo `environment:` dele no compose.
+**O `workers` não sobe sem ela**, nem com ela igual a `MCP_CREDENTIAL_ENCRYPTION_KEY` (a checagem de
+boot nomeia a chave, sem valor). A variável já existe no `.env.prod` desde a #342; a ordem é a de
+sempre: conferir o `config` e subir.
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.prod config \
+  | grep -c 'HttpTools__CredentialEncryptionKey'
+```
+
+Esperado: `2` (o `api` e o `workers`). Depois de subir, a mesma conferência sem imprimir o valor:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec workers \
+  sh -c 'printenv HttpTools__CredentialEncryptionKey | wc -c'
+```
+
+Esperado: `45`. **Rollback:** voltar só a imagem do `workers` para a versão anterior faz as
+Ferramentas deixarem de ser oferecidas aos agentes, sem efeito no `api` nem nas tabelas.
 
 **Voltar à versão anterior:** a variável a mais no `.env.prod` é inofensiva; a tabela
 `http_tools` sai pelo `Down` da migration `AddHttpTools`.

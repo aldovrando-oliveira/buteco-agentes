@@ -65,6 +65,11 @@ FONTES_MOTIVOS_TESTE = (
     "apps/frontend/src/features/mcp-servers/components/ConnectionTestResultAlert.tsx",
 )
 FILTRO_MOTIVOS_TESTE = "FullyQualifiedName~McpFailureReasonWireAgreementTests"
+# Acréscimo A5 (#345): o teste da chave de desenvolvimento das Ferramentas, no worker, lê o appsettings.Development.json
+# do próprio worker e o do apps/api (as duas chaves precisam ser iguais). O do worker é alcançado pela linha 2.
+LEITOR_CHAVE_DEV = "apps/workers/tests/Buteco.Workers.Tests/HttpTools/HttpToolRegistrationTests.cs"
+FONTE_CHAVE_DEV = "apps/api/src/Buteco.Api/appsettings.Development.json"
+FILTRO_CHAVE_DEV = "FullyQualifiedName~HttpToolRegistrationTests"
 # Lê o appsettings do próprio app: a linha 2 (apps/api/**) já roda a suíte inteira do api.
 LEITOR_APPSETTINGS_API = "apps/api/tests/Buteco.Api.Tests/McpServerDestinationTests.cs"
 
@@ -76,6 +81,7 @@ LEITURAS_CRUZADAS = {
     LEITOR_LISTA_ESPACOS: "acréscimo A3 (apps/frontend/src/features/mcp-servers/utils/urlChanged.ts)",
     LEITOR_MOTIVOS_TESTE: "acréscimo A4 (types/mcpServer.ts e components/ConnectionTestResultAlert.tsx de mcp-servers)",
     LEITOR_APPSETTINGS_API: "linha 2 (apps/api/**): lê o appsettings do próprio app; Directory.Build.props cai em tudo",
+    LEITOR_CHAVE_DEV: "linha 2 (apps/workers/**) para o appsettings do worker e acréscimo A5 para o do apps/api",
 }
 
 FRONTEND = "apps/frontend"
@@ -245,6 +251,8 @@ def acrescimos(caminho: str) -> list[str]:
         extras.append("A3-lista-de-espacos")
     if caminho in FONTES_MOTIVOS_TESTE:
         extras.append("A4-motivos-do-teste")
+    if caminho == FONTE_CHAVE_DEV:
+        extras.append("A5-chave-de-desenvolvimento")
     return extras
 
 
@@ -412,6 +420,13 @@ def _planejar_por_regra(repo: Path, m: _Montagem, por_regra: dict[str, list[str]
         for projeto in _dono(projetos, LEITOR_MOTIVOS_TESTE):
             _dotnet_filtrado(m, projeto, "MotivosDoTeste", FILTRO_MOTIVOS_TESTE,
                              "acréscimo A4: " + ", ".join(por_regra["A4-motivos-do-teste"]))
+
+    # Acréscimo A5: o teste da chave de desenvolvimento das Ferramentas, no worker, lê o appsettings do apps/api.
+    if "A5-chave-de-desenvolvimento" in por_regra:
+        _exigir(repo, LEITOR_CHAVE_DEV)
+        for projeto in _dono(projetos, LEITOR_CHAVE_DEV):
+            _dotnet_filtrado(m, projeto, "ChaveDeDesenvolvimento", FILTRO_CHAVE_DEV,
+                             "acréscimo A5: " + ", ".join(por_regra["A5-chave-de-desenvolvimento"]))
 
     # Linhas 5 a 7: o frontend.
     nucleo = por_regra.get("5-frontend-nucleo", []) + por_regra.get("7-frontend-resto", [])

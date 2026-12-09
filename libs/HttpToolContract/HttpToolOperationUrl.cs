@@ -1,9 +1,9 @@
-namespace Buteco.Api.HttpTools.Operations;
+namespace Buteco.HttpToolContract;
 
 /// <summary>
-/// A junção da URL base da Ferramenta com o path da operação (change operacoes-de-ferramenta, D3). Mora
-/// aqui até a #345, que a move para libs/HttpToolContract quando montar a requisição; a prévia passa então
-/// a usar a da lib. Até lá há uma junção só.
+/// A junção da URL base da Ferramenta com o path da operação (change operacoes-de-ferramenta, D3). Movida
+/// do apps/api para a lib pela #345 (change execucao-de-ferramentas, D6), sem mudança: a prévia do apps/api,
+/// a execução no apps/workers e o "Testar" (#346) usam esta, e não há outra.
 /// <list type="bullet">
 /// <item>da URL base saem o esquema, o host, a porta, o path e a query; o fragmento é descartado (o HTTP
 /// não o envia);</item>
@@ -18,7 +18,8 @@ namespace Buteco.Api.HttpTools.Operations;
 public static class HttpToolOperationUrl
 {
     /// <param name="baseUrl">A URL base gravada, aceita por <c>McpUrlRules.IsAccepted</c>.</param>
-    /// <param name="pathTemplate">O path aceito por <c>HttpToolPathRules</c>, ainda com as variáveis.</param>
+    /// <param name="pathTemplate">O path aceito pelas regras do path, com as variáveis ou já com os valores
+    /// codificados (<see cref="HttpToolRequestBuilder"/>).</param>
     public static string Join(string baseUrl, string pathTemplate)
     {
         var uri = new Uri(baseUrl, UriKind.Absolute);

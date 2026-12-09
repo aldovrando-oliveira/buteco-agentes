@@ -5,6 +5,7 @@ using Buteco.Workers.A2A;
 using Buteco.Workers.AgentDelegations;
 using Buteco.Workers.ExecutionMetrics;
 using Buteco.Workers.ExecutionMetrics.Entities;
+using Buteco.Workers.HttpTools;
 using Buteco.Workers.Infrastructure;
 using Buteco.Workers.Knowledge.Execution;
 using Buteco.Workers.Mcp;
@@ -25,6 +26,7 @@ public sealed class AgentExecutionService(
     IMcpToolSetResolver mcpToolSetResolver,
     IAgentDelegationToolSetResolver delegationToolSetResolver,
     IKnowledgeToolSetResolver knowledgeToolSetResolver,
+    IHttpToolSetResolver httpToolSetResolver,
     ToolNameDeduplicator toolNameDeduplicator,
     PushNotificationSender pushNotificationSender,
     TimeProvider timeProvider,
@@ -363,6 +365,12 @@ public sealed class AgentExecutionService(
                 var knowledgeTools = await knowledgeToolSetResolver.ResolveAsync(
                     dbContext, message.AgentId, cancellationToken);
 
+                // Quarto conjunto (change execucao-de-ferramentas, D3): as funções das Ferramentas, também
+                // sem `using` — o HttpClient é pedido na invocação, não há conexão viva por trás. A resolução
+                // não faz rede (o token OAuth é pedido na chamada).
+                var httpTools = await httpToolSetResolver.ResolveAsync(
+                    dbContext, message.AgentId, cancellationToken);
+
                 // Bloco de contexto temporal concatenado às Instructions do
                 // operador — sem tocar Agent.Instructions no banco, sem entrar
                 // no histórico de conversa (design.md da change
@@ -416,7 +424,7 @@ public sealed class AgentExecutionService(
                     ChatOptions = new ChatOptions
                     {
                         Instructions = instructionsWithContext,
-                        Tools = [.. toolNameDeduplicator.Deduplicate(message.AgentId, toolSet.Tools, delegationTools, knowledgeTools)],
+                        Tools = [.. toolNameDeduplicator.Deduplicate(message.AgentId, toolSet.Tools, delegationTools, knowledgeTools, httpTools)],
                     },
                     ChatHistoryProvider = new InMemoryChatHistoryProvider(new InMemoryChatHistoryProviderOptions
                     {

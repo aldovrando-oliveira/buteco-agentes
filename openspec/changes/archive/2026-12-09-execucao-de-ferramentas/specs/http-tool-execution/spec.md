@@ -2,7 +2,8 @@
 
 ### Requirement: Leitura das Ferramentas, operações e vínculos pelo apps/workers
 O `apps/workers` SHALL ler as tabelas `http_tools`, `http_tool_operations` e
-`agent_http_tool_operations` gravadas pelo `apps/api`, sem migração própria. Os enums SHALL ser lidos
+`agent_http_tool_operations` gravadas pelo `apps/api`, sem aplicar migração ao banco (o espelho das
+migrações no worker existe só para o banco dos testes e nunca é aplicado em runtime). Os enums SHALL ser lidos
 pelo nome do membro, e um `auth_type` ou `oauth_client_auth_method` desconhecido SHALL ser lido como
 ausente, sem impedir a leitura das outras linhas. A credencial e o valor fixo secreto SHALL ser
 decifrados no formato do `AesGcmEnvelope` do `apps/api`, com a chave
@@ -86,9 +87,9 @@ diferença admitida é o nome trocado pelo dedupe de nomes (`agent-tool-namespac
 Antes de entrar no conjunto, a linha salva SHALL ser reconferida, sem rede. A Ferramenta inteira SHALL
 ficar fora quando: o tipo de autenticação é desconhecido; a URL base não é aceita pelas regras da URL;
 o `CustomHeader` tem nome de header ausente ou recusado; a configuração OAuth salva não pode ser usada
-(inclusive `oauth_send_resource` ausente); a credencial não decifra; a credencial `BearerToken` ou
+(inclusive `oauth_send_resource` ausente); a credencial não existe ou não decifra; a credencial `BearerToken` ou
 `CustomHeader` decifrada tem caractere fora de `0x20`–`0x7E`; ou os limites estão fora da faixa. Só a
-função SHALL ficar fora quando: o verbo não é `GET`, `POST`, `PUT` ou `PATCH`; o path é recusado ou a
+função SHALL ficar fora quando: o nome da função não segue a regra do cadastro; o verbo não é `GET`, `POST`, `PUT` ou `PATCH`; o path é recusado ou a
 montagem troca esquema, host ou porta; os parâmetros ou o body não podem ser lidos; um parâmetro de
 header é reservado, inclusive o `AuthHeaderName` atual da Ferramenta; um valor fixo de header tem
 caractere fora de `0x20`–`0x7E`, ou de path ou query tem caractere de controle; um valor secreto não

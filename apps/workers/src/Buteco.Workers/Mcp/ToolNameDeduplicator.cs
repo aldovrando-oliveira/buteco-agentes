@@ -45,8 +45,13 @@ public sealed class ToolNameDeduplicator(ILogger<ToolNameDeduplicator> logger)
         Guid agentId,
         IReadOnlyList<AITool> mcpTools,
         IReadOnlyList<AITool> delegationTools,
-        IReadOnlyList<AITool> knowledgeTools)
+        IReadOnlyList<AITool> knowledgeTools,
+        // Quarto conjunto, por último (change execucao-de-ferramentas, D9): acrescentar uma função de
+        // Ferramenta que colide nunca muda o nome de uma tool MCP, de delegação ou de conhecimento; a função
+        // nova é a renomeada (R10). Opcional para quem só tem os três conjuntos.
+        IReadOnlyList<AITool>? httpTools = null)
     {
+        httpTools ??= [];
         // StringComparer.Ordinal explícito, nunca o default implícito: a fonte
         // da escolha é FunctionInvokingChatClient.FindTool, que casa com
         // string.Equals(..., StringComparison.Ordinal) — sensível a caixa. Um
@@ -54,11 +59,12 @@ public sealed class ToolNameDeduplicator(ILogger<ToolNameDeduplicator> logger)
         // runtime que de fato resolve a chamada, mudando o nome de tool de
         // agente que estava correto (Decisão 9).
         var owners = new Dictionary<string, ToolOrigin>(StringComparer.Ordinal);
-        var deduplicated = new List<AITool>(mcpTools.Count + delegationTools.Count + knowledgeTools.Count);
+        var deduplicated = new List<AITool>(mcpTools.Count + delegationTools.Count + knowledgeTools.Count + httpTools.Count);
 
         AppendAll(deduplicated, owners, agentId, mcpTools, ToolOrigin.Mcp);
         AppendAll(deduplicated, owners, agentId, delegationTools, ToolOrigin.Delegation);
         AppendAll(deduplicated, owners, agentId, knowledgeTools, ToolOrigin.Knowledge);
+        AppendAll(deduplicated, owners, agentId, httpTools, ToolOrigin.HttpTool);
 
         return deduplicated;
     }

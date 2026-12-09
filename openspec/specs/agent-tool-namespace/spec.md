@@ -18,16 +18,14 @@ que une os conjuntos, nunca de cada resolvedor por si.
 
 **Não cobre** como cada conjunto é resolvido — isso é `mcp-tool-execution`,
 `agent-delegation-execution` e `knowledge-tool-execution`, respectivamente.
-
 ## Requirements
-
 ### Requirement: Nomes únicos no conjunto final de tools do agente
 
 `apps/workers` SHALL garantir que o conjunto de tools entregue ao LLM de uma
-execução — a união das tools MCP resolvidas, das tools de delegação resolvidas e
-das tools de conhecimento resolvidas — não contém dois nomes iguais,
-independentemente de as duas tools colidentes virem do mesmo conjunto de origem
-ou de conjuntos diferentes.
+execução — a união das tools MCP resolvidas, das tools de delegação resolvidas,
+das tools de conhecimento resolvidas e das funções de Ferramenta resolvidas —
+não contém dois nomes iguais, independentemente de as duas tools colidentes
+virem do mesmo conjunto de origem ou de conjuntos diferentes.
 
 Uma colisão SHALL ser resolvida **renomeando** a tool que perde, nunca
 descartando-a: as tools permanecem no conjunto e permanecem chamáveis de forma
@@ -60,9 +58,16 @@ independente.
   e cada uma roteia para o seu destino real (servidor MCP e base de
   conhecimento, respectivamente)
 
+#### Scenario: Colisão entre uma função de Ferramenta e uma tool de conhecimento
+- **WHEN** uma operação vinculada tem a função `search_pedidos`, e uma
+  `KnowledgeBase` vinculada ao mesmo agente resolve para a tool `search_pedidos`
+- **THEN** o conjunto entregue ao LLM contém as duas, com nomes distintos, e cada
+  uma roteia para o seu destino real (a API da Ferramenta e a base de
+  conhecimento, respectivamente)
+
 #### Scenario: Conjunto sem nenhuma colisão preserva todos os nomes
-- **WHEN** as tools MCP, de delegação e de conhecimento de um agente resolvem
-  para nomes todos distintos entre si
+- **WHEN** as tools MCP, de delegação, de conhecimento e as funções de Ferramenta
+  de um agente resolvem para nomes todos distintos entre si
 - **THEN** nenhum nome é alterado — cada tool mantém exatamente o nome que o
   seu resolvedor produziu
 
@@ -70,13 +75,17 @@ independente.
 
 Na resolução de uma colisão, a precedência entre os conjuntos de origem SHALL
 ser, da mais forte para a mais fraca: **tools MCP**, depois **tools de
-delegação**, depois **tools de conhecimento**. A tool do conjunto mais forte
-mantém o nome pretendido e a do conjunto mais fraco é a renomeada. Dentro de um
-mesmo conjunto de origem, a primeira tool na ordem de resolução SHALL manter o
-nome pretendido.
+delegação**, depois **tools de conhecimento**, depois **funções de Ferramenta**.
+A tool do conjunto mais forte mantém o nome pretendido e a do conjunto mais fraco
+é a renomeada. Dentro de um mesmo conjunto de origem, a primeira tool na ordem de
+resolução SHALL manter o nome pretendido.
 
 Esta precedência SHALL ser propriedade declarada do ponto que une os conjuntos,
 não consequência da ordem em que os conjuntos são concatenados.
+
+Como as funções de Ferramenta são as últimas, vincular a um agente uma operação
+cuja função colide com uma tool já entregue a ele SHALL NOT mudar o nome de
+nenhuma tool MCP, de delegação ou de conhecimento: a renomeada é a função nova.
 
 #### Scenario: MCP mantém o nome, delegação é renomeada
 - **WHEN** uma tool MCP e uma tool de delegação do mesmo agente resolvem para
@@ -89,6 +98,21 @@ não consequência da ordem em que os conjuntos são concatenados.
   de uma tool de delegação do mesmo agente
 - **THEN** a tool MCP ou de delegação é exposta com o nome pretendido e a tool
   de conhecimento é exposta com um nome derivado do seu por sufixo de dedupe
+
+#### Scenario: Função de Ferramenta é a renomeada contra qualquer um dos outros três
+- **WHEN** uma função de Ferramenta resolve para o mesmo nome de uma tool de
+  delegação, de uma tool de conhecimento, ou do nome que uma tool MCP recebeu
+  depois da sanitização
+- **THEN** a outra tool é exposta com o nome pretendido, e a função de Ferramenta
+  é exposta com um nome derivado do seu por sufixo de dedupe
+
+#### Scenario: Vincular uma função que colide não renomeia nenhuma tool existente (R10)
+- **WHEN** um agente tem tools MCP, de delegação e de conhecimento, inclusive com
+  uma colisão já resolvida entre elas, e passa a ter vinculada uma operação cuja
+  função colide com uma dessas tools
+- **THEN** os nomes de todas as tools MCP, de delegação e de conhecimento são
+  iguais aos de antes do vínculo, inclusive os já renomeados, e só a função nova
+  recebe sufixo de dedupe
 
 ### Requirement: Nome de tool dentro do limite verificado de 64 caracteres
 
@@ -171,8 +195,8 @@ identificando o agente, o nome pretendido, o nome final atribuído e o conjunto
 de origem de cada uma das duas tools envolvidas — o operador precisa conseguir
 entender por que a tool que cadastrou não é a que o agente chamou.
 
-O conjunto de origem registrado SHALL distinguir os **três** conjuntos: MCP,
-delegação e conhecimento.
+O conjunto de origem registrado SHALL distinguir os **quatro** conjuntos: MCP,
+delegação, conhecimento e Ferramenta.
 
 O aviso SHALL NOT derrubar a execução: a task segue normalmente com o conjunto
 renomeado (convenção 4).
@@ -188,6 +212,11 @@ renomeado (convenção 4).
   outro conjunto
 - **THEN** o aviso registrado identifica a origem renomeada como conhecimento
 
+#### Scenario: Colisão envolvendo Ferramenta nomeia esse conjunto no aviso
+- **WHEN** uma função de Ferramenta é renomeada por colidir com uma tool de
+  outro conjunto
+- **THEN** o aviso registrado identifica a origem renomeada como Ferramenta
+
 #### Scenario: Conjunto sem colisão não registra aviso
 - **WHEN** o conjunto final de tools de um agente não tem nenhuma colisão
 - **THEN** nenhum aviso de renomeação é registrado
@@ -196,9 +225,10 @@ renomeado (convenção 4).
 
 `apps/workers` SHALL produzir exatamente o mesmo conjunto de nomes de tool
 para o mesmo agente e o mesmo cadastro — mesmos vínculos `AgentMcpServer` com
-as mesmas `AllowedTools`, os mesmos `AgentDelegation`, e os mesmos
-`AgentKnowledgeBase` com as mesmas bases ativas —, incluindo quais tools foram
-renomeadas e para quais nomes.
+as mesmas `AllowedTools`, os mesmos `AgentDelegation`, os mesmos
+`AgentKnowledgeBase` com as mesmas bases ativas, e os mesmos vínculos de
+operação de Ferramenta com as mesmas Ferramentas ativas —, incluindo quais tools
+foram renomeadas e para quais nomes.
 
 #### Scenario: Duas execuções do mesmo cadastro com colisão produzem os mesmos nomes
 - **WHEN** um agente cujo cadastro contém uma colisão de nome é resolvido em
@@ -211,3 +241,10 @@ renomeadas e para quais nomes.
   é resolvido em duas execuções diferentes, sem mudança no cadastro
 - **THEN** as tools de conhecimento aparecem na mesma ordem nas duas execuções,
   independentemente da ordem em que o banco devolveria as linhas
+
+#### Scenario: Ordem de resolução das funções de Ferramenta é estável
+- **WHEN** um agente com operações vinculadas de duas Ferramentas ativas é
+  resolvido em duas execuções diferentes, sem mudança no cadastro
+- **THEN** as funções aparecem na mesma ordem nas duas execuções,
+  independentemente da ordem em que o banco devolveria as linhas
+
