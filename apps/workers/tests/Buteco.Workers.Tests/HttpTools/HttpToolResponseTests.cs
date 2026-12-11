@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Buteco.HttpToolContract;
+using Buteco.Tests.Shared;
 using Buteco.Workers.Tests.HttpTools.Support;
 using Buteco.Workers.Tests.Support;
 using Microsoft.Extensions.AI;

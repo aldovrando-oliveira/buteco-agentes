@@ -43,6 +43,8 @@
     <Compile Include="..\..\..\..\tests\Shared\NginxRouting.cs" Link="Support\NginxRouting.cs" />
     <!-- O servidor Postgres compartilhado por processo, banco por classe (change api-postgres-compartilhado, #354, D2). -->
     <Compile Include="..\..\..\..\tests\Shared\SharedPostgresServer.cs" Link="Support\SharedPostgresServer.cs" />
+    <!-- O servidor falso que lê a linha HTTP bruta (change testar-operacao, D11; regra 9 do seletor). -->
+    <Compile Include="..\..\..\..\tests\Shared\RawHttpServer.cs" Link="Support\RawHttpServer.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -50,6 +50,9 @@ LEITOR_NGINX_DOTNET = "tests/Shared/NginxRouting.cs"  # linkado por Compile Incl
 # por Compile Include. Mudar só ele roda a suíte completa de cada um desses projetos, e nenhuma outra. O resto de
 # tests/Shared/ (o NginxRouting.cs) continua em "tudo", por decisão do dono.
 SERVIDOR_PG_COMPARTILHADO = "tests/Shared/SharedPostgresServer.cs"
+# A regra 9 estendida (#346, change testar-operacao, D3): o servidor falso que lê a linha HTTP bruta, compilado por
+# Compile Include no worker, no api e no acordo entre os apps. Mudar só ele roda a suíte completa de cada um deles.
+SERVIDOR_HTTP_BRUTO = "tests/Shared/RawHttpServer.cs"
 FILTRO_NGINX = "FullyQualifiedName~Nginx"
 LEITOR_NGINX_FRONTEND = "apps/frontend/src/app/nginxHeaders.test.ts"
 LEITOR_VERSAO = "apps/api/tests/Buteco.Api.Tests/ProductVersionCoherenceTests.cs"
@@ -236,9 +239,15 @@ def classificar(caminho: str, existe: bool) -> str:
         return "7-frontend-resto"
     if partes[0] == "scripts" and len(partes) > 1:
         return "8-scripts"
-    if caminho == SERVIDOR_PG_COMPARTILHADO:
+    if caminho in _compartilhados_vinculados():
         return "9-shared-vinculado"
     return "tudo"
+
+
+def _compartilhados_vinculados() -> tuple[str, ...]:
+    """Os arquivos de tests/Shared/ da regra 9: cada um leva às suítes completas de quem o vincula, e a nenhuma outra.
+    Lidos na chamada, e não na importação, para os nomes do módulo valerem como estão (o teste do arquivo ausente)."""
+    return (SERVIDOR_PG_COMPARTILHADO, SERVIDOR_HTTP_BRUTO)
 
 
 def acrescimos(caminho: str) -> list[str]:
@@ -393,12 +402,12 @@ def _planejar_por_regra(repo: Path, m: _Montagem, por_regra: dict[str, list[str]
         m.add("fe-nginx", "fe-arquivos", FRONTEND,
               ["npx", "vitest", "run", _relativo_ao_frontend(LEITOR_NGINX_FRONTEND)], motivo)
 
-    # Regra 9: o servidor Postgres compartilhado, compilado por quem o vincula. Se sumir, o plano falha nomeando-o.
-    if "9-shared-vinculado" in por_regra:
-        motivo = "regra 9: " + ", ".join(por_regra["9-shared-vinculado"])
-        _exigir(repo, SERVIDOR_PG_COMPARTILHADO)
-        for projeto in _dono(projetos, SERVIDOR_PG_COMPARTILHADO):
-            _dotnet_completo(m, projeto, motivo)
+    # Regra 9: cada arquivo compartilhado de tests/Shared/ (o servidor Postgres, o servidor HTTP bruto), compilado por
+    # quem o vincula. Se sumir, o plano falha nomeando-o.
+    for compartilhado in por_regra.get("9-shared-vinculado", []):
+        _exigir(repo, compartilhado)
+        for projeto in _dono(projetos, compartilhado):
+            _dotnet_completo(m, projeto, "regra 9: " + compartilhado)
 
     # Acréscimos A1 e A2: o teste de versão do api lê todo .csproj e o package.json do frontend.
     extras = por_regra.get("A1-csproj", []) + por_regra.get("A2-package-json", [])

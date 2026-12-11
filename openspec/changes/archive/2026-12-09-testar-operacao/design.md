@@ -310,6 +310,24 @@ Cada risco com a contraparte verificável (convenção 10).
 - **O teste roda contra uma API real com efeito** → a confirmação, e o texto da tela (#348) dizendo que a chamada é
   real. O `apps/api` não tem como desfazer o efeito.
 
+## Divergências da implementação (convenção 9)
+
+1. **O pedido é lido como JSON cru** (D1; achado da 1.1): com o `JsonUnmappedMemberHandling.Disallow` no tipo, o
+   leitor do framework responderia `400` sem nomear o campo. A rota recebe o corpo como `JsonElement`, aceita só
+   `operation`, `arguments` e `confirmSideEffects`, e devolve o campo recusado no `ValidationProblem`.
+2. **Campo desconhecido também dentro de `operation`**: o rascunho é desserializado com
+   `UnmappedMemberHandling.Disallow`, então `operation.baseUrl` é `400` como `baseUrl` na raiz.
+3. **A resposta ganhou `message`** (D12): a explicação do `SavedConfigurationInvalid` (credencial ausente ou que não
+   decifra, configuração OAuth inutilizável), sem valor; nula nos outros desfechos.
+4. **O servidor falso em `tests/Shared`** ganhou o namespace `Buteco.Tests.Shared`, o dos outros dois arquivos de lá.
+5. **No acordo do R7, o caso de rede**: com a conexão que cai sem resposta, o `HttpClient` reenvia sozinho, igual nos
+   dois caminhos (8 requisições, 4 de cada). O acordo afirma que todas as requisições recebidas são a mesma, e não
+   que são duas.
+6. **Os guardas como foram montados**: o G76 é o rascunho aceitando campo desconhecido (o defeito que deixaria um
+   destino entrar no pedido; o serviço não tem onde usá-lo, e o pedido precisa reprovar antes); o G88 é uma linha de
+   log com o id da operação na rota (o serviço não conhece o id); o G90 é um token guardado em campo estático do
+   serviço. O G55 e o G56 da #345 foram reapontados para a leitura em três passos.
+
 ## Migration Plan
 
 Sem migração, sem variável nova. O client `HttpToolOperationTest` usa as opções de destino que o `apps/api` já tem

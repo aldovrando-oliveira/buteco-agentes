@@ -177,6 +177,8 @@ public class FederatedClientWithoutProviderTests(WithoutProviderCountingFixture 
         "GET /http-tools/{id:guid}/operations/{operationId:guid}/preview",
         "POST /http-tools/{id:guid}/operations/",
         "POST /http-tools/{id:guid}/operations/preview",
+        "POST /http-tools/{id:guid}/operations/test",
+        "POST /http-tools/{id:guid}/operations/{operationId:guid}/test",
         "PUT /http-tools/{id:guid}/operations/{operationId:guid}",
     ];
 }

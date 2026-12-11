@@ -55,6 +55,16 @@ o versionamento segue
   `.env.prod` desde a #342 e agora repassada também ao `workers` pelo `docker-compose.prod.yml`. Sem ela, ou igual
   a `MCP_CREDENTIAL_ENCRYPTION_KEY`, o `workers` não sobe. Conferência em `docs/deployment.md`, "A chave das
   Ferramentas também no `workers` (#345)".
+- **"Testar" da operação no `apps/api`** (#346, fatia 5 da #340): `POST /http-tools/{id}/operations/test` (rascunho)
+  e `POST /http-tools/{id}/operations/{operationId}/test` (operação salva) chamam a API de verdade, sempre com a
+  Ferramenta salva (URL base, autenticação e credencial); o rascunho vale só para a operação, e campo que tente
+  trocar o destino é `400`. A requisição é montada, conferida e lida pela mesma `libs/HttpToolContract` da
+  execução, com a guarda de destino, sem proxy, sem redirect e com o prazo da operação. O operador vê a
+  requisição enviada (credencial e valores fixos secretos mascarados), a resposta da API (status, duração,
+  tamanho, corpo com o limite e os segredos omitidos; binário não exibido) e o texto exato que o modelo
+  receberia. Argumento inválido não envia nada; `POST`, `PUT` e `PATCH` exigem `confirmSideEffects`. Admin e
+  Operador testam; o Leitor recebe `403`. O teste não entra em histórico nem cria task: só uma linha de log com
+  quem testou. Sem variável nova.
 
 ### Changed
 

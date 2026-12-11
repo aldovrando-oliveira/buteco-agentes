@@ -60,6 +60,7 @@ que não existe na árvore conta como apagado.
 | `apps/frontend/index.html` | FE-INTEIRO | linha 7 (o `nginxHeaders.test.ts` lê o arquivo e está no Vitest inteiro) |
 | `tests/Shared/NginxRouting.cs` | TUDO | não reconhecido (decisão do dono) |
 | `tests/Shared/SharedPostgresServer.cs` | `Buteco.Api.Tests` | regra 9 (#354): a suíte completa de quem vincula o servidor Postgres compartilhado; hoje só o api |
+| `tests/Shared/RawHttpServer.cs` | `Buteco.Workers.Tests`, `Buteco.Api.Tests`, `CrossAppTaskStoreCompatibility.Tests` | regra 9 (#346): a suíte completa de quem vincula o servidor falso de linha HTTP bruta |
 | `libs/ProviderCatalog/ProviderCatalogEntry.cs` | TUDO | não reconhecido |
 | `libs/ProviderCatalog/Buteco.ProviderCatalog.csproj` | TUDO | não reconhecido + A1; o filtrado some |
 | `libs/OutboundDestinations/McpUrlRules.cs` | TUDO | não reconhecido (#326) |
