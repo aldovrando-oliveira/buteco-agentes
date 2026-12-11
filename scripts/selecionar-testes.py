@@ -59,7 +59,7 @@ LEITOR_VERSAO = "apps/api/tests/Buteco.Api.Tests/ProductVersionCoherenceTests.cs
 FILTRO_VERSAO = "FullyQualifiedName~ProductVersionCoherenceTests"
 # Acréscimo A3 (#326): o acordo da lista de espaços das pontas lê a cópia do frontend.
 LEITOR_LISTA_ESPACOS = "libs/OutboundDestinations.Tests/EdgeSpaceListAgreementTests.cs"
-FONTE_LISTA_ESPACOS = "apps/frontend/src/features/mcp-servers/utils/urlChanged.ts"
+FONTE_LISTA_ESPACOS = "apps/frontend/src/components/outbound-auth/urlChanged.ts"
 FILTRO_LISTA_ESPACOS = "FullyQualifiedName~EdgeSpaceListAgreementTests"
 # Acréscimo A4 (#167): o acordo dos motivos do teste de conexão MCP, no api, lê a união e o Record do frontend.
 LEITOR_MOTIVOS_TESTE = "apps/api/tests/Buteco.Api.Tests/McpFailureReasonWireAgreementTests.cs"
@@ -73,6 +73,14 @@ FILTRO_MOTIVOS_TESTE = "FullyQualifiedName~McpFailureReasonWireAgreementTests"
 LEITOR_CHAVE_DEV = "apps/workers/tests/Buteco.Workers.Tests/HttpTools/HttpToolRegistrationTests.cs"
 FONTE_CHAVE_DEV = "apps/api/src/Buteco.Api/appsettings.Development.json"
 FILTRO_CHAVE_DEV = "FullyQualifiedName~HttpToolRegistrationTests"
+# Acréscimo A6 (#347): o acordo dos motivos do teste de token da Ferramenta, no api, lê a união e o Record da tela da
+# Ferramenta (change telas-catalogo-de-ferramentas, D6).
+LEITOR_MOTIVOS_TOKEN_FERRAMENTA = "apps/api/tests/Buteco.Api.Tests/HttpTools/HttpToolFailureReasonWireAgreementTests.cs"
+FONTES_MOTIVOS_TOKEN_FERRAMENTA = (
+    "apps/frontend/src/features/http-tools/types/httpTool.ts",
+    "apps/frontend/src/features/http-tools/components/TokenTestResultAlert.tsx",
+)
+FILTRO_MOTIVOS_TOKEN_FERRAMENTA = "FullyQualifiedName~HttpToolFailureReasonWireAgreementTests"
 # Lê o appsettings do próprio app: a linha 2 (apps/api/**) já roda a suíte inteira do api.
 LEITOR_APPSETTINGS_API = "apps/api/tests/Buteco.Api.Tests/McpServerDestinationTests.cs"
 
@@ -81,10 +89,11 @@ LEITURAS_CRUZADAS = {
     LEITOR_NGINX_DOTNET: "linha 4 (apps/frontend/deploy/**)",
     LEITOR_NGINX_FRONTEND: "linha 4 (apps/frontend/deploy/**) e linha 7 (index.html)",
     LEITOR_VERSAO: "acréscimos A1 (*.csproj) e A2 (apps/frontend/package.json); Directory.Build.props cai em tudo",
-    LEITOR_LISTA_ESPACOS: "acréscimo A3 (apps/frontend/src/features/mcp-servers/utils/urlChanged.ts)",
+    LEITOR_LISTA_ESPACOS: "acréscimo A3 (apps/frontend/src/components/outbound-auth/urlChanged.ts)",
     LEITOR_MOTIVOS_TESTE: "acréscimo A4 (types/mcpServer.ts e components/ConnectionTestResultAlert.tsx de mcp-servers)",
     LEITOR_APPSETTINGS_API: "linha 2 (apps/api/**): lê o appsettings do próprio app; Directory.Build.props cai em tudo",
     LEITOR_CHAVE_DEV: "linha 2 (apps/workers/**) para o appsettings do worker e acréscimo A5 para o do apps/api",
+    LEITOR_MOTIVOS_TOKEN_FERRAMENTA: "acréscimo A6 (types/httpTool.ts e components/TokenTestResultAlert.tsx de http-tools)",
 }
 
 FRONTEND = "apps/frontend"
@@ -262,6 +271,8 @@ def acrescimos(caminho: str) -> list[str]:
         extras.append("A4-motivos-do-teste")
     if caminho == FONTE_CHAVE_DEV:
         extras.append("A5-chave-de-desenvolvimento")
+    if caminho in FONTES_MOTIVOS_TOKEN_FERRAMENTA:
+        extras.append("A6-motivos-do-token-da-ferramenta")
     return extras
 
 
@@ -436,6 +447,13 @@ def _planejar_por_regra(repo: Path, m: _Montagem, por_regra: dict[str, list[str]
         for projeto in _dono(projetos, LEITOR_CHAVE_DEV):
             _dotnet_filtrado(m, projeto, "ChaveDeDesenvolvimento", FILTRO_CHAVE_DEV,
                              "acréscimo A5: " + ", ".join(por_regra["A5-chave-de-desenvolvimento"]))
+
+    # Acréscimo A6: o acordo dos motivos do teste de token da Ferramenta, no api, lê dois arquivos do frontend.
+    if "A6-motivos-do-token-da-ferramenta" in por_regra:
+        _exigir(repo, LEITOR_MOTIVOS_TOKEN_FERRAMENTA)
+        for projeto in _dono(projetos, LEITOR_MOTIVOS_TOKEN_FERRAMENTA):
+            _dotnet_filtrado(m, projeto, "MotivosDoTokenDaFerramenta", FILTRO_MOTIVOS_TOKEN_FERRAMENTA,
+                             "acréscimo A6: " + ", ".join(por_regra["A6-motivos-do-token-da-ferramenta"]))
 
     # Linhas 5 a 7: o frontend.
     nucleo = por_regra.get("5-frontend-nucleo", []) + por_regra.get("7-frontend-resto", [])

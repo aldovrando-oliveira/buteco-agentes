@@ -30,6 +30,7 @@ public sealed class CreateHttpToolCommandHandler(AppDbContext dbContext, IHttpTo
         dbContext.HttpTools.Add(tool);
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return HttpToolResponse.FromEntity(tool);
+        // Recém-criada: nenhuma operação ainda.
+        return HttpToolResponse.FromEntity(tool, operationCount: 0);
     }
 }

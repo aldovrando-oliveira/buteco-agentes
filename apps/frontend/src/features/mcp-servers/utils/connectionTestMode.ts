@@ -1,6 +1,6 @@
 import type { McpServerAuthType } from '../types/mcpServer';
 import { oauthRebind } from './oauthRebind';
-import { urlChanged } from './urlChanged';
+import { urlChanged } from '../../../components/outbound-auth/urlChanged';
 
 // Qual teste de conexão o formulário faz:
 // - `saved`: `POST /mcp-servers/{id}/test`, com a configuração SALVA (URL, tipo,

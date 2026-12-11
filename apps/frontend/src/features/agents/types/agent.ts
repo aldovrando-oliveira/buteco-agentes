@@ -4,6 +4,13 @@ export interface AgentMcpServerSummary {
   allowedTools: string[];
 }
 
+// Um item de `httpTools` do agente (AgentHttpToolResponse em apps/api; change vinculo-agente-operacao, D6):
+// a Ferramenta e as operações dela vinculadas ao agente. Nome e URL não vêm aqui: saem do catálogo.
+export interface AgentHttpToolBinding {
+  id: string;
+  operationIds: string[];
+}
+
 export interface AgentSummaryReference {
   id: string;
   name: string;
@@ -49,6 +56,10 @@ export interface Agent {
   // KnowledgeBaseSummaryResponse é só isso, deliberadamente: o estado da base
   // sai do catálogo, não do vínculo.
   knowledgeBases: AgentSummaryReference[];
+  // A API sempre o devolve desde a #344. Opcional no tipo porque os fixtures de agente anteriores à #344
+  // não têm a chave, como os campos OAuth do servidor MCP; ausente e vazio são lidos igual (change
+  // telas-catalogo-de-ferramentas, D7, divergência registrada). A aba do agente é da #349.
+  httpTools?: AgentHttpToolBinding[];
   // Opcional, e não só anulável: uma API que ainda não subiu com esta mudança
   // omite o campo, e aí ele chega como undefined, não null. É a janela de
   // migração — os dois lados implantam separado (design.md da change

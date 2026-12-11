@@ -65,6 +65,13 @@ o versionamento segue
   receberia. Argumento inválido não envia nada; `POST`, `PUT` e `PATCH` exigem `confirmSideEffects`. Admin e
   Operador testam; o Leitor recebe `403`. O teste não entra em histórico nem cria task: só uma linha de log com
   quem testou. Sem variável nova.
+- **Telas do catálogo de Ferramentas no painel** (#347, fatia 6 da #340): menu "Ferramentas" (`/http-tools`)
+  com a lista (endpoints, agentes e status, sem quadros de contagem), o cadastro, o detalhe, a edição, a ativação
+  e a desativação (modal que nomeia os agentes afetados; sem Excluir). "Testar conexão" só com OAuth. O bloco de
+  autenticação é o mesmo do servidor MCP, agora compartilhado, com o `resource` do OAuth desligado por padrão na
+  Ferramenta. O Operador edita sem trocar a URL base nem a URL de token e não entra no OAuth; o Admin que troca a
+  URL base é avisado de quantas operações têm valor fixo secreto. A resposta de `/http-tools` ganha
+  `operationCount`. As operações ainda são só pela API até a #348.
 
 ### Changed
 

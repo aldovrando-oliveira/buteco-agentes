@@ -129,6 +129,7 @@ describe('AppShell', () => {
       'Agentes',
       'Modelos',
       'Servidores MCP',
+      'Ferramentas',
       'Conhecimento',
       'Canais',
       'Insights',
@@ -143,10 +144,11 @@ describe('AppShell', () => {
       expect(icon).toHaveAttribute('aria-hidden', 'true');
     }
 
-    // 10 desde "Modelos" para o Admin (change telas-curadoria-modelos); eram 9 desde "Aplicações
+    // 11 desde "Ferramentas" (change telas-catalogo-de-ferramentas); 10 desde "Modelos" para o Admin
+    // (change telas-curadoria-modelos); eram 9 desde "Aplicações
     // externas" na seção Acesso (change aplicacoes-externas-painel) e 8 desde Usuários e
     // Identidade (change usuarios-convites-identidade-painel).
-    expect(container.querySelectorAll('a svg')).toHaveLength(10);
+    expect(container.querySelectorAll('a svg')).toHaveLength(11);
   });
 
   it.each([
@@ -154,6 +156,10 @@ describe('AppShell', () => {
     ['/agents/abc-123', 'Agentes'],
     ['/agents/new', 'Agentes'],
     ['/mcp-servers/abc-123/edit', 'Servidores MCP'],
+    ['/http-tools', 'Ferramentas'],
+    ['/http-tools/abc-123', 'Ferramentas'],
+    ['/http-tools/new', 'Ferramentas'],
+    ['/http-tools/abc-123/edit', 'Ferramentas'],
     ['/knowledge-bases', 'Conhecimento'],
     ['/knowledge-bases/abc-123', 'Conhecimento'],
     ['/knowledge-bases/new', 'Conhecimento'],
@@ -171,6 +177,7 @@ describe('AppShell', () => {
       'Inventário',
       'Agentes',
       'Servidores MCP',
+      'Ferramentas',
       'Conhecimento',
       'Canais',
       'Insights',
@@ -321,6 +328,7 @@ describe('AppShell', () => {
         'Agentes',
         'Modelos',
         'Servidores MCP',
+        'Ferramentas',
         'Conhecimento',
         'Canais',
         'Insights',
@@ -338,10 +346,30 @@ describe('AppShell', () => {
         'Inventário',
         'Agentes',
         'Servidores MCP',
+        'Ferramentas',
         'Conhecimento',
         'Canais',
         'Insights',
       ]);
+    });
+
+    // Spec `frontend-app-shell`, "Item Ferramentas na navegação principal" (#347).
+    it('Ferramentas aponta para /http-tools, entre Servidores MCP e Conhecimento, também para o Leitor', () => {
+      signInAsRole('leitor');
+      const { container } = renderAppShell();
+
+      const itens = navegacaoPrincipal(container);
+      expect(itens.indexOf('Ferramentas')).toBe(itens.indexOf('Servidores MCP') + 1);
+      expect(itens.indexOf('Conhecimento')).toBe(itens.indexOf('Ferramentas') + 1);
+      expect(screen.getByRole('link', { name: 'Ferramentas' })).toHaveAttribute('href', '/http-tools');
+    });
+
+    it('em /http-tools/f1/edit, para o Operador, Ferramentas fica ativo, e Servidores MCP não', () => {
+      signInAsRole('operador');
+      renderAppShell('/http-tools/f1/edit');
+
+      expect(screen.getByRole('link', { name: 'Ferramentas' })).toHaveAttribute('data-active', 'true');
+      expect(screen.getByRole('link', { name: 'Servidores MCP' })).not.toHaveAttribute('data-active');
     });
 
     it('em /models, o item Modelos fica ativo, e Agentes não', () => {

@@ -363,3 +363,35 @@ Sem migração de banco: `operationCount` é calculado. O frontend novo depende 
 Nenhuma. Os textos foram fixados pelo dono na aprovação da proposta (10/12/2026). Dois casos que o texto aprovado não
 cobre foram decididos aqui, no mesmo tom: o aviso neutro dos segredos com as operações indisponíveis (D3) e o modal
 de uma Ferramenta sem nenhuma operação (D7).
+
+## Divergências da implementação
+
+Registradas pela convenção 9, na ordem em que apareceram.
+
+1. **D1, os adaptadores do MCP.** O `oauthRebind.ts` e o `OAuthTokenFlowPreview.tsx` não saíram de
+   `features/mcp-servers`. Eles viraram adaptadores das versões compartilhadas (`destinationRebind.ts` e
+   `OAuthTokenFlowBox.tsx`, em `components/outbound-auth/`), que passam os rótulos e os textos do MCP. Assim, os
+   testes deles continuam onde estavam, sem nenhuma linha mudada; a prova da extração ficou mais forte que "sem
+   asserção alterada". Só os utilitários puros (`urlChanged`, `oauthResource`, `authTypeLabels`) mudaram de lugar, e
+   os dois testes movidos têm o mesmo hash de blob do original.
+2. **D1, as linhas do quadro de configuração.** Também foram extraídas (`OutboundAuthConfigRows`, com o `ConfigRow`):
+   o quadro do detalhe da Ferramenta repetiria as mesmas linhas de autenticação do MCP. O DOM do MCP não mudou, e os
+   testes do `McpServerConfigCard` passaram sem mudança.
+3. **D1, a interface do bloco.** O `setFieldValue` genérico do desenho não passou no `tsc` (o `FormPathValue` do
+   Mantine não estreita pelo tipo da chave). Ele virou duas funções explícitas, `onAuthTypeChange` e
+   `onClientAuthMethodChange`, e o `getInputProps` devolve o `GetInputPropsReturnType` do próprio Mantine.
+4. **D7, o `httpTools` do agente.** É **opcional** no tipo, e não obrigatório. Os 59 fixtures de agente de 29
+   arquivos de teste anteriores à #344 não têm a chave, e torná-la obrigatória mudaria todos eles, inclusive testes do
+   MCP. É o mesmo tratamento dos campos OAuth do `McpServer`: ausente e vazio são lidos igual.
+5. **D4, os testes da contagem.** Ficaram numa classe própria sobre a `ApiFactoryFixture` (banco do template, como
+   pede a #354), porque é ela que tem o `SqlCapture`; a `HttpToolTestFixture` do catálogo não tem. O detalhe e as
+   respostas de escrita contam numa segunda consulta (`HttpToolResponse.OperationCountOf`); só a lista conta na mesma.
+6. **D2, a permissão.** O `alterarDestinoFerramenta` decide também "Nova ferramenta" e o teste de token não salvo:
+   são as três ações que a API reserva ao Admin pelo mesmo motivo (escolher o destino).
+7. **Árvore, arquivos a mais:**
+   - em `components/outbound-auth/`: `destinationRebind.ts`, `OAuthTokenFlowBox.tsx` e `OutboundAuthConfigRows.tsx`;
+   - em `features/http-tools/`: `utils/deactivationText.ts` (o lint recusa função exportada num arquivo de
+     componente), `pages/fieldErrors.ts`, `pages/HttpToolActionError.tsx` (o `403` com `title` no aviso da ação) e
+     `test/fixtures.tsx`.
+8. **D7, o rótulo de estado.** A badge da Ferramenta diz "Ativa" e "Inativa", no feminino; o MCP continua com "Ativo"
+   e "Inativo".

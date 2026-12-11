@@ -1,8 +1,17 @@
-export type McpServerAuthType = 'None' | 'BearerToken' | 'CustomHeader' | 'OAuthClientCredentials';
+import type {
+  OAuthClientAuthMethod,
+  OAuthInput,
+  OutboundAuthType,
+} from '../../../components/outbound-auth/types';
+
+// Os tipos da autenticação saíram para o bloco compartilhado com a Ferramenta (change
+// telas-catalogo-de-ferramentas, D1); os nomes do MCP ficam como sinônimos, para nenhum consumidor do MCP
+// mudar de import.
+export type McpServerAuthType = OutboundAuthType;
 
 // A forma de autenticação do cliente no endpoint de token, pelo nome do membro da API
-// (McpOAuthClientAuthMethod em apps/api; change telas-mcp-oauth-client-credentials, D2).
-export type McpOAuthClientAuthMethod = 'ClientSecretBasic' | 'ClientSecretPost';
+// (OAuthClientAuthMethod em apps/api/src/Buteco.Api/OutboundAuth; change telas-mcp-oauth-client-credentials, D2).
+export type McpOAuthClientAuthMethod = OAuthClientAuthMethod;
 
 export interface McpServer {
   id: string;
@@ -27,16 +36,9 @@ export interface McpServer {
   oauthSendResource?: boolean | null;
 }
 
-// Os seis campos OAuth no pedido, com os nomes de fio fixados pela API (CreateMcpServerRequest.cs:
-// 16-21). Enviados só com OAuthClientCredentials; escopo e audiência em branco vão ausentes (D4).
-export interface McpOAuthInput {
-  oauthTokenUrl?: string;
-  oauthClientId?: string;
-  oauthScope?: string;
-  oauthClientAuthMethod?: McpOAuthClientAuthMethod;
-  oauthAudience?: string;
-  oauthSendResource?: boolean;
-}
+// Os seis campos OAuth no pedido, com os nomes de fio fixados pela API. Enviados só com
+// OAuthClientCredentials; escopo e audiência em branco vão ausentes (D4).
+export type McpOAuthInput = OAuthInput;
 
 export interface CreateMcpServerInput extends McpOAuthInput {
   name: string;

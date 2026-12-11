@@ -134,6 +134,18 @@ Todas são `[MCP]`:
   api e no acordo; regra 9 do seletor). As classes do worker que o usam não mudam de categoria.
 - **Sem mudar de categoria:** `RoleMatrixTests` e `FederatedClientWithoutProviderTests` (as duas rotas nas listas).
 
+## Conferência da #347 (`telas-catalogo-de-ferramentas`, sobre `57b8fb4`)
+
+As telas do catálogo de Ferramentas criaram uma classe com contêiner e uma sem no `apps/api`, as duas `[MCP]`:
+
+- **Uma nova com contêiner:** `HttpTools/HttpToolOperationCountTests` (`ApiFactoryFixture`: banco próprio copiado do
+  template, no servidor compartilhado), **A**: a contagem é da subconsulta que o EF manda ao Postgres, e
+  `List_CountsInASingleQuery` afirma sobre o SQL emitido pelo caminho de produção (`SqlCapture`). 4 casos.
+- **Uma nova sem contêiner (U):** `HttpTools/HttpToolFailureReasonWireAgreementTests`, o acordo dos motivos do teste
+  de token com a tela da Ferramenta (lê dois arquivos do frontend; acréscimo A6 do seletor). 2 casos.
+- **Sem mudar de categoria:** `libs/OutboundDestinations.Tests/EdgeSpaceListAgreementTests` (só o caminho do
+  `urlChanged.ts`, que foi para `components/outbound-auth/`).
+
 ## F2 (#354, `api-postgres-compartilhado`): o destino das classes do `apps/api`
 
 A F2 levou o `apps/api` ao servidor Postgres compartilhado por processo, com banco próprio por classe
@@ -344,6 +356,7 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 | McpConnectionTesterListToolsTests [MCP] | McpConnectionTesterListToolsTests.cs | MCT | D | `ListToolsAsync_HandshakeSuccessful_ReturnsToolsFromServer` (:11) resolve IMcpConnectionTester do DI, nunca toca banco | unitário: compor McpConnectionTester com FakeMcpServerHttpMessageHandler | não |
 | HttpTools/HttpToolCatalogTests [MCP] | HttpTools/HttpToolCatalogTests.cs e os parciais .Endpoints, .Destination, .Credential, .TokenTest, .Sentinel e, da #343, .Operations, .OperationSecrets, .BodyOrder | HTF (`HttpToolTestFixture`: PG próprio, endpoints de token falsos da Ferramenta e do MCP, captura de log) | A | `TiedCreation_IsOrderedById` (.Endpoints.cs): empate de `CreatedAt` forçado por `UPDATE` em SQL cru e ordem por id; `Admin_CreatesAnOAuthTool_WithResourceOffByDefault_AndTheMethodsAreStoredByName` (.Endpoints.cs): enums lidos por SQL cru na coluna; `BodyKeyOrder_SurvivesTheColumn_TheApi_AndThePreview` (.BodyOrder.cs, #343): ordem das chaves lida por SQL cru na coluna `json` | mantém; entrou com a #342 | não |
 | HttpTools/HttpToolOperationTestTests [MCP] | HttpTools/HttpToolOperationTestTests.cs | `HttpToolOperationTestFixture` (derivada da AF: banco do template; endpoint de token falso; destino em loopback; captura de log) | B | `Get_ReachesTheSavedBaseUrl_AndReturnsTheThreeParts`: decide pela linha bruta do servidor falso; o banco só guarda a Ferramenta e a operação. `TheTest_IsLoggedWithTheUser_WithoutTheOperationId_AndCreatesNoTask` conta `a2a_tasks` antes e depois | porta de catálogo das Ferramentas; entrou com a #346 | sim (porta) |
+| HttpTools/HttpToolOperationCountTests [MCP] | HttpTools/HttpToolOperationCountTests.cs | AF (banco do template) | A | `List_CountsInASingleQuery`: o SQL emitido pela lista (um comando lê `http_tools` e `http_tool_operations`); os outros casos leem a contagem da subconsulta | mantém; entrou com a #347 | não |
 | HttpTools/HttpToolTokenDestinationTests [MCP] | HttpTools/HttpToolTokenDestinationTests.cs | MD | D | `ATokenUrlResolvingToABlockedAddress_IsTokenEndpointBlocked_AndNothingIsSent`: guarda de destino do client `HttpToolOAuthToken`; banco só p/ boot e o Admin do arranjo | dividir host com McpServerOAuthDestinationTests; entrou com a #342 | não |
 | McpServerOAuthDestinationTests [MCP] | McpServerOAuthDestinationTests.cs | MD | D | `ATokenUrlResolvingToABlockedAddress_IsTokenEndpointBlocked_AndNothingIsSent` (:34) teste não salvo; banco só p/ boot/gate | compor serviços sem host, ou dividir host com McpServerRestrictedDestinationTests | não |
 | AgentCardSecuritySchemeTests | AgentCardSecuritySchemeTests.cs | AF | D | `GetAgentCard_DeclaresTheButecoOAuth2ClientCredentialsScheme` (:15) esquema estático; agente criado só p/ ter rota | unitário do montador do card, ou AHC | não |
@@ -397,6 +410,7 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 - HttpTools/HttpToolHeaderAgreementTests [MCP] — U (sem contêiner; entrou com a #345)
 - HttpTools/HttpToolOperationTestOutcomeWireTests [MCP] — U (sem contêiner; entrou com a #346)
 - HttpTools/HttpToolOperationTestHttpClientTests [MCP] — U (sem contêiner; entrou com a #346)
+- HttpTools/HttpToolFailureReasonWireAgreementTests [MCP] — U (sem contêiner; entrou com a #347)
 
 (Infrastructure/ e KnowledgeSync/ não têm classe com contêiner. Knowledge/KnowledgeSyncTestSeed.cs e Knowledge/KnowledgeTestClient.cs são helpers.)
 

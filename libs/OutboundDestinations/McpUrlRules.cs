@@ -16,7 +16,7 @@ public static class McpUrlRules
     /// U+0085 e U+FEFF ficam de fora porque os dois discordam neles). É a lista da regra
     /// "a Url mudou" do S1 e da validação do formato (change mcp-destino-das-requisicoes,
     /// D15): uma só, aqui. O <c>apps/frontend</c> tem a cópia dele
-    /// (<c>features/mcp-servers/utils/urlChanged.ts</c>), amarrada por um teste de acordo.
+    /// (<c>components/outbound-auth/urlChanged.ts</c>), amarrada por um teste de acordo.
     /// </summary>
     public static IReadOnlyList<char> EdgeSpaceCharacters { get; } = [(char)0x0009, (char)0x000A, (char)0x000B, (char)0x000C, (char)0x000D, (char)0x0020, (char)0x00A0, (char)0x1680, (char)0x2000, (char)0x2001, (char)0x2002, (char)0x2003, (char)0x2004, (char)0x2005, (char)0x2006, (char)0x2007, (char)0x2008, (char)0x2009, (char)0x200A, (char)0x2028, (char)0x2029, (char)0x202F, (char)0x205F, (char)0x3000];
 

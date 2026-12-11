@@ -42,6 +42,7 @@ describe('o papel (panel-roles)', () => {
       verHistorico: true,
       usarConectores: true,
       manterCredencialAoMudarUrl: true,
+      alterarDestinoFerramenta: true,
     });
     expect(permissoes('operador')).toEqual({
       gerirAcesso: false,
@@ -49,6 +50,7 @@ describe('o papel (panel-roles)', () => {
       verHistorico: true,
       usarConectores: true,
       manterCredencialAoMudarUrl: false,
+      alterarDestinoFerramenta: false,
     });
     expect(permissoes('leitor')).toEqual({
       gerirAcesso: false,
@@ -56,6 +58,7 @@ describe('o papel (panel-roles)', () => {
       verHistorico: false,
       usarConectores: false,
       manterCredencialAoMudarUrl: false,
+      alterarDestinoFerramenta: false,
     });
   });
 

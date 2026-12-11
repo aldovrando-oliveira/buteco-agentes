@@ -24,6 +24,7 @@ import {
   Shield,
   Sun,
   Users,
+  Wrench,
 } from 'lucide-react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { Logo } from '../brand/Logo';
@@ -43,6 +44,9 @@ const navItems: { to: string; label: string; icon: typeof Bot; soAdmin?: boolean
   // lucide-react, o mesmo desenho de camadas do quadro `ModelosProvedores`.
   { to: '/models', label: 'Modelos', icon: Layers, soAdmin: true },
   { to: '/mcp-servers', label: 'Servidores MCP', icon: Server },
+  // Logo depois de Servidores MCP, para os três papéis (change telas-catalogo-de-ferramentas, D10). O
+  // ícone é a chave inglesa (Wrench) do lucide-react.
+  { to: '/http-tools', label: 'Ferramentas', icon: Wrench },
   // Terceira posição, antes de Canais, como no protótipo. O ícone é BookOpen do
   // lucide-react, e não o placeholder de letra "K" do protótipo nem o Tabler que
   // o README do handoff supõe: o painel usa lucide desde a change da casca
@@ -66,7 +70,8 @@ const accessItems = [
 
 export function AppShell() {
   const location = useLocation();
-  const naMinhaConta = location.pathname === '/account' || location.pathname.startsWith('/account/');
+  const naMinhaConta =
+    location.pathname === '/account' || location.pathname.startsWith('/account/');
   const { setColorScheme } = useMantineColorScheme();
   // useMantineColorScheme devolve a preferência crua, que com o padrão "auto"
   // é a string 'auto' — nunca 'dark'. Quem resolve a preferência do sistema
@@ -141,7 +146,16 @@ export function AppShell() {
               Só para o Admin; o papel desconhecido vale Leitor. */}
           {permissoes(papel).gerirAcesso && (
             <>
-              <Text size="xs" fw={600} tt="uppercase" c="dimmed" px={10} pt={14} pb={4} style={{ letterSpacing: '0.04em' }}>
+              <Text
+                size="xs"
+                fw={600}
+                tt="uppercase"
+                c="dimmed"
+                px={10}
+                pt={14}
+                pb={4}
+                style={{ letterSpacing: '0.04em' }}
+              >
                 Acesso
               </Text>
               {accessItems.map(navItem)}
