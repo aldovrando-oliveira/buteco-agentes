@@ -227,6 +227,8 @@ class G4LeituraCruzada(unittest.TestCase):
 
 # Quem vincula o servidor compartilhado, lido aqui direto dos .csproj, sem o parser do script (convenção 15, sexta forma).
 VINCULO_DO_SERVIDOR = re.compile(r'<Compile\s+Include="[^"]*[\\/]tests[\\/]Shared[\\/]SharedPostgresServer\.cs"')
+# O servidor HTTP bruto (#346): a mesma leitura direta dos .csproj.
+VINCULO_DO_HTTP_BRUTO = re.compile(r'<Compile\s+Include="[^"]*Shared[\\/]RawHttpServer\.cs"')
 
 
 class G5ServidorCompartilhado(unittest.TestCase):
@@ -241,6 +243,17 @@ class G5ServidorCompartilhado(unittest.TestCase):
         quem_vincula = self._quem_vincula()
         self.assertIn("Buteco.Api.Tests", quem_vincula)
         plano = _plano([sel.SERVIDOR_PG_COMPARTILHADO])
+        self.assertFalse(plano.tudo)
+        self.assertEqual(_ids(plano) - SEMPRE, quem_vincula)
+        for passo in plano.passos:
+            if passo.id in quem_vincula:
+                self.assertNotIn("--filter", passo.comando, "a suíte do projeto que vincula roda completa")
+
+    def test_o_servidor_http_bruto_seleciona_cada_projeto_que_o_vincula_e_nenhum_outro(self):
+        quem_vincula = {Path(c).stem for c in ARQUIVOS if c.endswith(".csproj")
+                        and VINCULO_DO_HTTP_BRUTO.search((REPO / c).read_text(encoding="utf-8"))}
+        self.assertEqual({"Buteco.Workers.Tests", "Buteco.Api.Tests", "CrossAppTaskStoreCompatibility.Tests"}, quem_vincula)
+        plano = _plano([sel.SERVIDOR_HTTP_BRUTO])
         self.assertFalse(plano.tudo)
         self.assertEqual(_ids(plano) - SEMPRE, quem_vincula)
         for passo in plano.passos:

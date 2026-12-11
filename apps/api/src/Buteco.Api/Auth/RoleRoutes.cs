@@ -87,6 +87,10 @@ public static class RoleRoutes
             [("PUT", "/http-tools/{id:guid}/operations/{operationId:guid}")] = Operate,
             [("DELETE", "/http-tools/{id:guid}/operations/{operationId:guid}")] = Operate,
             [("POST", "/http-tools/{id:guid}/operations/preview")] = Operate,
+            // O "Testar" da operação (change testar-operacao, D13): Admin e Operador, como a prévia do rascunho. O destino
+            // é sempre o da Ferramenta salva, que só o Admin define (V2): por isso o Operador testa.
+            [("POST", "/http-tools/{id:guid}/operations/test")] = Operate,
+            [("POST", "/http-tools/{id:guid}/operations/{operationId:guid}/test")] = Operate,
 
             // Conhecimento.
             [("GET", "/knowledge-bases/")] = All,

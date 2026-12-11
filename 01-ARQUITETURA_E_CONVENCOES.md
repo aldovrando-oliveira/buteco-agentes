@@ -137,6 +137,23 @@ que não se adivinha lendo o código:
   função e pela Ferramenta (`HttpToolInvoked`), **nunca pelo id da operação**: é a condição da
   exclusão real da operação.
 
+**"Testar" da operação** (`apps/api`; `testar-operacao`, #346, fatia 5 da #340): `POST /http-tools/{id}/operations/test`
+(rascunho de operação nova) e `POST /http-tools/{id}/operations/{operationId}/test` (rascunho sobre a salva, que mantém o
+segredo gravado), de Admin e Operador. Chama a API de verdade e devolve a requisição enviada (credencial, token e
+segredos mascarados), a resposta da API (com o limite no stream e a omissão de segredo; binário não é mostrado) e o
+texto exato que voltaria ao modelo. O que não se adivinha lendo o código:
+
+- **O destino é sempre o da Ferramenta salva.** O pedido só aceita `operation`, `arguments` e `confirmSideEffects`;
+  qualquer outro campo, na raiz ou dentro do rascunho, é `400` para todos os papéis. Por isso o Operador testa: ele não
+  escolhe o host (V2). O corpo de um 5xx mostrado ao operador é do mesmo host aprovado, e o texto ao modelo continua o
+  fixo.
+- **A leitura da resposta tem três passos na lib** (decidir, ler a janela, compor): a execução não lê o que não entrega,
+  o teste lê sempre com o mesmo teto, e os dois compõem o texto ao modelo pela mesma função. O acordo
+  (`HttpToolTestExecutionAgreementTests`) compara os dois caminhos contra o mesmo servidor, um caso por linha do V1.
+- **`POST`, `PUT` e `PATCH` exigem `confirmSideEffects`**; o argumento inválido é `200` com o desfecho e os campos,
+  sem nenhuma requisição; o token OAuth é novo a cada teste (o `apps/api` não tem cache de token); e o teste não entra
+  em histórico de agente, só numa linha de log (`HttpToolOperationTested`) com quem testou e sem o id da operação.
+
 **`AgentHttpToolOperation`** (`apps/api`; `vinculo-agente-operacao`, #344, fatia 3 da #340): vínculo
 N:N entre `Agent` e a operação da Ferramenta (`HttpToolOperation`, #343). `AgentId`, `OperationId` e
 uma cópia do `FunctionName` da operação, que existe **só** para o índice único `(AgentId,
