@@ -366,6 +366,27 @@ Projeção feita durante a verificação é rascunho, não estimativa.
   Uma rota `/channels/{id}/algo` pode pertencer a outra feature que não
   `channels`.
 
+### Ações, botões e listas das telas de cadastro
+
+Definidas pelo dono para as telas das Ferramentas (#347) e seguidas pelas que vierem depois (#348, #349). As telas
+anteriores não foram migradas: mudam só quando uma change própria as tocar.
+
+- **Formulário:** as ações ficam no fim, alinhadas à esquerda, nesta ordem: a principal ("Cadastrar" ou
+  "Salvar"), "Cancelar" e a secundária (como "Testar conexão", com contorno azul).
+- **Detalhe:** as ações ficam no cabeçalho, à direita: "Editar", a secundária ("Testar conexão") e
+  "Desativar", com contorno vermelho e confirmação em modal. Não há card próprio de desativação no corpo.
+- **O botão diz só a ação**, sem o nome da entidade ("Salvar", não "Salvar ferramenta"). A exceção é o botão de
+  cadastro da lista ("Nova ferramenta").
+- **Lista sem quadros de contagem.** A tabela é o conteúdo; total e contagem por estado não aparecem fora dela.
+
+### Bloco compartilhado com textos por consumidor
+
+Quando duas features têm o mesmo bloco de formulário (a autenticação de saída do servidor MCP e da Ferramenta, em
+`components/outbound-auth/`), o bloco é um componente só, e as frases que mudam de um consumidor para o outro vêm de
+um objeto de textos que cada feature declara **por inteiro**, letra por letra. Montar a frase por pedaço esconderia
+uma diferença de texto atrás de uma concatenação. O bloco não pergunta qual é o consumidor; o que é regra de um
+só (o teste de conexão, por exemplo) fica na feature.
+
 ### A UI nunca afirma mais do que o sistema sabe
 
 Se o dado não é coletado, a interface não o insinua. Um único indicador de

@@ -20790,3 +20790,44 @@ O `docs/inventario-testes.md` ganhou a conferência da #343 por cima da versão 
 
 - **#348:** as rotas, o pedido e a resposta, os 11 desfechos a mapear na tela (o acordo da lista nasce lá), a caixa da confirmação e o que mostrar quando o corpo é binário ou o texto ao modelo é fixo (rascunho de comentário pronto).
 - **Seletor:** `libs/HttpToolContract` ainda não é caminho reconhecido (o plano cai em "tudo"); agora com dois consumidores, o `apps/api` e o `apps/workers`.
+
+## `telas-catalogo-de-ferramentas` — As telas do catálogo de Ferramentas (#347)
+
+**Change proposta e implementada em 10/12/2026**, na branch `feat/347-telas-catalogo-de-ferramentas`, num worktree próprio a partir de `57b8fb4` (merge do PR #372, a #346). É a fatia 6 das Ferramentas REST (#340): o painel ganha a lista, o cadastro, o detalhe, a edição, a ativação e a desativação da Ferramenta, pelo protótipo aprovado. As operações e o modal "Testar" (#348) e a aba do agente (#349) ficam fora.
+
+**Sem a #348, a tela fica pela metade:** a Ferramenta é cadastrada, editada, desativada e testada (token) pela tela; as operações continuam só pela API. Implantar junto com a #348 ou separada fica para o PR.
+
+**O que entrou:**
+
+- **Menu "Ferramentas"** (`/http-tools`, ícone `Wrench`) depois de "Servidores MCP", para os três papéis. A rota `/http-tools/new` fica na guarda só do Admin; `/http-tools/:id/edit`, na de Admin e Operador.
+- **Lista** sem quadros de contagem: nome e descrição, URL base, autenticação, endpoints (`operationCount`), agentes (derivado do `httpTools` de `GET /agents`) e status. "Nova ferramenta" só para o Admin.
+- **Cadastro e edição**: Identificação (a descrição nunca chega ao modelo), Destino (timeout de 1 a 30 s e limite de 1.000 a 20.000 caracteres, com o porquê da faixa na ajuda) e Autenticação. Ações no fim, à esquerda: principal, Cancelar e, só com OAuth, "Testar conexão".
+- **Bloco de autenticação compartilhado** em `components/outbound-auth/` (`OutboundAuthFields`, `OAuthTokenFlowBox`, `OutboundAuthConfigRows`, `destinationRebind`, `outboundAuthRules`), com os textos por consumidor (`mcpAuthTexts` e `httpToolAuthTexts`). A única diferença da Ferramenta é o `resource` do OAuth desligado por padrão, com o texto do porquê. Os `urlChanged`, `oauthResource` e `authTypeLabels` mudaram de lugar; os testes movidos têm o mesmo hash de blob. Nenhum teste do MCP mudou.
+- **Papéis no formulário**: o Operador vê a URL base e a URL de token travadas, o cartão OAuth desabilitado (pode sair do OAuth) e o teste de token sempre com a configuração salva, com a nota "Salve as alterações para testar com elas". O Admin, ao trocar a URL base com operações de valor fixo secreto, vê o aviso com a quantidade de operações (singular e plural).
+- **Detalhe**: cabeçalho com Editar, "Testar conexão" (só OAuth) e Desativar (modal com a quantidade de funções e os agentes afetados) ou Ativar; quadro de configuração e o card "Agentes que usam esta ferramenta". Sem Excluir.
+- **`apps/api`**: `operationCount` em `HttpToolResponse`, contado no banco na mesma consulta da lista e numa segunda no detalhe e nas respostas de escrita; `HttpToolFailureReasonWireAgreementTests` lê a união e o `Record` da tela e compara com o enum serializado, com o leitor cruzado A6 no `scripts/selecionar-testes.py`.
+- **`libs/OutboundDestinations.Tests`**: o `EdgeSpaceListAgreementTests` lê o `urlChanged.ts` no lugar novo.
+- **Docs**: `docs/conventions.md` ganha "Ações, botões e listas das telas de cadastro" e "Bloco compartilhado com textos por consumidor".
+
+**Decisões do dono antes do apply:** os textos de ajuda do timeout e do limite, o aviso dos segredos, a nota do teste para o Operador, o texto do `resource` desligado e o do modal de desativação; `CredentialDecryptionFailed` e `Unknown` com os mesmos textos do MCP.
+
+**O que a implementação mediu** (divergências 1 a 8 no `design.md`):
+
+- O `oauthRebind.ts` e o `OAuthTokenFlowPreview.tsx` ficaram no MCP como adaptadores das versões compartilhadas, e os testes deles não mudaram nenhuma linha.
+- O `httpTools` do agente ficou opcional: torná-lo obrigatório mudaria 59 fixtures de 29 arquivos.
+- **O `rt-inbox` reprovou três vezes na árvore da change** (3, 1 e 1 falhas; duas com o RabbitMQ morto com código 137, uma com task parada em `Submitted` e CPU 100), enquanto a baseline, rodada no meio nas mesmas condições, passou 16/16. A VM tinha 80 contêineres (68 de pé, quase todos pgvector deixados pelas rodadas de guarda, com o Ryuk desligado) e 1234 MB disponíveis. Com `podman rm -af` sob o lock, 0 contêineres e 5081 MB, e a rodada seguinte passou 16/16 com CPU 100. Ocorrência registrada na #370.
+- **Plano do seletor sobre o diff** (6.3): pede tudo, porque a change toca `apps/api`. O fechamento roda tudo de qualquer jeito.
+
+**Suítes, baseline em `57b8fb4` e fechamento na árvore da change, uma de cada vez pelo lock, comparadas por nome de caso (`compare-trx.py` e o JSON do Vitest):**
+
+- `apps/api`: baseline 2633 e 1 ignorado de 2634 (545 s, CPU mínima 46, mediana 53); fechamento 2639 e 1 ignorado de 2640 (418 s, CPU mínima 60, mediana 69). 6 novos, todos da change (os 4 do `HttpToolOperationCountTests` e os 2 do `HttpToolFailureReasonWireAgreementTests`); nenhum caso da baseline ausente ou com outro resultado.
+- `apps/frontend`: 3125/3125 em 221 arquivos (205 s) → 3232/3232 em 237 arquivos (229 s, CPU mínima 62, mediana 74). Os 38 casos da baseline sem par são os do `oauthResource.test.ts` (21) e do `urlChanged.test.ts` (17), que mudaram de pasta com os mesmos nomes; 107 casos novos.
+- Iguais nos dois lados, caso a caso: `apps/workers` 577/577 (265 s e 287 s, CPU 100), `apps/inbox` 362/362, `apps/connectors` 339 e 1 ignorado de 340, `CrossAppTaskStoreCompatibility` 24/24, `ApiConnectorsRoundTrip` 12/12, `HttpToolContract` 136/136, `OutboundDestinations` 126/126, `ProviderCatalog` 6/6; `tsc -b`, `lint`, `check-docs.py`, os testes de `scripts/` e `openspec validate --specs --strict` sem erro. `InboxOrchestratorRoundTrip` 16/16 na baseline e, com a VM limpa, no fechamento (63 s, CPU 100), igual caso a caso.
+
+**Os guardas (convenção 15)**, pelo `guardas-347.py`, cada um com só o defeito nomeado, o arquivo restaurado com sha256 conferido e `os.utime`, build limpo depois: os G1–G93 reprovaram na árvore do início e na da change, 92 de 92 (o G51 saiu na #345). Os desta change, na da change (reprovados/total da suíte do guarda): G94 `resource` ligado por padrão na Ferramenta 4/14; G95 uma frase do MCP mudada no `mcpAuthTexts` 1/120; G96 cartão OAuth habilitado para o Operador 1/14; G97 URL base editável para o Operador 1/14; G98 aviso dos segredos sem comparar com a URL salva 1/14; G99 operações consultadas para o Operador 1/14; G100 segredos contados por parâmetro 1/4; G101 aviso omitido com as operações em falha 1/14; G102 Operador testando o não salvo 1/6; G103 "Testar conexão" sem OAuth 1/8; G104 motivo novo só na API 2/2; G105 motivo desconhecido com a orientação de outro 1/10; G106 `operationCount` sempre zero 1/4; G107 "Nova ferramenta" para o Operador 1/7; G108 cadastro na guarda de Admin e Operador 2/73; G109 um Excluir no detalhe 3/8; G110 o A6 fora do seletor 2/17 dos testes do seletor; G111 o acordo da lista de espaços lendo o caminho antigo 1/126.
+
+### Para as próximas
+
+- **#348:** a tabela de endpoints no detalhe, o formulário da operação e o modal "Testar"; o `operationCount` já está na resposta (rascunho de comentário pronto).
+- **#349:** a aba Ferramentas do agente; o `httpTools` do agente já está no tipo do frontend, opcional (rascunho de comentário pronto).
+- **Ambiente (#370):** as rodadas de guarda deixam contêineres pgvector de pé; antes de um fechamento, contar os contêineres e a memória livre da VM.

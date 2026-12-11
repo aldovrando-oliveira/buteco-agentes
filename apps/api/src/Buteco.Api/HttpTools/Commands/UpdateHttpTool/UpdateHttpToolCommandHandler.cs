@@ -96,7 +96,7 @@ public sealed partial class UpdateHttpToolCommandHandler(
             LogBaseUrlChangedFixedSecretsKept(logger, tool.Id, command.AdminUserId, OriginOf(previousBaseUrl), OriginOf(tool.BaseUrl), keptFixedSecrets);
         }
 
-        return new UpdateHttpToolResult(UpdateHttpToolOutcome.Updated, HttpToolResponse.FromEntity(tool));
+        return new UpdateHttpToolResult(UpdateHttpToolOutcome.Updated, HttpToolResponse.FromEntity(tool, await HttpToolResponse.OperationCountOf(dbContext, tool.Id, cancellationToken)));
     }
 
     private async Task<int> CountFixedSecretsAsync(Guid httpToolId, CancellationToken cancellationToken)

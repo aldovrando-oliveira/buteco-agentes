@@ -54,7 +54,9 @@ que não existe na árvore conta como apagado.
 | `apps/frontend/src/features/agents/components/AgentTable.tsx` | FE-FOLHA | linha 6, com as varreduras de `src/` |
 | `apps/frontend/src/utils/panelDates.ts` | FE-FOLHA | linha 6 |
 | `apps/frontend/src/test/setup.ts` | FE-FOLHA | linha 6: o `related` já puxa tudo a partir dele |
-| `apps/frontend/src/features/mcp-servers/utils/urlChanged.ts` | FE-FOLHA, `Buteco.OutboundDestinations.Tests[ListaDeEspacos]` | linha 6 + A3: o teste de acordo da lib lê a lista de espaços das pontas deste arquivo (#326) |
+| `apps/frontend/src/components/outbound-auth/urlChanged.ts` | FE-FOLHA, `Buteco.OutboundDestinations.Tests[ListaDeEspacos]` | linha 6 + A3: o teste de acordo da lib lê a lista de espaços das pontas deste arquivo (#326; no bloco compartilhado desde a #347) |
+| `apps/frontend/src/features/http-tools/types/httpTool.ts` | FE-FOLHA, `Buteco.Api.Tests[MotivosDoTokenDaFerramenta]` | linha 6 + A6: o acordo dos motivos do teste de token da Ferramenta, no api, lê a união deste arquivo (#347) |
+| `apps/frontend/src/features/http-tools/components/TokenTestResultAlert.tsx` | FE-FOLHA, `Buteco.Api.Tests[MotivosDoTokenDaFerramenta]` | linha 6 + A6: o mesmo acordo lê o `Record` de orientações deste arquivo (#347) |
 | `apps/frontend/package.json` | FE-INTEIRO, `Buteco.Api.Tests[Versao]` | linha 7 + A2 |
 | `apps/frontend/vite.config.ts` | FE-INTEIRO | linha 7 |
 | `apps/frontend/index.html` | FE-INTEIRO | linha 7 (o `nginxHeaders.test.ts` lê o arquivo e está no Vitest inteiro) |

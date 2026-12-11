@@ -20,6 +20,6 @@ public sealed class ActivateHttpToolCommandHandler(AppDbContext dbContext) : ICo
         tool.Activate();
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return HttpToolResponse.FromEntity(tool);
+        return HttpToolResponse.FromEntity(tool, await HttpToolResponse.OperationCountOf(dbContext, tool.Id, cancellationToken));
     }
 }

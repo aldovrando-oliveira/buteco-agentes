@@ -47,10 +47,12 @@ As rotas abaixo SHALL mostrar a tela de acesso negado, sem montar a página e se
 
 | rotas | papéis |
 |---|---|
-| `/users`, `/users/:id`, `/identity`, `/applications`, `/applications/new`, `/applications/:id`, `/applications/:id/edit`, `/models` | Admin |
-| `/agents/new`, `/agents/:id/edit`, `/mcp-servers/new`, `/mcp-servers/:id/edit`, `/knowledge-bases/new`, `/knowledge-bases/:id/edit`, `/channels/new`, `/channels/:id/edit`, `/channels/:id/sessions/:sessionId` | Admin, Operador |
+| `/users`, `/users/:id`, `/identity`, `/applications`, `/applications/new`, `/applications/:id`, `/applications/:id/edit`, `/models`, `/http-tools/new` | Admin |
+| `/agents/new`, `/agents/:id/edit`, `/mcp-servers/new`, `/mcp-servers/:id/edit`, `/http-tools/:id/edit`, `/knowledge-bases/new`, `/knowledge-bases/:id/edit`, `/channels/new`, `/channels/:id/edit`, `/channels/:id/sessions/:sessionId` | Admin, Operador |
 
-As outras rotas autenticadas SHALL abrir para os três papéis. A guarda SHALL NOT substituir a recusa do servidor: com o papel do id token na coluna, a página carrega, e o `403` do servidor segue "O 403 na carga e na ação".
+As outras rotas autenticadas SHALL abrir para os três papéis, inclusive `/http-tools` e `/http-tools/:id`. A guarda SHALL NOT substituir a recusa do servidor: com o papel do id token na coluna, a página carrega, e o `403` do servidor segue "O 403 na carga e na ação".
+
+O cadastro de Ferramenta é só do Admin porque cadastrar é escolher o destino das chamadas (V2 da #340; capability `http-tool-catalog`); a edição abre para o Operador, que edita o que não é destino.
 
 #### Scenario: Operador em /users
 - **WHEN** a sessão de um Operador abre `/users`
@@ -84,6 +86,22 @@ As outras rotas autenticadas SHALL abrir para os três papéis. A guarda SHALL N
 - **WHEN** a sessão de um Admin abre `/models`
 - **THEN** a página "Modelos" carrega a partir de `GET /providers/models`
 
+#### Scenario: Operador no cadastro de Ferramenta
+- **WHEN** a sessão de um Operador abre `/http-tools/new`
+- **THEN** a página mostra "Você não tem acesso a esta página.", e nenhuma chamada a `/http-tools` é feita
+
+#### Scenario: Operador na edição de Ferramenta
+- **WHEN** a sessão de um Operador abre `/http-tools/f1/edit`
+- **THEN** o formulário da Ferramenta aparece, a partir de `GET /http-tools/f1`
+
+#### Scenario: Leitor na edição de Ferramenta
+- **WHEN** a sessão de um Leitor abre `/http-tools/f1/edit`
+- **THEN** a página mostra a tela de acesso negado, e nenhum `GET /http-tools/f1` é feito
+
+#### Scenario: Leitor na lista e no detalhe de Ferramentas
+- **WHEN** a sessão de um Leitor abre `/http-tools`, e depois `/http-tools/f1`
+- **THEN** as duas páginas carregam
+
 ### Requirement: Tela de acesso negado
 A tela de acesso negado SHALL ser um componente só, no lugar do conteúdo da página e dentro da casca (menu e rodapé visíveis), como o quadro `AcessoNegado` (`estado=pagina`), com `role="alert"`:
 - o título "Você não tem acesso a esta página.";
@@ -110,7 +128,7 @@ Quando a consulta principal de uma página responde `403`, a página SHALL mostr
 ### Requirement: O que cada papel vê nas telas de domínio
 O que o papel nunca pode fazer SHALL NOT aparecer: botão, link, aba ou barra de alterações. Desabilitar SHALL ficar para o que o papel pode fazer, mas o estado do objeto impede (como "Excluir" com a base ativa). O controle que mostra estado, como a caixa de um vínculo, SHALL continuar visível e sem edição para quem não pode mudá-lo.
 
-O Admin e o Operador SHALL ver tudo o que esta tabela lista. O Leitor SHALL ver as páginas e os dados, e SHALL NOT ver:
+O Admin e o Operador SHALL ver tudo o que esta tabela lista, exceto o que a tabela do Operador abaixo tira dele. O Leitor SHALL ver as páginas e os dados, e SHALL NOT ver:
 
 | página | o que o Leitor não vê |
 |---|---|
@@ -119,12 +137,21 @@ O Admin e o Operador SHALL ver tudo o que esta tabela lista. O Leitor SHALL ver 
 | `/agents/:id`, abas Ferramentas e Delegação | as caixas continuam visíveis, marcadas como o vínculo lido, e desabilitadas |
 | `/mcp-servers` | "Novo servidor MCP" |
 | `/mcp-servers/:id` | "Editar", "Ativar", "Desativar", "Testar conexão" |
+| `/http-tools` | "Nova ferramenta" |
+| `/http-tools/:id` | "Editar", "Ativar", "Desativar", "Testar conexão" |
 | `/knowledge-bases` | "Nova base", "Criar a primeira base" |
 | `/knowledge-bases/:id` | "Editar", "Ativar", "Desativar", "Excluir", "Sincronizar agora", "Tentar sincronizar agora", "Adicionar documento", e, em cada documento, "Atualizar", "Excluir" e "Reindexar documento" |
 | `/channels` | "Novo canal" |
 | `/channels/:id` | "Editar", "Ativar", "Desativar" e a aba Sessões (`inbox-channel-catalog-ui`) |
 
-O Leitor SHALL continuar vendo, nessas páginas: as listas, os detalhes, "Ver tools" e o catálogo de tools, os documentos, as abas Histórico, Diagnóstico e Insights, o estado da origem sincronizada e o "Copiar" do webhook.
+O Operador SHALL NOT ver, e SHALL NOT editar, o que nas Ferramentas é só do Admin (decisão V2 da #340; capability `http-tool-catalog`):
+
+| página | o que o Operador não vê ou não edita |
+|---|---|
+| `/http-tools` | "Nova ferramenta" (não vê) |
+| `/http-tools/:id/edit` | a URL base e a URL de token aparecem preenchidas e desabilitadas, com a nota de que só o Admin as altera; o cartão "OAuth (client credentials)" aparece desabilitado, com a nota "Entrar no OAuth acrescenta um destino: só o Admin.", quando o tipo salvo não é OAuth |
+
+O Leitor SHALL continuar vendo, nessas páginas: as listas, os detalhes, "Ver tools" e o catálogo de tools, os documentos, as abas Histórico, Diagnóstico e Insights, o estado da origem sincronizada, o "Copiar" do webhook, e, nas Ferramentas, o quadro de configuração e o card de agentes.
 
 #### Scenario: Leitor no detalhe da base
 - **WHEN** a sessão de um Leitor abre o detalhe de uma base sincronizada com um documento com falha
@@ -141,4 +168,12 @@ O Leitor SHALL continuar vendo, nessas páginas: as listas, os detalhes, "Ver to
 #### Scenario: Operador vê as escritas
 - **WHEN** a sessão de um Operador abre o detalhe de uma base sincronizada
 - **THEN** "Sincronizar agora", "Editar" e "Desativar" aparecem
+
+#### Scenario: Leitor nas Ferramentas
+- **WHEN** a sessão de um Leitor abre a lista de Ferramentas e o detalhe de uma Ferramenta OAuth ativa
+- **THEN** não há "Nova ferramenta", "Editar", "Testar conexão", "Desativar" nem "Ativar", e o quadro de configuração e o card de agentes aparecem
+
+#### Scenario: Operador nas Ferramentas
+- **WHEN** a sessão de um Operador abre a lista de Ferramentas e o detalhe de uma Ferramenta OAuth ativa
+- **THEN** a lista não tem "Nova ferramenta", e o detalhe tem "Editar", "Testar conexão" e "Desativar"
 

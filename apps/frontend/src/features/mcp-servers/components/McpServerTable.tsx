@@ -3,7 +3,7 @@ import { SectionedCard } from '../../../components/data/SectionedCard';
 import { SectionLabel } from '../../../components/data/SectionLabel';
 import { Link } from 'react-router';
 import { serverUsageSummary } from '../utils/agentUsage';
-import { authTypeLabels } from '../utils/authTypeLabels';
+import { authTypeLabels } from '../../../components/outbound-auth/authTypeLabels';
 import type { McpServer } from '../types/mcpServer';
 import type { Agent } from '../../agents/types/agent';
 

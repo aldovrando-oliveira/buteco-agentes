@@ -108,7 +108,9 @@ cifrada com chave **própria**, `HttpTools:CredentialEncryptionKey`, conferida n
 32 bytes, distinta das outras chaves). Só se desativa ("Exclusão: catálogo × conteúdo"). O
 teste de token (`POST /http-tools/{id}/token-test`) obtém o token pelo client
 `HttpToolOAuthToken`, sem nenhuma conexão à URL base, e responde com os motivos de
-`HttpToolTokenTestFailureReason`. Operações, vínculo, execução e telas: #343 a #349.
+`HttpToolTokenTestFailureReason`. A resposta traz `operationCount`, a quantidade de operações
+gravadas, contada no banco e, na lista, na mesma consulta (é a coluna "Endpoints" do painel; #347).
+Operações, vínculo, execução e telas: #343 a #349.
 
 **Execução das Ferramentas** (`apps/workers`; `execucao-de-ferramentas`, #345, fatia 4 da #340): o worker
 lê as três tabelas por espelhos somente-leitura (enum desconhecido lido como ausente; a cópia do
@@ -153,6 +155,25 @@ texto exato que voltaria ao modelo. O que não se adivinha lendo o código:
 - **`POST`, `PUT` e `PATCH` exigem `confirmSideEffects`**; o argumento inválido é `200` com o desfecho e os campos,
   sem nenhuma requisição; o token OAuth é novo a cada teste (o `apps/api` não tem cache de token); e o teste não entra
   em histórico de agente, só numa linha de log (`HttpToolOperationTested`) com quem testou e sem o id da operação.
+
+**Telas do catálogo de Ferramentas** (`apps/frontend`; `telas-catalogo-de-ferramentas`, #347, fatia 6 da #340):
+lista, cadastro, detalhe, edição, ativação e desativação em `features/http-tools/`, com o menu "Ferramentas". O que não
+se adivinha lendo o código:
+
+- **O bloco de autenticação é um só para o MCP e a Ferramenta**, em `components/outbound-auth/` (cartões, campos,
+  avisos de troca de tipo e de destino, prévias, as regras que decidem o que a tela mostra e envia, e as linhas do
+  quadro de configuração). As frases que mudam de um para o outro vêm de um objeto de textos declarado por inteiro em
+  cada feature (`mcpAuthTexts`, `httpToolAuthTexts`); o teste de conexão fica fora do bloco, porque as regras dele são
+  diferentes nos dois. O `oauthRebind` e o `OAuthTokenFlowPreview` do MCP continuam, como adaptadores dos
+  compartilhados com os textos do MCP.
+- **A tela reflete o destino do Admin, sem decidir por ele**: para o Operador, a URL base e a URL de token ficam
+  travadas, o cartão OAuth fica desabilitado fora do OAuth, e o teste de token usa sempre a configuração salva (o não
+  salvo é `403` para ele). A recusa continua da API, e o `403` com `title` aparece no aviso da ação.
+- **O aviso dos segredos** aparece para o Admin que troca a URL base quando alguma operação tem valor fixo secreto,
+  contando as operações pela lista de `GET /http-tools/{id}/operations`; sem a lista, um aviso neutro, que não afirma
+  zero.
+- **Os motivos do teste de token** são uma lista própria da tela, sem ler a do MCP, amarrada ao enum da API pelo
+  `HttpToolFailureReasonWireAgreementTests` (acréscimo A6 do seletor).
 
 **`AgentHttpToolOperation`** (`apps/api`; `vinculo-agente-operacao`, #344, fatia 3 da #340): vínculo
 N:N entre `Agent` e a operação da Ferramenta (`HttpToolOperation`, #343). `AgentId`, `OperationId` e

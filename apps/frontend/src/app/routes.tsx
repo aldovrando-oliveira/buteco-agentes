@@ -16,6 +16,10 @@ import { AgentCreatePage } from '../features/agents/pages/AgentCreatePage';
 import { AgentDetailPage } from '../features/agents/pages/AgentDetailPage';
 import { AgentEditPage } from '../features/agents/pages/AgentEditPage';
 import { McpServerListPage } from '../features/mcp-servers/pages/McpServerListPage';
+import { HttpToolListPage } from '../features/http-tools/pages/HttpToolListPage';
+import { HttpToolDetailPage } from '../features/http-tools/pages/HttpToolDetailPage';
+import { HttpToolCreatePage } from '../features/http-tools/pages/HttpToolCreatePage';
+import { HttpToolEditPage } from '../features/http-tools/pages/HttpToolEditPage';
 import { McpServerCreatePage } from '../features/mcp-servers/pages/McpServerCreatePage';
 import { McpServerDetailPage } from '../features/mcp-servers/pages/McpServerDetailPage';
 import { McpServerEditPage } from '../features/mcp-servers/pages/McpServerEditPage';
@@ -109,6 +113,19 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
           <Route element={<RequirePapel papeis={ADMIN_E_OPERADOR} />}>
             <Route path="new" element={<McpServerCreatePage />} />
             <Route path=":id/edit" element={<McpServerEditPage />} />
+          </Route>
+        </Route>
+        {/* O catálogo de Ferramentas (change telas-catalogo-de-ferramentas, D10). O cadastro é só do Admin,
+            como POST /http-tools no apps/api: cadastrar é escolher o destino das chamadas (V2 da #340). A
+            edição abre para Admin e Operador; o destino travado é do formulário. */}
+        <Route path="http-tools">
+          <Route index element={<HttpToolListPage />} />
+          <Route path=":id" element={<HttpToolDetailPage />} />
+          <Route element={<RequirePapel papeis={SO_ADMIN} />}>
+            <Route path="new" element={<HttpToolCreatePage />} />
+          </Route>
+          <Route element={<RequirePapel papeis={ADMIN_E_OPERADOR} />}>
+            <Route path=":id/edit" element={<HttpToolEditPage />} />
           </Route>
         </Route>
         <Route path="knowledge-bases">
