@@ -17,3 +17,13 @@ export function agentsUsingHttpTool(agents: Agent[], httpToolId: string): AgentH
     return binding ? [{ agent, operationCount: binding.operationIds.length }] : [];
   });
 }
+
+// Os agentes que têm a operação vinculada (change telas-da-operacao): a coluna "Agentes" da tabela de endpoints
+// e a lista do modal de exclusão. Também derivado de GET /agents (`httpTools[].operationIds`).
+export function agentsUsingOperation(agents: Agent[], httpToolId: string, operationId: string): Agent[] {
+  return agents.filter((agent) =>
+    (agent.httpTools ?? []).some(
+      (tool) => tool.id === httpToolId && tool.operationIds.includes(operationId),
+    ),
+  );
+}

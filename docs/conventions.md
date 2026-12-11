@@ -378,6 +378,17 @@ anteriores não foram migradas: mudam só quando uma change própria as tocar.
 - **O botão diz só a ação**, sem o nome da entidade ("Salvar", não "Salvar ferramenta"). A exceção é o botão de
   cadastro da lista ("Nova ferramenta").
 - **Lista sem quadros de contagem.** A tabela é o conteúdo; total e contagem por estado não aparecem fora dela.
+- **Registro sem detalhe próprio:** quando o registro só tem a página de edição (o endpoint da Ferramenta, #348),
+  "Excluir" mora no cabeçalho da edição, à direita, depois das secundárias, com contorno vermelho e confirmação em
+  modal. A lista ou a tabela que o mostra não ganha coluna de ações nem ícone sem texto.
+
+### JSON cuja ordem das chaves é contrato
+
+O `JSON.parse` do navegador põe na frente, em ordem numérica, as chaves que parecem índice de array (`"10"`, `"2"`).
+Toda leitura em que a ordem das chaves é contrato (o body da operação e a função que o modelo vê, #348) passa pelo
+parser ordenado da feature (`features/http-tools/utils/orderedJson.ts`), para uma árvore com as propriedades em
+lista, e a escrita sai da mesma árvore, sem passar por objeto JS. `response.json()` nessas respostas reordena sem
+ninguém ver; o teste que protege isso usa uma chave numérica.
 
 ### Bloco compartilhado com textos por consumidor
 

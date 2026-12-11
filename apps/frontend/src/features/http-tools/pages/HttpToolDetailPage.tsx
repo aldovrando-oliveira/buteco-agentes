@@ -16,8 +16,10 @@ import {
   useHttpToolQuery,
   useTestSavedHttpToolTokenMutation,
 } from '../api/useHttpTools';
+import { useHttpToolOperationsQuery } from '../api/useHttpToolOperations';
 import { HttpToolAgentsCard } from '../components/HttpToolAgentsCard';
 import { HttpToolConfigCard } from '../components/HttpToolConfigCard';
+import { HttpToolOperationsCard } from '../components/HttpToolOperationsCard';
 import { TokenTestResultAlert, type TokenTestResult } from '../components/TokenTestResultAlert';
 import { agentsUsingHttpTool } from '../utils/agentUsage';
 import { deactivationText } from '../utils/deactivationText';
@@ -26,13 +28,16 @@ import { HttpToolActionError } from './HttpToolActionError';
 // O detalhe da Ferramenta (change telas-catalogo-de-ferramentas, D7 e D9): as ações no cabeçalho, à direita,
 // só para Admin e Operador (Editar, Testar conexão só com OAuth, Desativar com contorno vermelho, ou Ativar);
 // sem card de desativação no corpo e sem exclusão (a API responde 405, e nada aqui sugere que a falta de
-// exclusão torna a Ferramenta segura: convenção 13, D4 da #340). A tabela de endpoints é da #348.
+// exclusão torna a Ferramenta segura: convenção 13, D4 da #340). A tabela de endpoints (change telas-da-operacao, D11)
+// vem abaixo, para os três papéis; a exclusão de um endpoint mora no cabeçalho da edição dele (D2).
 export function HttpToolDetailPage() {
   const pode = usePermissoes();
   const { id } = useParams<{ id: string }>();
   const { data, isLoading, error } = useHttpToolQuery(id!);
   // Só para o card de agentes e o modal; uma falha aqui não impede o detalhe.
   const agentsQuery = useAgentsQuery();
+  // A tabela de endpoints; uma falha aqui também não impede o detalhe.
+  const operationsQuery = useHttpToolOperationsQuery(id!);
   const activateMutation = useActivateHttpToolMutation();
   const deactivateMutation = useDeactivateHttpToolMutation();
   const testMutation = useTestSavedHttpToolTokenMutation();
@@ -178,6 +183,14 @@ export function HttpToolDetailPage() {
           <HttpToolAgentsCard httpToolId={data.id} agents={agentsQuery.data} />
         </Grid.Col>
       </Grid>
+
+      <HttpToolOperationsCard
+        httpToolId={data.id}
+        operations={operationsQuery.data}
+        failed={operationsQuery.isError}
+        agents={agentsQuery.data}
+        canEdit={pode.escrever}
+      />
 
       <Modal opened={confirmOpened} onClose={closeConfirm} title="Desativar ferramenta">
         <Stack gap="sm">

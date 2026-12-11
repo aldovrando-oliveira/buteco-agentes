@@ -48,11 +48,11 @@ As rotas abaixo SHALL mostrar a tela de acesso negado, sem montar a página e se
 | rotas | papéis |
 |---|---|
 | `/users`, `/users/:id`, `/identity`, `/applications`, `/applications/new`, `/applications/:id`, `/applications/:id/edit`, `/models`, `/http-tools/new` | Admin |
-| `/agents/new`, `/agents/:id/edit`, `/mcp-servers/new`, `/mcp-servers/:id/edit`, `/http-tools/:id/edit`, `/knowledge-bases/new`, `/knowledge-bases/:id/edit`, `/channels/new`, `/channels/:id/edit`, `/channels/:id/sessions/:sessionId` | Admin, Operador |
+| `/agents/new`, `/agents/:id/edit`, `/mcp-servers/new`, `/mcp-servers/:id/edit`, `/http-tools/:id/edit`, `/http-tools/:id/operations/new`, `/http-tools/:id/operations/:operationId/edit`, `/knowledge-bases/new`, `/knowledge-bases/:id/edit`, `/channels/new`, `/channels/:id/edit`, `/channels/:id/sessions/:sessionId` | Admin, Operador |
 
 As outras rotas autenticadas SHALL abrir para os três papéis, inclusive `/http-tools` e `/http-tools/:id`. A guarda SHALL NOT substituir a recusa do servidor: com o papel do id token na coluna, a página carrega, e o `403` do servidor segue "O 403 na carga e na ação".
 
-O cadastro de Ferramenta é só do Admin porque cadastrar é escolher o destino das chamadas (V2 da #340; capability `http-tool-catalog`); a edição abre para o Operador, que edita o que não é destino.
+O cadastro de Ferramenta é só do Admin porque cadastrar é escolher o destino das chamadas (V2 da #340; capability `http-tool-catalog`); a edição abre para o Operador, que edita o que não é destino. O editor de endpoint abre para o Admin e o Operador, como as rotas de escrita das operações no `apps/api` (o Operador edita endpoints dentro de um host aprovado).
 
 #### Scenario: Operador em /users
 - **WHEN** a sessão de um Operador abre `/users`
@@ -102,6 +102,14 @@ O cadastro de Ferramenta é só do Admin porque cadastrar é escolher o destino 
 - **WHEN** a sessão de um Leitor abre `/http-tools`, e depois `/http-tools/f1`
 - **THEN** as duas páginas carregam
 
+#### Scenario: Operador no editor de endpoint
+- **WHEN** a sessão de um Operador abre `/http-tools/f1/operations/new`, e depois `/http-tools/f1/operations/o1/edit`
+- **THEN** o editor de endpoint aparece nas duas, o segundo a partir de `GET /http-tools/f1/operations/o1`
+
+#### Scenario: Leitor no editor de endpoint
+- **WHEN** a sessão de um Leitor abre `/http-tools/f1/operations/new`, e depois `/http-tools/f1/operations/o1/edit`
+- **THEN** as duas mostram a tela de acesso negado, e nenhuma chamada a `/http-tools/f1/operations` é feita
+
 ### Requirement: Tela de acesso negado
 A tela de acesso negado SHALL ser um componente só, no lugar do conteúdo da página e dentro da casca (menu e rodapé visíveis), como o quadro `AcessoNegado` (`estado=pagina`), com `role="alert"`:
 - o título "Você não tem acesso a esta página.";
@@ -138,7 +146,7 @@ O Admin e o Operador SHALL ver tudo o que esta tabela lista, exceto o que a tabe
 | `/mcp-servers` | "Novo servidor MCP" |
 | `/mcp-servers/:id` | "Editar", "Ativar", "Desativar", "Testar conexão" |
 | `/http-tools` | "Nova ferramenta" |
-| `/http-tools/:id` | "Editar", "Ativar", "Desativar", "Testar conexão" |
+| `/http-tools/:id` | "Editar", "Ativar", "Desativar", "Testar conexão"; na tabela de endpoints, "Novo endpoint" e o link do nome da função para o editor |
 | `/knowledge-bases` | "Nova base", "Criar a primeira base" |
 | `/knowledge-bases/:id` | "Editar", "Ativar", "Desativar", "Excluir", "Sincronizar agora", "Tentar sincronizar agora", "Adicionar documento", e, em cada documento, "Atualizar", "Excluir" e "Reindexar documento" |
 | `/channels` | "Novo canal" |
@@ -151,7 +159,7 @@ O Operador SHALL NOT ver, e SHALL NOT editar, o que nas Ferramentas é só do Ad
 | `/http-tools` | "Nova ferramenta" (não vê) |
 | `/http-tools/:id/edit` | a URL base e a URL de token aparecem preenchidas e desabilitadas, com a nota de que só o Admin as altera; o cartão "OAuth (client credentials)" aparece desabilitado, com a nota "Entrar no OAuth acrescenta um destino: só o Admin.", quando o tipo salvo não é OAuth |
 
-O Leitor SHALL continuar vendo, nessas páginas: as listas, os detalhes, "Ver tools" e o catálogo de tools, os documentos, as abas Histórico, Diagnóstico e Insights, o estado da origem sincronizada, o "Copiar" do webhook, e, nas Ferramentas, o quadro de configuração e o card de agentes.
+O Leitor SHALL continuar vendo, nessas páginas: as listas, os detalhes, "Ver tools" e o catálogo de tools, os documentos, as abas Histórico, Diagnóstico e Insights, o estado da origem sincronizada, o "Copiar" do webhook, e, nas Ferramentas, o quadro de configuração, o card de agentes e a tabela de endpoints, com os valores fixos secretos mascarados.
 
 #### Scenario: Leitor no detalhe da base
 - **WHEN** a sessão de um Leitor abre o detalhe de uma base sincronizada com um documento com falha
@@ -176,4 +184,8 @@ O Leitor SHALL continuar vendo, nessas páginas: as listas, os detalhes, "Ver to
 #### Scenario: Operador nas Ferramentas
 - **WHEN** a sessão de um Operador abre a lista de Ferramentas e o detalhe de uma Ferramenta OAuth ativa
 - **THEN** a lista não tem "Nova ferramenta", e o detalhe tem "Editar", "Testar conexão" e "Desativar"
+
+#### Scenario: Leitor na tabela de endpoints
+- **WHEN** a sessão de um Leitor abre o detalhe de uma Ferramenta com dois endpoints
+- **THEN** a tabela mostra os dois, sem "Novo endpoint", e o nome de cada função é texto, sem link para o editor
 

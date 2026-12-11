@@ -81,6 +81,24 @@ FONTES_MOTIVOS_TOKEN_FERRAMENTA = (
     "apps/frontend/src/features/http-tools/components/TokenTestResultAlert.tsx",
 )
 FILTRO_MOTIVOS_TOKEN_FERRAMENTA = "FullyQualifiedName~HttpToolFailureReasonWireAgreementTests"
+# Acréscimo A7 (#348): o acordo dos desfechos do "Testar" da operação, no api, lê a união e o Record da tela do
+# resultado do teste (change telas-da-operacao, D10).
+LEITOR_DESFECHOS_TESTE_OPERACAO = "apps/api/tests/Buteco.Api.Tests/HttpTools/HttpToolOperationTestOutcomeWireAgreementTests.cs"
+FONTES_DESFECHOS_TESTE_OPERACAO = (
+    "apps/frontend/src/features/http-tools/types/httpToolOperation.ts",
+    "apps/frontend/src/features/http-tools/components/OperationTestResult.tsx",
+)
+FILTRO_DESFECHOS_TESTE_OPERACAO = "FullyQualifiedName~HttpToolOperationTestOutcomeWireAgreementTests"
+# Acréscimo A8 (#348): o acordo do segredo mantido, no api, lê o fixture do corpo que o editor de endpoint envia ao
+# salvar sem tocar no segredo (change telas-da-operacao, D5). Os dois arquivos do apps/api já caem na linha 2; estão
+# aqui para o plano dizer por que o acordo roda.
+LEITOR_SEGREDO_MANTIDO = "apps/api/tests/Buteco.Api.Tests/HttpTools/HttpToolOperationSecretKeptWireAgreementTests.cs"
+FONTES_SEGREDO_MANTIDO = (
+    "apps/frontend/src/features/http-tools/test/operationPutSecretKept.json",
+    "apps/api/src/Buteco.Api/HttpTools/Commands/UpdateHttpToolOperation/UpdateHttpToolOperationCommand.cs",
+    "apps/api/src/Buteco.Api/HttpTools/Operations/HttpToolOperationParameters.cs",
+)
+FILTRO_SEGREDO_MANTIDO = "FullyQualifiedName~HttpToolOperationSecretKeptWireAgreementTests"
 # Lê o appsettings do próprio app: a linha 2 (apps/api/**) já roda a suíte inteira do api.
 LEITOR_APPSETTINGS_API = "apps/api/tests/Buteco.Api.Tests/McpServerDestinationTests.cs"
 
@@ -94,6 +112,8 @@ LEITURAS_CRUZADAS = {
     LEITOR_APPSETTINGS_API: "linha 2 (apps/api/**): lê o appsettings do próprio app; Directory.Build.props cai em tudo",
     LEITOR_CHAVE_DEV: "linha 2 (apps/workers/**) para o appsettings do worker e acréscimo A5 para o do apps/api",
     LEITOR_MOTIVOS_TOKEN_FERRAMENTA: "acréscimo A6 (types/httpTool.ts e components/TokenTestResultAlert.tsx de http-tools)",
+    LEITOR_DESFECHOS_TESTE_OPERACAO: "acréscimo A7 (types/httpToolOperation.ts e components/OperationTestResult.tsx de http-tools)",
+    LEITOR_SEGREDO_MANTIDO: "acréscimo A8 (test/operationPutSecretKept.json de http-tools); o handler e os parâmetros pela linha 2",
 }
 
 FRONTEND = "apps/frontend"
@@ -273,6 +293,10 @@ def acrescimos(caminho: str) -> list[str]:
         extras.append("A5-chave-de-desenvolvimento")
     if caminho in FONTES_MOTIVOS_TOKEN_FERRAMENTA:
         extras.append("A6-motivos-do-token-da-ferramenta")
+    if caminho in FONTES_DESFECHOS_TESTE_OPERACAO:
+        extras.append("A7-desfechos-do-teste-da-operacao")
+    if caminho in FONTES_SEGREDO_MANTIDO:
+        extras.append("A8-segredo-mantido")
     return extras
 
 
@@ -454,6 +478,20 @@ def _planejar_por_regra(repo: Path, m: _Montagem, por_regra: dict[str, list[str]
         for projeto in _dono(projetos, LEITOR_MOTIVOS_TOKEN_FERRAMENTA):
             _dotnet_filtrado(m, projeto, "MotivosDoTokenDaFerramenta", FILTRO_MOTIVOS_TOKEN_FERRAMENTA,
                              "acréscimo A6: " + ", ".join(por_regra["A6-motivos-do-token-da-ferramenta"]))
+
+    # Acréscimo A7: o acordo dos desfechos do "Testar" da operação, no api, lê dois arquivos do frontend.
+    if "A7-desfechos-do-teste-da-operacao" in por_regra:
+        _exigir(repo, LEITOR_DESFECHOS_TESTE_OPERACAO)
+        for projeto in _dono(projetos, LEITOR_DESFECHOS_TESTE_OPERACAO):
+            _dotnet_filtrado(m, projeto, "DesfechosDoTesteDaOperacao", FILTRO_DESFECHOS_TESTE_OPERACAO,
+                             "acréscimo A7: " + ", ".join(por_regra["A7-desfechos-do-teste-da-operacao"]))
+
+    # Acréscimo A8: o acordo do segredo mantido, no api, lê o fixture do corpo que o editor envia.
+    if "A8-segredo-mantido" in por_regra:
+        _exigir(repo, LEITOR_SEGREDO_MANTIDO)
+        for projeto in _dono(projetos, LEITOR_SEGREDO_MANTIDO):
+            _dotnet_filtrado(m, projeto, "SegredoMantido", FILTRO_SEGREDO_MANTIDO,
+                             "acréscimo A8: " + ", ".join(por_regra["A8-segredo-mantido"]))
 
     # Linhas 5 a 7: o frontend.
     nucleo = por_regra.get("5-frontend-nucleo", []) + por_regra.get("7-frontend-resto", [])

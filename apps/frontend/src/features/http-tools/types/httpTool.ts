@@ -68,10 +68,3 @@ export interface HttpToolTokenTestResult {
   failureReason: HttpToolTokenTestFailureReason | string | null;
   message: string | null;
 }
-
-// Só o que esta change lê de uma operação: o `secret` de cada parâmetro, para o aviso dos segredos na troca
-// da URL base (D3). O valor fixo secreto nunca volta da API.
-export interface HttpToolOperationSummary {
-  id: string;
-  parameters: { name: string; secret: boolean }[];
-}

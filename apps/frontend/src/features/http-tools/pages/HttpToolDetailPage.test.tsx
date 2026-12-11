@@ -10,7 +10,8 @@ import {
   getHttpTool,
   testSavedHttpToolToken,
 } from '../api/httpToolsApi';
-import { BEARER_TOOL, OAUTH_TOOL, agentWith, renderAt } from '../test/fixtures';
+import { listHttpToolOperations } from '../api/httpToolOperationsApi';
+import { BEARER_TOOL, OAUTH_TOOL, agentWith, operationWith, renderAt } from '../test/fixtures';
 import type { HttpTool } from '../types/httpTool';
 import { HttpToolDetailPage } from './HttpToolDetailPage';
 
@@ -23,6 +24,11 @@ vi.mock('../api/httpToolsApi', async (importOriginal) => {
     deactivateHttpTool: vi.fn(),
     testSavedHttpToolToken: vi.fn(),
   };
+});
+
+vi.mock('../api/httpToolOperationsApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api/httpToolOperationsApi')>();
+  return { ...actual, listHttpToolOperations: vi.fn() };
 });
 
 vi.mock('../../agents/api/agentsApi', async (importOriginal) => {
@@ -57,6 +63,8 @@ beforeEach(() => {
   vi.mocked(testSavedHttpToolToken).mockReset();
   vi.mocked(listAgents).mockReset();
   vi.mocked(listAgents).mockResolvedValue(AGENTS);
+  vi.mocked(listHttpToolOperations).mockReset();
+  vi.mocked(listHttpToolOperations).mockResolvedValue([]);
 });
 
 describe('HttpToolDetailPage', () => {
@@ -159,5 +167,63 @@ describe('HttpToolDetailPage', () => {
     vi.mocked(getHttpTool).mockRejectedValue(new ApiError(404, 'x'));
     renderAt('/http-tools/zz', '/http-tools/:id', <HttpToolDetailPage />);
     expect(await screen.findByText('Ferramenta não encontrada.')).toBeInTheDocument();
+  });
+
+  // change telas-da-operacao: a tabela de endpoints, para os três papéis.
+  describe('endpoints', () => {
+    const OPERATION = operationWith({ id: 'o1', httpToolId: 'f2' });
+
+    it('Operador: a tabela com o link da função e "Novo endpoint"', async () => {
+      signInAsRole('operador');
+      vi.mocked(listHttpToolOperations).mockResolvedValue([OPERATION]);
+      renderDetail(OAUTH_TOOL);
+
+      expect(await screen.findByRole('link', { name: 'buscar_pedido' })).toHaveAttribute(
+        'href',
+        '/http-tools/f2/operations/o1/edit',
+      );
+      expect(screen.getByRole('link', { name: 'Novo endpoint' })).toBeInTheDocument();
+      expect(listHttpToolOperations).toHaveBeenCalledWith('f2');
+    });
+
+    it('Admin: "Novo endpoint" e a mesma tabela', async () => {
+      signInAsRole('admin');
+      vi.mocked(listHttpToolOperations).mockResolvedValue([OPERATION]);
+      renderDetail(OAUTH_TOOL);
+
+      expect(await screen.findByRole('link', { name: 'buscar_pedido' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Novo endpoint' })).toBeInTheDocument();
+    });
+
+    // GUARDA G126: reprova com "Novo endpoint" para o Leitor.
+    it('Leitor: a linha aparece, a função é texto, e não há "Novo endpoint"', async () => {
+      signInAsRole('leitor');
+      vi.mocked(listHttpToolOperations).mockResolvedValue([OPERATION]);
+      renderDetail(OAUTH_TOOL);
+
+      expect(await screen.findByText('buscar_pedido')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'buscar_pedido' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Novo endpoint')).not.toBeInTheDocument();
+    });
+
+    it('a falha dos endpoints não impede o resto do detalhe', async () => {
+      signInAsRole('operador');
+      vi.mocked(listHttpToolOperations).mockRejectedValue(new ApiError(500, 'erro'));
+      renderDetail(OAUTH_TOOL);
+
+      expect(await screen.findByText('Não foi possível carregar os endpoints.')).toBeInTheDocument();
+      expect(screen.getByTestId('operation-count-row')).toBeInTheDocument();
+      expect(screen.getByTestId('http-tool-agents-card')).toBeInTheDocument();
+    });
+
+    it('com endpoints, nenhum texto do detalhe fala em excluir nem em OpenAPI', async () => {
+      signInAsRole('admin');
+      vi.mocked(listHttpToolOperations).mockResolvedValue([OPERATION]);
+      renderDetail(OAUTH_TOOL);
+
+      await screen.findByRole('link', { name: 'buscar_pedido' });
+      expect(document.body.textContent?.toLowerCase()).not.toContain('exclu');
+      expect(document.body.textContent?.toLowerCase()).not.toContain('openapi');
+    });
   });
 });

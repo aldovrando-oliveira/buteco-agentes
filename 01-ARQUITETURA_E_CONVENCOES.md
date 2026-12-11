@@ -175,6 +175,29 @@ se adivinha lendo o código:
 - **Os motivos do teste de token** são uma lista própria da tela, sem ler a do MCP, amarrada ao enum da API pelo
   `HttpToolFailureReasonWireAgreementTests` (acréscimo A6 do seletor).
 
+**As telas da operação** (`apps/frontend`; `telas-da-operacao`, #348, fatia 7 da #340): a tabela "Endpoints" no
+detalhe da Ferramenta (para os três papéis; o Leitor só lê), e, para Admin e Operador, o editor de endpoint em
+`/http-tools/{id}/operations/new` e `.../{operationId}/edit`, com "O que o agente vê", "Testar" e "Excluir" no
+cabeçalho. O princípio é **a tela não recalcula o que a API faz**: a prévia, o teste e as validações são da API, sobre
+o rascunho do editor; a tela barra só o vazio do path, do nome e da descrição, e o erro que vale é o `400` da API, no
+campo (`parameters[i].<campo>` na célula da linha; o prefixo `operation.` do teste sai antes). O que não se adivinha
+lendo o código:
+
+- **A ordem das chaves é contrato**: o body da operação e a `function` da prévia são lidos por um parser próprio
+  (`utils/orderedJson.ts`), porque o `JSON.parse` põe na frente as chaves numéricas; o body sai da mesma árvore.
+- **O segredo gravado nunca chega à tela**: o campo fica vazio com "Gravado · digite para trocar", e salvar sem tocar
+  manda o parâmetro secreto **sem** a chave `fixedValue`, que o `PUT` da #343 lê como "manter". A API aceita também
+  `""` como "manter"; só a tela impede o vazio. Desmarcar "Secreto", passar a Modelo ou remover a linha descarta o
+  segredo, com o aviso "Descartar valor secreto?" antes do `PUT`. O `HttpToolOperationSecretKeptWireAgreementTests`
+  envia o corpo real da tela (o fixture `test/operationPutSecretKept.json`) e prova pela rota de teste que o segredo
+  continua valendo (acréscimo A8 do seletor).
+- **A tela não mostra se a execução está recusando uma função**: a API não expõe os motivos da reconferência da
+  #345, que ficam no log do worker. A prévia diz de que a função depende para chegar ao agente; as regras que dependem
+  do cadastro reaparecem pela validação da API ao prever, testar ou salvar.
+- **"Testar" num POST, PUT ou PATCH** exige a caixa "Entendo que esta chamada cria ou altera dados de verdade",
+  desmarcada a cada abertura; sem ela, nenhuma chamada sai. Os onze desfechos têm título e nota numa lista própria da
+  tela, amarrada ao enum pelo `HttpToolOperationTestOutcomeWireAgreementTests` (acréscimo A7 do seletor).
+
 **`AgentHttpToolOperation`** (`apps/api`; `vinculo-agente-operacao`, #344, fatia 3 da #340): vínculo
 N:N entre `Agent` e a operação da Ferramenta (`HttpToolOperation`, #343). `AgentId`, `OperationId` e
 uma cópia do `FunctionName` da operação, que existe **só** para o índice único `(AgentId,
