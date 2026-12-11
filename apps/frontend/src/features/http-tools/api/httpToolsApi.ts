@@ -1,7 +1,6 @@
 import type {
   HttpTool,
   HttpToolInput,
-  HttpToolOperationSummary,
   HttpToolTokenTestInput,
   HttpToolTokenTestResult,
 } from '../types/httpTool';
@@ -91,10 +90,6 @@ export function activateHttpTool(id: string): Promise<HttpTool> {
 
 export function deactivateHttpTool(id: string): Promise<HttpTool> {
   return request<HttpTool>(`/http-tools/${id}/deactivate`, { method: 'POST' });
-}
-
-export function listHttpToolOperations(id: string): Promise<HttpToolOperationSummary[]> {
-  return request<HttpToolOperationSummary[]>(`/http-tools/${id}/operations`);
 }
 
 export function testUnsavedHttpToolToken(

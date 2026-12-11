@@ -72,6 +72,15 @@ o versionamento segue
   Ferramenta. O Operador edita sem trocar a URL base nem a URL de token e não entra no OAuth; o Admin que troca a
   URL base é avisado de quantas operações têm valor fixo secreto. A resposta de `/http-tools` ganha
   `operationCount`. As operações ainda são só pela API até a #348.
+- **Telas das operações da Ferramenta no painel** (#348, fatia 7 da #340): a tabela "Endpoints" no detalhe da
+  Ferramenta (verbo, função, path, o que o modelo preenche, os valores fixos com o secreto como `••••`, "Confirmar
+  com o contato" e os agentes; o Leitor só lê), e, para Admin e Operador, o editor de endpoint
+  (`/http-tools/{id}/operations/new` e `.../{operationId}/edit`) com a requisição, a função, os parâmetros, a árvore
+  do body e os efeitos e limites. "O que o agente vê" mostra a função exata que a API devolve para o rascunho, e
+  "Testar" chama a API de verdade, exigindo a confirmação em POST, PUT e PATCH, com a requisição enviada, a resposta
+  e o que volta ao modelo. "Excluir" fica no cabeçalho da edição, com modal que nomeia os agentes. O segredo gravado
+  nunca chega à tela: salvar sem tocar no campo o mantém, e descartá-lo pede confirmação. A ordem dos campos do body
+  é preservada da tela até o modelo, inclusive com nomes numéricos.
 
 ### Changed
 

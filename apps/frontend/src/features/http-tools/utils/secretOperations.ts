@@ -1,9 +1,9 @@
-import type { HttpToolOperationSummary } from '../types/httpTool';
+import type { HttpToolOperationParameter } from '../types/httpToolOperation';
 
 // Quantas operações têm pelo menos um valor fixo secreto: o N do aviso da troca da URL base (requisito da
 // #343, decidido na revisão da proposta da #347; change telas-catalogo-de-ferramentas, D3). Conta
 // operações, não parâmetros: uma operação com dois segredos conta uma vez.
-export function operationsWithSecrets(operations: HttpToolOperationSummary[]): number {
+export function operationsWithSecrets(operations: { parameters: Pick<HttpToolOperationParameter, 'secret'>[] }[]): number {
   return operations.filter((operation) =>
     operation.parameters.some((parameter) => parameter.secret),
   ).length;

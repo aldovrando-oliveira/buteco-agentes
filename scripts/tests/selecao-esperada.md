@@ -57,6 +57,9 @@ que não existe na árvore conta como apagado.
 | `apps/frontend/src/components/outbound-auth/urlChanged.ts` | FE-FOLHA, `Buteco.OutboundDestinations.Tests[ListaDeEspacos]` | linha 6 + A3: o teste de acordo da lib lê a lista de espaços das pontas deste arquivo (#326; no bloco compartilhado desde a #347) |
 | `apps/frontend/src/features/http-tools/types/httpTool.ts` | FE-FOLHA, `Buteco.Api.Tests[MotivosDoTokenDaFerramenta]` | linha 6 + A6: o acordo dos motivos do teste de token da Ferramenta, no api, lê a união deste arquivo (#347) |
 | `apps/frontend/src/features/http-tools/components/TokenTestResultAlert.tsx` | FE-FOLHA, `Buteco.Api.Tests[MotivosDoTokenDaFerramenta]` | linha 6 + A6: o mesmo acordo lê o `Record` de orientações deste arquivo (#347) |
+| `apps/frontend/src/features/http-tools/types/httpToolOperation.ts` | FE-FOLHA, `Buteco.Api.Tests[DesfechosDoTesteDaOperacao]` | linha 6 + A7: o acordo dos desfechos do "Testar" da operação, no api, lê a união deste arquivo (#348) |
+| `apps/frontend/src/features/http-tools/components/OperationTestResult.tsx` | FE-FOLHA, `Buteco.Api.Tests[DesfechosDoTesteDaOperacao]` | linha 6 + A7: o mesmo acordo lê o `Record` dos desfechos deste arquivo (#348) |
+| `apps/frontend/src/features/http-tools/test/operationPutSecretKept.json` | FE-FOLHA, `Buteco.Api.Tests[SegredoMantido]` | linha 6 + A8: o acordo do segredo mantido, no api, envia este corpo no PUT (#348) |
 | `apps/frontend/package.json` | FE-INTEIRO, `Buteco.Api.Tests[Versao]` | linha 7 + A2 |
 | `apps/frontend/vite.config.ts` | FE-INTEIRO | linha 7 |
 | `apps/frontend/index.html` | FE-INTEIRO | linha 7 (o `nginxHeaders.test.ts` lê o arquivo e está no Vitest inteiro) |

@@ -20831,3 +20831,43 @@ O `docs/inventario-testes.md` ganhou a conferência da #343 por cima da versão 
 - **#348:** a tabela de endpoints no detalhe, o formulário da operação e o modal "Testar"; o `operationCount` já está na resposta (rascunho de comentário pronto).
 - **#349:** a aba Ferramentas do agente; o `httpTools` do agente já está no tipo do frontend, opcional (rascunho de comentário pronto).
 - **Ambiente (#370):** as rodadas de guarda deixam contêineres pgvector de pé; antes de um fechamento, contar os contêineres e a memória livre da VM.
+
+## `telas-da-operacao` — As telas das operações da Ferramenta (#348)
+
+**Change proposta e implementada em 11/12/2026**, na branch `feat/348-telas-da-operacao`, num worktree próprio a partir de `a53465b` (merge do PR #373, a #347). É a fatia 7 das Ferramentas REST (#340): as operações da Ferramenta passam a ser geridas pelo painel. A aba Ferramentas do agente fica para a #349. **A #347 e a #348 vão juntas para produção**, e a homologação no navegador das duas é feita depois deste merge (convenção 14).
+
+**O que entrou:**
+
+- **Tabela "Endpoints" no detalhe da Ferramenta**, para os três papéis: verbo, função, path, o que o modelo preenche, os valores fixos (o secreto como `••••`), "Confirmar com o contato" e os agentes de cada endpoint (de `GET /agents`). "Novo endpoint" e o link da função só para Admin e Operador; o Leitor só lê. Sem importação de OpenAPI e sem coluna de ações.
+- **Editor de endpoint** (`/http-tools/{id}/operations/new` e `.../{operationId}/edit`, guarda de Admin e Operador), em página: Requisição (verbo GET, POST, PUT e PATCH; as etiquetas "`{x}` declarado" / "`{x}` sem parâmetro"), Função, Parâmetros, Body (árvore, só em POST, PUT e PATCH) e Efeitos e limites. No cabeçalho, à direita: "O que o agente vê", "Testar" e, na edição, "Excluir" (modal que nomeia os agentes vinculados).
+- **"O que o agente vê"**: a `function` que a API devolve para o rascunho, na ordem dela, o resumo, "Fica na ferramenta" e a nota de que a função depende do vínculo, da Ferramenta ativa e da conferência da execução. **"Testar"**: o formulário de argumentos sai da prévia; em POST, PUT e PATCH, "Executar" só com a caixa "Entendo que esta chamada cria ou altera dados de verdade", desmarcada a cada abertura; o resultado com a requisição enviada, a resposta e o que volta ao modelo, e os onze desfechos com título e nota.
+- **O segredo gravado nunca chega à tela.** O campo fica vazio, com "Gravado · digite para trocar". Salvar sem tocar manda o parâmetro secreto **sem** a chave `fixedValue` ("manter"), nunca `""`; digitar manda o valor ("trocar"); desmarcar "Secreto", passar a Modelo ou remover a linha descarta, com o aviso "Descartar valor secreto?" antes do `PUT`. O fixture `test/operationPutSecretKept.json` é o corpo do `PUT` que a tela envia ao mudar só a descrição: o teste da tela o compara chave a chave, e o `HttpToolOperationSecretKeptWireAgreementTests` do `apps/api` o envia e prova pela rota de teste da operação salva que o segredo continua valendo, sem que nenhuma resposta o traga (acréscimo A8 do seletor).
+- **A ordem do body preservada da tela até o modelo**, inclusive com nomes numéricos: o body da operação e a `function` da prévia são lidos por um parser próprio (`utils/orderedJson.ts`), e o body sai da mesma árvore (G112).
+- **`apps/api`, só testes**: os acordos A7 (`HttpToolOperationTestOutcomeWireAgreementTests`, os desfechos da tela contra o enum) e A8. Nenhum código de produção mudou no `apps/api`, no `apps/workers` nem em `libs/`.
+- **Docs**: `docs/conventions.md` ganha "JSON cuja ordem das chaves é contrato" e o "Excluir" no cabeçalho da edição do registro sem detalhe próprio; `01` ganha as telas da operação; o inventário de testes ganha as duas classes.
+
+**Decisões do dono:** D1 (editor em página), D2 ("Excluir" no cabeçalho da edição), D3 (parser ordenado), D6 (`409` no aviso do formulário), D8 (a tela não mostra estado de execução por operação), D9 (o Leitor vê a tabela), os textos dos onze desfechos e o acordo A7, na aprovação da proposta; o segredo gravado na edição (manter, trocar e descartar com aviso) acrescentado pelo dono antes do apply.
+
+**O que a implementação mediu** (divergências 1 a 10 no `design.md`):
+
+- **`AuthenticationFailed`** cobre também o 401 ou 403 da API quando há token OAuth (com `request` e `response`), e não só a falha antes da chamada; a nota mudou na 1.1.
+- **A API aceita `""` como "manter"** num secreto da edição. Só a tela impede o vazio; quem chama a API direto e manda `""` querendo apagar vê o segredo antigo continuar valendo. Aberta a **#374** para o `PUT` recusar o vazio com `400`.
+- O estado do editor mora numa peça de página (`pages/OperationEditor.tsx`), pela convenção de que componente apresentacional não usa hook de query; o teste do cadastro usa o Mantine com `env="test"` (o `hideDetached` do Popover esconde a lista do `Select` no jsdom); os testes de página colam o texto em vez de digitar (o arquivo do cadastro somava 206 s com a CPU limitada).
+
+**Suítes, baseline em `a53465b` e fechamento na árvore da change, uma de cada vez pelo lock, comparadas por nome de caso (`compare-trx.py` e o JSON do Vitest):**
+
+- `apps/api`: 2639 e 1 ignorado de 2640 (497 s, CPU mínima 44, mediana 58) → 2643 e 1 ignorado de 2644 (762 s, CPU mínima 27, mediana 41). 4 novos, todos da change (os 2 do A7 e os 2 do A8); nenhum caso da baseline ausente ou com outro resultado.
+- `apps/frontend`: 3232/3232 em 237 arquivos (232 s, CPU mínima 48, mediana 60) → 3429/3429 em 255 arquivos (255 s, CPU mínima 51, mediana 65), na terceira rodada. 197 casos novos, todos da change; nenhum da baseline ausente ou com outro resultado. A primeira rodada reprovou 6 casos por timeout de 15 s com a CPU limitada a 32 (dois do cadastro de endpoint, dois do cadastro da Ferramenta e dois do formulário MCP): **reprovada pelos dois casos do cadastro de endpoint, corrigida** pela troca da digitação por `paste` (divergência 10). A segunda reprovou 1 caso alheio à change (`KnowledgeBaseCreatePage.sync`, timeout de 15 s, CPU mínima 27): inconclusiva.
+- `apps/inbox`: 362/362 nos dois lados; a primeira rodada do fechamento reprovou 1 caso alheio (`DebounceSweepServiceTests`, CPU mínima 27), inconclusiva, e a segunda passou 362/362 com CPU 100.
+- Iguais nos dois lados, caso a caso: `apps/workers` 577/577, `apps/connectors` 339 e 1 ignorado de 340, `CrossAppTaskStoreCompatibility` 24/24, `InboxOrchestratorRoundTrip` 16/16, `ApiConnectorsRoundTrip` 12/12, `HttpToolContract` 136/136, `OutboundDestinations` 126/126, `ProviderCatalog` 6/6; `tsc -b`, `lint`, `check-docs.py`, os testes de `scripts/` e `openspec validate --specs --strict` sem erro.
+- **Plano do seletor sobre o diff**: pede tudo, porque a change toca `apps/api`; um diff só com o fixture pede o filtro do A8, e um só com o `Record` dos desfechos, o do A7.
+
+**Os guardas (convenção 15)**, pelo `guardas-348.py`, cada um com só o defeito nomeado, o arquivo restaurado com sha256 conferido e `os.utime`, build limpo depois: os G1–G111 reprovaram na árvore do início e na da change, 110 de 110 em cada uma (o G51 saiu na #345). Os desta change, na da change (reprovados/total da suíte do guarda): G112 o cliente das operações lendo com `response.json()` 3/11; G113 a árvore → schema em ordem alfabética 3/40; G114 o secreto gravado enviado com `fixedValue` vazio 8/45; G115 o valor fixo secreto mostrado na tabela 1/5; G116 "Executar" habilitado num POST sem a caixa 5/31; G117 `confirmSideEffects` sempre `true` 1/31; G118 a prévia montada no cliente 7/26; G119 o `400` do salvar só como notificação genérica 4/27; G120 o prefixo `operation.` não removido 1/7; G121 o body enviado num GET 1/26; G122 remover um `object` sem os filhos 2/19; G123 desfecho novo só na API 2/2; G124 o desfecho desconhecido com a nota de outro 1/17; G125 o A7 fora do seletor 2/17; G126 "Novo endpoint" para o Leitor 1/13; G127 as rotas do editor abertas para o Leitor 4/83; G128 um "Excluir" na tabela do detalhe 1/13; G129 o `DELETE` sem o modal 5/27; G130 descartar o segredo sem o aviso 4/27; G131 o segredo digitado e apagado deixa de manter 2/27; G132 o fixture do A8 com `fixedValue` 1/2; G133 o A8 fora do seletor 1/17.
+
+**Ambiente:** a regra desta linha (#347–#349) foi usada uma vez, com o lock tomado: `podman rm -af` em dois pgvector órfãos de rodadas de guarda.
+
+### Para as próximas
+
+- **#349:** a aba Ferramentas do agente; o `HttpToolOperation` completo, o `agentsUsingOperation` e o parser ordenado já estão no frontend (rascunho de comentário pronto).
+- **#374:** o `PUT` de operação recusar `fixedValue: ""` num secreto com `400`.
+- **Homologação no navegador** da #347 e da #348 juntas, depois deste merge (lista pronta nos rascunhos da change).

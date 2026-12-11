@@ -30,6 +30,9 @@ const TABELA: Array<{ rota: string; entram: PapelDeTeste[] }> = [
   { rota: '/mcp-servers/new', entram: ['admin', 'operador'] },
   { rota: '/mcp-servers/m1/edit', entram: ['admin', 'operador'] },
   { rota: '/http-tools/f1/edit', entram: ['admin', 'operador'] },
+  // O editor de endpoint (change telas-da-operacao, D1).
+  { rota: '/http-tools/f1/operations/new', entram: ['admin', 'operador'] },
+  { rota: '/http-tools/f1/operations/o1/edit', entram: ['admin', 'operador'] },
   { rota: '/knowledge-bases/new', entram: ['admin', 'operador'] },
   { rota: '/knowledge-bases/k1/edit', entram: ['admin', 'operador'] },
   { rota: '/channels/new', entram: ['admin', 'operador'] },
@@ -187,6 +190,30 @@ describe('guarda de rota por papel', () => {
     expect(await screen.findByText('Você não tem acesso a esta página.')).toBeInTheDocument();
     expect(urls.filter((u) => u.includes('/http-tools'))).toEqual([]);
   });
+
+  // Spec `panel-roles`, o editor de endpoint (change telas-da-operacao). GUARDA G127: reprova com as rotas do
+  // editor abertas para o Leitor.
+  it.each([
+    ['/http-tools/f1/operations/new', '/http-tools/f1'],
+    ['/http-tools/f1/operations/o1/edit', '/http-tools/f1/operations/o1'],
+  ])('Operador no editor de endpoint (%s)', async (rota, chamada) => {
+    signInAsRole('operador');
+    renderAt(rota);
+
+    await vi.waitFor(() => expect(urls.some((u) => u.endsWith(chamada))).toBe(true));
+    expect(screen.queryByText('Você não tem acesso a esta página.')).not.toBeInTheDocument();
+  });
+
+  it.each(['/http-tools/f1/operations/new', '/http-tools/f1/operations/o1/edit'])(
+    'Leitor no editor de endpoint (%s)',
+    async (rota) => {
+      signInAsRole('leitor');
+      renderAt(rota);
+
+      expect(await screen.findByText('Você não tem acesso a esta página.')).toBeInTheDocument();
+      expect(urls.filter((u) => u.includes('/http-tools/f1/operations'))).toEqual([]);
+    },
+  );
 
   it.each(['/http-tools', '/http-tools/f1'])('Leitor em %s: a página carrega', async (rota) => {
     signInAsRole('leitor');

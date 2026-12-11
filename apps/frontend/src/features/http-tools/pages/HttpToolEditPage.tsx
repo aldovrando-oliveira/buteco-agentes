@@ -8,11 +8,8 @@ import { BackLink } from '../../../components/layout/BackLink';
 import { is403 } from '../../../utils/failureNotice';
 import { notifyFailure } from '../../../utils/notifyFailure';
 import { ApiError } from '../api/httpToolsApi';
-import {
-  useHttpToolOperationsQuery,
-  useHttpToolQuery,
-  useUpdateHttpToolMutation,
-} from '../api/useHttpTools';
+import { useHttpToolQuery, useUpdateHttpToolMutation } from '../api/useHttpTools';
+import { useHttpToolOperationsQuery } from '../api/useHttpToolOperations';
 import { HttpToolForm } from '../components/HttpToolForm';
 import type { HttpToolInput } from '../types/httpTool';
 import { operationsWithSecrets } from '../utils/secretOperations';

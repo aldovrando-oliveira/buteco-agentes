@@ -4,7 +4,6 @@ import {
   createHttpTool,
   deactivateHttpTool,
   getHttpTool,
-  listHttpToolOperations,
   listHttpTools,
   testSavedHttpToolToken,
   testUnsavedHttpToolToken,
@@ -18,15 +17,6 @@ export function useHttpToolsQuery() {
 
 export function useHttpToolQuery(id: string) {
   return useQuery({ queryKey: ['http-tools', id], queryFn: () => getHttpTool(id) });
-}
-
-// Só o Admin consulta as operações na edição (D3): o Operador não vê o aviso dos segredos e não paga a chamada.
-export function useHttpToolOperationsQuery(id: string, options: { enabled: boolean }) {
-  return useQuery({
-    queryKey: ['http-tools', id, 'operations'],
-    queryFn: () => listHttpToolOperations(id),
-    enabled: options.enabled,
-  });
 }
 
 function useWriteMutation<V>(mutationFn: (variables: V) => Promise<HttpTool>) {

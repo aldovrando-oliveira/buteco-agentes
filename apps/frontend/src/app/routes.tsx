@@ -20,6 +20,8 @@ import { HttpToolListPage } from '../features/http-tools/pages/HttpToolListPage'
 import { HttpToolDetailPage } from '../features/http-tools/pages/HttpToolDetailPage';
 import { HttpToolCreatePage } from '../features/http-tools/pages/HttpToolCreatePage';
 import { HttpToolEditPage } from '../features/http-tools/pages/HttpToolEditPage';
+import { HttpToolOperationCreatePage } from '../features/http-tools/pages/HttpToolOperationCreatePage';
+import { HttpToolOperationEditPage } from '../features/http-tools/pages/HttpToolOperationEditPage';
 import { McpServerCreatePage } from '../features/mcp-servers/pages/McpServerCreatePage';
 import { McpServerDetailPage } from '../features/mcp-servers/pages/McpServerDetailPage';
 import { McpServerEditPage } from '../features/mcp-servers/pages/McpServerEditPage';
@@ -126,6 +128,10 @@ export const appRoutes: RouteObject[] = createRoutesFromElements(
           </Route>
           <Route element={<RequirePapel papeis={ADMIN_E_OPERADOR} />}>
             <Route path=":id/edit" element={<HttpToolEditPage />} />
+            {/* O editor de endpoint (change telas-da-operacao, D1): Admin e Operador, como as escritas das
+                operações no apps/api. */}
+            <Route path=":id/operations/new" element={<HttpToolOperationCreatePage />} />
+            <Route path=":id/operations/:operationId/edit" element={<HttpToolOperationEditPage />} />
           </Route>
         </Route>
         <Route path="knowledge-bases">

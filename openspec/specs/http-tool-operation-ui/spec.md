@@ -1,5 +1,12 @@
-## ADDED Requirements
+# http-tool-operation-ui Specification
 
+## Purpose
+As telas das operações da Ferramenta no `apps/frontend`: a tabela de endpoints do detalhe, o editor de endpoint
+(cadastro e edição), o segredo gravado na edição, "O que o agente vê", "Testar" com o resultado e os desfechos, a
+exclusão do endpoint e os acordos com a API (os desfechos do teste e o segredo mantido). A tela não recalcula o que a
+API faz: a prévia, o teste e as validações são da API, sobre o rascunho do editor.
+
+## Requirements
 ### Requirement: Tabela de endpoints no detalhe da Ferramenta
 O detalhe da Ferramenta (`/http-tools/{id}`) SHALL ter o card "Endpoints", para os três papéis, a partir de `GET
 /http-tools/{id}/operations`, com uma linha por operação, na ordem da API, e as colunas:
@@ -364,7 +371,7 @@ A lista de desfechos da tela SHALL ter um título e uma nota para cada um dos on
 | `ServerError` | Erro do servidor da API | Você vê o corpo; o modelo recebe só o texto fixo de erro com o status, sem o corpo. |
 | `InvalidArguments` | Argumentos inválidos | Nenhuma requisição foi feita. O modelo recebe a lista dos problemas. |
 | `DestinationBlocked` | Destino recusado | A URL base salva aponta para um endereço que esta instalação não acessa. Nenhuma requisição saiu; o modelo recebe só um texto fixo. |
-| `AuthenticationFailed` | Falha de autenticação | A autenticação da Ferramenta falhou antes da chamada. O modelo recebe só um texto fixo. |
+| `AuthenticationFailed` | Falha de autenticação | O token OAuth não foi obtido, e nada foi enviado à API, ou a API recusou o token (401 ou 403). O modelo recebe só um texto fixo. |
 | `NetworkFailure` | Falha de rede | A API não respondeu. O modelo recebe só um texto fixo. |
 | `Timeout` | Prazo esgotado | A chamada passou do timeout efetivo. O modelo recebe só um texto fixo. |
 | `SavedConfigurationInvalid` | Configuração salva inutilizável | A Ferramenta salva não pode ser usada. Na execução, as funções dela saem do agente, e o modelo não recebe nada. |
@@ -448,3 +455,4 @@ Ferramenta segura.
 #### Scenario: Cancelar a exclusão
 - **WHEN** o Operador aciona "Cancelar" no modal
 - **THEN** o modal fecha, e nenhum `DELETE` é feito
+

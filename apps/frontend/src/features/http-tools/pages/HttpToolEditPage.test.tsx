@@ -5,13 +5,14 @@ import { signInAsRole } from '../../../test/authFakes';
 import {
   ApiError,
   getHttpTool,
-  listHttpToolOperations,
   testSavedHttpToolToken,
   testUnsavedHttpToolToken,
   updateHttpTool,
 } from '../api/httpToolsApi';
-import { BEARER_TOOL, OAUTH_TOOL, renderAt } from '../test/fixtures';
-import type { HttpTool, HttpToolOperationSummary } from '../types/httpTool';
+import { listHttpToolOperations } from '../api/httpToolOperationsApi';
+import { BEARER_TOOL, OAUTH_TOOL, operationWith, param, renderAt } from '../test/fixtures';
+import type { HttpTool } from '../types/httpTool';
+import type { HttpToolOperation } from '../types/httpToolOperation';
 import { HttpToolEditPage } from './HttpToolEditPage';
 
 vi.mock('../api/httpToolsApi', async (importOriginal) => {
@@ -20,10 +21,14 @@ vi.mock('../api/httpToolsApi', async (importOriginal) => {
     ...actual,
     getHttpTool: vi.fn(),
     updateHttpTool: vi.fn(),
-    listHttpToolOperations: vi.fn(),
     testSavedHttpToolToken: vi.fn(),
     testUnsavedHttpToolToken: vi.fn(),
   };
+});
+
+vi.mock('../api/httpToolOperationsApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api/httpToolOperationsApi')>();
+  return { ...actual, listHttpToolOperations: vi.fn() };
 });
 
 const navigateMock = vi.fn();
@@ -37,10 +42,13 @@ vi.mock('@mantine/notifications', async (importOriginal) => {
   return { ...actual, notifications: { ...actual.notifications, show: vi.fn() } };
 });
 
-const op = (id: string, secrets: boolean[]): HttpToolOperationSummary => ({
-  id,
-  parameters: secrets.map((secret, index) => ({ name: `p${index}`, secret })),
-});
+const op = (id: string, secrets: boolean[]): HttpToolOperation =>
+  operationWith({
+    id,
+    parameters: secrets.map((secret, index) =>
+      param(`p${index}`, secret ? { source: 'Fixed', required: true, secret } : {}),
+    ),
+  });
 
 function renderEdit(tool: HttpTool) {
   vi.mocked(getHttpTool).mockResolvedValue(tool);

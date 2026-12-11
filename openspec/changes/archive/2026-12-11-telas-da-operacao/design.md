@@ -196,8 +196,10 @@ arquivos reais e compara com a serialização do enum (convenções 11 e 12), no
 dos testes do seletor.
 
 Os títulos e as notas dos onze desfechos estão na spec e são proposta para o dono aprovar. Duas frases foram escritas
-com cuidado para não afirmar além do que a API garante: `AuthenticationFailed` diz "antes da chamada" (o 401 da API é
-um 4xx entregue, não este desfecho; reconferir em 1.1), e `DestinationBlocked` diz "nenhuma requisição saiu".
+com cuidado para não afirmar além do que a API garante: `DestinationBlocked` diz "nenhuma requisição saiu", e
+`AuthenticationFailed` cobre os dois casos do `HttpToolOperationTester` (divergência achada na 1.1: a proposta dizia
+só "antes da chamada"): a falha ao obter o token OAuth, sem `request`, e o 401 ou 403 da API quando há token OAuth,
+com `request` e `response`. Com Bearer ou header customizado, o 401 é um 4xx entregue (`Delivered`).
 
 ### D11. Tabela de endpoints
 
@@ -304,7 +306,7 @@ No `apps/api`, só os testes de acordo (D10 e o A8 de D5); nenhum código de pro
 | G128 | um "Excluir" na tabela do detalhe | asserção negativa do detalhe |
 | G129 | o `DELETE` enviado sem o modal | teste do `DeleteOperationModal` |
 | G130 | descartar o segredo gravado sem o aviso (Modelo ou "Secreto" desmarcado salva direto) | teste da edição |
-| G131 | o segredo digitado e apagado enviado com `fixedValue: ""` | teste de `operationParameters` e do editor |
+| G131 | o segredo digitado e apagado deixa de manter (digitar tira a marca do gravado; ver divergência 6) | teste da edição |
 | G132 | o fixture do A8 com `fixedValue` no secreto | `HttpToolOperationSecretKeptWireAgreementTests` |
 | G133 | o A8 fora do seletor | testes do seletor |
 
@@ -336,3 +338,39 @@ do dono). Reversão: reverter o PR.
 
 Nenhuma de produto além da aprovação dos textos novos (D12) e da tabela dos desfechos. As decisões que o pedido
 deixou ao design estão em D1 (página), D2 (onde mora "Excluir"), D8 (os motivos da execução) e D9 (o Leitor).
+
+## Divergências da implementação (convenção 9)
+
+1. **O estado do editor mora numa peça de página, `pages/OperationEditor.tsx`**, e não no `OperationForm`. A convenção do
+   frontend proíbe componente apresentacional com hook de query ou mutation, e o rascunho é de três consumidores (o
+   salvar, "O que o agente vê" e "Testar", com o cabeçalho fora do formulário). As duas páginas só carregam a Ferramenta
+   e a operação e montam o editor. O `OperationTestModal` recebe a chamada do teste por prop (`onExecute`). Vieram
+   também `utils/operationDraft.ts` (o rascunho e o corpo enviado), `utils/argumentsState.ts` (os argumentos do teste,
+   fora do componente pela regra do Fast Refresh) e o fixture `test/operationPutSecretKept.json`.
+2. **O texto de `AuthenticationFailed` mudou na 1.1.** O `HttpToolOperationTester` o devolve em dois casos: a falha ao
+   obter o token OAuth, sem `request`, e o 401 ou 403 da API quando há token OAuth, com `request` e `response`. A nota
+   passou a "O token OAuth não foi obtido, e nada foi enviado à API, ou a API recusou o token (401 ou 403). O modelo
+   recebe só um texto fixo." Com Bearer ou header customizado, o 401 é um 4xx entregue (`Delivered`).
+3. **A prévia não diz nada da credencial** (conferido na 1.1): "Fica na ferramenta" mostra o tipo de autenticação da
+   própria Ferramenta, já carregada pela página, e "Autenticação: Nenhuma" sem autenticação.
+4. **A API aceita `""` como "manter"** num secreto da edição (`IsNullOrEmpty` em `HttpToolOperationRules`), além da
+   chave ausente. Por isso a regra "nunca mandar vazio" é só da tela, e os guardas que a protegem (G114, G131) reprovam
+   pelo teste da tela; o A8 prova a outra metade, que a chave ausente mantém. Quem chama a API direto e manda `""`
+   querendo apagar vê o segredo antigo continuar valendo: aberta a #374 para o `PUT` recusar o vazio com `400`.
+5. **Os acréscimos A7 e A8 estão documentados onde o A6 está**, no `01-ARQUITETURA_E_CONVENCOES.md` e no
+   `docs/inventario-testes.md`; o `docs/development.md` não lista os acréscimos do seletor, e não mudou.
+6. **O G131** foi definido pelo defeito que a implementação pode ter: como o campo vazio é sempre "sem a chave", o
+   digitado e apagado só deixa de manter se digitar tirar a marca do gravado (`saved: null`), o que faria o salvar
+   descartar o segredo. É esse o defeito reintroduzido; o teste "digitado e apagado volta a manter" reprova.
+7. **O teste do cadastro renderiza o Mantine com `env="test"`** (parâmetro opcional `mantineEnv` do `renderAt` da
+   feature). Sem ele, o `hideDetached` do Popover esconde a lista do `Select` no jsdom, onde toda caixa mede zero. Os
+   outros testes da feature, os da #347 inclusive, continuam sem o parâmetro.
+8. **O `Textarea` sem `autosize`**: o autosize do Mantine quebra no jsdom (`addEventListener` de indefinido), e o resto
+   do painel não o usa.
+9. **A rodada dos G1–G111 na árvore do início foi partida em três**: a primeira, logo depois da baseline, foi
+   interrompida com SIGINT durante o G22 para liberar o lock da iteração (o `finally` restaurou o arquivo; a árvore do
+   início ficou limpa); os G23–G111 rodaram no encadeamento dos guardas, e o G22 sozinho no fim.
+10. **Os testes de página da change colam o texto em vez de digitar** (`typeIn`: clique e `paste`). Digitando, cada tecla
+   renderizava o editor inteiro, e o arquivo do cadastro somou 206 s no primeiro fechamento, com a CPU limitada a 27–41,
+   onde dois casos dele passaram do teto de 15 s (com casos da #347 e do MCP que a change não toca). Nenhuma asserção
+   mudou; os guardas que dependem desses testes (G113, G114, G116–G119, G121, G129–G131) rodaram de novo e reprovaram.

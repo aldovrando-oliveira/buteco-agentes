@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { theme } from '../../../theme';
 import type { Agent } from '../../agents/types/agent';
 import type { HttpTool } from '../types/httpTool';
+import type { HttpToolOperation, HttpToolOperationParameter } from '../types/httpToolOperation';
 
 export const BEARER_TOOL: HttpTool = {
   id: 'f1',
@@ -60,10 +61,17 @@ export function agentWith(id: string, name: string, httpTools: Agent['httpTools'
   };
 }
 
-export function renderAt(path: string, routePath: string, element: ReactNode) {
+// `mantineEnv: 'test'` (change telas-da-operacao): o Mantine desliga o `hideDetached` do Popover, que no jsdom (toda
+// caixa mede zero) esconde a lista de um Select como se o campo estivesse fora de vista.
+export function renderAt(
+  path: string,
+  routePath: string,
+  element: ReactNode,
+  options: { mantineEnv?: 'test' } = {},
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <MantineProvider theme={theme}>
+    <MantineProvider theme={theme} env={options.mantineEnv}>
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={[path]}>
           <Routes>
@@ -77,4 +85,47 @@ export function renderAt(path: string, routePath: string, element: ReactNode) {
 
 export function renderPlain(element: ReactNode) {
   return renderAt('/', '/', element);
+}
+
+// Operações (change telas-da-operacao). O valor fixo secreto nunca vem da API: `fixedValue: null`.
+export function param(
+  name: string,
+  overrides: Partial<HttpToolOperationParameter> = {},
+): HttpToolOperationParameter {
+  return {
+    name,
+    location: 'Query',
+    type: 'String',
+    source: 'Model',
+    required: false,
+    description: null,
+    fixedValue: null,
+    secret: false,
+    ...overrides,
+  };
+}
+
+export const secretParam = (name: string, location: HttpToolOperationParameter['location'] = 'Query') =>
+  param(name, { location, source: 'Fixed', required: true, secret: true });
+
+export function operationWith(overrides: Partial<HttpToolOperation> = {}): HttpToolOperation {
+  return {
+    id: 'o1',
+    httpToolId: 'f1',
+    method: 'GET',
+    path: '/pedidos/{id}',
+    functionName: 'buscar_pedido',
+    functionDescription: 'Busca um pedido pelo número.',
+    askConfirmation: false,
+    timeoutSeconds: null,
+    responseMaxCharacters: null,
+    parameters: [
+      param('id', { location: 'Path', required: true, description: 'Número do pedido.' }),
+      secretParam('api_key'),
+    ],
+    body: null,
+    createdAt: '2026-12-01T10:00:00Z',
+    updatedAt: '2026-12-01T10:00:00Z',
+    ...overrides,
+  };
 }

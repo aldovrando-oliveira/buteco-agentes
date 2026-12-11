@@ -49,6 +49,8 @@ describe('O 403 na carga da página', () => {
     ['/http-tools', 'Não foi possível carregar as ferramentas.'],
     ['/http-tools/f1', 'Não foi possível carregar a ferramenta.'],
     ['/http-tools/f1/edit', 'Não foi possível carregar a ferramenta.'],
+    ['/http-tools/f1/operations/new', 'Não foi possível carregar a ferramenta.'],
+    ['/http-tools/f1/operations/o1/edit', 'Não foi possível carregar o endpoint.'],
     ['/knowledge-bases', 'Não foi possível carregar as bases de conhecimento.'],
     ['/knowledge-bases/k1', 'Não foi possível carregar a base de conhecimento.'],
     ['/knowledge-bases/k1/edit', 'Não foi possível carregar a base de conhecimento.'],
