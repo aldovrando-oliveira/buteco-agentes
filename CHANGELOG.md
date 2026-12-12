@@ -81,6 +81,14 @@ o versionamento segue
   e o que volta ao modelo. "Excluir" fica no cabeçalho da edição, com modal que nomeia os agentes. O segredo gravado
   nunca chega à tela: salvar sem tocar no campo o mantém, e descartá-lo pede confirmação. A ordem dos campos do body
   é preservada da tela até o modelo, inclusive com nomes numéricos.
+- **Aba Ferramentas do agente no painel** (#349, fatia 8 da #340, a última): a aba ganha duas seções, "Servidores
+  MCP" (igual) e "Ferramentas", onde Admin e Operador escolhem as funções de cada Ferramenta que o agente usa. O
+  vínculo é por função; a caixa da Ferramenta marca ou desmarca todas e fica intermediária com parte, e o resumo diz
+  "N de M selecionadas". A Ferramenta inativa aparece com selo e aviso. Enquanto uma seção tem alteração não salva, a
+  outra fica travada; a barra é uma só, com "Salvar vínculo" nas duas. Duas Ferramentas com função de mesmo nome são
+  avisadas antes de salvar, e o "Salvar vínculo" fica desabilitado; com tool MCP, de conhecimento ou de delegação, uma
+  nota diz que a função chega ao modelo com outro nome. O contador da aba soma servidores MCP e Ferramentas
+  vinculadas. Com isso, as Ferramentas REST ficam completas no painel.
 
 ### Changed
 

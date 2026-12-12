@@ -198,6 +198,28 @@ lendo o código:
   desmarcada a cada abertura; sem ela, nenhuma chamada sai. Os onze desfechos têm título e nota numa lista própria da
   tela, amarrada ao enum pelo `HttpToolOperationTestOutcomeWireAgreementTests` (acréscimo A7 do seletor).
 
+**A aba Ferramentas do agente** (`apps/frontend`; `aba-ferramentas-do-agente`, #349, fatia 8 da #340): a aba tem duas
+seções, "Servidores MCP" (a de antes) e "Ferramentas", que vincula operações pelo `PUT /agents/{id}/http-tools` da
+#344. O `AgentToolsTab` é o dono das duas; o carregamento e o erro da seção Ferramentas são dela, e os do catálogo MCP
+continuam no `AgentDetailPage`. O que não se adivinha lendo o código:
+
+- **O vínculo é por função, e a caixa da Ferramenta é "marcar todas"**: marcada com todas as funções, desmarcada com
+  nenhuma, intermediária com parte. A Ferramenta marcada sem função (a divergência do protótipo da #344) não existe na
+  tela. O "M" do "N de M selecionadas" vem do `operationCount`; com a lista lida, vale a lista. As funções das
+  Ferramentas já vinculadas são buscadas ao abrir a aba; as das outras, só ao expandir ou marcar.
+- **Edição exclusiva entre as seções (V5)**: enquanto uma seção tem alteração não salva, a outra fica travada, com uma
+  nota no topo. A barra é uma só, com os textos da seção em edição e "Salvar vínculo" nas duas (a troca para "Salvar"
+  é da #376), e um `PUT` por seção.
+- **A colisão entre Ferramentas é vista antes do `PUT`** (V3): entre as funções marcadas cujas listas foram lidas,
+  mesmo nome em duas Ferramentas (sensível a caixa, inativa contando) mostra o aviso e o selo "Nome repetido" e
+  desabilita o "Salvar vínculo". O `400` da API, se vier, é mostrado como veio. A colisão com tool MCP, de conhecimento
+  ou de delegação **não** é calculada: o dedupe do `apps/workers` renomeia, e a seção mostra uma nota fixa, sem
+  afirmar o nome final.
+- **O contador da aba soma cadastros vinculados** (V4): servidores MCP mais Ferramentas com pelo menos uma função
+  vinculada, do agente salvo.
+- **Limitação conhecida (D2)**: enquanto o catálogo MCP carrega ou se ele falha, a aba inteira mostra o estado dele, e
+  a seção Ferramentas some junto.
+
 **`AgentHttpToolOperation`** (`apps/api`; `vinculo-agente-operacao`, #344, fatia 3 da #340): vínculo
 N:N entre `Agent` e a operação da Ferramenta (`HttpToolOperation`, #343). `AgentId`, `OperationId` e
 uma cópia do `FunctionName` da operação, que existe **só** para o índice único `(AgentId,

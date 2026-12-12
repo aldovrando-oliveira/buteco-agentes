@@ -94,15 +94,19 @@ lista de funções. Isso torna irrepresentável a
 
 ### D4. Quando a seção busca operações
 
-- Só ao expandir ("Ver funções") ou ao acionar a caixa da Ferramenta, vinculada ou não. Abrir a aba não busca
-  nenhuma lista (decisão do dono em 11/12/2026).
+- Ao abrir a aba: as Ferramentas vinculadas **no estado salvo** do agente. As outras: só ao expandir ("Ver funções")
+  ou ao acionar a caixa. É o que faz a colisão mais comum — marcar uma Ferramenta nova cuja função tem o nome de uma
+  já vinculada — aparecer antes de salvar, sem ninguém expandir a vinculada (decisão do dono em 11/12/2026, depois de
+  uma leitura que não buscava nada ao abrir).
 - **`M` vem do `operationCount`** de `GET /http-tools` em todas as linhas, antes de as funções serem lidas, e da lista
   lida depois. Se divergirem (operação criada ou excluída entre as duas leituras), **a lista vale**, sem aviso de erro.
   O `operationCount` zero decide também o "Sem endpoints" e a caixa desabilitada.
 - **Estado da caixa** compara `N` (ids marcados da Ferramenta) com esse `M`: nenhum, todos ou intermediário.
   Desmarcar todas não precisa da lista (D3).
-- **Colisão vista** (D6) só entre Ferramentas com a lista lida: a seção não busca listas para conferir. A colisão com
-  uma Ferramenta vinculada que ninguém expandiu fica para o `400` da API.
+- **Colisão vista** (D6) só entre Ferramentas com a lista lida. Como as vinculadas são lidas ao abrir, ela é
+  antecipada sempre que um dos lados já está vinculado; o `400` da API fica para o caso raro em que nenhum dos dois
+  foi lido (duas Ferramentas não vinculadas, marcadas função a função sem a lista de uma delas) ou para o nome mudado
+  depois da leitura.
 
 **Marcar antes de a lista chegar:** a linha guarda um pedido pendente "marcar todas"; quando a consulta responde com
 sucesso, marca todos os ids e limpa o pedido; se falha, limpa o pedido sem marcar nada. Durante a espera, a caixa
@@ -249,7 +253,7 @@ Nada em `libs/`, nada no `apps/api` nem no `apps/workers`.
 | G135 | o contador ignorando `httpTools` | teste do contador |
 | G136 | a caixa da Ferramenta sem estado intermediário | teste do utilitário e da linha |
 | G137 | desmarcar a Ferramenta mantendo as funções marcadas | teste do utilitário e da linha |
-| G138 | abrir a aba buscando as operações de uma Ferramenta (vinculada ou não) | teste da seção |
+| G138 | abrir a aba buscando as operações de Ferramenta não vinculada | teste da aba |
 | G139 | marcar a Ferramenta antes de a lista chegar sem marcar ao chegar | teste da linha |
 | G140 | alterar as Ferramentas sem travar o MCP | teste do `AgentToolsTab` |
 | G141 | alterar o MCP sem travar as Ferramentas | teste do `AgentToolsTab` |
@@ -261,6 +265,7 @@ Nada em `libs/`, nada no `apps/api` nem no `apps/workers`.
 | G147 | "Nova ferramenta" para o Operador | teste de papéis |
 | G148 | a falha do catálogo de Ferramentas escondendo o MCP | teste do `AgentToolsTab` |
 | G149 | `httpTools` ausente quebrando a aba (lido sem `?? []`) | teste do contador e da seção |
+| G150 | abrir a aba sem buscar as funções da Ferramenta já vinculada | teste da colisão com a vinculada sem expandi-la |
 
 Cada guarda reintroduz só o defeito nomeado, restaurado de cópia com sha256 e `os.utime`, com build limpo depois. Os
 G1–G133 rodam de novo na árvore da change; os que miram arquivo mudado aqui (o `AgentToolsTab`, o `AgentDetailPage`,
@@ -270,8 +275,8 @@ o `UnsavedChangesBar`) são reapontados e registrados.
 
 - [A falha ou o carregamento do catálogo MCP esconde a seção Ferramentas] → limitação conhecida, registrada em D2 e
   aceita pelo dono: é o comportamento de hoje da aba, e mudá-lo é mudar a seção MCP.
-- [A colisão com uma Ferramenta vinculada que não foi expandida não é vista antes de salvar] → o `400` da API mostra a
-  mensagem no aviso (D4, D6); é o custo de não buscar listas ao abrir a aba.
+- [Uma consulta de operações por Ferramenta vinculada ao abrir a aba] → o que a #349 já previa ("uma chamada por
+  Ferramenta"); as não vinculadas só sob demanda. É o preço da colisão antecipada contra a vinculada (D4).
 - [Nome renomeado depois da leitura escapa da colisão vista] → o `400` da API é a rede, e o aviso mostra a mensagem.
 - [A nota do dedupe vira ruído para quem nunca terá colisão] → uma linha, fixa, no topo; a alternativa (calcular) é
   recalcular regra do `apps/workers` (D7).
@@ -290,5 +295,24 @@ Sem migração, sem mudança de API. O frontend novo usa só rotas que já estã
 
 Nenhuma. A proposta foi aprovada pelo dono em 11/12/2026 (D6, D7, D9 e o carregamento sob demanda das funções), com
 três ajustes já incorporados: "Salvar vínculo" nas duas seções (D5), o `M` do `operationCount` (D4) e a limitação
-conhecida do catálogo MCP (D2). As decisões que o pedido deixou ao design
+conhecida do catálogo MCP (D2). Uma correção depois: as funções das Ferramentas já vinculadas voltam a ser buscadas ao
+abrir a aba (D4), com o cenário da colisão contra a vinculada e o G150. As decisões que o pedido deixou ao design
 estão em D6 (bloquear "Salvar vínculo" na colisão vista), D7 (a nota do dedupe sem cálculo) e D9 ("Nova ferramenta").
+
+## Divergências da implementação (convenção 9)
+
+1. **Os casos novos estão em arquivos próprios**, `AgentToolsTab.httpTools.test.tsx` e
+   `AgentDetailPage.httpTools.test.tsx`, e não acrescentados ao `AgentToolsTab.test.tsx` e ao
+   `AgentDetailPage.test.tsx` como a seção Testes e as tarefas 4.2 e 4.3 diziam. Assim o diff dos dois arquivos de hoje
+   é só o mock do catálogo de Ferramentas (sete linhas, lista vazia), e a conferência da 5.2 se lê no diff, sem
+   separar caso novo de caso velho. Pela mesma razão, o `AgentHttpToolRow` não tem arquivo de teste próprio: os
+   cenários da linha rodam montados na aba (`AgentToolsTab.httpTools.test.tsx`), que é onde o estado dela mora (D1),
+   e o `AgentHttpToolsSection.test.tsx` cobre só o que a aba não exercita (carregando, falha, o texto da colisão com
+   três Ferramentas, a trava).
+2. **O vínculo salvo das Ferramentas é derivado, não sincronizado por efeito:** o `AgentToolsTab` guarda o agente
+   devolvido pelo `PUT` junto do agente de origem e usa o `agent` da prop assim que ele muda (o cache do detalhe
+   recebe o mesmo agente pela mutação). É o que faz a barra sumir depois do salvamento também quando quem monta a
+   aba não atualiza o `agent`, como nos testes.
+3. **A base da comparação também perde a operação excluída entre as leituras** (D3): com a lista lida sem uma
+   operação vinculada, o id sai do rascunho e do vínculo salvo usado na diferença, para isso não abrir a barra
+   sozinho. O MCP, que tem o mesmo caso com a tool que o servidor deixou de oferecer, não muda.

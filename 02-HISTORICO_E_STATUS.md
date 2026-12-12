@@ -20871,3 +20871,43 @@ O `docs/inventario-testes.md` ganhou a conferência da #343 por cima da versão 
 - **#349:** a aba Ferramentas do agente; o `HttpToolOperation` completo, o `agentsUsingOperation` e o parser ordenado já estão no frontend (rascunho de comentário pronto).
 - **#374:** o `PUT` de operação recusar `fixedValue: ""` num secreto com `400`.
 - **Homologação no navegador** da #347 e da #348 juntas, depois deste merge (lista pronta nos rascunhos da change).
+
+## `aba-ferramentas-do-agente` — A aba Ferramentas do agente (#349)
+
+**Change proposta e implementada em 11/12/2026**, na branch `feat/349-aba-ferramentas-do-agente`, num worktree próprio a partir de `1be6b2b` (merge do PR #375, a #348). É a fatia 8 das Ferramentas REST (#340), a última: o operador escolhe no painel as funções de Ferramenta que o agente usa. Só `apps/frontend`; nenhum código de produção nem teste mudou no `apps/api`, no `apps/workers`, no `apps/inbox`, no `apps/connectors` nem em `libs/`. A homologação no navegador é feita depois deste merge (convenção 14).
+
+**O que entrou:**
+
+- **Duas seções na aba Ferramentas**: "Servidores MCP" (a de antes, com o estado vazio agora dentro da seção) e "Ferramentas", que vincula operações pelo `PUT /agents/{id}/http-tools` da #344. O `AgentToolsTab` é o dono das duas; o carregamento e o erro da seção Ferramentas são dela.
+- **Vínculo por função**: cada Ferramenta é uma linha com a caixa (marcar todas, desmarcar todas, intermediária com parte), o link para a Ferramenta, o resumo ("Sem endpoints", "Não vinculado", "N de M selecionadas") e "Ver funções", com o verbo e o nome de cada função. O "M" vem do `operationCount`; com a lista lida, vale a lista. As funções das Ferramentas já vinculadas são buscadas ao abrir a aba; as das outras, ao expandir ou marcar. A Ferramenta inativa tem selo e, vinculada, um aviso de que as funções não são oferecidas.
+- **Edição exclusiva (V5)**: a seção com alteração não salva trava a outra, com uma nota no topo; uma barra só, com os textos da seção em edição e **"Salvar vínculo" nas duas** (a troca para "Salvar" é da **#376**); um `PUT` por seção; uma guarda de saída. O `UnsavedChangesBar` ganha a prop opcional `saveDisabled`.
+- **Colisão (V3)**: mesmo nome de função em duas Ferramentas (sensível a caixa, inativa contando), entre as listas lidas, mostra o aviso e o selo "Nome repetido" e desabilita o "Salvar vínculo" antes de qualquer `PUT`, também quando a Ferramenta vinculada não foi expandida (G150). O `400` da API, se vier, aparece em "Nenhuma alteração foi salva", com as mensagens como vieram. Com tool MCP, de conhecimento ou de delegação, uma **nota fixa** diz que a função chega ao modelo com outro nome, sem afirmar o nome final (o dedupe é do `apps/workers`).
+- **Contador da aba (V4)**: servidores MCP + Ferramentas vinculadas, do agente salvo.
+- **Papéis**: Admin e Operador vinculam; o Leitor vê as caixas desabilitadas, sem barra; "Nova ferramenta" no vazio só para o Admin.
+- **Docs**: `01` ganha a aba; `docs/conventions.md` ganha "Seções editáveis na mesma aba" e "Regra de outro app que a tela não recalcula". O inventário de testes não muda: nenhuma classe com contêiner nova.
+
+**Decisões do dono:** D6 (colisão vista e recusada), D7 (nota fixa do dedupe), D9 e o carregamento sob demanda das funções na aprovação da proposta, com três ajustes: "Salvar vínculo" nas duas seções e a #376 aberta para a convenção de UI; o "M" do `operationCount`; e o D2 registrado como limitação conhecida. Antes do apply, o dono corrigiu o item 2: as funções das Ferramentas já vinculadas são buscadas ao abrir a aba, com o cenário da colisão sem expandir a vinculada e o guarda G150. D10: as asserções do contador não mudam.
+
+**Limitação conhecida (D2):** enquanto o catálogo MCP carrega, ou se ele falha, a aba inteira mostra o estado dele, e a seção Ferramentas some junto. O inverso não acontece.
+
+**O que a implementação mediu** (divergências 1 a 3 no `design.md`): os casos novos ficaram em arquivos próprios (`AgentToolsTab.httpTools.test.tsx`, `AgentDetailPage.httpTools.test.tsx`), para o diff dos testes de hoje ser só o mock; o vínculo salvo das Ferramentas é derivado do agente devolvido pelo `PUT`, sem efeito; e a base da comparação perde a operação excluída entre as leituras, para a barra não abrir sozinha.
+
+**Os testes existentes só ganharam o mock** (tarefa 5.2): `AgentToolsTab.test.tsx` e `AgentDetailPage.test.tsx` receberam o `vi.mock` de `listHttpTools` com a lista vazia, e nada mais. As asserções (`expect(`) ficaram iguais: 60 → 60, `AgentMcpServerRow.test.tsx` 16 → 16 e `AgentDetailPage.test.tsx` 129 → 129, inclusive as duas do contador.
+
+**Suítes, baseline em `1be6b2b` e fechamento na árvore da change, uma de cada vez pelo lock, comparadas por nome de caso (`compare-trx.py` e o JSON do Vitest):**
+
+- `apps/frontend`: 3429/3429 em 255 arquivos (222 s, CPU mínima 53, mediana 67) → 3500/3500 em 259 arquivos (220 s, CPU mínima 65, mediana 67). 71 casos novos, todos da change (35 da aba, 19 do utilitário, 6 do detalhe, 5 da seção, 2 da barra, 2 do cliente, 2 do hook); nenhum da baseline ausente ou com outro resultado.
+- `apps/api`: 2643 e 1 ignorado de 2644 nos dois lados (569 s, CPU mínima 37; 374 s, CPU mínima 62), igual caso a caso.
+- Iguais nos dois lados, caso a caso: `apps/workers` 577/577, `apps/inbox` 362/362, `apps/connectors` 339 e 1 ignorado de 340, `CrossAppTaskStoreCompatibility` 24/24, `InboxOrchestratorRoundTrip` 16/16, `ApiConnectorsRoundTrip` 12/12, `HttpToolContract` 136/136, `OutboundDestinations` 126/126, `ProviderCatalog` 6/6; `tsc -b`, `lint`, `check-docs.py`, os testes de `scripts/` e `openspec validate --specs --strict` sem erro.
+- **Plano do seletor sobre o diff**: `check-docs`, os testes de `scripts/`, `tsc`, `lint` e o Vitest do frontend.
+
+**Os guardas (convenção 15)**, pelo `guardas-349.py`, cada um com só o defeito nomeado, o arquivo restaurado com sha256 conferido e `os.utime`, build limpo depois: os G1–G133 reprovaram na árvore do início e na da change, 132 de 132 em cada uma (o G51 saiu na #345); nenhum mira arquivo desta change. Os desta change, na da change (reprovados/total da suíte do guarda): G134 o contador somando funções 1/6; G135 o contador ignorando `httpTools` 2/6; G136 a caixa sem estado intermediário 3/35; G137 desmarcar a Ferramenta mantendo as funções 4/35; G138 abrir a aba buscando as funções de Ferramenta não vinculada 5/35; G139 marcar antes de a lista chegar sem marcar ao chegar 8/35; G140 alterar as Ferramentas sem travar o MCP 4/35; G141 alterar o MCP sem travar as Ferramentas 3/35; G142 salvar enviando os dois `PUT` 3/35; G143 a colisão comparada sem caixa 4/54; G144 "Salvar vínculo" habilitado com colisão vista 4/35; G145 o `400` como notificação genérica 3/35; G146 a linha inativa e vinculada dizendo que as funções são oferecidas 4/35; G147 "Nova ferramenta" para o Operador 3/35; G148 a falha do catálogo de Ferramentas escondendo o MCP 3/35; G149 `httpTools` ausente lido sem `?? []` 5/60; **G150 abrir a aba sem buscar as funções da Ferramenta já vinculada 5/35** (derruba a colisão antecipada sem expandir a vinculada).
+
+**Ambiente:** a regra desta linha (#347–#349) foi usada duas vezes, com o lock tomado: `podman rm -af` em 44 e depois em 48 pgvector órfãos de rodadas de guarda (a memória disponível da VM voltou a 4,9 GB nas duas).
+
+### Para as próximas
+
+- **Homologação no navegador** da aba, de ponta a ponta, depois deste merge (lista pronta nos rascunhos da change), e o comentário de fechamento na #340.
+- **#376:** a convenção de UI ("Salvar" no lugar de "Salvar vínculo", nas duas seções).
+- **Inventário de testes:** com a frente das Ferramentas (#340–#349) fechada, as classes `[MCP]` da pendência da #341 esperam a reclassificação pela asserção; não é desta change.
+- **D2:** o carregamento da seção MCP continua segurando a aba; mudar quando houver caso real.

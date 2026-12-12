@@ -58,4 +58,21 @@ describe('UnsavedChangesBar', () => {
 
     expect(onSave).not.toHaveBeenCalled();
   });
+
+  // Change aba-ferramentas-do-agente, D6: a colisão vista entre Ferramentas desabilita "Salvar vínculo".
+  it('com saveDisabled, salvar fica desabilitado e descartar continua', async () => {
+    const user = userEvent.setup();
+    const { onSave } = renderBar({ saveDisabled: true });
+
+    expect(screen.getByRole('button', { name: 'Salvar vínculo' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Descartar' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Salvar vínculo' }));
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('sem saveDisabled, salvar continua habilitado', () => {
+    renderBar();
+
+    expect(screen.getByRole('button', { name: 'Salvar vínculo' })).toBeEnabled();
+  });
 });

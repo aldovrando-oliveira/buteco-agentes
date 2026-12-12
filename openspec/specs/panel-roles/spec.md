@@ -141,7 +141,7 @@ O Admin e o Operador SHALL ver tudo o que esta tabela lista, exceto o que a tabe
 | página | o que o Leitor não vê |
 |---|---|
 | `/agents` | "Novo agente" |
-| `/agents/:id` | "Editar", "Ativar", "Desativar"; na aba Ferramentas, "Salvar vínculo", a barra de alterações e "Cadastrar servidor MCP"; na aba Conhecimento, "Vincular base", "Desvincular" e "Salvar bases de conhecimento"; na aba Delegação, "Salvar delegações" e a barra de alterações |
+| `/agents/:id` | "Editar", "Ativar", "Desativar"; na aba Ferramentas, "Salvar vínculo" (nas duas seções), a barra de alterações, "Cadastrar servidor MCP" e "Nova ferramenta"; na aba Conhecimento, "Vincular base", "Desvincular" e "Salvar bases de conhecimento"; na aba Delegação, "Salvar delegações" e a barra de alterações |
 | `/agents/:id`, abas Ferramentas e Delegação | as caixas continuam visíveis, marcadas como o vínculo lido, e desabilitadas |
 | `/mcp-servers` | "Novo servidor MCP" |
 | `/mcp-servers/:id` | "Editar", "Ativar", "Desativar", "Testar conexão" |
@@ -157,9 +157,10 @@ O Operador SHALL NOT ver, e SHALL NOT editar, o que nas Ferramentas é só do Ad
 | página | o que o Operador não vê ou não edita |
 |---|---|
 | `/http-tools` | "Nova ferramenta" (não vê) |
+| `/agents/:id`, aba Ferramentas | "Nova ferramenta" no estado vazio da seção Ferramentas (não vê) |
 | `/http-tools/:id/edit` | a URL base e a URL de token aparecem preenchidas e desabilitadas, com a nota de que só o Admin as altera; o cartão "OAuth (client credentials)" aparece desabilitado, com a nota "Entrar no OAuth acrescenta um destino: só o Admin.", quando o tipo salvo não é OAuth |
 
-O Leitor SHALL continuar vendo, nessas páginas: as listas, os detalhes, "Ver tools" e o catálogo de tools, os documentos, as abas Histórico, Diagnóstico e Insights, o estado da origem sincronizada, o "Copiar" do webhook, e, nas Ferramentas, o quadro de configuração, o card de agentes e a tabela de endpoints, com os valores fixos secretos mascarados.
+O Leitor SHALL continuar vendo, nessas páginas: as listas, os detalhes, "Ver tools" e o catálogo de tools, os documentos, as abas Histórico, Diagnóstico e Insights, o estado da origem sincronizada, o "Copiar" do webhook, na seção Ferramentas da aba do agente, "Ver funções", as funções e o link do nome da Ferramenta para o detalhe, e, nas Ferramentas, o quadro de configuração, o card de agentes e a tabela de endpoints, com os valores fixos secretos mascarados.
 
 #### Scenario: Leitor no detalhe da base
 - **WHEN** a sessão de um Leitor abre o detalhe de uma base sincronizada com um documento com falha
@@ -188,4 +189,16 @@ O Leitor SHALL continuar vendo, nessas páginas: as listas, os detalhes, "Ver to
 #### Scenario: Leitor na tabela de endpoints
 - **WHEN** a sessão de um Leitor abre o detalhe de uma Ferramenta com dois endpoints
 - **THEN** a tabela mostra os dois, sem "Novo endpoint", e o nome de cada função é texto, sem link para o editor
+
+#### Scenario: Leitor na seção Ferramentas do agente
+- **WHEN** a sessão de um Leitor abre a aba Ferramentas de um agente com uma função de Ferramenta vinculada
+- **THEN** a caixa da Ferramenta e a da função aparecem marcadas e desabilitadas, "Ver funções" e o link do nome aparecem, e não há "Salvar vínculo" nem barra de alterações
+
+#### Scenario: Operador na seção Ferramentas do agente
+- **WHEN** a sessão de um Operador abre a aba Ferramentas de um agente, com o catálogo de Ferramentas vazio
+- **THEN** a seção diz que não há Ferramenta cadastrada, sem "Nova ferramenta", e as caixas da seção Servidores MCP estão habilitadas
+
+#### Scenario: Admin na seção Ferramentas vazia
+- **WHEN** a sessão de um Admin abre a aba Ferramentas de um agente, com o catálogo de Ferramentas vazio
+- **THEN** a seção oferece "Nova ferramenta", com link para `/http-tools/new`
 

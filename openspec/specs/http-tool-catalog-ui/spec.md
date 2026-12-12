@@ -4,7 +4,7 @@
 As telas do catálogo de Ferramentas no `apps/frontend`: lista, cadastro, detalhe, edição, ativação e desativação da
 Ferramenta, o teste de token OAuth, os papéis no formulário, o aviso dos segredos na troca da URL base e o acordo dos
 motivos do teste de token com a API. A tabela de endpoints do detalhe e o editor de endpoint estão em
-`http-tool-operation-ui`; a aba do agente é da #349.
+`http-tool-operation-ui`; a aba do agente, em `agent-http-tool-binding-ui` (#349).
 ## Requirements
 ### Requirement: Lista de Ferramentas
 O `apps/frontend` SHALL prover em `/http-tools` a página "Ferramentas", com a descrição "APIs REST que os agentes

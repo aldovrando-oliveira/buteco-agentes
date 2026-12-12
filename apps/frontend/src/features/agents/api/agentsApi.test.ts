@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { replaceAgentKnowledgeBases, request } from './agentsApi';
+import { replaceAgentHttpTools, replaceAgentKnowledgeBases, request } from './agentsApi';
 import { signInForTest, signOutForTest } from '../../../test/authFakes';
 import { sessionFetchContract } from '../../../test/sessionContract';
 
@@ -72,5 +72,30 @@ describe('replaceAgentKnowledgeBases', () => {
     const body = JSON.parse(init.body as string) as Record<string, unknown>;
     expect(body).toHaveProperty('knowledgeBaseIds');
     expect(body.knowledgeBaseIds).toEqual([]);
+  });
+});
+
+describe('replaceAgentHttpTools', () => {
+  it('envia PUT para a rota do agente com o conjunto completo em operationIds', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 'agente-1' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await replaceAgentHttpTools('agente-1', ['op-a', 'op-b']);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain('/agents/agente-1/http-tools');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body as string)).toEqual({ operationIds: ['op-a', 'op-b'] });
+  });
+
+  // A lista vazia remove todos os vínculos; o campo ausente é 400 na API.
+  it('envia lista vazia explícita ao remover todos os vínculos, nunca o campo ausente', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 'agente-1' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await replaceAgentHttpTools('agente-1', []);
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ operationIds: [] });
   });
 });

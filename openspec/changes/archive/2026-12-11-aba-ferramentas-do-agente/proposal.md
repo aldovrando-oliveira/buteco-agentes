@@ -19,7 +19,7 @@ que consegue ver com os dados que tem (duas funções marcadas com o mesmo nome)
 - **Seção Ferramentas**, no padrão de linha do `AgentMcpServerRow`: caixa da Ferramenta, nome como link para o detalhe
   (`/http-tools/{id}`), URL base, selo "Inativa", "N de M selecionadas" (o `M` é o `operationCount` do catálogo até
   as funções serem lidas, e a lista lida vale se divergir) ou "Não vinculado", e "Ver funções" / "Ocultar funções".
-  As funções carregam só ao expandir ou ao marcar a caixa. Cada função com o verbo HTTP, o nome e a descrição, e uma caixa própria.
+  As funções das Ferramentas já vinculadas carregam ao abrir a aba; as demais, ao expandir ou ao marcar a caixa. Cada função com o verbo HTTP, o nome e a descrição, e uma caixa própria.
   - A caixa da Ferramenta marca todas as funções ou desmarca todas, com estado intermediário quando só algumas estão
     marcadas. Ferramenta sem função marcada é "Não vinculado": não existe Ferramenta vinculada com zero funções
     (#344). Ferramenta sem endpoint tem a caixa desabilitada.

@@ -382,6 +382,21 @@ anteriores não foram migradas: mudam só quando uma change própria as tocar.
   "Excluir" mora no cabeçalho da edição, à direita, depois das secundárias, com contorno vermelho e confirmação em
   modal. A lista ou a tabela que o mostra não ganha coluna de ações nem ícone sem texto.
 
+### Seções editáveis na mesma aba
+
+Quando uma aba tem mais de uma seção com rascunho próprio (os servidores MCP e as Ferramentas do agente, #349), a
+edição é **exclusiva**: a seção com alteração não salva trava a outra (caixas desabilitadas; ver a lista e abrir o link
+continuam), e a travada mostra no topo "Salve ou descarte as alterações em … para editar …". A barra de alterações é
+**uma só**, com os textos da seção em edição, e cada seção salva com o próprio `PUT`. A guarda de saída é uma, armada
+pela seção em edição. O rótulo do botão da barra é o mesmo nas seções ("Salvar vínculo" no agente, até a #376).
+
+### Regra de outro app que a tela não recalcula
+
+Quando o resultado depende de uma regra que só outro app aplica e a API não expõe (o dedupe de nomes de tool do
+`apps/workers`, #349), a tela mostra uma **nota fixa** sobre o efeito, sem calcular o caso nem afirmar o resultado (o
+nome final, o sufixo). A nota não bloqueia nada. O que a API recusa, a tela pode antecipar com os dados que já tem (a
+colisão entre Ferramentas, #349); o que outro app decide, não.
+
 ### JSON cuja ordem das chaves é contrato
 
 O `JSON.parse` do navegador põe na frente, em ordem numérica, as chaves que parecem índice de array (`"10"`, `"2"`).

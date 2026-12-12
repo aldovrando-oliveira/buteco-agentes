@@ -1,5 +1,13 @@
-## ADDED Requirements
+# agent-http-tool-binding-ui Specification
 
+## Purpose
+A seção Ferramentas da aba Ferramentas do agente no `apps/frontend` (#349, fatia 8 da #340): o vínculo por função
+com a caixa da Ferramenta como "marcar todas" e o estado intermediário, a busca das funções (as vinculadas ao abrir a
+aba, as outras ao expandir ou marcar), a Ferramenta inativa, a colisão de nome entre Ferramentas vista antes do `PUT`,
+a nota fixa do dedupe com MCP, conhecimento e delegação, e os papéis. A edição exclusiva entre as seções e a barra
+única estão em `agent-mcp-binding-ui`; o contador da aba, em `agent-catalog-ui`; o vínculo gravado, em
+`agent-http-tool-binding`.
+## Requirements
 ### Requirement: Seção Ferramentas na aba Ferramentas do agente
 O sistema SHALL exibir, em `apps/frontend`, na aba Ferramentas do detalhe do agente, abaixo da seção Servidores MCP
 (`agent-mcp-binding-ui`), uma seção **Ferramentas** com uma linha por Ferramenta do catálogo (`GET /http-tools`), na
@@ -26,8 +34,9 @@ se falha, "Não foi possível carregar as Ferramentas." Nenhum dos dois SHALL es
   a URL base, e só a de `B` tem o selo "Inativa"
 
 #### Scenario: Ferramenta vinculada
-- **WHEN** o agente tem em `httpTools` a Ferramenta `A` com duas operações, e `A` tem `operationCount: 3`
-- **THEN** a linha de `A` diz "2 de 3 selecionadas" sem buscar as operações de `A`
+- **WHEN** o agente tem em `httpTools` a Ferramenta `A` com duas operações, `A` tem `operationCount: 3`, e a lista de
+  operações de `A` ainda não chegou
+- **THEN** a linha de `A` diz "2 de 3 selecionadas"
 
 #### Scenario: A lista de funções vale sobre o `operationCount`
 - **WHEN** a linha de `A` diz "2 de 3 selecionadas" pelo `operationCount`, e ao expandir a lista chega com quatro
@@ -57,8 +66,9 @@ se falha, "Não foi possível carregar as Ferramentas." Nenhum dos dois SHALL es
 cliente da feature `http-tools`), na ordem da API, cada uma com o verbo HTTP, o nome da função e a descrição, e uma
 caixa marcada quando a operação está no rascunho. "Ocultar funções" SHALL recolher sem descartar o resultado.
 
-A lista SHALL ser buscada só ao expandir a linha ou ao acionar a caixa da Ferramenta, vinculada ou não. Abrir a aba
-SHALL NOT buscar as operações de nenhuma Ferramenta.
+A lista SHALL ser buscada ao abrir a aba para as Ferramentas vinculadas no estado salvo do agente (para a colisão
+antecipada ver a Ferramenta já vinculada sem que alguém a expanda), e, para as outras, só ao expandir a linha ou ao
+acionar a caixa da Ferramenta. Abrir a aba SHALL NOT buscar as operações de Ferramenta não vinculada.
 
 A caixa de cada função SHALL poder ser marcada e desmarcada independentemente, sem exigir marcar a Ferramenta antes:
 marcar uma função de Ferramenta não vinculada a vincula.
@@ -72,9 +82,9 @@ possível carregar as funções desta Ferramenta." e "Tentar novamente", sem afe
   `POST /pedidos` (`criar_pedido`)
 - **THEN** a linha mostra as duas, cada uma com o verbo, o nome e a descrição, e o botão passa a "Ocultar funções"
 
-#### Scenario: Abrir a aba não busca operações
+#### Scenario: Abrir a aba busca só as operações da Ferramenta vinculada
 - **WHEN** o usuário abre a aba de um agente com `A` vinculada e `B` não vinculada, sem expandir nem marcar nada
-- **THEN** a interface não busca as operações de `A` nem as de `B`
+- **THEN** a interface busca as operações de `A` e não busca as de `B`
 
 #### Scenario: Recolher e reabrir não busca de novo
 - **WHEN** o usuário oculta e reabre as funções de uma Ferramenta cujas operações já chegaram
@@ -152,13 +162,21 @@ compara. Ferramenta inativa SHALL contar. A seção SHALL mostrar um aviso por n
 Ferramentas, e cada função em colisão SHALL ter um indicador na sua linha. Enquanto houver colisão vista, "Salvar vínculo" SHALL ficar desabilitado.
 
 A interface SHALL NOT tentar ver colisão que dependa do que ela não tem: funções de Ferramenta cujas operações não
-foram lidas (a seção não as busca para conferir), ou nomes que mudaram depois da leitura. Para esses casos, a recusa é o `400` da API (requisito "Salvar as
+foram lidas (Ferramenta não vinculada no estado salvo e nunca expandida nem marcada pela caixa), ou nomes que
+mudaram depois da leitura. Como as funções das Ferramentas já vinculadas são lidas ao abrir a aba, a colisão é
+antecipada sempre que um dos dois lados já está vinculado. Para esses casos, a recusa é o `400` da API (requisito "Salvar as
 Ferramentas do agente").
 
 #### Scenario: Duas funções com o mesmo nome
 - **WHEN** o usuário marca `criar_pedido` de `A` e `criar_pedido` de `B`
 - **THEN** a seção avisa que `criar_pedido` está marcada em `A` e em `B`, as duas funções têm o indicador, e
   "Salvar vínculo" fica desabilitado
+
+#### Scenario: Colisão com a Ferramenta já vinculada, sem expandi-la
+- **WHEN** a Ferramenta `A` está vinculada com a função `criar_pedido`, e o usuário aciona a caixa da Ferramenta `B`,
+  que também tem `criar_pedido`, sem expandir `A`
+- **THEN** a seção avisa que `criar_pedido` está marcada em `A` e em `B`, e "Salvar vínculo" fica desabilitado antes
+  de qualquer `PUT`
 
 #### Scenario: Desmarcar uma das duas libera
 - **WHEN** o usuário desmarca uma das duas `criar_pedido`
@@ -228,3 +246,4 @@ seção, SHALL aparecer só para o Admin, com link para `/http-tools/new` (V2).
 #### Scenario: "Nova ferramenta" só para o Admin
 - **WHEN** o catálogo de Ferramentas está vazio
 - **THEN** o Admin vê "Nova ferramenta", e o Operador e o Leitor não
+
