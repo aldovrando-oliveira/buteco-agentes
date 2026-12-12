@@ -15,6 +15,8 @@ o versionamento segue
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-11
+
 ### Added
 
 - **Catálogo de Ferramentas no `apps/api`** (#342, fatia 1 da #340): APIs REST cadastradas para virar funções
@@ -23,8 +25,7 @@ o versionamento segue
   presa à URL base, timeout padrão de 1 a 30 s (15) e limite da resposta ao modelo de 1.000 a 20.000 caracteres
   (8.000). **Cadastrar uma Ferramenta, ou trocar a URL base ou a URL de token, é só do Admin** pelo papel
   gravado; o Operador recebe `403` e nada é gravado. O teste de token OAuth (`POST /http-tools/{id}/token-test`,
-  e `POST /http-tools/token-test` só para o Admin) obtém o token sem devolvê-lo. Operações, vínculo com agente,
-  execução e telas vêm nas próximas fatias (#343 a #349).
+  e `POST /http-tools/token-test` só para o Admin) obtém o token sem devolvê-lo.
 - **BREAKING (implantação): variável nova obrigatória `HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY`** (#342), a chave da
   credencial das Ferramentas (`HttpTools:CredentialEncryptionKey`), repassada ao `api` pelo
   `docker-compose.prod.yml`. **Sem ela o `api` não sobe**: a checagem de boot recusa a chave ausente, fora do
@@ -41,9 +42,13 @@ o versionamento segue
   (`GET /http-tools/{id}/operations/{operationId}/preview` e `POST /http-tools/{id}/operations/preview` para o
   rascunho) mostra a função exatamente como o modelo a recebe, pela mesma projeção que a execução vai usar, na
   lib nova `libs/HttpToolContract`. O Operador cria, edita e exclui operações dentro de uma Ferramenta que o
-  Admin cadastrou. Sem variável nova: o valor secreto usa a chave da credencial das Ferramentas. Vínculo com
-  agente, execução e telas vêm nas próximas fatias (#344 a #349).
-
+  Admin cadastrou. Sem variável nova: o valor secreto usa a chave da credencial das Ferramentas.
+- **Vínculo entre agente e operação de Ferramenta no `apps/api`** (#344, fatia 3 da #340):
+  `PUT /agents/{id}/http-tools` com `{ "operationIds": [...] }` substitui o conjunto inteiro, e toda resposta de
+  agente traz `httpTools` (`[{ id, operationIds }]`). O vínculo é por operação: uma operação criada depois numa
+  Ferramenta já usada não entra sozinha no agente. Duas Ferramentas do mesmo agente com função de mesmo nome são
+  recusadas com `400`, no vínculo e ao renomear a função, inclusive com a Ferramenta inativa. Excluir a operação
+  tira o vínculo dela de todos os agentes. Admin e Operador vinculam; o Leitor recebe `403`.
 - **Execução das Ferramentas no `apps/workers`** (#345, fatia 4 da #340): uma operação vinculada a um agente vira
   uma função que o modelo chama de verdade. A definição é a da prévia "O que o agente vê"; os argumentos são
   conferidos antes de qualquer requisição; cada valor de path é um segmento escapado, sem trocar o host; a
@@ -71,7 +76,7 @@ o versionamento segue
   autenticação é o mesmo do servidor MCP, agora compartilhado, com o `resource` do OAuth desligado por padrão na
   Ferramenta. O Operador edita sem trocar a URL base nem a URL de token e não entra no OAuth; o Admin que troca a
   URL base é avisado de quantas operações têm valor fixo secreto. A resposta de `/http-tools` ganha
-  `operationCount`. As operações ainda são só pela API até a #348.
+  `operationCount`.
 - **Telas das operações da Ferramenta no painel** (#348, fatia 7 da #340): a tabela "Endpoints" no detalhe da
   Ferramenta (verbo, função, path, o que o modelo preenche, os valores fixos com o secreto como `••••`, "Confirmar
   com o contato" e os agentes; o Leitor só lê), e, para Admin e Operador, o editor de endpoint
@@ -92,13 +97,6 @@ o versionamento segue
 
 ### Changed
 
-- **Vínculo entre agente e operação de Ferramenta no `apps/api`** (#344, fatia 3 da #340):
-  `PUT /agents/{id}/http-tools` com `{ "operationIds": [...] }` substitui o conjunto inteiro, e toda resposta de
-  agente traz `httpTools` (`[{ id, operationIds }]`). O vínculo é por operação: uma operação criada depois numa
-  Ferramenta já usada não entra sozinha no agente. Duas Ferramentas do mesmo agente com função de mesmo nome são
-  recusadas com `400`, no vínculo e ao renomear a função, inclusive com a Ferramenta inativa. Excluir a operação
-  tira o vínculo dela de todos os agentes. Admin e Operador vinculam; o Leitor recebe `403`. A execução vem na
-  #345 e a tela na #349.
 - **A credencial `BearerToken` de servidor MCP passa pela mesma regra de valor do `CustomHeader`** (#167).
   **BREAKING** para clientes da API: em `POST /mcp-servers`, `PUT /mcp-servers/{id}` com credencial nova e
   `POST /mcp-servers/test`, uma credencial `BearerToken` com caractere fora de `0x20`–`0x7E` (quebra de linha,
@@ -149,6 +147,27 @@ o versionamento segue
     `-32001`, `-32602` e a task recusada, com causa e ação;
   - o aviso da operação Notificação push na seção do webhook, e a liberação de agentes pela aba Agentes,
     no lugar do texto que ainda tratava a tela da #188 como futura.
+
+- **Só processo: a convenção 5 ganha a régua de infraestrutura real, reuso de contêiner e dublê nos testes**
+  (#352). Motor real quando a asserção depende dele; reuso de contêiner (um servidor por processo, banco próprio
+  por classe copiado de um template migrado) como primeiro recurso; dublê só onde a asserção não usa a
+  infraestrutura, sem porta de produção criada para teste, e com a prova da convenção 15. O inventário das classes
+  com contêiner por categoria virou o documento vivo `docs/inventario-testes.md`, e a régua, a spec
+  `test-infrastructure`. Nenhum código de produção nem de teste mudou; o código muda nas fatias.
+
+- **Só testes: o `apps/workers` sem o RabbitMQ que a asserção não usa** (#353, fatia 1 da #352). Uma fixture só de
+  Postgres para as classes que não ligam o broker; as que o usavam só como gatilho chamam o
+  `AgentExecutionService` direto, e a de delegação usa um publisher em memória atrás do `ITaskJobPublisher`, porta
+  que já existia. O caminho consumidor → serviço continua coberto pelo `TaskJobConsumerTests`, com broker real.
+  A suíte caiu de 302,7 para 180,8 s na mediana. Nenhum caso saiu nem mudou de asserção, e nenhum código de
+  produção mudou.
+
+- **Só testes: o `apps/api` num servidor Postgres compartilhado, com banco por classe copiado de um template**
+  (#354, fatia 2 da #352). O arquivo vinculado `tests/Shared/SharedPostgresServer.cs` sobe um servidor por
+  processo; as classes de migration usam banco vazio no mesmo servidor, e as que afirmam tempo de execução no
+  Postgres e as do MCP anteriores à #340 ficam em contêiner próprio. A série de fechamento foi inconclusiva
+  (84,0 s nas medianas, faixas sobrepostas), com −87,6 s nas rodadas comparáveis, só como leitura. Nenhum caso
+  saiu nem mudou de asserção, e nenhum código de produção mudou.
 
 ## [1.1.0] - 2026-12-01
 
@@ -2229,6 +2248,7 @@ o versionamento segue
   nas rotas autenticadas, e qualquer outro recebe `403`. As rotas anônimas
   (`/health`, webhooks de canal, push notification) não mudam.
 
-[Unreleased]: https://github.com/aldovrando-oliveira/buteco-agentes/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/aldovrando-oliveira/buteco-agentes/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/aldovrando-oliveira/buteco-agentes/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/aldovrando-oliveira/buteco-agentes/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/aldovrando-oliveira/buteco-agentes/releases/tag/v1.0.0

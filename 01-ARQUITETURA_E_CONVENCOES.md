@@ -3039,7 +3039,7 @@ de propor algo nesta base:
     **A regra da versão única: o produto é um entregável só e tem UMA versão, a mesma
     em todos os componentes** — o `apps/api`, o `apps/inbox`, o `apps/connectors`, o
     `apps/workers`, o `apps/frontend` e os demais projetos (a `libs/ProviderCatalog`, a `libs/OutboundDestinations`,
-    os testes, o bundle do migrator). **Nenhum componente tem versão própria.** A
+    a `libs/HttpToolContract`, os testes, o bundle do migrator). **Nenhum componente tem versão própria.** A
     única exceção é o AgentCard da A2A, que é a versão do agente para o protocolo, e
     não a de um componente. As imagens de deploy da #293, quando vierem, levam a
     mesma versão na tag.
@@ -3054,7 +3054,7 @@ de propor algo nesta base:
       - o `apps/frontend/package.json`, com o `package-lock.json` (`npm version
         X.Y.Z --no-git-tag-version`; o diff do lock é só a versão, nas duas linhas);
       - a `<Version>` do `Directory.Build.props` da raiz, que vale para todos os
-        projetos .NET (os apps, a `libs/ProviderCatalog`, a `libs/OutboundDestinations`, os testes, e o bundle do
+        projetos .NET (os apps, a `libs/ProviderCatalog`, a `libs/OutboundDestinations`, a `libs/HttpToolContract`, os testes, e o bundle do
         migrator, que compila o api e o inbox). **Nenhum `.csproj` define
         `<Version>`, `<AssemblyVersion>` ou `<FileVersion>` próprio.**
 
