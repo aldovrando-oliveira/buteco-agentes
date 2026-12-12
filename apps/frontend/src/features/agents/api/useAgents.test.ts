@@ -7,6 +7,7 @@ import {
   useAgentsQuery,
   useCreateAgentMutation,
   useReplaceAgentDelegationsMutation,
+  useReplaceAgentHttpToolsMutation,
   useReplaceAgentKnowledgeBasesMutation,
   useReplaceAgentMcpServersMutation,
 } from './useAgents';
@@ -344,6 +345,49 @@ describe('useReplaceAgentKnowledgeBasesMutation', () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error).toBeInstanceOf(ApiError);
+    expect(queryClient.getQueryData(['agents', agent.id])).toBeUndefined();
+  });
+});
+
+describe('useReplaceAgentHttpToolsMutation', () => {
+  it('em sucesso, popula o cache do detalhe com o agente devolvido e invalida a lista', async () => {
+    const updated: Agent = { ...agent, httpTools: [{ id: 'f1', operationIds: ['o1', 'o2'] }] };
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(updated));
+    vi.stubGlobal('fetch', fetchMock);
+    const { Wrapper, queryClient } = createWrapper();
+    const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+
+    const { result } = renderHook(() => useReplaceAgentHttpToolsMutation(agent.id), { wrapper: Wrapper });
+
+    result.current.mutate(['o1', 'o2']);
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining(`/agents/${agent.id}/http-tools`),
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ operationIds: ['o1', 'o2'] }) }),
+    );
+    expect(queryClient.getQueryData(['agents', agent.id])).toEqual(updated);
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['agents'] });
+  });
+
+  it('em erro, expõe o ApiError com os erros de operationIds, sem popular o cache', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse({ title: 'Validação falhou', errors: { operationIds: ['A função x aparece em mais de uma Ferramenta.'] } }, 400),
+      ),
+    );
+    const { Wrapper, queryClient } = createWrapper();
+
+    const { result } = renderHook(() => useReplaceAgentHttpToolsMutation(agent.id), { wrapper: Wrapper });
+
+    result.current.mutate(['o1']);
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toBeInstanceOf(ApiError);
+    expect((result.current.error as ApiError).problem?.errors?.operationIds).toEqual([
+      'A função x aparece em mais de uma Ferramenta.',
+    ]);
     expect(queryClient.getQueryData(['agents', agent.id])).toBeUndefined();
   });
 });

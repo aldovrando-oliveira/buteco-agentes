@@ -6,6 +6,7 @@ import {
   getAgent,
   listAgents,
   replaceAgentDelegations,
+  replaceAgentHttpTools,
   replaceAgentKnowledgeBases,
   replaceAgentMcpServers,
   updateAgent,
@@ -106,6 +107,20 @@ export function useReplaceAgentKnowledgeBasesMutation(agentId: string) {
   return useMutation({
     mutationFn: (knowledgeBaseIds: string[]) =>
       replaceAgentKnowledgeBases(agentId, knowledgeBaseIds),
+    onSuccess: (updated: Agent) => {
+      queryClient.setQueryData(['agents', updated.id], updated);
+      void queryClient.invalidateQueries({ queryKey: ['agents'] });
+    },
+  });
+}
+
+// O mesmo molde: o agente devolvido vai ao cache do detalhe, e a listagem é invalidada porque `httpTools` aparece em
+// cada agente dela (a coluna "Agentes" do catálogo de Ferramentas a deriva dali; change aba-ferramentas-do-agente, D11).
+export function useReplaceAgentHttpToolsMutation(agentId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (operationIds: string[]) => replaceAgentHttpTools(agentId, operationIds),
     onSuccess: (updated: Agent) => {
       queryClient.setQueryData(['agents', updated.id], updated);
       void queryClient.invalidateQueries({ queryKey: ['agents'] });

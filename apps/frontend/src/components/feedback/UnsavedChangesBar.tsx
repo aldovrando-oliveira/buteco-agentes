@@ -5,6 +5,11 @@ interface UnsavedChangesBarProps {
   saveLabel: string;
   savingMessage?: string;
   saving?: boolean;
+  /**
+   * "Salvar" desabilitado com a barra aberta: o rascunho existe, mas a tela já sabe que a API o recusaria (a colisão
+   * vista entre Ferramentas; change aba-ferramentas-do-agente, D6). Padrão falso: os outros consumidores não mudam.
+   */
+  saveDisabled?: boolean;
   onDiscard: () => void;
   onSave: () => void;
 }
@@ -19,6 +24,7 @@ export function UnsavedChangesBar({
   saveLabel,
   savingMessage,
   saving = false,
+  saveDisabled = false,
   onDiscard,
   onSave,
 }: UnsavedChangesBarProps) {
@@ -47,7 +53,7 @@ export function UnsavedChangesBar({
           <Button variant="default" onClick={onDiscard} disabled={saving}>
             Descartar
           </Button>
-          <Button onClick={onSave} loading={saving}>
+          <Button onClick={onSave} loading={saving} disabled={saveDisabled}>
             {saveLabel}
           </Button>
         </Group>
