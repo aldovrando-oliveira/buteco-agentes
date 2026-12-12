@@ -20909,5 +20909,5 @@ O `docs/inventario-testes.md` ganhou a conferência da #343 por cima da versão 
 
 - **Homologação no navegador** da aba, de ponta a ponta, depois deste merge (lista pronta nos rascunhos da change), e o comentário de fechamento na #340.
 - **#376:** a convenção de UI ("Salvar" no lugar de "Salvar vínculo", nas duas seções).
-- **Inventário de testes:** com a frente das Ferramentas (#340–#349) fechada, as classes `[MCP]` da pendência da #341 esperam a reclassificação pela asserção; não é desta change.
+- **#378:** a reclassificação das classes `[MCP]` do inventário de testes pela asserção, que o inventário prevê para o fechamento da frente das Ferramentas (#340–#349); não é desta change.
 - **D2:** o carregamento da seção MCP continua segurando a aba; mudar quando houver caso real.
