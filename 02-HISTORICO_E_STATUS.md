@@ -20911,3 +20911,19 @@ O `docs/inventario-testes.md` ganhou a conferência da #343 por cima da versão 
 - **#376:** a convenção de UI ("Salvar" no lugar de "Salvar vínculo", nas duas seções).
 - **#378:** a reclassificação das classes `[MCP]` do inventário de testes pela asserção, que o inventário prevê para o fechamento da frente das Ferramentas (#340–#349); não é desta change.
 - **D2:** o carregamento da seção MCP continua segurando a aba; mudar quando houver caso real.
+
+## v1.2.0 — Ferramentas REST
+
+**Fechada em 11/12/2026**, a pedido do dono, na branch `release/v1.2.0` a partir de `7c1f8d0` (merge do PR #377, a #349). Reúne os 14 PRs mesclados depois da `v1.1.0` (`95a595f`): as Ferramentas REST, as oito fatias da #340 (#342 a #349); a regra de valor da credencial `BearerToken` de servidor MCP (#167); a autenticação de saída fora do domínio MCP (#341); o guia A2A da aplicação externa (#338); e o trabalho só de testes e de processo da #352 (#352, #353, #354). O `CHANGELOG` passou de `[Unreleased]` a `[1.2.0] - 2026-12-11`.
+
+- **A versão é minor** (convenção 26): as Ferramentas REST são funcionalidade nova, e nenhuma entrada quebra contrato com quem integra (a API A2A, os tokens e as rotas públicas).
+  - **Os dois `BREAKING` do `CHANGELOG` não são de integração.** A variável obrigatória `HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY` (#342, #345) é de implantação. A regra da credencial `BearerToken` (#167) muda o status de `/mcp-servers`, que são rotas do painel, como a 1.1.0 já tinha registrado para a #320.
+  - **O AgentCard da A2A** continua com a versão própria, e o contrato A2A não mudou: as funções das Ferramentas entram no espaço de nome de tools sem renomear tool nenhuma.
+- **A auditoria do `[Unreleased]`:** o vínculo entre agente e operação (#344) foi de `Changed` para `Added`, junto das outras fatias; saíram as frases de janela entre as fatias da #340 ("vêm nas próximas fatias", "a execução vem na #345", "até a #348"), que fecham dentro da própria versão; e entraram as entradas da #352, da #353 e da #354, que faltavam, rotuladas como só de processo ou só de testes. Todos os 14 PRs do período têm entrada.
+- **O PR de release** muda, num commit só, o `CHANGELOG.md`, o `apps/frontend/package.json` com o lock, a `<Version>` do `Directory.Build.props`, o `01` (a `libs/HttpToolContract` na lista da regra da versão única, na convenção 26), o `README.md` (o status, e as Ferramentas REST e o OAuth do MCP nas funcionalidades), o `docs/deployment.md` ("Atualizar da 1.1.0 para a 1.2.0") e este `02`.
+- **Segue aberta a #336** (o compose de produção não repassa `Mcp__Destinations__*`): os padrões continuam valendo em produção, dito no `docs/deployment.md`.
+
+### Depois da tag
+
+- **Antes do deploy, pelo dono:** a `HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY` no `.env.prod` e o `compose config` dando `2`. Sem ela, nem o `api` nem o `workers` sobem.
+- **Depois do deploy, pelo dono:** a reconferência das credenciais MCP salvas (#167), a homologação no navegador das Ferramentas (#342, #347, #348 e #349, com as listas nos rascunhos das changes) e o comentário de fechamento na #340, pelo roteiro de `docs/deployment.md`, "Atualizar da 1.1.0 para a 1.2.0". **[resultado: a preencher, com a data]**

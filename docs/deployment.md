@@ -428,6 +428,59 @@ a 1.1.0 pede a mais está aqui; o detalhe de cada ponto, nas seções citadas.
   remove, e as habilitações feitas depois do deploy se perdem.
 - Os `Down` só rodam junto com o rollback dos dois apps.
 
+### Atualizar da 1.1.0 para a 1.2.0
+
+A sequência é a do redeploy acima (build, `stop inbox`, `run --rm migrator`, `up -d`). O que
+a 1.2.0 pede a mais está aqui; o detalhe de cada ponto, nas seções citadas.
+
+**Antes do deploy**
+
+1. **Obrigatório: a chave da credencial das Ferramentas no `.env.prod`**
+   (`HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY`), diferente de todas as outras. **Sem ela, nem o `api`
+   nem o `workers` sobem.** Gerar e conferir pelo passo 1 e 2 de "Chave da credencial das
+   Ferramentas (#342)", abaixo: o `compose config` deve dar `2` (o `api` e o `workers`).
+2. **Guardar a chave junto do backup do banco**, antes de cadastrar a primeira Ferramenta.
+
+**No deploy**
+
+- **Migrations novas**, todas aditivas, aplicadas pelo `migrator` no passo 3:
+  - `AddHttpTools`, `AddHttpToolOperations` e `AddAgentHttpToolOperations` (`apps/api`): as
+    Ferramentas, as operações e o vínculo com o agente;
+  - `AddHttpToolsMirror` (`apps/workers`): o espelho que a execução lê.
+- **`api`, `workers` e `frontend` mudam de comportamento** (o `frontend` também no `nginx.conf`,
+  que passa a encaminhar `/http-tools` ao `api`); `inbox` e `connectors` não têm mudança de
+  código, mas a imagem muda pela versão (o `Directory.Build.props`), e o `up -d` do passo 4 os
+  recria também. `api` e `workers` sobem juntos.
+- **Configuração:** a única variável obrigatória nova é a do passo 1. Os
+  `Mcp__Destinations__*` continuam valendo pelo padrão em produção, porque o compose ainda não
+  os repassa ([#336](https://github.com/aldovrando-oliveira/buteco-agentes/issues/336)).
+
+**Depois do deploy**
+
+1. **A chave nos dois contêineres**, sem imprimir o valor, e o `api` e o `workers` saudáveis
+   ("Chave da credencial das Ferramentas (#342)" e "A chave das Ferramentas também no
+   `workers` (#345)", abaixo).
+2. **As credenciais MCP salvas antes da regra da #167:** o "Testar conexão" de cada servidor
+   `BearerToken` e `CustomHeader`, e a busca do evento `McpServerSavedCredentialRejected` nos
+   logs do `api` e do `workers`. Servidor reprovado com o motivo `SavedCredentialInvalid` precisa
+   da credencial informada de novo; até lá, sai das tools dos agentes.
+3. **A homologação das Ferramentas no navegador**, de ponta a ponta: `/http-tools/` respondendo
+   `401`, e não HTML, pelo nginx; o cadastro pelo Admin, com o `403` do Operador na troca da URL
+   base; as operações, com "O que o agente vê" e "Testar"; a aba Ferramentas de um agente; e uma
+   conversa em que o agente chama a função (#342, #347, #348, #349; as listas estão nos
+   rascunhos das changes).
+
+**Voltar à 1.1.0**
+
+- **Ferramentas:** a 1.1.0 não as conhece. Os `Down` das quatro migrations removem as tabelas, e
+  as Ferramentas, operações e vínculos cadastrados depois do deploy se perdem. Os `Down` só rodam
+  junto com o rollback do `api` e do `workers`.
+- Voltar só o `workers` faz as Ferramentas deixarem de ser oferecidas aos agentes, sem efeito no
+  `api` nem nas tabelas.
+- A variável a mais no `.env.prod` é inofensiva.
+- **A regra da credencial MCP (#167)** some com o rollback: a credencial com caractere de
+  controle volta a ser aceita e enviada.
+
 ### Chave da credencial das Ferramentas (#342)
 
 O catálogo de Ferramentas (APIs REST cadastradas como funções dos agentes) cifra a credencial de
