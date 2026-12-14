@@ -97,5 +97,5 @@ conferida pelo `sha256`, 3 rodadas válidas verdes. Discriminação no worktree 
 - [x] 7.8 Docs: `docs/inventario-testes.md` (destino das 29, guardas), `docs/development.md` (fixture do workers, regra 9
   com o api e o workers), `02-HISTORICO_E_STATUS.md` (entrada da fatia, série contra a D4 da #352, a calibração da F1
   como histórico, a decisão do Mac sobre o `srvlnxllm`, gatilho da #358).
-- [ ] 7.9 Suíte do workers e seletor verdes antes do PR (CONTRIBUTING); archive com sync da `test-infrastructure` antes
+- [x] 7.9 Suíte do workers e seletor verdes antes do PR (CONTRIBUTING); archive com sync da `test-infrastructure` antes
   do push do PR (convenção 24).

@@ -20967,6 +20967,7 @@ O `docs/inventario-testes.md` ganhou a conferência da #343 por cima da versão 
   rebase.
 - **Escopo:** só testes do `apps/workers`, `scripts/tests/` e docs. Os diffs de `apps/workers/src` e de
   `tests/Shared/` são vazios.
+- **Arquivada** em `openspec/changes/archive/2026-12-14-workers-postgres-compartilhado/`, com sync da spec `test-infrastructure`.
 
 **Máquina de medição:** a proposta de 09/12 decidiu medir no `srvlnxllm` (Linux, Docker). O dono revogou isso em
 13/12/2026, e a F5 mediu no Mac com a VM do Podman, como a F2.
@@ -21008,7 +21009,7 @@ O `docs/inventario-testes.md` ganhou a conferência da #343 por cima da versão 
 - **`max_connections` 100, o padrão da imagem.** O pico medido foi de 18 conexões de cliente, numa amostra só, na
   largada, com 10 bancos ao mesmo tempo. Não houve nenhum 53300.
 
-**Série do fechamento, pela D10 (14/12/2026; tabela no design da change, seção "Série do fechamento"):**
+**Série do fechamento, pela D10 (14/12/2026; tabela no design arquivado, seção "Série do fechamento"):**
 
 - **Os dois lados:** change em `b3e6b51`, baseline em `f98f0d1`, nos pares (c1 b1), (b2 c2), (c3 b3).
   - As seis rodadas foram comparáveis e aprovadas, com CPU 100 do início ao fim.
@@ -21021,4 +21022,11 @@ O `docs/inventario-testes.md` ganhou a conferência da #343 por cima da versão 
 - **Os casos:** nenhum caso da baseline falta na change, que tem 7 a mais, os de apoio. Nenhum caso mudou de
   resultado, e as classes de prazo ficaram no mesmo patamar.
 - **O gatilho da #358 chegou:** os dados estão no item em aberto dela e no design.
+
+**Antes do PR (tarefa 7.9, 14/12/2026, sobre `b8f8b2c`):** o seletor, contra `b3e6b51`, escolheu o `check-docs`, os
+testes de `scripts/`, o `Buteco.Workers.Tests`, o `CrossAppTaskStoreCompatibility.Tests` e o
+`InboxOrchestratorRoundTrip.Tests`; contra a `main`, também a classe de versão do api.
+- Todos verdes: workers 584/584, CrossApp 24/24, Inbox 16/16, versão do api 3/3, `scripts/tests` 18/18.
+- O contêiner do servidor compartilhado da rodada do workers ficou de pé depois dela (#370) e foi removido pelo rótulo
+  `buteco.tests.shared-postgres`.
 
