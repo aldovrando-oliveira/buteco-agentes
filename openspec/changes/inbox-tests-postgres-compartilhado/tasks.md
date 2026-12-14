@@ -1,0 +1,95 @@
+**Onde fica cada coisa:**
+
+- **Saídas:** em `~/.cache/buteco-agents/inbox-tests-postgres-compartilhado/` (rodadas filtradas, diagnóstico, guardas e série) e em `~/.cache/buteco-agents/356-baseline-89cf527/` (a baseline de orientação).
+- **Roteiro:** o `~/.cache/buteco-agents/bin/suite-leves.sh`, com os passos `build-<s>`, `<s>` e `filt-<s>`, sendo `s` um de `inbox`, `rt-crossapp`, `rt-connectors`, `rt-inbox`, `api` e `workers`. Roda sempre pelo lock das suítes, e com `AMOSTRA=2` nas suítes da fatia (design, D8).
+- **Máquina:** o Mac, com a VM do Podman.
+- **Antes de toda rodada:** `podman ps -a` vazio, sem contêiner nem compose, e `free -m` da VM registrado no início e no fim (design, D8).
+- **Saída:** toda rodada guarda a saída inteira em arquivo.
+
+## 0. Preparação
+
+- [x] 0.1 (repo) Limpeza da F5 (14/12/2026):
+  - o PR #380 está mesclado em `89cf527`;
+  - o worktree `.claude/worktrees/workers-postgres-compartilhado` foi removido, limpo e sem arquivo ignorado relevante;
+  - a branch local foi apagada com `git branch -d`;
+  - **a branch remota `test/355-workers-postgres-compartilhado` continua.** O modo automático recusou o `git push --delete`, e ela espera a autorização do dono.
+- [x] 0.2 (repo) Critério de fim da trilha registrado:
+  - a #381 foi criada;
+  - os comentários estão na #356 e na #357;
+  - a subseção do `02` é o primeiro commit desta branch (`e664d83`).
+- [x] 0.3 (repo) A `main` está em `89cf527` (= `origin/main`). A branch é `test/356-inbox-tests-postgres-compartilhado`, no worktree `.claude/worktrees/inbox-tests-postgres-compartilhado`. O worktree de baseline é `.claude/worktrees/356-baseline`, destacado em `89cf527` e limpo.
+- [x] 0.4 (inbox, tests/) Baseline de orientação das quatro suítes, sobre `89cf527` (design, Context). Fora da comparação.
+- [ ] 0.5 (repo) Decisões do dono sobre a proposta:
+  - o desvio do "entra por vínculo": o `SharedPostgresServer.cs` muda (D3);
+  - o `rt-inbox` fora (Open Questions);
+  - o `ApiConnectorsRoundTrip` em `[vazio]` (D1).
+- [ ] 0.6 (repo) Imediatamente antes do apply: PRs abertos, branches e worktrees. Se a `main` avançou: merge (não rebase) e reconferência de D1, D4 e da varredura.
+
+## 1. Servidor compartilhado: dono e órfãos (tests/Shared; afeta api, workers, inbox, CrossApp, ApiConnectors)
+
+- [ ] 1.1 `SharedPostgresServer.cs`: os três rótulos do dono no `StartAsync` (D3).
+- [ ] 1.2 `SharedPostgresServer.cs`: a limpeza de órfãos antes de subir o servidor, dentro do `_gate`, pelo cliente Docker do Testcontainers. A API conferida na 4.13.0 fica registrada. O 404 da remoção é ignorado, e o log diz quantos achou e quantos removeu.
+- [ ] 1.3 Conferir que o arquivo continua sem tipo de app e compila sem outra mudança no api e no workers (`dotnet build` dos dois projetos de teste).
+
+## 2. Fixtures (só testes)
+
+- [ ] 2.1 (inbox) `Buteco.Inbox.Tests.csproj`: o vínculo do `SharedPostgresServer.cs`. Entram também o `Support/InboxSharedPostgres.cs` (imagem `postgres:18`, delegado com o `AppDbContext` do inbox, `MaxConnections` e a variável de diagnóstico) e o `Support/ClassDatabase.cs` (D9).
+- [ ] 2.2 (inbox) As 4 fixtures no banco do template, com descarte host → banco e `DROP … WITH (FORCE)`. O `PostgresOnlyFixture.Postgres` vira `ClassDatabase`, e a `ConnectionString` da `ReconciliationFactoryFixture` continua. Os arquivos de classe ficam sem diff (`git diff --stat` só em `Support/`, no `.csproj` e nos testes novos).
+- [ ] 2.3 (inbox) `InboxSharedPostgresTests`:
+  - bancos distintos;
+  - o template com a última migration do inbox;
+  - o banco descartado sem sessão apontando para ele;
+  - os 4 cenários da D3.
+- [ ] 2.4 (tests/CrossApp) O vínculo, o `Support/CrossAppSharedPostgres.cs` (delegado que lança) e as 6 classes com banco vazio por teste, só na fixture de cada uma. Entra o `CrossAppSharedPostgresTests`: banco vazio e descarte.
+- [ ] 2.5 (tests/ApiConnectors) O vínculo, o `Support/ApiConnectorsSharedPostgres.cs` (delegado que lança) e a `RoundTripFixture` com banco vazio por classe, descartado depois dos hosts. Entra o `ApiConnectorsSharedPostgresTests`: banco vazio e descarte.
+- [ ] 2.6 (inbox, tests/) Nenhum `PostgreSqlBuilder` sobra no inbox, no CrossApp nem no ApiConnectors: o `grep` só acha o arquivo vinculado.
+- [ ] 2.7 (inbox, tests/) Uma rodada completa de cada suíte trocada, antes dos guardas: aprovadas, com zero ignorados. O `podman events` confere 1 Postgres por suíte, e o `podman ps -a` do fim não tem sobra, ou tem só o servidor que a limpeza remove na rodada seguinte, registrado.
+
+## 3. Varredura (inbox, tests/)
+
+- [ ] 3.1 A varredura da D5 repetida sobre o código da change, com a saída guardada: nenhuma consulta ao servidor sem filtro pelo próprio banco.
+
+## 4. Guardas pela convenção 15 (inbox; defeitos temporários em `apps/inbox/src/` e em `tests/`)
+
+O protocolo é o da D4: o defeito sozinho, a cópia com `sha256` antes, e a classe filtrada (`filt-inbox`) em ≥3 rodadas válidas, com o `CPU_Speed_Limit` em 100 do início ao fim.
+- **Com o defeito:** o caso nomeado reprova 3/3.
+- **Revertido:** a reversão é conferida pelo `sha256`, e há 3 rodadas válidas verdes.
+- **Quando não reprovar 3/3:** discriminação no worktree da baseline.
+
+- [ ] 4.1 Defeito 1 (`ContactSessionResolver.cs:24-41`, sem o `catch` da Session) → `ContactSessionResolverTests`.
+- [ ] 4.2 Defeito 2 (`ContactSessionResolver.cs:121`, sem o detach do Contact) → `ContactSessionResolverTests`.
+- [ ] 4.3 Defeito 3 (`InboundMessageOrchestrator.cs:78`, sem `DetachAddedEntities()`) → `InboundMessageOrchestratorTests`.
+- [ ] 4.4 Defeito 4 (`InboundMessageOrchestrator.cs:131-142`, conflito de `xmin` como sucesso) → `InboundMessageOrchestratorTests`.
+- [ ] 4.5 Defeito 5 (`DebounceSweepService.cs:173-179`, o perdedor do claim segue) → `DebounceRestartAndConcurrencyTests`.
+- [ ] 4.6 Defeito 6 (`DispatchReconciliationService.cs:272-278`, o perdedor da reivindicação segue) → `DispatchReconciliationTests`.
+- [ ] 4.7 Defeito do template (D2: sem o filtro de `20260810165646_AddPendingDispatch.cs:44`) → `DebounceSessionSerializationTests.SecondAndThirdMessages_WhileFirstIsDispatching_LeaveAsOneBatchAfterPushResolvesFirst`.
+- [ ] 4.8 Defeito da regra `[vazio]` (D2: `CreateFromTemplateAsync` no lugar do `CreateEmptyAsync`), no CrossApp e no ApiConnectors → o teste de apoio de cada um e as classes reprovam.
+- [ ] 4.9 Defeitos da limpeza (D3: sem a chamada; sem a comparação do instante de início) → `InboxSharedPostgresTests`, cenários 1 e "PID reaproveitado".
+- [ ] 4.10 A tabela dos guardas em "O que o apply mudou" (ou "nada mudou"), com as rodadas válidas e as descartadas.
+
+## 5. Seletor (scripts)
+
+- [ ] 5.1 `test_selecionar_testes.py`: o conjunto literal dos cinco projetos; o `assertNotIn` do `Buteco.Connectors.Tests` e do `InboxOrchestratorRoundTrip.Tests`; o inbox e o CrossApp saem do teste de "outro arquivo de `tests/Shared/`" (D6). O teste do `RawHttpServer.cs` não muda.
+- [ ] 5.2 `selecao-esperada.md:67`, com os cinco projetos.
+- [ ] 5.3 Prova: com o vínculo de cada um dos três novos tirado do `.csproj`, um de cada vez, o teste reprova; restaurado, passa. `python3 -B -m unittest discover -s scripts/tests` e `check-docs.py` verdes.
+
+## 6. `max_connections` (inbox, tests/)
+
+- [ ] 6.1 Rodada de diagnóstico por projeto, com `BUTECO_TESTES_PG_MAX_CONNECTIONS=1000` e o amostrador por rótulo (D7). Pico, p95 e mediana registrados na D7. O valor final é constante em cada instância, nulo se o pico for ≤ 50.
+- [ ] 6.2 Na mesma rodada, o diagnóstico do `ProcessExit` (D3), com o resultado comentado na #370.
+
+## 7. Fechamento (inbox, tests/, api, workers, scripts, docs)
+
+- [ ] 7.1 Commit do apply. O worktree de baseline fica no mesmo commit da `main`, limpo. Antes de cada rodada, `git diff --name-only` contra a `origin/main` (D8).
+- [ ] 7.2 A varredura final guardada.
+- [ ] 7.3 A série conjunta alternada (c1 b1), (b2 c2), (c3 b3), com as quatro suítes por rodada, mais pares por suíte até 3 comparáveis por lado, pela D8 como registrada antes da série. A tabela por suíte e por rodada vai ao design.
+- [ ] 7.4 Os nomes (a lista da baseline contra cada rodada da change) e os pares "com item"/"sem item".
+- [ ] 7.5 As classes de prazo, dos dois lados (D8).
+- [ ] 7.6 O `podman events`: contagem por imagem dos dois lados, conferida com a D1. O `podman ps -a` e o `free -m` de largada e fim.
+- [ ] 7.7 Fora da série: as suítes completas do `apps/api` e do `apps/workers` aprovadas (D3, D8), com o único ignorado sendo o da #381 no api.
+- [ ] 7.8 Docs e issues:
+  - `docs/inventario-testes.md`: o destino das classes, os guardas e a linha da F3 na tabela de fatias;
+  - `docs/development.md`: o inbox e os `tests/` no servidor compartilhado, a limpeza de órfãos e a regra 9 com os cinco projetos;
+  - `02-HISTORICO_E_STATUS.md`: a entrada da fatia e a série contra a D4 da #352;
+  - comentário na #370, com a parte do servidor compartilhado resolvida e o diagnóstico do `ProcessExit`.
+- [ ] 7.9 Antes do PR, verdes e com zero ignorados: as quatro suítes da fatia, o seletor e o `check-docs`. O archive se faz com sync da `test-infrastructure` antes do push do PR (convenção 24).
