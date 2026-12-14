@@ -173,12 +173,17 @@ de hoje (as 9 usuárias da `WorkerInfrastructureFixture`). Sem Ryuk no Mac. Na b
     - Nenhum caso afirma a cadeia passo a passo, o estado antes de migrar ou um passo intermediário.
   - **Nenhuma classe desliga a migração** nem lê o banco antes dela.
   - **Prova de que o template carrega as migrations do build** (convenção 15, o mesmo argumento do defeito 1 da F2):
-    - o defeito é `stored: true` → `stored: false` na coluna gerada `ContentLengthBytes`, na migration espelho
-      `20260907150345_AddKnowledgeBaseCatalog.cs`. O snapshot não muda, e não há mudança pendente de modelo;
+    - o defeito é `octet_length` → `char_length` na expressão da coluna gerada `ContentLengthBytes`, na migration
+      espelho `20260907150345_AddKnowledgeBaseCatalog.cs:39`. O snapshot não muda, e não há mudança pendente de modelo;
     - a `KnowledgeSchemaMirrorTests.ContentLengthBytes_IsAStoredGeneratedColumnOverOctetLength` tem de reprovar com o
       banco do template, na classe filtrada, em 3 rodadas.
 
     O defeito é determinístico, mas o protocolo é o mesmo das `[conc]`, para não abrir regra nova (tarefa 4.7).
+  - **O defeito mudou no apply (premissa falsa, registrada):** o da proposta era `stored: true` → `stored: false`.
+    No apply ele reprovou 3/3 pelo motivo errado. O Npgsql recusa gerar a migração ("Virtual (non-stored) generated
+    columns are only supported on PostgreSQL 18 and up"), porque o provedor não está configurado com a versão 18. O
+    template não é criado, e as 21 da classe reprovam na fixture, não na asserção do espelho. Isso não muda contrato nem
+    reduz cobertura: o defeito trocou por um que migra e só o espelho vê (guarda d7; d0 fica registrado no log).
 - O banco vazio (`CreateEmptyAsync`) não é usado pelo workers. O arquivo vinculado o oferece, e nenhuma fixture do
   workers o chama.
 
@@ -382,7 +387,28 @@ Mesmo procedimento da D9 da F2:
   - a `TaskJobConsumerConcurrencyTests` e a `AgentDelegationConcurrencyTests` sobem duas instâncias com N = 2;
   - a `RepeatedAcquisitionFailures_DoNotExhaustTheConnectionPool` baixa o teto do próprio pool para 3.
 
-  A ordem de grandeza esperada é a do api (pico de 9).
+  A ordem de grandeza esperada era a do api (pico de 9).
+- **Medida (13/12/2026, change sem commit sobre `33bb427`, código final das fixtures, Mac):** rodada de diagnóstico
+  aprovada, 584/584, 1 Postgres e 9 RabbitMQ, `CPU_Speed_Limit` mín. 93. Nenhum 53300. 54 amostras a cada 3 s, em
+  `~/.cache/buteco-agents/workers-postgres-compartilhado/diag/conexoes.txt`:
+
+  | Medida | Pico | p95 | Mediana |
+  |---|---|---|---|
+  | Conexões de cliente | 18 | 7 | 4 |
+  | Ativas | 2 | 2 | 1 |
+  | Bancos com conexão | 9 | 5 | 2 |
+  | Bancos `t_` existentes | 10 | 4 | 1 |
+
+  **O pico (18) passou do esperado (9), e a causa é a largada, não acúmulo.**
+  - O pico é uma amostra só, a segunda da rodada (23:24:11). Nela existem 10 bancos ao mesmo tempo: as classes fora
+    da coleção e a primeira dela sobem em paralelo, com cerca de 2 conexões por banco (a migração da fixture e o pool
+    do primeiro caso).
+  - Na amostra seguinte são 8 conexões; daí até o fim, 2 a 6.
+  - No fim, a única conexão é a do próprio amostrador, e não sobra banco de classe.
+  - O api ficou em 9 porque a largada dele é outra.
+
+  **Valor final: o padrão da imagem (100), sem `-c` nenhum** (`WorkerSharedPostgres.MaxConnections = null`). O pico de
+  18 fica abaixo de 50, e a folga é de mais de 5 vezes.
 - **O risco que a medida cobre:** o `DROP … WITH (FORCE)` esconde um vazamento novo até ele somar 53300. A medida se
   refaz quando a fixture mudar.
 
@@ -554,3 +580,62 @@ Só testes. O merge troca o padrão das duas fixtures do workers; reverter é re
 
 Nenhuma. As duas da revisão (as 3 `[MCP]` anteriores ao aviso e a `HttpToolEndToEndTests`) foram decididas pelo
 dono em 13/12/2026 e estão em D1 e D6.
+
+## O que o apply mudou (13–14/12/2026)
+
+Apply sobre `33bb427`, sem merge (a `main` continuou em `f98f0d1`, tarefa 0.4). Saídas em
+`~/.cache/buteco-agents/workers-postgres-compartilhado/`. Roteiros: `355-guarda.py` e `355-guardas.sh` (derivados do
+`354-guarda.py`), `355-diag.sh`, `trabalho-355.sh`, todos pelo lock das suítes.
+
+### Guardas da D2 e da D4 (tarefas 4.1–4.8)
+
+Os guardas rodaram depois do código final das fixtures, que não mudou depois deles. Para cada defeito:
+- o defeito sozinho, numa faixa de linhas conferida antes, com a cópia e o sha256;
+- a classe filtrada (`FullyQualifiedName~.<Classe>.`) em 3 rodadas válidas com `CPU_Speed_Limit` 100 do início ao
+  fim, e nenhuma rodada descartada;
+- a reversão pela cópia, com o sha256 conferido e `git diff -- apps/workers/src` vazio, e 3 rodadas válidas verdes.
+
+| # | Defeito | Caso que reprovou | Com o defeito | Revertido |
+|---|---|---|---|---|
+| d7 (D2) | `octet_length` → `char_length`, `20260907150345_AddKnowledgeBaseCatalog.cs:39` | `KnowledgeSchemaMirrorTests.ContentLengthBytes_IsAStoredGeneratedColumnOverOctetLength` (só ele, 1 de 21: `Assert.Contains("octet_length")`) | 3/3 válidas reprovando | 3/3 verdes |
+| d0 (D2, descartado) | `stored: true` → `stored: false`, mesma linha | as 21 da classe, na fixture: o Npgsql recusa gerar a migração da coluna virtual sem a versão 18 configurada | 3/3, **pelo motivo errado** | 3/3 verdes |
+| d1 | sem o `pg_advisory_unlock`, `ConversationContextLock.cs:135-136` | `TaskJobConsumerTests.JobRequeuedByStop_IsExecutedOnRedelivery_AndTheContextLockWasReleased` (`ContextLocksAfterStop` 1 contra 0, pelo `pg_locks` filtrado: a prova do filtro) e `StopAsync_WithToolCallInFlight_ReturnsPromptly_AndDoesNotContinueTheRun`. **O `TaskJobConsumerConcurrencyTests.StopAsync_WithTwoExecutionsInFlight_…` passou 3/3** | 3/3 reprovando o primeiro; 0/3 o segundo | 3/3 verdes |
+| d2 | `prefetchCount: 1`, `TaskJobConsumer.cs:72` | `AgentDelegationConcurrencyTests.SingleInstanceWithTwoSlots_ProcessesSourceAndTarget_DelegationSucceeds` | 3/3 | 3/3 verdes |
+| d3 | aquisição fora do `try`, `AgentExecutionService.cs:283-303` | `ConversationContextLockFailureTests.AcquisitionTimingOut_EndsTaskAsFailed_NeverLeavesItWorking` ("presa em `working`"), e mais 3 da classe | 3/3 | 3/3 verdes |
+| d4 | sem `scope.Dispose()`, `ConversationContextLock.cs:121` | `ConversationContextLockFailureTests.RepeatedAcquisitionFailures_DoNotExhaustTheConnectionPool` (só ele) | 3/3 | 3/3 verdes |
+| d5 | sem `&& d.ContentRevision == …`, `KnowledgeIndexingService.cs:321` | `KnowledgeIndexingConcurrencyTests.DocumentUpdatedDuringIndexing_DiscardsTheStaleResultEntirely` e `…_StillWritesTheAttemptAndTheCalls` | 3/3 | 3/3 verdes |
+| d6 | `affected < 0`, `KnowledgeIndexingService.cs:330` | `KnowledgeIndexingConcurrencyTests.DocumentDeletedDuringIndexing_DiscardsByZeroRowsAffected`, e as duas do d5, como na F1 | 3/3 | 3/3 verdes |
+
+- **D2, premissa falsa:** o defeito trocou para o d7, como registrado na D2. Não muda contrato nem reduz cobertura.
+- **d1, discriminação na baseline** (`355-baseline`, `f98f0d1`, fixture antiga): o resultado foi o mesmo.
+  - O `JobRequeuedByStop_…` reprovou 3/3; o caso de concorrência passou 3/3; os revertidos ficaram 3/3 verdes.
+  - O worktree da baseline continuou limpo.
+  - **A fixture nova não enfraqueceu o guarda: ele já não via esse defeito.**
+  - O motivo: a `TaskJobConsumerConcurrencyTests` conta `LocksAfterStop` depois do `using` do host. O descarte do host
+    fecha a conexão física do pool, e o lock de sessão sai junto com ela. O `JobRequeuedByStop_…` conta antes do
+    descarte.
+  - Pela D4, a classe não volta: é guarda fraco que já existia, e vai como item em aberto no `02` (tarefa 7.8).
+  - O defeito continua coberto pelo `JobRequeuedByStop_…`.
+
+### `max_connections` (6.1)
+
+Rodada de diagnóstico a 1000, fora da série: pico de 18 conexões de cliente, explicado pela largada (D8). Nenhum
+53300. Fica o padrão da imagem (100), com `MaxConnections = null`.
+
+### Varredura (3.1)
+
+Repetida sobre a árvore final, depois dos guardas: `varredura-3.1.txt`, 49 ocorrências. As consultas a `pg_locks`
+estão só na `ContextAdvisoryLocks`, as duas filtradas por `l.database = (… current_database())`. A
+`WorkerSharedPostgresTests` lê `pg_database` e `pg_stat_activity` pelo nome do banco que ela mesma descartou. O resto é
+o da tabela do Context. A primeira tentativa da varredura caiu no meio do d1, com o defeito aplicado, e foi descartada.
+
+### Fixture e seletor
+
+- **Os cenários da D5 discriminam o filtro.** Sem a linha `l.database = …` na `ContextAdvisoryLocks`, os 3 reprovam:
+  `AContextLockInAnotherDatabase_…`, `TerminatingTheHolder_…` e `TheSameContextKeyHeldInOneDatabase_…`. Com o
+  arquivo restaurado (sha256 conferido), a classe fica 7/7.
+- **Seletor (5.3), duas provas, as duas com o arquivo restaurado e o sha256 conferido, e 18/18 depois:**
+  - uma cópia do `selecionar-testes.py` sem a regra 9 reprova o caso novo, o `test_nao_seleciona_quem_vincula_…`, os
+    outros da G5 e a G1;
+  - o `.csproj` sem o vínculo do workers reprova o caso novo e a linha da G1. O caso antigo, que compara com a leitura
+    direta dos `.csproj`, passa sem o vínculo: é o que o conjunto literal pega.

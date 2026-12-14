@@ -14,7 +14,7 @@ guarda a saída inteira em arquivo.
   worktree `.claude/worktrees/workers-postgres-compartilhado`. Worktree de baseline `.claude/worktrees/355-baseline`,
   destacado em `f98f0d1` e limpo.
 - [x] 0.3 (apps/workers) Baseline de orientação no Mac, sobre `f98f0d1` (design, Context). Fora da comparação.
-- [ ] 0.4 (repo) Frente das Ferramentas imediatamente antes do apply. Em 13/12/2026 a frente estava fechada (#346–#349
+- [x] 0.4 (repo) Frente das Ferramentas imediatamente antes do apply. Em 13/12/2026 a frente estava fechada (#346–#349
   mescladas), sem PR aberto e sem trabalho tocando `Support/` do workers (design, D6). Repetir: PRs abertos, branches e
   worktrees. Se a `main` avançou: merge (não rebase) e reconferência de D1, D4, D6 e da varredura.
 - [x] 0.5 (repo) Decisões do dono de 13/12/2026, registradas em D1/D6: as 3 `[MCP]` anteriores ao aviso e a
@@ -23,33 +23,33 @@ guarda a saída inteira em arquivo.
 
 ## 1. Vínculo e instância do workers (apps/workers, só testes)
 
-- [ ] 1.1 `Buteco.Workers.Tests.csproj`: `<Compile Include="..\..\..\..\tests\Shared\SharedPostgresServer.cs"
+- [x] 1.1 `Buteco.Workers.Tests.csproj`: `<Compile Include="..\..\..\..\tests\Shared\SharedPostgresServer.cs"
   Link="Support\SharedPostgresServer.cs" />`. Compila sem mudar o arquivo vinculado (`git diff tests/Shared` vazio).
-- [ ] 1.2 `Support/WorkerSharedPostgres.cs`: imagem, delegado com o `AppDbContext` do workers (D2), `MaxConnections` e a
+- [x] 1.2 `Support/WorkerSharedPostgres.cs`: imagem, delegado com o `AppDbContext` do workers (D2), `MaxConnections` e a
   variável de diagnóstico (D8).
-- [ ] 1.3 `Support/ClassDatabase.cs`: `GetConnectionString()` sobre o `SharedDatabase` (D3).
+- [x] 1.3 `Support/ClassDatabase.cs`: `GetConnectionString()` sobre o `SharedDatabase` (D3).
 
 ## 2. Fixtures (apps/workers, só testes)
 
-- [ ] 2.1 `WorkerPostgresFixture`: banco do template; `MigrateAsync` mantido; descarte pela spec viva (host antes do
+- [x] 2.1 `WorkerPostgresFixture`: banco do template; `MigrateAsync` mantido; descarte pela spec viva (host antes do
   banco, `DROP DATABASE … WITH (FORCE)`; a garantia é o pico da D8).
-- [ ] 2.2 `WorkerInfrastructureFixture`: banco do template + `RabbitMqContainer` próprio em `Task.WhenAll`;
+- [x] 2.2 `WorkerInfrastructureFixture`: banco do template + `RabbitMqContainer` próprio em `Task.WhenAll`;
   continua `sealed`.
-- [ ] 2.3 As 3 `[MCP]` anteriores ao aviso (`McpToolExecutionEndToEnd`, `McpToolSetResolver`,
+- [x] 2.3 As 3 `[MCP]` anteriores ao aviso (`McpToolExecutionEndToEnd`, `McpToolSetResolver`,
   `McpToolSetResolverOAuth`) no padrão sem mudar uma linha delas: conferir `git diff --stat` vazio em `Mcp/` (D6).
-- [ ] 2.4 `Support/ContextAdvisoryLocks.cs` com as duas consultas filtradas; `TaskJobConsumerTests.CountContextAdvisoryLocksAsync`
+- [x] 2.4 `Support/ContextAdvisoryLocks.cs` com as duas consultas filtradas; `TaskJobConsumerTests.CountContextAdvisoryLocksAsync`
   e `ConversationContextLockFailureTests.TerminateLockBackendAsync` passam a usá-la, sem mudar caso, nome ou asserção (D5).
-- [ ] 2.5 `WorkerSharedPostgresTests`: bancos distintos, template com a última migration espelho, banco descartado sem
+- [x] 2.5 `WorkerSharedPostgresTests`: bancos distintos, template com a última migration espelho, banco descartado sem
   sessão, sufixos `Command Timeout=3` e `Pooling=false`, e os 3 cenários da D5.
-- [ ] 2.6 Nenhuma fixture de contêiner próprio no workers: `grep` por `PostgreSqlBuilder` em `Support/` e nos testes
+- [x] 2.6 Nenhuma fixture de contêiner próprio no workers: `grep` por `PostgreSqlBuilder` em `Support/` e nos testes
   só acha o servidor vinculado (D1, D3).
-- [ ] 2.7 Rodada completa da suíte do workers no worktree da change, uma vez, antes dos guardas: aprovada, com o
+- [x] 2.7 Rodada completa da suíte do workers no worktree da change, uma vez, antes dos guardas: aprovada, com o
   `podman events` conferindo os contêineres da D1 (1 Postgres + 9 RabbitMQ esperados) e o `podman ps -a` do fim sem
   sobra.
 
 ## 3. Varredura (apps/workers)
 
-- [ ] 3.1 Varredura da D5/Context repetida sobre o código da change, saída guardada; nenhuma consulta ao servidor sem
+- [x] 3.1 Varredura da D5/Context repetida sobre o código da change, saída guardada; nenhuma consulta ao servidor sem
   filtro pelo próprio banco.
 
 ## 4. Guardas pela convenção 15 (apps/workers; defeitos temporários em `apps/workers/src/`)
@@ -58,28 +58,29 @@ Protocolo da D4: defeito sozinho, cópia com `sha256` antes, classe filtrada (`f
 (`CPU_Speed_Limit` 100 do início ao fim; descartadas registradas com a CPU mínima), caso nomeado reprova 3/3, reversão
 conferida pelo `sha256`, 3 rodadas válidas verdes. Discriminação no worktree da baseline quando não reprovar 3/3.
 
-- [ ] 4.1 Defeito 1 (`ConversationContextLock.cs:135-136`, sem unlock) → `TaskJobConsumerTests` (os dois casos).
-- [ ] 4.2 Defeito 2 (`TaskJobConsumer.cs:72`, prefetch 1) → `AgentDelegationConcurrencyTests`.
-- [ ] 4.3 Defeito 3 (`AgentExecutionService.cs:283-302`, aquisição fora do `try`) → `ConversationContextLockFailureTests`.
-- [ ] 4.4 Defeito 4 (`ConversationContextLock.cs:119-123`, sem `scope.Dispose()`) → `ConversationContextLockFailureTests`.
-- [ ] 4.5 Defeito 5 (`KnowledgeIndexingService.cs:321`, sem `ContentRevision`) → `KnowledgeIndexingConcurrencyTests`.
-- [ ] 4.6 Defeito 6 (`KnowledgeIndexingService.cs:330`, `affected < 0`) → `KnowledgeIndexingConcurrencyTests`.
-- [ ] 4.7 Defeito do template (D2: `stored: false` em `20260907150345_AddKnowledgeBaseCatalog.cs`) →
+- [x] 4.1 Defeito 1 (`ConversationContextLock.cs:135-136`, sem unlock) → `TaskJobConsumerTests` (os dois casos).
+- [x] 4.2 Defeito 2 (`TaskJobConsumer.cs:72`, prefetch 1) → `AgentDelegationConcurrencyTests`.
+- [x] 4.3 Defeito 3 (`AgentExecutionService.cs:283-302`, aquisição fora do `try`) → `ConversationContextLockFailureTests`.
+- [x] 4.4 Defeito 4 (`ConversationContextLock.cs:119-123`, sem `scope.Dispose()`) → `ConversationContextLockFailureTests`.
+- [x] 4.5 Defeito 5 (`KnowledgeIndexingService.cs:321`, sem `ContentRevision`) → `KnowledgeIndexingConcurrencyTests`.
+- [x] 4.6 Defeito 6 (`KnowledgeIndexingService.cs:330`, `affected < 0`) → `KnowledgeIndexingConcurrencyTests`.
+- [x] 4.7 Defeito do template (D2: `octet_length` → `char_length` em `20260907150345_AddKnowledgeBaseCatalog.cs:39`; o
+  `stored: false` da proposta reprovou pelo motivo errado, D2) →
   `KnowledgeSchemaMirrorTests.ContentLengthBytes_IsAStoredGeneratedColumnOverOctetLength`.
-- [ ] 4.8 Tabela dos guardas em "O que o apply mudou" (ou "nada mudou"), com rodadas válidas e descartadas.
+- [x] 4.8 Tabela dos guardas em "O que o apply mudou" (ou "nada mudou"), com rodadas válidas e descartadas.
 
 ## 5. Seletor (scripts)
 
-- [ ] 5.1 `test_selecionar_testes.py`: conjunto literal `{"Buteco.Api.Tests", "Buteco.Workers.Tests"}` e
+- [x] 5.1 `test_selecionar_testes.py`: conjunto literal `{"Buteco.Api.Tests", "Buteco.Workers.Tests"}` e
   `assertNotIn` do `CrossAppTaskStoreCompatibility.Tests` (vincula só o `RawHttpServer.cs`) e do
   `InboxOrchestratorRoundTrip.Tests` (D7). O teste do `RawHttpServer.cs` não muda.
-- [ ] 5.2 `selecao-esperada.md` com o workers na linha do `SharedPostgresServer.cs`.
-- [ ] 5.3 Prova: com o vínculo do workers removido do `.csproj`, o teste reprova; restaurado, passa.
+- [x] 5.2 `selecao-esperada.md` com o workers na linha do `SharedPostgresServer.cs`.
+- [x] 5.3 Prova: com o vínculo do workers removido do `.csproj`, o teste reprova; restaurado, passa.
   `python3 -B -m unittest discover -s scripts/tests` e `check-docs.py` verdes.
 
 ## 6. `max_connections` (apps/workers)
 
-- [ ] 6.1 Rodada de diagnóstico com `BUTECO_TESTES_PG_MAX_CONNECTIONS=1000` e o amostrador por rótulo (D8); pico,
+- [x] 6.1 Rodada de diagnóstico com `BUTECO_TESTES_PG_MAX_CONNECTIONS=1000` e o amostrador por rótulo (D8); pico,
   p95 e mediana registrados na D8; valor final constante no `WorkerSharedPostgres` (nulo se pico ≤ 50).
 
 ## 7. Fechamento (apps/workers, scripts, docs)

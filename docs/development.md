@@ -863,7 +863,7 @@ projeto sem regra para isso. Essas duas coisas mudam em `apps/` e em `tests/`, n
 | `apps/frontend/src/**` (o resto) | `tsc -b`, lint, `vitest related --run <arquivos>` e as varreduras de `src/` |
 | `apps/frontend/**` (o resto: `package.json`, configuração, `index.html`) | `tsc -b`, lint e o Vitest inteiro |
 | `scripts/**` | nada além dos dois de sempre |
-| `tests/Shared/SharedPostgresServer.cs` | a suíte inteira de cada projeto que o vincula por `Compile Include` (hoje o api), e nenhuma outra (F2, #354) |
+| `tests/Shared/SharedPostgresServer.cs` | a suíte inteira de cada projeto que o vincula por `Compile Include` (o api e o workers), e nenhuma outra (F2, #354; F5, #355) |
 | `tests/Shared/RawHttpServer.cs` | a suíte inteira de cada projeto que o vincula por `Compile Include` (o worker, o api e o `CrossAppTaskStoreCompatibility`), e nenhuma outra (#346) |
 | **qualquer outro** (`Directory.*.props`, `global.json`, `libs/`, o resto de `tests/Shared/`, app novo, `deploy/`, compose) | **tudo** |
 | acréscimo: qualquer `*.csproj`, e `apps/frontend/package.json` | o `ProductVersionCoherenceTests` do api (filtrado) |

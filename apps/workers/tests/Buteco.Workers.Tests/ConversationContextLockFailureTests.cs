@@ -383,27 +383,10 @@ public class ConversationContextLockFailureTests(WorkerInfrastructureFixture fix
     /// </remarks>
     private async Task TerminateLockBackendAsync(Guid agentId, string contextId)
     {
-        await using var connection = new NpgsqlConnection($"{fixture.Postgres.GetConnectionString()};Pooling=false");
-        await connection.OpenAsync();
-
-        await using var command = new NpgsqlCommand(
-            """
-            SELECT pg_terminate_backend(l.pid)
-            FROM pg_locks l
-            WHERE l.locktype = 'advisory'
-              AND l.objsubid = 2
-              AND l.classid  = (hashtext(@a)::bigint & 4294967295)
-              AND l.objid    = (hashtext(@c)::bigint & 4294967295)
-            """, connection);
-        command.Parameters.AddWithValue("a", agentId.ToString());
-        command.Parameters.AddWithValue("c", contextId);
-
-        var terminated = 0;
-        await using var reader = await command.ExecuteReaderAsync();
-        while (await reader.ReadAsync())
-        {
-            terminated++;
-        }
+        // Filtrado pelo banco da classe: no servidor compartilhado, o mesmo par
+        // de hashes em outro banco é a sessão de outra classe (#355, D5).
+        var terminated = await ContextAdvisoryLocks.TerminateHolderAsync(
+            $"{fixture.Postgres.GetConnectionString()};Pooling=false", agentId, contextId);
 
         // Se nada foi derrubado, o guarda não exercitou nada e passaria verde
         // sem significar coisa alguma.
