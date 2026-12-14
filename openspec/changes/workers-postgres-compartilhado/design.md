@@ -116,8 +116,7 @@ Nenhum teste do workers cria role, altera configuração do servidor, cria exten
 
 **Goals:**
 
-- As 26 classes do `apps/workers` com contêiner, fora as 3 `[MCP]` anteriores ao aviso, num servidor Postgres por
-  processo, com banco próprio por classe copiado do template migrado pelo `AppDbContext` do workers, nunca dividido.
+- As 29 classes do `apps/workers` com contêiner num servidor Postgres por processo, com banco próprio por classe copiado do template migrado pelo `AppDbContext` do workers, nunca dividido.
 - O `SharedPostgresServer.cs` vinculado sem alteração (segundo consumidor, convenção 2), e o seletor provando que ele
   seleciona as duas suítes.
 - As 4 `[conc]` do workers provadas contra o defeito com a fixture nova (6 defeitos).
@@ -125,7 +124,7 @@ Nenhum teste do workers cria role, altera configuração do servidor, cria exten
 
 **Non-Goals:**
 
-- As 3 `[MCP]` anteriores ao aviso da #340 (D6), inbox e `tests/` (F3), extração das D (F4).
+- As `[MCP]` do api (#378), inbox e `tests/` (F3), extração das D (F4).
 - RabbitMQ compartilhado (exigiria `RabbitMqOptions.VirtualHost`, mudança de produção, D9 da #352).
 - Tirar ou pôr classe na `WorkerHostCollection` (#358, depois da F5), mudar paralelismo do xUnit no workers, ou
   qualquer arquivo de produção.
@@ -142,18 +141,16 @@ O inventário conta **29** classes com contêiner no workers em `07e2792` (14 A,
 | Destino | Classes | Quantas |
 |---|---|---|
 | **Banco do template**, só Postgres (`WorkerPostgresFixture`) | `AgentDelegationExecution`, `AgentToolNamespace`, `ChannelContextMessage`, `ConversationHistory`, `DelegationToolNameSlugifier`, `NonTerminalTaskDetector`, `EmbeddingMetricsSchemaMirror`, `ExecutionMetricsSchemaMirror`, `HistorySummarization`, `EmbeddingIndexConsistency`, `KnowledgeIndexing`, `KnowledgeIndexingConcurrency` `[conc]`, `KnowledgeIndexingZeroFragmentGuard`, `KnowledgeSchemaMirror`, `KnowledgeToolSetResolver`, `PushNotificationEndToEnd`, `TemporalContextMessageInstant`, e as 3 `[MCP]` novas da #345 `HttpToolInvocation`, `HttpToolResponse`, `HttpToolSetResolver` | **20** |
-| **Banco do template + RabbitMQ próprio** (`WorkerInfrastructureFixture`) | `TaskJobConsumer` `[conc]`, `AgentDelegationConcurrency` `[conc]`, `ConversationContextLockFailure` `[conc]`, `KnowledgeToolExecutionEndToEnd`, `WorkerTests`, e a `HttpToolEndToEnd`, `[MCP]` nova da #345 (D6) | **6** |
+| **Banco do template + RabbitMQ próprio** (`WorkerInfrastructureFixture`) | `TaskJobConsumer` `[conc]`, `AgentDelegationConcurrency` `[conc]`, `ConversationContextLockFailure` `[conc]`, `KnowledgeToolExecutionEndToEnd`, `WorkerTests`, a `HttpToolEndToEnd` (`[MCP]` da #345) e as 3 `[MCP]` anteriores ao aviso da #340, `McpToolExecutionEndToEnd`, `McpToolSetResolver` e `McpToolSetResolverOAuth` (D6) | **9** |
 | **Banco vazio** (`[vazio]`) | nenhuma (D2) | **0** |
-| **Fica como está** (`[MCP]` anteriores ao aviso da #340, D6) | `McpToolExecutionEndToEnd`, `McpToolSetResolver`, `McpToolSetResolverOAuth`, que passam à `OwnContainerWorkerInfrastructureFixture` (Postgres e RabbitMQ próprios, como hoje) | **3** |
+| **Fica como está** (contêiner próprio) | nenhuma (D6, decisão do dono de 13/12/2026) | **0** |
 
-**As "5 classes da `WorkerInfrastructureFixture`" do pedido são as 5 não `[MCP]` da segunda linha.** A
-`WorkerInfrastructureFixture` tem 9 usuárias em `f98f0d1`; a sexta que entra no padrão é a `HttpToolEndToEndTests`, pela
-regra que o dono fixou na F2 para as `[MCP]` escritas depois do aviso (D6). Se o dono preferir as 5 só, ela vai para a
-`OwnContainerWorkerInfrastructureFixture` com as outras 3, numa linha, e as contagens viram 25 / 4.
+**As 29 no padrão: 20 só com Postgres e 9 com RabbitMQ próprio.** As "5 classes da `WorkerInfrastructureFixture`" do
+pedido são as 5 não `[MCP]` da segunda linha; as outras 4 usuárias dela, todas `[MCP]`, seguem o padrão por decisão do
+dono (13/12/2026, D6). Nenhuma fixture de contêiner próprio existe no workers depois da F5.
 
-**Contêineres esperados numa rodada da change:** 1 Postgres compartilhado + 3 das `[MCP]` + 1 do teste de apoio
-`OwnContainerWorkerInfrastructureFixtureTests` (D3) = **5 Postgres**; RabbitMQ **9**, iguais aos de hoje (as 6 do padrão e
-as 3 `[MCP]`). Sem Ryuk no Mac. Na baseline são 29 Postgres e 9 RabbitMQ. O número exato da change sai do
+**Contêineres esperados numa rodada da change:** **1 Postgres** (o servidor compartilhado) e **9 RabbitMQ**, iguais aos
+de hoje (as 9 usuárias da `WorkerInfrastructureFixture`). Sem Ryuk no Mac. Na baseline são 29 Postgres e 9 RabbitMQ. O número exato da change sai do
 `podman events` da primeira rodada do fechamento e fica fixo depois (D10).
 
 ### D2. O delegado de migração e as exceções `[vazio]`
@@ -195,34 +192,31 @@ as 3 `[MCP]`). Sem Ryuk no Mac. Na baseline são 29 Postgres e 9 RabbitMQ. O nú
     `PostgreSqlContainer` é usado fora delas). A proposta de 09/12 dizia 165, e o número já estava errado em `07e2792`:
     o `git grep -c 'GetConnectionString()'` dá 154 em 31 arquivos nos dois commits.
   - A propriedade `Postgres` passa a ser de um tipo pequeno do projeto de teste, `Support/ClassDatabase.cs`, com um
-    só método, `GetConnectionString()`. Ele embrulha o `SharedDatabase` (banco do template) ou, na fixture de contêiner
-    próprio, o `PostgreSqlContainer`.
+    só método, `GetConnectionString()`, que embrulha o `SharedDatabase` (banco do template).
   - Nenhum arquivo de classe muda por isso, e é o "superfície pública da fixture igual" da #352.
-  - Alternativa recusada: trocar os 152 usos por `fixture.ConnectionString`. Isso tocaria os 29 arquivos, inclusive as 3
-    `[MCP]` que ficam como estão, sem mudar nenhuma asserção.
+  - Alternativa recusada: trocar os 152 usos por `fixture.ConnectionString`. Isso tocaria os 29 arquivos sem mudar nenhuma
+    asserção.
 - **`WorkerPostgresFixture`:** o `InitializeAsync` pede `CreateFromTemplateAsync()`. O `MigrateAsync` continua sendo
-  chamado sobre o banco da classe: no template ele não aplica nada, e a fixture continua dizendo o que garante. O
-  `DisposeAsync` descarta o banco (`ClearPool` e `DROP … WITH (FORCE)`).
+  chamado sobre o banco da classe: no template ele não aplica nada, e a fixture continua dizendo o que garante.
+- **Descarte, nas duas fixtures, pela redação da spec viva (`test-infrastructure`):** o host é descartado antes do
+  banco, e o banco é apagado com `DROP DATABASE … WITH (FORCE)`, que encerra as sessões do pool que o `UseVector()`
+  mantém no processo. A garantia contra conexão acumulada é o pico medido da D8.
 - **`WorkerInfrastructureFixture`, que separa os dois motores:**
   - o **Postgres** vem do servidor compartilhado, com banco do template por classe;
   - o **RabbitMQ** continua um `RabbitMqContainer` próprio por classe, com o mesmo builder;
   - o `InitializeAsync` faz `Task.WhenAll(RabbitMq.StartAsync(), CriarBanco())`, a mesma paralelização de hoje;
-  - o `DisposeAsync` descarta o banco e depois o contêiner do broker.
+  - o `DisposeAsync` descarta o banco (como acima) e depois o contêiner do broker.
 
-  A classe deixa de ser `sealed` e ganha `protected virtual bool UsesOwnContainer => false`. Sem variável de ambiente:
-  o reuso é o padrão, e a exceção é por tipo, como na F2.
-- **`Support/OwnContainerWorkerInfrastructureFixture.cs` (nova):** devolve `true` e mantém o caminho de hoje: um
-  `PostgreSqlContainer` próprio, com banco `buteco_workers_test` e migração, e o RabbitMQ próprio. As 3 `[MCP]` trocam
-  só o tipo no `IClassFixture<…>` e no construtor primário.
+  A classe continua `sealed`, sem variável de ambiente nem exceção por tipo: no workers não fica classe fora do reuso,
+  e o cenário "Classe deixada fora do reuso não alcança o servidor compartilhado" da spec não tem caso aqui (o do api
+  continua valendo lá).
 - **Teste da fixture, `WorkerSharedPostgresTests.cs` (novo):**
   - dois bancos de classe têm nomes distintos;
   - o banco do template tem `__EFMigrationsHistory` com a última migration espelho do assembly;
   - o banco descartado não existe e nenhuma sessão aponta para ele;
   - `ClassDatabase.GetConnectionString()` + `;Command Timeout=3` e + `;Pooling=false` produzem as opções do sufixo (as
     duas formas que a `ConversationContextLockFailureTests` usa);
-  - os cenários da D5;
-  - `OwnContainerWorkerInfrastructureFixtureTests`: sobe a fixture de contêiner próprio e afirma que nenhum banco novo
-    apareceu no servidor compartilhado (cenário "Classe deixada fora do reuso não alcança o servidor compartilhado").
+  - os cenários da D5.
 
 ### D4. As 4 `[conc]` do workers: o defeito de cada uma
 
@@ -243,9 +237,8 @@ log com a CPU mínima de cada uma.
 defeito, no worktree da baseline (o commit da `main` da fatia, fixture antiga: contêiner próprio por classe), revertido lá pela cópia com
 `sha256`.
 
-- **Lá reprova 3/3:** a fixture nova enfraqueceu o guarda. A classe volta ao contêiner próprio (a
-  `OwnContainerWorkerInfrastructureFixture`, ou uma `OwnContainerWorkerPostgresFixture` criada para isso), e o caso vai
-  para "O que o apply mudou".
+- **Lá reprova 3/3:** a fixture nova enfraqueceu o guarda. A classe volta ao contêiner próprio, por uma fixture
+  de contêiner próprio criada só para isso, e o caso vai para "O que o apply mudou".
 - **Lá também falha só às vezes:** é guarda fraco que já existia. Fica registrado como item em aberto no `02`, e a
   classe não volta.
 
@@ -311,11 +304,15 @@ defeito, no worktree da baseline (o commit da `main` da fatia, fixture antiga: c
   **Não tocou `WorkerInfrastructureFixture`, `WorkerPostgresFixture`, `WorkerHostCollection`** nem nada de
   `tests/Shared/` (`git diff --stat e28abb9 07e2792 -- apps/workers/tests tests/`). **Interseção com a F5: só as 4
   classes novas, que mudam de servidor pela fixture, sem nenhuma linha delas tocada** (nenhuma lê o servidor).
-- **A regra da F2 (D6 de lá), aplicada aqui:**
-  - as `[MCP]` anteriores ao aviso da #340 ficam na fixture de hoje. No workers são 3, todas na
-    `WorkerInfrastructureFixture`, que passam à `OwnContainerWorkerInfrastructureFixture`;
-  - as `[MCP]` escritas depois do aviso seguem o padrão: as 4 da #345 vão ao servidor compartilhado. Nenhuma é
-    `[conc]` (D4), e nenhuma lê o servidor (a varredura não acha nada em `HttpTools/`).
+- **As 7 `[MCP]` do workers vão ao padrão (decisão do dono, 13/12/2026):**
+  - as 4 da #345 (`HttpToolSetResolver`, `HttpToolResponse`, `HttpToolInvocation`, `HttpToolEndToEnd`), como a regra da
+    F2 já previa para as `[MCP]` escritas depois do aviso;
+  - **e as 3 anteriores ao aviso** (`McpToolExecutionEndToEnd`, `McpToolSetResolver`, `McpToolSetResolverOAuth`). A
+    regra da F2 que as deixava no contêiner próprio tinha um motivo só, "fora das fatias até a frente fechar", e a
+    frente fechou com a #349;
+  - nenhuma das 7 é `[conc]` (D4), e nenhuma lê o servidor (a varredura não acha nada em `Mcp/` nem em `HttpTools/`).
+    A prova pela convenção 15 vale para classe com dublê novo e para `[conc]`, e não pede defeito para elas;
+  - nenhum arquivo `[MCP]` muda: elas trocam de servidor pela fixture.
 - **A frente fechou (conferido em 13/12/2026, no Mac, com o `gh`):**
   - a #346, a #347, a #348 e a #349 estão fechadas, pelos PRs #372, #373, #375 e #377, todos na `main` antes de
     `f98f0d1`;
@@ -326,15 +323,12 @@ defeito, no worktree da baseline (o commit da `main` da fatia, fixture antiga: c
     e o vínculo no `.csproj` (D7). **Nenhuma linha de `Support/` das fixtures, da `WorkerHostCollection` ou das 3
     `[MCP]` anteriores mudou.** Interseção com a F5: o `.csproj`, que ganha uma segunda linha de vínculo ao lado da do
     `RawHttpServer.cs`, e o seletor (D7).
-- **A #378, aberta** (débito: reclassificar as classes `[MCP]` do inventário com a frente fechada), **é interseção de
-  decisão, não de código.**
-  - A regra da F2 que deixa as 3 `[MCP]` anteriores ao aviso no contêiner próprio vinha do inventário: "fora das
-    fatias até a frente fechar". A frente fechou com a #349.
-  - Para as 3 do workers, o inventário já tem a classificação pela asserção: `McpToolSetResolver` A (por um teste),
-    `McpToolSetResolverOAuth` B e `McpToolExecutionEndToEnd` B. Nenhuma é `[conc]`, e nenhuma lê o servidor (a
-    varredura não acha nada em `Mcp/`).
-  - **Esta proposta mantém a regra da F2** (as 3 no contêiner próprio), porque a reclassificação é da #378, e a #378
-    pede a prova pela convenção 15 na fatia que receber a classe. O outro caminho está em Open Questions.
+- **A #378, aberta** (débito: reclassificar as classes `[MCP]` do inventário com a frente fechada): **a parte do
+  workers fica resolvida pela F5.**
+  - As 3 já tinham classificação pela asserção no inventário: `McpToolSetResolver` A (por um teste),
+    `McpToolSetResolverOAuth` B e `McpToolExecutionEndToEnd` B. A F5 atualiza essas 3 linhas com o destino (servidor
+    compartilhado), na proposta e não no fechamento.
+  - As `[MCP]` do api continuam com a #378. Isso está registrado num comentário na issue, de 13/12/2026.
 - **Se a `main` mudar antes do apply:** merge (não rebase) e reconferência de D1, D4, D6 e da varredura (tarefa 0.4).
   Durante o fechamento, vale a regra da D10.
 
@@ -413,7 +407,7 @@ Mesmo procedimento da D9 da F2:
   fica no `02`, como histórico, ao lado da baseline de orientação desta fatia.
 - **O paliativo continua necessário? Não se decide aqui**: a coleção existe porque subir contêineres em paralelo
   derrubava a VM do Podman. O que muda com a F5:
-  - são 5 Postgres e 9 RabbitMQ na suíte, contra 29 e 9;
+  - são 1 Postgres e 9 RabbitMQ na suíte, contra 29 e 9;
   - os 6 hosts com broker ainda sobem um RabbitMQ cada.
 
   Tirar a serialização é decisão da #358, com medida própria.
@@ -478,8 +472,7 @@ limiar fixado aqui):
   - o `podman ps -a` da largada e do fim;
   - a comparabilidade, com o motivo quando não for.
 - **Nomes:** a lista por classe e caso do `.trx` da primeira rodada aprovada da baseline na série, comparada com cada
-  rodada da change. Nenhum nome some; os a mais são só os da `WorkerSharedPostgresTests` e da
-  `OwnContainerWorkerInfrastructureFixtureTests`; os pares "com item"/"sem item" continuam com os dois lados.
+  rodada da change. Nenhum nome some; os a mais são só os da `WorkerSharedPostgresTests`; os pares "com item"/"sem item" continuam com os dois lados.
 - **Classes de prazo** (as que afirmam tempo ou espera), com a duração por caso dos dois lados lado a lado:
   - `ConversationContextLockFailureTests` (`Command Timeout=3`);
   - `TaskJobConsumerTests` (as paradas `< 10 s`);
@@ -510,21 +503,18 @@ apps/workers/tests/Buteco.Workers.Tests/
   Buteco.Workers.Tests.csproj                          (<Compile Include …SharedPostgresServer.cs Link=…>, ao lado do RawHttpServer.cs)
   Support/
     WorkerSharedPostgres.cs                            (novo: a instância do workers, imagem e migração do AppDbContext)
-    ClassDatabase.cs                                   (novo: GetConnectionString() do banco da classe ou do contêiner)
+    ClassDatabase.cs                                   (novo: GetConnectionString() do banco da classe)
     ContextAdvisoryLocks.cs                            (novo: o pg_locks e o pg_terminate_backend filtrados pelo banco)
     WorkerPostgresFixture.cs                           (banco do template)
-    WorkerInfrastructureFixture.cs                     (banco do template + RabbitMQ próprio; UsesOwnContainer)
-    OwnContainerWorkerInfrastructureFixture.cs         (novo: contêineres próprios, para as 3 [MCP])
+    WorkerInfrastructureFixture.cs                     (banco do template + RabbitMQ próprio)
     WorkerHostCollection.cs                            (só o comentário: recalibração, D9)
   WorkerSharedPostgresTests.cs                         (novo: bancos distintos, template, descarte, sufixos, cenários D5)
-  OwnContainerWorkerInfrastructureFixtureTests.cs      (novo: a fixture de contêiner próprio não toca o servidor)
   TaskJobConsumerTests.cs                              (CountContextAdvisoryLocksAsync pelo ContextAdvisoryLocks)
   ConversationContextLockFailureTests.cs               (TerminateLockBackendAsync pelo ContextAdvisoryLocks)
-  Mcp/McpToolExecutionEndToEndTests.cs, Mcp/McpToolSetResolverTests.cs,
-  Mcp/McpToolSetResolverOAuthTests.cs                  ([MCP]: só o tipo da fixture)
 scripts/
   tests/test_selecionar_testes.py, tests/selecao-esperada.md
-docs/inventario-testes.md, docs/development.md, 02-HISTORICO_E_STATUS.md
+docs/inventario-testes.md                            (já na proposta: as 3 [MCP] do workers; no fechamento: o resto)
+docs/development.md, 02-HISTORICO_E_STATUS.md
 ```
 
 Nada vai para `libs/` (D13 da #352: `libs/` é de produção). Nenhum `ProjectReference` novo entre apps, e nenhum arquivo
@@ -553,10 +543,8 @@ de `apps/workers/src/` muda (os defeitos da D2 e da D4 são temporários e volta
   fim, remoção antes da rodada seguinte, registro (D10).
 - **[VM do Podman sem memória]** (6 GiB; a #347 viu o RabbitMQ morrer com 137 com 80 órfãos) → largada com o
   `podman ps -a` vazio, e uma suíte de cada vez pelo lock.
-- **[Três arquivos `[MCP]` tocados]** → uma linha cada, só o tipo da fixture, comportamento igual (contêiner próprio);
-  regra da F2.
-- **[A `HttpToolEndToEndTests` entra no padrão e o dono contava 5]** → é uma linha de diferença nos dois sentidos (D1);
-  aberto na revisão.
+- **[Uma `[MCP]` anterior ao aviso depende do contêiner próprio sem dizer]** → nenhuma das 3 lê o servidor nem é
+  `[conc]` (varredura e D4); a rodada 2.7 e a série mostram qualquer diferença de resultado pelos nomes (D10).
 
 ## Migration Plan
 
@@ -564,14 +552,5 @@ Só testes. O merge troca o padrão das duas fixtures do workers; reverter é re
 
 ## Open Questions
 
-- **As 3 `[MCP]` anteriores ao aviso, agora que a frente fechou (D6, #378).** A proposta as mantém no contêiner próprio,
-  pela regra da F2, e deixa a reclassificação para a #378. O outro caminho: a F5 leva as 29 ao padrão.
-  - Nesse caminho saem a `OwnContainerWorkerInfrastructureFixture`, o teste dela e a mudança nos 3 arquivos `[MCP]`.
-  - A rodada da change cai para 1 Postgres e 9 RabbitMQ.
-  - Nenhuma das 3 é `[conc]` nem lê o servidor, então a prova pela convenção 15 não ganha defeito novo.
-  - O inventário dessas 3 linhas é atualizado aqui, e a #378 fica com o resto.
-
-  A escolha muda D1, D3, D6, a árvore e as tarefas 2.3 e 2.6, e tem de ser feita antes do apply.
-- A `HttpToolEndToEndTests` (`[MCP]` nova da #345, `WorkerInfrastructureFixture`) segue o padrão como a F2 fez com a
-  `AgentHttpToolBindingTests` (D1, D6), ou fica com as 3 `[MCP]` anteriores no contêiner próprio? A proposta segue a regra
-  da F2.
+Nenhuma. As duas da revisão (as 3 `[MCP]` anteriores ao aviso e a `HttpToolEndToEndTests`) foram decididas pelo
+dono em 13/12/2026 e estão em D1 e D6.

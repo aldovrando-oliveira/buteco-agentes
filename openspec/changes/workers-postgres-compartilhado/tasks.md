@@ -17,8 +17,9 @@ guarda a saída inteira em arquivo.
 - [ ] 0.4 (repo) Frente das Ferramentas imediatamente antes do apply. Em 13/12/2026 a frente estava fechada (#346–#349
   mescladas), sem PR aberto e sem trabalho tocando `Support/` do workers (design, D6). Repetir: PRs abertos, branches e
   worktrees. Se a `main` avançou: merge (não rebase) e reconferência de D1, D4, D6 e da varredura.
-- [ ] 0.5 (repo) Decisões do dono (design, Open Questions) registradas em D1/D6: as 3 `[MCP]` anteriores ao aviso com a
-  frente fechada (#378), e a `HttpToolEndToEndTests`.
+- [x] 0.5 (repo) Decisões do dono de 13/12/2026, registradas em D1/D6: as 3 `[MCP]` anteriores ao aviso e a
+  `HttpToolEndToEndTests` seguem o padrão; o inventário das 3 atualizado na proposta; comentário na #378 (a parte do
+  workers resolvida pela F5).
 
 ## 1. Vínculo e instância do workers (apps/workers, só testes)
 
@@ -26,22 +27,24 @@ guarda a saída inteira em arquivo.
   Link="Support\SharedPostgresServer.cs" />`. Compila sem mudar o arquivo vinculado (`git diff tests/Shared` vazio).
 - [ ] 1.2 `Support/WorkerSharedPostgres.cs`: imagem, delegado com o `AppDbContext` do workers (D2), `MaxConnections` e a
   variável de diagnóstico (D8).
-- [ ] 1.3 `Support/ClassDatabase.cs`: `GetConnectionString()` sobre `SharedDatabase` ou `PostgreSqlContainer` (D3).
+- [ ] 1.3 `Support/ClassDatabase.cs`: `GetConnectionString()` sobre o `SharedDatabase` (D3).
 
 ## 2. Fixtures (apps/workers, só testes)
 
-- [ ] 2.1 `WorkerPostgresFixture`: banco do template; `MigrateAsync` mantido; descarte do banco.
+- [ ] 2.1 `WorkerPostgresFixture`: banco do template; `MigrateAsync` mantido; descarte pela spec viva (host antes do
+  banco, `DROP DATABASE … WITH (FORCE)`; a garantia é o pico da D8).
 - [ ] 2.2 `WorkerInfrastructureFixture`: banco do template + `RabbitMqContainer` próprio em `Task.WhenAll`;
-  `UsesOwnContainer`; deixa de ser `sealed`.
-- [ ] 2.3 `OwnContainerWorkerInfrastructureFixture` e as 3 `[MCP]` (`McpToolExecutionEndToEnd`, `McpToolSetResolver`,
-  `McpToolSetResolverOAuth`) trocando só o tipo da fixture (D6).
+  continua `sealed`.
+- [ ] 2.3 As 3 `[MCP]` anteriores ao aviso (`McpToolExecutionEndToEnd`, `McpToolSetResolver`,
+  `McpToolSetResolverOAuth`) no padrão sem mudar uma linha delas: conferir `git diff --stat` vazio em `Mcp/` (D6).
 - [ ] 2.4 `Support/ContextAdvisoryLocks.cs` com as duas consultas filtradas; `TaskJobConsumerTests.CountContextAdvisoryLocksAsync`
   e `ConversationContextLockFailureTests.TerminateLockBackendAsync` passam a usá-la, sem mudar caso, nome ou asserção (D5).
 - [ ] 2.5 `WorkerSharedPostgresTests`: bancos distintos, template com a última migration espelho, banco descartado sem
   sessão, sufixos `Command Timeout=3` e `Pooling=false`, e os 3 cenários da D5.
-- [ ] 2.6 `OwnContainerWorkerInfrastructureFixtureTests`: nenhum banco novo no servidor compartilhado.
+- [ ] 2.6 Nenhuma fixture de contêiner próprio no workers: `grep` por `PostgreSqlBuilder` em `Support/` e nos testes
+  só acha o servidor vinculado (D1, D3).
 - [ ] 2.7 Rodada completa da suíte do workers no worktree da change, uma vez, antes dos guardas: aprovada, com o
-  `podman events` conferindo os contêineres da D1 (5 Postgres + 9 RabbitMQ esperados) e o `podman ps -a` do fim sem
+  `podman events` conferindo os contêineres da D1 (1 Postgres + 9 RabbitMQ esperados) e o `podman ps -a` do fim sem
   sobra.
 
 ## 3. Varredura (apps/workers)

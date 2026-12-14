@@ -20,9 +20,11 @@ Nenhum caso sai, muda de nome ou de asserção.
   no `Buteco.Workers.Tests.csproj`.
 - **Banco do template por classe, servidor compartilhado:**
   - as **20** classes da `WorkerPostgresFixture` (inclui as 3 `[MCP]` novas da #345 que a usam);
-  - as **6** da `WorkerInfrastructureFixture` que ficam no padrão: as 5 não `[MCP]` (`TaskJobConsumer`,
-    `AgentDelegationConcurrency`, `ConversationContextLockFailure`, `KnowledgeToolExecutionEndToEnd`, `WorkerTests`) e a
-    `HttpToolEndToEndTests`, `[MCP]` nova da #345, pela regra da F2 para as `[MCP]` novas (design, D1 e D6). **Nessas, o
+  - as **9** da `WorkerInfrastructureFixture`: as 5 não `[MCP]` (`TaskJobConsumer`, `AgentDelegationConcurrency`,
+    `ConversationContextLockFailure`, `KnowledgeToolExecutionEndToEnd`, `WorkerTests`), a `HttpToolEndToEndTests` da
+    #345 e as 3 `[MCP]` anteriores ao aviso da #340 (`McpToolExecutionEndToEnd`, `McpToolSetResolver`,
+    `McpToolSetResolverOAuth`). A regra da F2 que deixava essas 3 fora só valia até a frente fechar, e ela fechou com a
+    #349 (decisão do dono, 13/12/2026; design, D1 e D6). **Nessas, o
     Postgres vai ao servidor compartilhado e o RabbitMQ continua um contêiner próprio por classe**, subindo em paralelo
     com a criação do banco.
   - **Superfície da fixture igual:** `fixture.Postgres.GetConnectionString()` continua compilando (152 usos em 29
@@ -30,9 +32,7 @@ Nenhum caso sai, muda de nome ou de asserção.
 - **Banco vazio:** **nenhuma classe** do workers é `[vazio]`. Os três espelhos de schema afirmam o estado migrado, que
   o template é, e não a cadeia de migrations a partir do zero (design, D2). A prova é um defeito numa migration espelho
   que tem de chegar ao template e reprovar o espelho.
-- **Ficam em contêiner próprio** as 3 `[MCP]` anteriores ao aviso da #340 (`McpToolExecutionEndToEnd`,
-  `McpToolSetResolver`, `McpToolSetResolverOAuth`): passam a uma `OwnContainerWorkerInfrastructureFixture`, uma linha
-  cada (só o tipo), como na F2.
+- **Nenhuma classe fica em contêiner próprio.** A rodada da change sobe 1 Postgres e 9 RabbitMQ, contra 29 e 9 hoje.
 - **Guardas que leem o servidor filtrados pelo próprio banco**: o `pg_locks` da `TaskJobConsumerTests`
   (`:990`) e o `pg_terminate_backend` sobre `pg_locks` da `ConversationContextLockFailureTests` (`:391`), numa classe de
   apoio com os cenários de outro banco e da mesma chave do lock de contexto em dois bancos (design, D5).
@@ -68,15 +68,15 @@ Nenhuma.
 
 - **`apps/workers` (só testes):** `Support/WorkerPostgresFixture.cs`, `Support/WorkerInfrastructureFixture.cs`,
   `Support/WorkerHostCollection.cs` (só o comentário de calibração); novos `Support/WorkerSharedPostgres.cs`,
-  `Support/ClassDatabase.cs`, `Support/OwnContainerWorkerInfrastructureFixture.cs`, `Support/ContextAdvisoryLocks.cs`,
+  `Support/ClassDatabase.cs`, `Support/ContextAdvisoryLocks.cs`,
   `WorkerSharedPostgresTests.cs`; `TaskJobConsumerTests.cs` e `ConversationContextLockFailureTests.cs` (a consulta vai
-  para a classe de apoio); 3 `[MCP]` (só o tipo da fixture); `Buteco.Workers.Tests.csproj` (vínculo).
+  para a classe de apoio); `Buteco.Workers.Tests.csproj` (vínculo). Nenhum arquivo `[MCP]` muda.
 - **`tests/Shared/`:** nada muda.
 - **`scripts/`:** `tests/test_selecionar_testes.py`, `tests/selecao-esperada.md`.
 - **Frente das Ferramentas:** fechada. A #345–#349 estão mescladas, sem PR aberto. Depois de `07e2792`, a frente só
   moveu o `RawHttpServer.cs` para `tests/Shared/` (#346), sem tocar fixture, `WorkerHostCollection` nem as 3 `[MCP]`
-  anteriores (design, D6). A #378, aberta, reclassifica as `[MCP]` do inventário: interseção de decisão sobre as 3
-  `[MCP]` do workers, aberta para o dono (design, Open Questions).
+  anteriores (design, D6). A #378, aberta, reclassifica as `[MCP]` do inventário: a parte do workers fica resolvida
+  pela F5, que atualiza as 3 linhas das `[MCP]` anteriores ao aviso; as do api continuam com a #378 (design, D6).
 - **Máquina de medição:** o Mac com a VM do Podman, como a F2, por decisão do dono em 13/12/2026, que revoga a do
   `srvlnxllm` de 09/12. A rodada comparável usa `CPU_Speed_Limit` mínimo ≥ 60 e a VM sem compose nenhum (design, D10).
 - **Ganho esperado:** [M] −31,6 s (D4 da #352, medido neste Mac). A comparação é só a série alternada do fechamento,
