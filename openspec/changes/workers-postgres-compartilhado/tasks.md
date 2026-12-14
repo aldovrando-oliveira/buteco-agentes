@@ -85,16 +85,16 @@ conferida pelo `sha256`, 3 rodadas válidas verdes. Discriminação no worktree 
 
 ## 7. Fechamento (apps/workers, scripts, docs)
 
-- [ ] 7.1 Commit do apply; worktree de baseline no mesmo commit da `main`, limpo; `git diff --name-only` contra a
+- [x] 7.1 Commit do apply; worktree de baseline no mesmo commit da `main`, limpo; `git diff --name-only` contra a
   `origin/main` antes de cada rodada (D10).
-- [ ] 7.2 Varredura final guardada.
-- [ ] 7.3 Série alternada (c1 b1), (b2 c2), (c3 b3), mais pares até 3 comparáveis por lado, pela D10 como registrada
+- [x] 7.2 Varredura final guardada.
+- [x] 7.3 Série alternada (c1 b1), (b2 c2), (c3 b3), mais pares até 3 comparáveis por lado, pela D10 como registrada
   antes da série; tabela por rodada no design.
-- [ ] 7.4 Nomes (lista da baseline contra cada rodada da change) e pares "com item"/"sem item".
-- [ ] 7.5 Classes de prazo, dos dois lados (D10).
-- [ ] 7.6 `podman events`: contagem por imagem dos dois lados conferida com a D1; `podman ps -a` de largada e fim.
-- [ ] 7.7 Recalibração do comentário da `WorkerHostCollection` (D9) e o que vai à #358 (comentário na issue).
-- [ ] 7.8 Docs: `docs/inventario-testes.md` (destino das 29, guardas), `docs/development.md` (fixture do workers, regra 9
+- [x] 7.4 Nomes (lista da baseline contra cada rodada da change) e pares "com item"/"sem item".
+- [x] 7.5 Classes de prazo, dos dois lados (D10).
+- [x] 7.6 `podman events`: contagem por imagem dos dois lados conferida com a D1; `podman ps -a` de largada e fim.
+- [x] 7.7 Recalibração do comentário da `WorkerHostCollection` (D9) e o que vai à #358 (comentário na issue).
+- [x] 7.8 Docs: `docs/inventario-testes.md` (destino das 29, guardas), `docs/development.md` (fixture do workers, regra 9
   com o api e o workers), `02-HISTORICO_E_STATUS.md` (entrada da fatia, série contra a D4 da #352, a calibração da F1
   como histórico, a decisão do Mac sobre o `srvlnxllm`, gatilho da #358).
 - [ ] 7.9 Suíte do workers e seletor verdes antes do PR (CONTRIBUTING); archive com sync da `test-infrastructure` antes

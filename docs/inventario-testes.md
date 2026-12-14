@@ -248,7 +248,7 @@ Destino por fatia (classes `[MCP]` fora de todas até a frente fechar):
 | F3 inbox | servidor `postgres:18` compartilhado, banco do template por classe | as 26 |
 | F3 `tests/` | servidor por assembly, banco vazio | `rt-crossapp` (por teste), `rt-connectors` (por classe) |
 | F4 | D extraída | api: `IdentityTokenLifetimes`, `UserStatusConversion`, `AgentCardSecurityScheme` (sem host); `Cors`, `HealthCheck`, `NginxNavigationEndpointsWithoutProvider`, `ServiceTokenDelegatingHandler` (host compartilhado); `AgentCardEndpoint` sem RabbitMQ. inbox: `IssuerTokenSchemeSelection`, `IssuerTokenStartupValidation`, `FixtureIssuerKeysWait`. `tests/`: o caso `TheMirrorMigration_HasTheSameSeedAsTheApiOne` |
-| F5 workers (logo depois da F2) | servidor compartilhado, banco do template por classe, fixture de `tests/Shared/` (design D13) | as 25 |
+| F5 workers (**feito**, `workers-postgres-compartilhado`, #355, 14/12/2026) | servidor compartilhado, banco do template por classe, fixture de `tests/Shared/` (design D13 da #352) | as 29 com contêiner: 20 só com Postgres (`WorkerPostgresFixture`) e 9 com RabbitMQ próprio (`WorkerInfrastructureFixture`), as `[MCP]` incluídas (decisão do dono, a frente fechou com a #349); nenhuma em contêiner próprio |
 | fica | sem mudança | `rt-inbox` (6); D que pedem porta (`Federated*` ×3, `DebounceMessageInstant`) ou já estão no host compartilhado (`NginxRouteCoverage` ×2, `RouteDeclarationValidation`); `NginxNavigationEndpoints` |
 
 **Eixo do RabbitMQ no `apps/workers`** (o que decide o ganho da F1; a categoria da classe é pelo Postgres). "Subida na
@@ -257,12 +257,12 @@ a subida do broker custa a essa classe.
 
 | Uso do RabbitMQ | Classes | Na `WorkerHostCollection`? | Subida medida | Destino |
 |---|---|---|---|---|
-| Não usado (12) | as 12 da obs. 1 | 5 sim, 7 não | em bloco: −35,4 s na suíte | F1 (10), `[MCP]` fica (2) |
+| Não usado (12) | as 12 da obs. 1 | 5 sim, 7 não | em bloco: −35,4 s na suíte | F1 (10); as 2 então `[MCP]` (`McpToolSetResolver`, `McpToolSetResolverOAuth`) ficaram com o broker, que a F5 não tira (ela troca só o Postgres) |
 | Gatilho de entrada (8) | `AgentToolNamespace` B | sim | 9,2 s | F1 |
 | | `HistorySummarization` B | sim | 7,6 s | F1 |
 | | `PushNotificationEndToEnd` B | sim | 6,4 s | F1 |
 | | `KnowledgeToolExecutionEndToEnd` **A** | sim | 7,4 s | **fica** (A: um caso usa o broker como gatilho) |
-| | `McpToolExecutionEndToEnd` B `[MCP]` | sim | 7,4 s | fica (`[MCP]`) |
+| | `McpToolExecutionEndToEnd` B | sim | 7,4 s | fica com o broker (era `[MCP]` na F1; a F5 só trocou o Postgres) |
 | | `ChannelContextMessage`, `ConversationHistory`, `TemporalContextMessageInstant` B | não | 12,0 / 10,0 / 12,0 s, em paralelo | F1, ganho de parede ~0 |
 | Transporte entre serviços (1, a C) | `AgentDelegationExecution` | sim | 7,1 s | F1 |
 | Semântica do broker (4, A) | `TaskJobConsumer`, `AgentDelegationConcurrency`, `ConversationContextLockFailure`, `WorkerTests` | 3 sim, 1 não | 6,2 / 7,3 / 6,3 / 10,7 s | fica |
@@ -274,7 +274,8 @@ CPU 100): suíte **302,7 → 180,8 s** na mediana (−121,9 s), contêineres 50 
 `WorkerHostCollection` ~260 → ~154 s. Os intervalos entre classes da coleção caíram −55,1 s (o eixo acima, abaixo do
 projetado, como o [M] teto previa) e os corpos −51,7 s, quase todo na `HistorySummarizationTests`, que a projeção não
 contava. Ficam com o broker 8 classes: as 4 da linha "Semântica do broker", a `KnowledgeToolExecutionEndToEnd` (A, gatilho) e as 3
-`[MCP]` com contêiner, que a F1 não toca (duas delas nem usam o broker).
+de MCP com contêiner, então `[MCP]`, que a F1 não tocou (duas delas nem usam o broker). Com a `HttpToolEndToEnd` da #345,
+são 9 usuárias da `WorkerInfrastructureFixture`; a F5 (#355) manteve o broker delas e trocou só o Postgres.
 
 
 ---
@@ -690,10 +691,10 @@ Fatos de produção que pesam em toda a tabela:
 | NonTerminalTaskDetectorTests | Diagnostics/NonTerminalTaskDetectorTests.cs | sim | não | B | `Detect_WithSubmittedTaskOlderThanWindow_CountsItAsSubmitted` (:57-60): filtro por estado e `StatusTimestamp` | **Feito na F1 (#353): fixture só de Postgres; sem RabbitMQ.** Antes: EF Core InMemory viável: `DetectAsync(AppDbContext, ...)` é LINQ simples e não lê `payload`. `Sweep_WithFailingQuery_LogsAndKeepsCycling` (:242) já usa string de conexão inválida, sem banco. A doc da classe (:13-17) prefere o timestamp gravado no banco real: decisão do dono | não (InMemory) |
 | EmbeddingIndexConsistencyTests | Knowledge/EmbeddingIndexConsistencyTests.cs | sim | não | B | `DivergentModel_FailsTheBoot_AndNamesBothSides` (:69-73): o boot reprova lendo modelo/dimensões distintos dos fragmentos | **Feito na F1 (#353): fixture só de Postgres; sem RabbitMQ.** Antes: porta nova "ler (modelo, dimensões) distintos do índice". InMemory não serve: `KnowledgeFragment` é ignorado fora do Npgsql. `DivergenceScenariosRunAgainstAPopulatedIndex_NotACleanOne` (:126) semeia via indexação real e perde sentido com fake | sim (porta) |
 | KnowledgeIndexingZeroFragmentGuardTests | Knowledge/KnowledgeIndexingZeroFragmentGuardTests.cs | sim | não | B | `ChunkerReturningEmptySet_DoesNotProduceIndexedWithZeroFragments`: estado Failed, nunca Indexed (:85-94) | **Feito na F1 (#353): fixture só de Postgres; sem RabbitMQ.** Antes: porta de persistência da indexação. InMemory não serve (ExecuteUpdate/transação/`KnowledgeFragment`). `TheSubstitutionDoesNotReachTheRealChunker` (:127) já é D (void, sem banco) | sim (porta) |
-| HttpToolSetResolverTests [MCP] | HttpTools/HttpToolSetResolverTests.cs | sim | não | A | `SavedOperationThatFailsTheRecheck_LeavesOnlyThatFunctionOut` ("jsonb", "enum"): o `jsonb` dos parâmetros gravado por SQL cru; `Definition_IsTheLibProjection_KeyByKey_WithoutAnyFixedValue`: o body na coluna `json`, com a ordem das chaves | mantém o motor; o Postgres vai ao servidor compartilhado na F5 | — |
-| HttpToolResponseTests [MCP] | HttpTools/HttpToolResponseTests.cs | sim | não | A | `ServerThatNeverResponds_ReleasesTheContextLockWithinTheDeadline`: a segunda mensagem adquire o `pg_advisory_lock` real da conversa dentro da margem; os casos do V1 leem a sessão salva do `jsonb` | mantém o motor; o Postgres vai ao servidor compartilhado na F5 | — |
-| HttpToolInvocationTests [MCP] | HttpTools/HttpToolInvocationTests.cs | sim | não | B | `PathValueFromTheModel_IsASingleSegment_OnTheRawRequestLine`: decide pelo servidor falso de linha bruta; o banco só guarda o cadastro e a task | porta de catálogo das Ferramentas (a assinatura recebe `AppDbContext`) | sim (porta) |
-| HttpToolEndToEndTests [MCP] | HttpTools/HttpToolEndToEndTests.cs | sim | sim | B | `RoundTrip_ModelCallsTheFunction_TheApiReceivesTheRequest_AndTheTaskCompletesWithTheResult`: a entrada pela fila é o ponto do teste | mantém o RabbitMQ (a fila é o que se prova) | — |
+| HttpToolSetResolverTests | HttpTools/HttpToolSetResolverTests.cs | sim | não | A | `SavedOperationThatFailsTheRecheck_LeavesOnlyThatFunctionOut` ("jsonb", "enum"): o `jsonb` dos parâmetros gravado por SQL cru; `Definition_IsTheLibProjection_KeyByKey_WithoutAnyFixedValue`: o body na coluna `json`, com a ordem das chaves | mantém o motor; o Postgres vai ao servidor compartilhado na F5. **F5 (#355): o Postgres foi ao servidor compartilhado, com banco do template; a marca `[MCP]` saiu porque a frente fechou com a #349 (#378).** | — |
+| HttpToolResponseTests | HttpTools/HttpToolResponseTests.cs | sim | não | A | `ServerThatNeverResponds_ReleasesTheContextLockWithinTheDeadline`: a segunda mensagem adquire o `pg_advisory_lock` real da conversa dentro da margem; os casos do V1 leem a sessão salva do `jsonb` | mantém o motor; o Postgres vai ao servidor compartilhado na F5. **F5 (#355): o Postgres foi ao servidor compartilhado, com banco do template; a marca `[MCP]` saiu porque a frente fechou com a #349 (#378).** | — |
+| HttpToolInvocationTests | HttpTools/HttpToolInvocationTests.cs | sim | não | B | `PathValueFromTheModel_IsASingleSegment_OnTheRawRequestLine`: decide pelo servidor falso de linha bruta; o banco só guarda o cadastro e a task | porta de catálogo das Ferramentas (a assinatura recebe `AppDbContext`). **F5 (#355): o Postgres foi ao servidor compartilhado, com banco do template; a marca `[MCP]` saiu porque a frente fechou com a #349 (#378).** | sim (porta) |
+| HttpToolEndToEndTests | HttpTools/HttpToolEndToEndTests.cs | sim | sim | B | `RoundTrip_ModelCallsTheFunction_TheApiReceivesTheRequest_AndTheTaskCompletesWithTheResult`: a entrada pela fila é o ponto do teste | mantém o RabbitMQ (a fila é o que se prova). **F5 (#355): o Postgres foi ao servidor compartilhado, com banco do template; a marca `[MCP]` saiu porque a frente fechou com a #349 (#378).** | — |
 | McpToolSetResolverOAuthTests | Mcp/McpToolSetResolverOAuthTests.cs | não | não | B | `AnInvalidSavedConfiguration_DegradesWithoutAskingForAToken` (:127-130). O banco só guarda a config OAuth seedada | porta de catálogo MCP (a assinatura recebe `AppDbContext`). `TheTokenClient_InTheProductionRegistration_*` (:213) e `ThePerServerClient_*` (:240) já são D (void, sem banco). **F5 (#355): o Postgres vai ao servidor compartilhado, com banco do template, decidido em 13/12/2026; a marca `[MCP]` sai porque a frente fechou com a #349 (#378).** | sim (porta) |
 
 ### Unitárias sem contêiner
@@ -709,20 +710,22 @@ U (sem contêiner): Http/OutboundConnectTimeoutEnvironmentTests (coleção próp
 U (sem contêiner): Knowledge/EmbeddingBatchSizeValidationTests
 U (sem contêiner): Knowledge/EmbeddingGeneratorResolverTests
 U (sem contêiner): Knowledge/KnowledgeChunkerInvariantTests
-U (sem contêiner): Mcp/AesGcmMcpCredentialCipherTests [MCP]
-U (sem contêiner): Mcp/HttpClientHeaderRedactionTests [MCP]
-U (sem contêiner): Mcp/McpOAuthBearerHandlerTests [MCP]
-U (sem contêiner): Mcp/McpOAuthTokenCacheTests [MCP]
-U (sem contêiner): Mcp/McpOAuthTokenClientTests [MCP]
+U (sem contêiner): Mcp/AesGcmMcpCredentialCipherTests
+U (sem contêiner): Mcp/HttpClientHeaderRedactionTests
+U (sem contêiner): Mcp/McpOAuthBearerHandlerTests
+U (sem contêiner): Mcp/McpOAuthTokenCacheTests
+U (sem contêiner): Mcp/McpOAuthTokenClientTests
 U (sem contêiner): Messaging/TaskConsumerConcurrencyValidationTests
 U (sem contêiner): Naming/ToolNameSlugifierTests
 U (sem contêiner): TemporalContextBlockBuilderTests
 U (sem contêiner): TimeZoneStartupValidationTests
 U (sem contêiner): ToolNameDeduplicatorTests
 U (sem contêiner): ToolNameSanitizerTests
-U (sem contêiner): OutboundAuth/OAuthFingerprintCharacterizationTests [MCP] (entrou com a #341)
-U (sem contêiner): OutboundAuth/OAuthTokenCacheTargetTests [MCP] (entrou com a #341)
-U (sem contêiner): HttpTools/HttpToolRegistrationTests [MCP] (entrou com a #345)
+U (sem contêiner): OutboundAuth/OAuthFingerprintCharacterizationTests (entrou com a #341)
+U (sem contêiner): OutboundAuth/OAuthTokenCacheTargetTests (entrou com a #341)
+U (sem contêiner): HttpTools/HttpToolRegistrationTests (entrou com a #345)
+
+A marca `[MCP]` saiu de todas as classes do `apps/workers` com o fechamento da frente das Ferramentas (#349), na F5 (#355, 14/12/2026); as unitárias continuam U. As `[MCP]` do `apps/api` seguem com a #378.
 
 ### Observações
 
@@ -732,7 +735,7 @@ U (sem contêiner): HttpTools/HttpToolRegistrationTests [MCP] (entrou com a #345
 4. **Classes que sobem host completo fora da WorkerHostCollection:** ChannelContextMessage, ConversationHistory, TemporalContextMessageInstant e WorkerTests. Isso contradiz a doc da coleção (`WorkerHostCollection.cs:4-6`) e o critério de 14 classes. Registrado, não corrigido.
 5. **A por um teste só:** McpToolSetResolverTests (1 de 36) e KnowledgeToolSetResolverTests (pgvector em ~9 `Invoke_*`; 7 `ResolveAsync_*` sem vetor). Dividir a classe libera a maior parte, mas o resto continua B com porta, porque a assinatura recebe `AppDbContext`.
 6. **D só parcial, nenhuma classe inteira.** Testes `void` que já não usam banco mas pagam o fixture da classe: EmbeddingMetricsSchemaMirror (`EfModel_*`, :119/:140), ExecutionMetricsSchemaMirror (`EfModel_*`, :86), McpToolSetResolver (`RegisteredPrimaryHandler_*`, :789), McpToolSetResolverOAuth (:213, :240), ZeroFragmentGuard (:127) e NonTerminalTaskDetector (`Sweep_WithFailingQuery`, :222, conexão inválida). As extrações privadas `ExtractChannelContext` e `ExtractMessageInstant` viram D se forem promovidas (mudança de produção).
-7. **[MCP]** (frente #341–#346): McpToolSetResolverTests (A), McpToolSetResolverOAuthTests (B), McpToolExecutionEndToEndTests (B) e, sem contêiner, AesGcm, HttpClientHeaderRedaction e os 3 McpOAuth*.
+7. **Ex-`[MCP]`** (frente #341–#349, fechada com a #349): McpToolSetResolverTests (A), McpToolSetResolverOAuthTests (B), McpToolExecutionEndToEndTests (B), as 4 `HttpTool*` com contêiner da #345 e, sem contêiner, AesGcm, HttpClientHeaderRedaction, os 3 McpOAuth*, os 2 de `OutboundAuth/` e a `HttpToolRegistrationTests`. As com contêiner foram ao servidor compartilhado na F5 (#355), e a marca saiu de todas.
 8. **jsonb:** nenhuma asserção cita jsonb. O risco de normalização em HistorySummarization e ConversationHistory é inferência, não verificada (ver linha da tabela).
 
 ### Contagem

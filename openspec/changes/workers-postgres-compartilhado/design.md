@@ -611,11 +611,46 @@ Os guardas rodaram depois do código final das fixtures, que não mudou depois d
   - O `JobRequeuedByStop_…` reprovou 3/3; o caso de concorrência passou 3/3; os revertidos ficaram 3/3 verdes.
   - O worktree da baseline continuou limpo.
   - **A fixture nova não enfraqueceu o guarda: ele já não via esse defeito.**
-  - O motivo: a `TaskJobConsumerConcurrencyTests` conta `LocksAfterStop` depois do `using` do host. O descarte do host
-    fecha a conexão física do pool, e o lock de sessão sai junto com ela. O `JobRequeuedByStop_…` conta antes do
-    descarte.
-  - Pela D4, a classe não volta: é guarda fraco que já existia, e vai como item em aberto no `02` (tarefa 7.8).
+  - **A causa, medida pela sonda de pool (14/12/2026, depois da série).** A explicação registrada no apply estava
+    errada: dizia que o descarte do host fecha a conexão do pool e leva o lock junto. A sonda desmente isso (tabela
+    abaixo). O que solta o lock é o **reset de sessão do Npgsql** (`DISCARD ALL`, que inclui o
+    `pg_advisory_unlock_all`). O Npgsql o manda quando uma conexão devolvida ao pool é **reusada pelo mesmo pool**.
+  - **Por que o caso de concorrência passa com o defeito.** Com o defeito, o `ConversationContextLock` abre pelo
+    `AppDbContext` do escopo (`ConversationContextLock.cs:112`) e devolve a conexão ao pool do host com o lock em
+    posse.
+    - Na `TaskJobConsumerConcurrencyTests` há duas execuções em voo e a parada de duas mensagens. O próprio host
+      ainda reusa o pool depois do primeiro descarte, e o reset solta o lock antes do `LocksAfterStop`.
+    - No `JobRequeuedByStop_…` há uma execução só. Depois do descarte do lock, o host não reusa o pool, e o lock fica
+      até o `FORCE`.
+    - **O que foi medido e o que é inferência.** As duas contagens acontecem depois do `using` do host, que não solta
+      nada (A2). A leitura de estado do teste (`ReadTaskStateAsync`) abre outra sessão e também não solta (A4). Então o
+      único caminho que sobra é o reuso pelo host (B2), confirmado pelo controle com `No Reset On Close=true` (D2).
+      Qual operação do host reusa a conexão não foi isolado.
+  - **Sonda** (`~/.cache/buteco-agents/workers-postgres-compartilhado/sonda-pool/`, 2 rodadas iguais, sonda temporária
+    apagada depois). O lock é o do defeito d1 (abrir, `pg_advisory_lock`, `CloseConnectionAsync` sem unlock), num
+    host montado como a produção monta (`AddInfrastructure`). A medida é feita pela conexão de administração, no
+    banco da classe:
+
+    | Momento | Sessões | Lock |
+    |---|---|---|
+    | A1 host vivo, conexão devolvida ao pool | 1 | 1 |
+    | A2 depois do descarte do host | 1 | 1 |
+    | A3 depois do `ClearPool` | 1 | 1 |
+    | A4 depois de uma consulta pelo `AppDbContext` do teste (`UseButecoAgentsNpgsql`) | 2 | 1 |
+    | A5 depois do `DROP … WITH (FORCE)` | 0 | 0 |
+    | B2 host vivo, depois de uma consulta por outro escopo do mesmo host | 1 | **0** |
+    | C2 host vivo, depois de uma consulta pelo `AppDbContext` do teste | 2 | 1 |
+    | D2 `No Reset On Close=true`, depois de reusar pelo host | 1 | **1** |
+
+  - **O workers não difere do api.** O descarte do host e o `ClearPool` não fecham as sessões do pool que o
+    `UseVector()` mantém no processo (A2, A3, como os 5/5/5 da sonda da F2), e só o `FORCE` as encerra (A5). A redação
+    da D3 e a da spec valem para o workers como estão, e nenhum delta muda.
+  - **Achado lateral:** o `AppDbContext` montado pelo teste com a mesma connection string não divide o pool com o do
+    host (A4 e C2 abrem sessão nova). São dois pools no processo para o mesmo banco.
+  - Pela D4, a classe não volta: é guarda fraco que já existia, e vai como item em aberto no `02`, com a causa.
   - O defeito continua coberto pelo `JobRequeuedByStop_…`.
+  - **Contêineres da sonda:** as duas rodadas curtas deixaram o servidor compartilhado de pé, como as sondas da F2 (o
+    `ProcessExit` não terminou). Os dois foram removidos pelo rótulo `buteco.tests.shared-postgres` antes de seguir.
 
 ### `max_connections` (6.1)
 
@@ -639,3 +674,95 @@ o da tabela do Context. A primeira tentativa da varredura caiu no meio do d1, co
     outros da G5 e a G1;
   - o `.csproj` sem o vínculo do workers reprova o caso novo e a linha da G1. O caso antigo, que compara com a leitura
     direta dos `.csproj`, passa sem o vínculo: é o que o conjunto literal pega.
+
+## Série do fechamento (14/12/2026)
+
+- **Os dois lados:** a change em `b3e6b51`, o commit do apply, e a baseline em `f98f0d1`, no worktree `355-baseline`
+  destacado e limpo.
+  - Antes de cada rodada, a `origin/main` foi conferida, e continuou em `f98f0d1` do começo ao fim.
+  - O worktree de cada lado estava no commit do lado, sem alteração (`main.txt` de cada rodada).
+- **Ordem:** (c1 b1), (b2 c2), (c3 b3). As seis foram comparáveis, e nenhuma rodada foi acrescentada.
+- **Roteiro e saída:** o `~/.cache/buteco-agents/bin/355-fechamento.py`, pelo `suite-leves.sh`, com a saída em
+  `~/.cache/buteco-agents/workers-postgres-compartilhado/fechamento/`. O roteiro aplica a D10 como registrada antes
+  da série.
+- **A VM** estava sem compose e sem contêiner nenhum na largada de cada rodada (`podman ps -a` vazio), e nenhum
+  contêiner sobrou no fim.
+
+| Rodada | Lado | Largada | Load (1 min) | Duração | Janela `WorkerHostCollection` | Casos | Contêineres (`podman events`) | `CPU_Speed_Limit` mín. / mediana | Veredito | Comparável |
+|---|---|---|---|---|---|---|---|---|---|---|
+| c1 | change | 00:16:55 | 3,53 | 225,0 s | 200,2 s | 584 | 1 `pgvector` + 9 `rabbitmq` | 100 / 100 | APROVADA | sim |
+| b1 | baseline | 00:20:47 | 4,73 | 256,3 s | 225,1 s | 577 | 29 `pgvector` + 9 `rabbitmq` | 100 / 100 | APROVADA | sim |
+| b2 | baseline | 00:25:11 | 3,71 | 249,0 s | 221,7 s | 577 | 29 + 9 | 100 / 100 | APROVADA | sim |
+| c2 | change | 00:29:27 | 3,20 | 225,0 s | 196,6 s | 584 | 1 + 9 | 100 / 100 | APROVADA | sim |
+| c3 | change | 00:33:19 | 4,70 | 214,0 s | 190,9 s | 584 | 1 + 9 | 100 / 100 | APROVADA | sim |
+| b3 | baseline | 00:37:00 | 2,58 | 261,1 s | 231,5 s | 577 | 29 + 9 | 100 / 100 | APROVADA | sim |
+
+**Decisão pela D10: ganho afirmado, de 31,3 s nas medianas.** As faixas não se sobrepõem.
+- **Faixas:**
+  - change: 214,0 a 225,0 s, mediana 225,0 s;
+  - baseline: 249,0 a 261,1 s, mediana 256,3 s.
+
+  A rodada mais longa da change (225,0 s) fica 24,0 s abaixo da mais curta da baseline (249,0 s).
+- **Número declarado:** 256,3 − 225,0 = **31,3 s** (−12,2%).
+- **Janela da coleção:** 190,9–200,2 s contra 221,7–231,5 s, medianas 196,6 e 225,1 s, −28,5 s. O ganho vem quase
+  todo do caminho crítico serial.
+
+**Contra a D4 da #352 ([M] −31,6 s, medido neste Mac sobre o RabbitMQ preguiçoso, 279,0 → 247,4 s):**
+- os −31,3 s ficam 0,3 s do [M], dentro de 1%;
+- os números absolutos não se comparam com os da POC: a suíte de hoje tem 84 casos e 4 classes com contêiner a mais
+  (#345) e já está sem o RabbitMQ que a F1 tirou;
+- o que se compara é a diferença, e ela confirma a projeção.
+
+**Os casos:**
+- **Nomes:** a lista da b1, a primeira aprovada da baseline, tem 577 casos em 54 classes.
+  - Nas três rodadas da change, nenhum deles falta, e há 7 a mais, todos da `WorkerSharedPostgresTests`.
+  - As seis rodadas são 100% `Passed`, e nenhum caso mudou de resultado.
+  - Os pares "com item"/"sem item" continuam com os dois lados, porque nenhum nome da baseline falta.
+- **Classes de prazo:** a soma das durações por rodada, em segundos, e o caso mais longo de cada lado.
+
+  | Classe | b1 b2 b3 | c1 c2 c3 | Caso mais longo (baseline / change) |
+  |---|---|---|---|
+  | `AgentDelegationConcurrencyTests` | 12,2 12,2 12,3 | 12,2 12,2 12,2 | 3,6 / 3,5 (`DelegationTimeout_WithTargetConsumedAndSlow_…`) |
+  | `ConversationContextLockFailureTests` | 30,7 30,6 30,7 | 30,9 31,0 30,9 | 15,6 / 15,5 (`RepeatedAcquisitionFailures_…`) |
+  | `HttpToolInvocationTests` | 9,9 9,8 9,8 | 10,8 10,2 10,0 | 5,2 / 5,2 (`TlsThatNeverCompletes_…`) |
+  | `HttpToolResponseTests` | 6,1 6,1 6,1 | 6,4 6,4 6,3 | 2,2 / 2,2 (`ServerThatNeverResponds_ReleasesTheContextLock…`) |
+  | `NonTerminalTaskDetectorTests` | 1,6 1,7 1,5 | 1,8 1,5 1,6 | 0,7 / 0,7 (`Sweep_WithFailingQuery_…`) |
+  | `TaskJobConsumerTests` (as duas partes) | 12,6 12,4 12,9 | 12,6 12,4 12,4 | 2,7 / 2,7 (`TwoSlots_ThreeSlowTasks_…`) |
+
+  Nenhum caso de prazo reprovou, e os dois lados ficaram no mesmo patamar. A `HttpToolInvocationTests` e a
+  `HttpToolResponseTests` ficaram de 0,2 a 1,0 s mais longas na change. A diferença é a mesma nas três rodadas, mas
+  fica muito longe dos prazos que elas afirmam (20 s e 2 s + 6 s).
+- **`podman events`:** cada rodada da change sobe 1 `pgvector` e 9 `rabbitmq`, o número da D1; cada rodada da baseline,
+  29 e 9.
+
+### Para a #358 (D9)
+
+| Rodada | Suíte | Janela da coleção (início → fim, a partir do primeiro caso) | `ChannelContextMessage` | `ConversationHistory` | `TemporalContextMessageInstant` | `WorkerTests` |
+|---|---|---|---|---|---|---|
+| b1 | 256,3 s | 225,1 s (+14,7 → +239,8) | +14,7 → +19,3 | +14,7 → +28,0 | +14,7 → +19,0 | +25,1 → +25,2 |
+| b2 | 249,0 s | 221,7 s (+11,1 → +232,8) | +11,1 → +15,0 | +11,1 → +23,3 | +11,1 → +15,3 | +27,5 → +27,7 |
+| b3 | 261,1 s | 231,5 s (+13,4 → +244,9) | +13,4 → +17,0 | +13,4 → +25,5 | +18,5 → +20,6 | +21,1 → +21,3 |
+| c1 | 225,0 s | 200,2 s (+8,5 → +208,7) | +8,6 → +14,1 | +8,6 → +24,3 | +8,5 → +14,1 | +17,3 → +17,4 |
+| c2 | 225,0 s | 196,6 s (+8,9 → +205,6) | +8,4 → +13,8 | +8,8 → +22,4 | +8,1 → +14,1 | +16,7 → +16,8 |
+| c3 | 214,0 s | 190,9 s (+7,1 → +198,0) | +7,1 → +13,0 | +7,6 → +22,0 | +7,2 → +12,9 | +15,2 → +15,4 |
+
+- **As 4 classes de fora começam junto com a coleção e terminam nos primeiros ~28 s dela.** Elas sobrepõem só o
+  começo da coleção e não alongam a parede.
+- **Contêineres por rodada:** 1 Postgres + 9 RabbitMQ na change, contra 29 + 9 na baseline.
+- **Na change, o que sobe em paralelo na largada** é o RabbitMQ das usuárias da `WorkerInfrastructureFixture` fora da
+  coleção. O Postgres é um só.
+- A F5 não propõe o destino das 4.
+
+### Recalibração da `WorkerHostCollection` (D9, tarefa 7.7)
+
+O comentário de `WorkerHostCollection.cs` passa a registrar:
+- a calibração de 14/12/2026 (F5, 18 classes);
+- a referência de duração: 214,0–225,0 s, mediana 225,0 s;
+- a janela da coleção: 190,9–200,2 s;
+- 10 contêineres por rodada;
+- o limite de contenção de ~5,6 min (337 s): 1,5 × 225,0 s;
+- o arranjo de antes da F5 na mesma série: 249,0–261,1 s.
+
+O cabeçalho foi atualizado: as 6 usuárias da `WorkerInfrastructureFixture` e as 12 da `WorkerPostgresFixture`, e o
+paliativo agora aponta para a #358. A referência da F1 (177,5–181,9 s, janela 152–155 s, 25 + 8 contêineres) foi
+para o `02`.

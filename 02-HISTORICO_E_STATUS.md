@@ -8813,7 +8813,37 @@ implementação (o custo de DI da causa 1 não era visível antes de injetar).
   O caso com 2 `SendMessage` só aparece com a suíte cheia e pode ser defeito de produção (despacho duplo). Um dublê sem
   latência real esconderia a carga que o reproduz. **Gatilho:** qualquer change que toque a fixture dessa classe.
 - **Classes de host do `apps/workers` fora da `WorkerHostCollection`** (#358, achado do inventário da #352). Não
-  bloqueia nenhuma fatia. **Gatilho:** o fim da F5 (#355).
+  bloqueia nenhuma fatia. **Gatilho:** o fim da F5 (#355), que chegou em 14/12/2026.
+  - **A F5 entregou os dados da D9 dela:** a janela da coleção e a duração por rodada, dos dois lados; o início e o fim
+    das 4 classes de fora; os contêineres por imagem.
+  - Os dados estão na entrada da `workers-postgres-compartilhado` neste `02`, no design dela ("Para a #358") e num
+    comentário na #358.
+  - **O que eles mostram:** as 4 começam junto com a coleção e terminam nos primeiros ~28 s dela, sem alongar a
+    parede. Na change, a suíte sobe 1 Postgres e 9 RabbitMQ.
+  - A decisão continua da #358.
+- **Guarda fraco pré-existente: a `TaskJobConsumerConcurrencyTests` não pega o lock de contexto que não é solto**
+  (`workers-postgres-compartilhado`, #355, defeito d1 da D4; saídas em
+  `~/.cache/buteco-agents/workers-postgres-compartilhado/guardas/d1/` e `…/sonda-pool/`).
+  - **O defeito:** sai o `pg_advisory_unlock` de `ConversationContextLock.DisposeAsync`
+    (`ConversationContextLock.cs:135-136`), e a conexão volta ao pool com o lock de sessão em posse.
+  - **O que se viu:** o `StopAsync_WithTwoExecutionsInFlight_ReturnsPromptly_RequeuesBothJobs_AndReleasesBothLocks`
+    passou 3/3, tanto com a fixture nova quanto com a antiga (worktree em `f98f0d1`). O
+    `TaskJobConsumerTests.JobRequeuedByStop_IsExecutedOnRedelivery_AndTheContextLockWasReleased` reprovou 3/3 nas duas
+    e é o guarda efetivo.
+  - **A causa, medida (sonda de pool, 14/12/2026, 2 rodadas iguais).** O que solta o lock é o reset de sessão do
+    Npgsql (`DISCARD ALL`) quando o **mesmo pool do host** reusa a conexão. Depois do reuso pelo host, o lock ia a 0;
+    com `No Reset On Close=true`, ficava 1. Não soltam o lock:
+    - o descarte do host (o lock fica 1);
+    - o `ClearPool` (fica 1);
+    - a leitura do teste por outro `AppDbContext` (fica 1, porque abre sessão nova).
+
+    Só o `DROP … WITH (FORCE)` encerra a sessão. Com duas execuções em voo, o host ainda reusa o pool antes da
+    contagem. Qual operação dele faz isso é inferência, não isolada.
+  - **A explicação registrada no apply estava errada** ("o descarte do host fecha a conexão do pool"), e foi corrigida
+    no design da change. O workers se comporta como o api da F2: a D3 e a spec valem como estão.
+  - A F5 não enfraqueceu o guarda, e a classe fica no servidor compartilhado.
+  - **Gatilho:** qualquer change que toque o `ConversationContextLock` ou essa classe. A contagem com o host ainda
+    sem reusar o pool, ou com `No Reset On Close`, tornaria o caso discriminante.
 - **Duas falhas da baseline do `apps/api` da F2, sem conclusão de causa** (`api-postgres-compartilhado`, #354; baseline
   em `02077dc`, 07/12/2026, saída em `~/.cache/buteco-agents/354-baseline/`). As duas rodadas foram inconclusivas pela
   regra assimétrica, repetidas e aprovadas:
@@ -20927,3 +20957,68 @@ O `docs/inventario-testes.md` ganhou a conferência da #343 por cima da versão 
 
 - **Antes do deploy, pelo dono:** a `HTTP_TOOL_CREDENTIAL_ENCRYPTION_KEY` no `.env.prod` e o `compose config` dando `2`. Sem ela, nem o `api` nem o `workers` sobem.
 - **Depois do deploy, pelo dono:** a reconferência das credenciais MCP salvas (#167), a homologação no navegador das Ferramentas (#342, #347, #348 e #349, com as listas nos rascunhos das changes) e o comentário de fechamento na #340, pelo roteiro de `docs/deployment.md`, "Atualizar da 1.1.0 para a 1.2.0". **[resultado: a preencher, com a data]**
+
+## `workers-postgres-compartilhado` — F5 da #352: o `apps/workers` no servidor Postgres compartilhado com template (#355)
+
+**Proposta em 09/12/2026, revista em 13/12/2026 e implementada em 13 e 14/12/2026**, na branch
+`test/355-workers-postgres-compartilhado`.
+
+- **A branch da proposta de 09/12 foi reaproveitada:** ela era sobre `07e2792`, e recebeu merge de `f98f0d1`, sem
+  rebase.
+- **Escopo:** só testes do `apps/workers`, `scripts/tests/` e docs. Os diffs de `apps/workers/src` e de
+  `tests/Shared/` são vazios.
+
+**Máquina de medição:** a proposta de 09/12 decidiu medir no `srvlnxllm` (Linux, Docker). O dono revogou isso em
+13/12/2026, e a F5 mediu no Mac com a VM do Podman, como a F2.
+- A baseline de `07e2792` no `srvlnxllm` (144,7–147,5 s) fica só como histórico.
+- A rodada comparável usa `CPU_Speed_Limit` mínimo ≥ 60 e a VM sem compose nenhum, nem o de desenvolvimento.
+
+**O que entrou:**
+
+- **O `tests/Shared/SharedPostgresServer.cs` vinculado também ao `Buteco.Workers.Tests`**, sem alteração. O workers é
+  o segundo consumidor.
+- **`Support/WorkerSharedPostgres.cs`:** a imagem e a migração do template, com o `AppDbContext` do próprio workers e
+  sem depender das migrations do api.
+- **`Support/ClassDatabase.cs`:** mantém a superfície das fixtures igual. Os 152 usos de
+  `fixture.Postgres.GetConnectionString()` não mudaram.
+- **As fixtures:** as 29 classes com contêiner foram ao padrão, as `[MCP]` incluídas (decisão do dono: a frente
+  fechou com a #349).
+  - 20 classes usam só o banco do template (`WorkerPostgresFixture`).
+  - 9 usam o banco do template e um RabbitMQ próprio (`WorkerInfrastructureFixture`).
+  - Nenhuma ficou em contêiner próprio.
+  - **Contêineres por rodada:** a suíte passa de 29 Postgres + 9 RabbitMQ para 1 + 9.
+- **`Support/ContextAdvisoryLocks.cs`:** o `pg_locks` e o `pg_terminate_backend` dos guardas, filtrados pelo próprio
+  banco.
+- **`WorkerSharedPostgresTests`:** 7 casos, entre eles os 3 cenários de outro banco. Sem o filtro, os 3 reprovam.
+- **Seletor:** o caso "mudar só o `SharedPostgresServer.cs` seleciona exatamente o api e o workers", com o
+  `assertNotIn` do `CrossAppTaskStoreCompatibility.Tests` e do `InboxOrchestratorRoundTrip.Tests`. A prova reprova
+  de dois jeitos: com uma cópia do script sem a regra 9, e com o `.csproj` sem o vínculo do workers.
+- **`WorkerHostCollection`:** o comentário foi recalibrado pela série. A calibração anterior, da F1 (06/12/2026), fica
+  aqui como histórico: 177,5–181,9 s, janela de 152–155 s, 25 Postgres + 8 RabbitMQ, limite de 270 s.
+
+**O que o apply mediu:**
+
+- **Guardas (convenção 15):** o defeito do template e os 6 defeitos das 4 `[conc]`.
+  - Cada defeito teve 3 rodadas válidas com o defeito e 3 revertidas, com CPU 100 do início ao fim e nenhuma
+    descartada. Todos reprovaram nos casos nomeados.
+  - **O defeito do template mudou no apply.** O `stored: false` da proposta reprovava a classe inteira na fixture, porque
+    o Npgsql recusa gerar a coluna virtual. O defeito passou a ser `octet_length` → `char_length`.
+  - **No d1**, o caso de concorrência passou também na fixture antiga. É guarda fraco pré-existente, com item em
+    aberto e a causa medida, e a classe fica.
+- **`max_connections` 100, o padrão da imagem.** O pico medido foi de 18 conexões de cliente, numa amostra só, na
+  largada, com 10 bancos ao mesmo tempo. Não houve nenhum 53300.
+
+**Série do fechamento, pela D10 (14/12/2026; tabela no design da change, seção "Série do fechamento"):**
+
+- **Os dois lados:** change em `b3e6b51`, baseline em `f98f0d1`, nos pares (c1 b1), (b2 c2), (c3 b3).
+  - As seis rodadas foram comparáveis e aprovadas, com CPU 100 do início ao fim.
+  - A `main` continuou em `f98f0d1` durante a série.
+  - **Change:** c1 225,0 s, c2 225,0 s, c3 214,0 s.
+  - **Baseline:** b1 256,3 s, b2 249,0 s, b3 261,1 s.
+- **Decisão: ganho afirmado, 31,3 s nas medianas** (256,3 contra 225,0 s, −12,2%). As faixas não se sobrepõem.
+  - A janela da coleção cai 28,5 s nas medianas (225,1 → 196,6 s).
+  - Contra a D4 da #352 ([M] −31,6 s), a diferença fica a 0,3 s.
+- **Os casos:** nenhum caso da baseline falta na change, que tem 7 a mais, os de apoio. Nenhum caso mudou de
+  resultado, e as classes de prazo ficaram no mesmo patamar.
+- **O gatilho da #358 chegou:** os dados estão no item em aberto dela e no design.
+
