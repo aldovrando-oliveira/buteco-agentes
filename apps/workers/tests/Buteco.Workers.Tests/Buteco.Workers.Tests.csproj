@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\..\..\tests\Shared\RawHttpServer.cs" Link="Support\RawHttpServer.cs" />
+    <Compile Include="..\..\..\..\tests\Shared\SharedPostgresServer.cs" Link="Support\SharedPostgresServer.cs" />
   </ItemGroup>
 
   <ItemGroup>

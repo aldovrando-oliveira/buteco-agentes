@@ -978,25 +978,10 @@ public partial class TaskJobConsumerTests(WorkerInfrastructureFixture fixture, I
         return (await dbContext.A2ATasks.AsNoTracking().SingleAsync(t => t.TaskId == taskId)).State;
     }
 
-    private async Task<long> CountContextAdvisoryLocksAsync(Guid agentId, string contextId)
-    {
-        // pg_advisory_lock(int4, int4) aparece em pg_locks com objsubid = 2 e as
-        // duas chaves em classid/objid, que são oid (sem sinal) — daí a máscara
-        // sobre o hashtext, que é int4 com sinal.
-        await using var connection = new NpgsqlConnection(ConnectionString);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand(
-            """
-            SELECT count(*) FROM pg_locks
-            WHERE locktype = 'advisory' AND objsubid = 2 AND granted
-              AND classid::bigint = (hashtext(@agent)::bigint & 4294967295)
-              AND objid::bigint = (hashtext(@context)::bigint & 4294967295)
-            """,
-            connection);
-        command.Parameters.AddWithValue("agent", agentId.ToString());
-        command.Parameters.AddWithValue("context", contextId);
-        return (long)(await command.ExecuteScalarAsync())!;
-    }
+    // O lock de contexto concedido no banco desta classe: no servidor
+    // compartilhado, o pg_locks mostra os de todos os bancos (#355, D5).
+    private Task<long> CountContextAdvisoryLocksAsync(Guid agentId, string contextId) =>
+        ContextAdvisoryLocks.CountAsync(ConnectionString, agentId, contextId);
 
     private async Task<uint> PurgeTaskQueueAsync()
     {

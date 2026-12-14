@@ -260,10 +260,23 @@ class G5ServidorCompartilhado(unittest.TestCase):
             if passo.id in quem_vincula:
                 self.assertNotIn("--filter", passo.comando, "a suíte do projeto que vincula roda completa")
 
+    def test_mudar_so_o_servidor_postgres_seleciona_exatamente_o_api_e_o_workers(self):
+        # F5 (#355, change workers-postgres-compartilhado, D7): o workers é o segundo projeto que vincula o servidor. O
+        # conjunto literal pega um vínculo perdido de qualquer um dos dois lados, que a leitura direta dos .csproj
+        # acompanharia em silêncio.
+        self.assertEqual({"Buteco.Api.Tests", "Buteco.Workers.Tests"}, self._quem_vincula())
+        plano = _plano([sel.SERVIDOR_PG_COMPARTILHADO])
+        self.assertFalse(plano.tudo)
+        self.assertEqual({"Buteco.Api.Tests", "Buteco.Workers.Tests"}, _ids(plano) - SEMPRE)
+
     def test_nao_seleciona_quem_vincula_so_outro_arquivo_de_tests_shared(self):
         obtido = _ids(_plano([sel.SERVIDOR_PG_COMPARTILHADO]))
         self.assertNotIn("Buteco.Inbox.Tests", obtido)
         self.assertNotIn("Buteco.Connectors.Tests", obtido)
+        # Desde a #346, vincula o RawHttpServer.cs e não o servidor Postgres: é o que mais se confundiria (#355, D7).
+        self.assertNotIn("CrossAppTaskStoreCompatibility.Tests", obtido)
+        # Depende do workers por ProjectReference, sem vincular nada de tests/Shared/.
+        self.assertNotIn("InboxOrchestratorRoundTrip.Tests", obtido)
 
     def test_o_resto_de_tests_shared_continua_em_tudo(self):
         self.assertTrue(_plano([sel.LEITOR_NGINX_DOTNET]).tudo)

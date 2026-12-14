@@ -129,7 +129,7 @@ Uma classe migrada para dublê ou para fixture compartilhada SHALL manter os mes
 - **THEN** os dois casos existem e passam no fechamento
 
 ### Requirement: Fechamento da fatia mede contra a baseline
-Toda change que trocar infraestrutura de teste SHALL registrar, na baseline e no fechamento de cada suíte afetada, a saída completa em arquivo, a duração, o número de casos, o número de contêineres iniciados e o `CPU_Speed_Limit` mínimo e mediano, e, para o `apps/api`, as threads efetivas lidas do `.trx` e o veredito da regra assimétrica; baseline e fechamento SHALL rodar em rodadas alternadas no mesmo regime, e uma série que o regime de CPU não deixe separar SHALL ser registrada como inconclusiva.
+Toda change que trocar infraestrutura de teste SHALL registrar, na baseline e no fechamento de cada suíte afetada, a saída completa em arquivo, a duração, o número de casos, o número de contêineres iniciados por imagem e a CPU mínima e mediana pela medida da máquina em que roda (o `CPU_Speed_Limit` no macOS; numa máquina sem ele, a medida que a change declarar, com a fonte), e, para o `apps/api`, as threads efetivas lidas do `.trx` e o veredito da regra assimétrica; baseline e fechamento SHALL rodar em rodadas alternadas no mesmo regime e na mesma máquina, e uma série que o regime de CPU não deixe separar SHALL ser registrada como inconclusiva. A definição de rodada comparável SHALL ser registrada no design da change antes da primeira rodada da série, com dois critérios que valem do início ao fim da rodada: o de CPU, com o limiar, e o de contêineres, só os da própria suíte iniciados na janela; junto dela SHALL ficar o mínimo de rodadas comparáveis por lado e a regra para mudança na `main` durante a série.
 
 #### Scenario: A duração é comparada no mesmo registro
 - **WHEN** a fatia fecha
@@ -138,6 +138,14 @@ Toda change que trocar infraestrutura de teste SHALL registrar, na baseline e no
 #### Scenario: Série sem separação é inconclusiva
 - **WHEN** as durações da baseline e do fechamento se sobrepõem e a CPU das rodadas difere a ponto de explicar a diferença
 - **THEN** o registro diz que a série é inconclusiva, em vez de atribuir o ganho à fatia
+
+#### Scenario: Rodada fora do critério não entra na faixa
+- **WHEN** uma rodada da série fica abaixo do limiar de CPU registrado antes da série, ou a janela dela tem contêiner iniciado que não é da própria suíte
+- **THEN** a rodada fica registrada com o motivo, fora da faixa comparável, e a série continua alternando até o mínimo de rodadas comparáveis por lado
+
+#### Scenario: Critério não muda depois do resultado
+- **WHEN** a série do fechamento já começou
+- **THEN** o limiar de CPU, a regra de contêineres e o mínimo de rodadas são os registrados antes dela, e nenhuma rodada é acrescentada ou retirada para desfazer uma sobreposição
 
 ### Requirement: Entrada direta no lugar do broker preserva a mensagem do fio
 Um teste do `apps/workers` que troca o RabbitMQ usado só como gatilho ou transporte pela entrada pública do serviço (`AgentExecutionService.ExecuteAsync`) ou por um publisher em memória atrás do `ITaskJobPublisher` SHALL entregar ao serviço o `TaskJobMessage` depois da mesma serialização e desserialização JSON que o `RabbitMqTaskJobPublisher` e o `TaskJobConsumer` fazem, com as mesmas opções. O publisher em memória SHALL ser criado por caso, SHALL aguardar no fim do caso toda execução que despachou, e no modo de retenção SHALL guardar o job sem executá-lo.
