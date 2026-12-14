@@ -28,6 +28,10 @@
     projeto de volta, e ele nunca é publicado/empacotado com nenhum dos dois.
   -->
   <ItemGroup>
+    <Compile Include="..\Shared\RawHttpServer.cs" Link="Support\RawHttpServer.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\apps\api\src\Buteco.Api\Buteco.Api.csproj" />
     <ProjectReference Include="..\..\apps\workers\src\Buteco.Workers\Buteco.Workers.csproj" />
   </ItemGroup>

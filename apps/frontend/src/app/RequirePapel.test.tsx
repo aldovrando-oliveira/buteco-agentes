@@ -23,10 +23,16 @@ const TABELA: Array<{ rota: string; entram: PapelDeTeste[] }> = [
   { rota: '/applications/a1', entram: ['admin'] },
   { rota: '/applications/a1/edit', entram: ['admin'] },
   { rota: '/models', entram: ['admin'] },
+  // O cadastro de Ferramenta é só do Admin (change telas-catalogo-de-ferramentas, D10).
+  { rota: '/http-tools/new', entram: ['admin'] },
   { rota: '/agents/new', entram: ['admin', 'operador'] },
   { rota: '/agents/a1/edit', entram: ['admin', 'operador'] },
   { rota: '/mcp-servers/new', entram: ['admin', 'operador'] },
   { rota: '/mcp-servers/m1/edit', entram: ['admin', 'operador'] },
+  { rota: '/http-tools/f1/edit', entram: ['admin', 'operador'] },
+  // O editor de endpoint (change telas-da-operacao, D1).
+  { rota: '/http-tools/f1/operations/new', entram: ['admin', 'operador'] },
+  { rota: '/http-tools/f1/operations/o1/edit', entram: ['admin', 'operador'] },
   { rota: '/knowledge-bases/new', entram: ['admin', 'operador'] },
   { rota: '/knowledge-bases/k1/edit', entram: ['admin', 'operador'] },
   { rota: '/channels/new', entram: ['admin', 'operador'] },
@@ -156,6 +162,64 @@ describe('guarda de rota por papel', () => {
     renderAt('/models');
 
     await vi.waitFor(() => expect(urls.some((u) => u.endsWith('/providers/models'))).toBe(true));
+    expect(screen.queryByText('Você não tem acesso a esta página.')).not.toBeInTheDocument();
+  });
+
+  // Spec `panel-roles`, os cenários das Ferramentas (change telas-catalogo-de-ferramentas). GUARDA G108:
+  // reprova com `/http-tools/new` na guarda de Admin e Operador.
+  it('Operador no cadastro de Ferramenta', async () => {
+    signInAsRole('operador');
+    renderAt('/http-tools/new');
+
+    expect(await screen.findByText('Você não tem acesso a esta página.')).toBeInTheDocument();
+    expect(urls.filter((u) => u.includes('/http-tools'))).toEqual([]);
+  });
+
+  it('Operador na edição de Ferramenta', async () => {
+    signInAsRole('operador');
+    renderAt('/http-tools/f1/edit');
+
+    await vi.waitFor(() => expect(urls.some((u) => u.endsWith('/http-tools/f1'))).toBe(true));
+    expect(screen.queryByText('Você não tem acesso a esta página.')).not.toBeInTheDocument();
+  });
+
+  it('Leitor na edição de Ferramenta', async () => {
+    signInAsRole('leitor');
+    renderAt('/http-tools/f1/edit');
+
+    expect(await screen.findByText('Você não tem acesso a esta página.')).toBeInTheDocument();
+    expect(urls.filter((u) => u.includes('/http-tools'))).toEqual([]);
+  });
+
+  // Spec `panel-roles`, o editor de endpoint (change telas-da-operacao). GUARDA G127: reprova com as rotas do
+  // editor abertas para o Leitor.
+  it.each([
+    ['/http-tools/f1/operations/new', '/http-tools/f1'],
+    ['/http-tools/f1/operations/o1/edit', '/http-tools/f1/operations/o1'],
+  ])('Operador no editor de endpoint (%s)', async (rota, chamada) => {
+    signInAsRole('operador');
+    renderAt(rota);
+
+    await vi.waitFor(() => expect(urls.some((u) => u.endsWith(chamada))).toBe(true));
+    expect(screen.queryByText('Você não tem acesso a esta página.')).not.toBeInTheDocument();
+  });
+
+  it.each(['/http-tools/f1/operations/new', '/http-tools/f1/operations/o1/edit'])(
+    'Leitor no editor de endpoint (%s)',
+    async (rota) => {
+      signInAsRole('leitor');
+      renderAt(rota);
+
+      expect(await screen.findByText('Você não tem acesso a esta página.')).toBeInTheDocument();
+      expect(urls.filter((u) => u.includes('/http-tools/f1/operations'))).toEqual([]);
+    },
+  );
+
+  it.each(['/http-tools', '/http-tools/f1'])('Leitor em %s: a página carrega', async (rota) => {
+    signInAsRole('leitor');
+    renderAt(rota);
+
+    await vi.waitFor(() => expect(urls.some((u) => u.includes('/http-tools'))).toBe(true));
     expect(screen.queryByText('Você não tem acesso a esta página.')).not.toBeInTheDocument();
   });
 

@@ -3,6 +3,7 @@ using System.Net;
 using System.Text.Json;
 using Buteco.HttpToolContract;
 using Buteco.Workers.HttpTools;
+using Buteco.Tests.Shared;
 using Buteco.Workers.Tests.HttpTools.Support;
 using Buteco.Workers.Tests.Mcp.Support;
 using Buteco.Workers.Tests.Support;

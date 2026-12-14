@@ -261,7 +261,14 @@ export function AgentDetailPage() {
       <Tabs value={activeTab} onChange={handleTabChange} keepMounted={false}>
         <Tabs.List>
           <Tabs.Tab value={OVERVIEW_TAB}>Visão geral</Tabs.Tab>
-          <Tabs.Tab value={TOOLS_TAB} rightSection={<TabCounter count={data.mcpServers.length} />}>
+          {/* V4 da #340: cadastros, não funções nem tools. `httpTools` só traz Ferramenta com operação vinculada,
+              então a soma já é "cadastros vinculados"; ausente vale vazio (change aba-ferramentas-do-agente, D10). */}
+          <Tabs.Tab
+            value={TOOLS_TAB}
+            rightSection={
+              <TabCounter count={data.mcpServers.length + (data.httpTools ?? []).length} />
+            }
+          >
             Ferramentas
           </Tabs.Tab>
           <Tabs.Tab

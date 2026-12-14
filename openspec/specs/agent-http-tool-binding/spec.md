@@ -6,7 +6,8 @@ substituição integral do conjunto por `PUT /agents/{id}/http-tools`, as recusa
 o vínculo explícito por operação ("Ferramenta vinculada" derivada), a recusa da colisão de nome de
 função entre Ferramentas do mesmo agente, garantida por índice único no banco, a cascata pelas duas
 chaves estrangeiras e o formato e a ordem de `httpTools` na resposta de agente. A execução das
-operações vinculadas (#345) e a tela (#349) não são desta capability.
+operações vinculadas (#345, `http-tool-execution`) e a tela (#349, `agent-http-tool-binding-ui`) não são desta
+capability.
 ## Requirements
 ### Requirement: Substituição do conjunto de operações de Ferramenta de um agente
 O sistema SHALL permitir, via `apps/api`, definir com `PUT /agents/{id}/http-tools` e o corpo

@@ -864,10 +864,12 @@ projeto sem regra para isso. Essas duas coisas mudam em `apps/` e em `tests/`, n
 | `apps/frontend/**` (o resto: `package.json`, configuração, `index.html`) | `tsc -b`, lint e o Vitest inteiro |
 | `scripts/**` | nada além dos dois de sempre |
 | `tests/Shared/SharedPostgresServer.cs` | a suíte inteira de cada projeto que o vincula por `Compile Include` (hoje o api), e nenhuma outra (F2, #354) |
+| `tests/Shared/RawHttpServer.cs` | a suíte inteira de cada projeto que o vincula por `Compile Include` (o worker, o api e o `CrossAppTaskStoreCompatibility`), e nenhuma outra (#346) |
 | **qualquer outro** (`Directory.*.props`, `global.json`, `libs/`, o resto de `tests/Shared/`, app novo, `deploy/`, compose) | **tudo** |
 | acréscimo: qualquer `*.csproj`, e `apps/frontend/package.json` | o `ProductVersionCoherenceTests` do api (filtrado) |
 | acréscimo: `features/mcp-servers/types/mcpServer.ts` e `features/mcp-servers/components/ConnectionTestResultAlert.tsx` do frontend | o `McpFailureReasonWireAgreementTests` do api (filtrado), que compara os motivos do teste de conexão das duas pontas |
 | acréscimo: `apps/api/src/Buteco.Api/appsettings.Development.json` | o `HttpToolRegistrationTests` do worker (filtrado), que confere que a chave de desenvolvimento das Ferramentas do worker é a do api (#345) |
+| acréscimo: `features/http-tools/types/httpTool.ts` e `features/http-tools/components/TokenTestResultAlert.tsx` do frontend | o `HttpToolFailureReasonWireAgreementTests` do api (filtrado), que compara os motivos do teste de token da Ferramenta das duas pontas (#347) |
 
 **Por que os artefatos de outra pilha têm regra própria.** O `nginx.conf` do frontend é
 conferido por testes .NET de três apps (`tests/Shared/NginxRouting.cs`). A versão do produto,

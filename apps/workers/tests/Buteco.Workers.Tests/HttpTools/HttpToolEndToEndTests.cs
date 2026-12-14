@@ -2,6 +2,7 @@ using System.Text.Json;
 using global::A2A;
 using Buteco.Workers.Messaging;
 using Buteco.Workers.Options;
+using Buteco.Tests.Shared;
 using Buteco.Workers.Tests.HttpTools.Support;
 using Buteco.Workers.Tests.Support;
 using Microsoft.Extensions.DependencyInjection;

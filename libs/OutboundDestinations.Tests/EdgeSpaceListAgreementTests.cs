@@ -12,7 +12,7 @@ public class EdgeSpaceListAgreementTests
     [Fact]
     public void FrontendList_IsTheSameAsTheLibList()
     {
-        var path = Path.Combine(RepositoryRoot(), "apps/frontend/src/features/mcp-servers/utils/urlChanged.ts");
+        var path = Path.Combine(RepositoryRoot(), "apps/frontend/src/components/outbound-auth/urlChanged.ts");
         var source = File.ReadAllText(path);
         var set = Regex.Match(source, @"URL_EDGE_SPACES\s*=\s*new Set<number>\(\[(?<body>[^\]]*)\]\)");
         Assert.True(set.Success, "A lista URL_EDGE_SPACES não foi encontrada em urlChanged.ts.");

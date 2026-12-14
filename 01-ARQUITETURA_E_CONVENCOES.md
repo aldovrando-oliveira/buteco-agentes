@@ -108,7 +108,9 @@ cifrada com chave **própria**, `HttpTools:CredentialEncryptionKey`, conferida n
 32 bytes, distinta das outras chaves). Só se desativa ("Exclusão: catálogo × conteúdo"). O
 teste de token (`POST /http-tools/{id}/token-test`) obtém o token pelo client
 `HttpToolOAuthToken`, sem nenhuma conexão à URL base, e responde com os motivos de
-`HttpToolTokenTestFailureReason`. Operações, vínculo, execução e telas: #343 a #349.
+`HttpToolTokenTestFailureReason`. A resposta traz `operationCount`, a quantidade de operações
+gravadas, contada no banco e, na lista, na mesma consulta (é a coluna "Endpoints" do painel; #347).
+Operações, vínculo, execução e telas: #343 a #349.
 
 **Execução das Ferramentas** (`apps/workers`; `execucao-de-ferramentas`, #345, fatia 4 da #340): o worker
 lê as três tabelas por espelhos somente-leitura (enum desconhecido lido como ausente; a cópia do
@@ -136,6 +138,87 @@ que não se adivinha lendo o código:
   JSON; não pega base64, URL-encoding nem trecho parcial). A chamada é registrada pelo nome da
   função e pela Ferramenta (`HttpToolInvoked`), **nunca pelo id da operação**: é a condição da
   exclusão real da operação.
+
+**"Testar" da operação** (`apps/api`; `testar-operacao`, #346, fatia 5 da #340): `POST /http-tools/{id}/operations/test`
+(rascunho de operação nova) e `POST /http-tools/{id}/operations/{operationId}/test` (rascunho sobre a salva, que mantém o
+segredo gravado), de Admin e Operador. Chama a API de verdade e devolve a requisição enviada (credencial, token e
+segredos mascarados), a resposta da API (com o limite no stream e a omissão de segredo; binário não é mostrado) e o
+texto exato que voltaria ao modelo. O que não se adivinha lendo o código:
+
+- **O destino é sempre o da Ferramenta salva.** O pedido só aceita `operation`, `arguments` e `confirmSideEffects`;
+  qualquer outro campo, na raiz ou dentro do rascunho, é `400` para todos os papéis. Por isso o Operador testa: ele não
+  escolhe o host (V2). O corpo de um 5xx mostrado ao operador é do mesmo host aprovado, e o texto ao modelo continua o
+  fixo.
+- **A leitura da resposta tem três passos na lib** (decidir, ler a janela, compor): a execução não lê o que não entrega,
+  o teste lê sempre com o mesmo teto, e os dois compõem o texto ao modelo pela mesma função. O acordo
+  (`HttpToolTestExecutionAgreementTests`) compara os dois caminhos contra o mesmo servidor, um caso por linha do V1.
+- **`POST`, `PUT` e `PATCH` exigem `confirmSideEffects`**; o argumento inválido é `200` com o desfecho e os campos,
+  sem nenhuma requisição; o token OAuth é novo a cada teste (o `apps/api` não tem cache de token); e o teste não entra
+  em histórico de agente, só numa linha de log (`HttpToolOperationTested`) com quem testou e sem o id da operação.
+
+**Telas do catálogo de Ferramentas** (`apps/frontend`; `telas-catalogo-de-ferramentas`, #347, fatia 6 da #340):
+lista, cadastro, detalhe, edição, ativação e desativação em `features/http-tools/`, com o menu "Ferramentas". O que não
+se adivinha lendo o código:
+
+- **O bloco de autenticação é um só para o MCP e a Ferramenta**, em `components/outbound-auth/` (cartões, campos,
+  avisos de troca de tipo e de destino, prévias, as regras que decidem o que a tela mostra e envia, e as linhas do
+  quadro de configuração). As frases que mudam de um para o outro vêm de um objeto de textos declarado por inteiro em
+  cada feature (`mcpAuthTexts`, `httpToolAuthTexts`); o teste de conexão fica fora do bloco, porque as regras dele são
+  diferentes nos dois. O `oauthRebind` e o `OAuthTokenFlowPreview` do MCP continuam, como adaptadores dos
+  compartilhados com os textos do MCP.
+- **A tela reflete o destino do Admin, sem decidir por ele**: para o Operador, a URL base e a URL de token ficam
+  travadas, o cartão OAuth fica desabilitado fora do OAuth, e o teste de token usa sempre a configuração salva (o não
+  salvo é `403` para ele). A recusa continua da API, e o `403` com `title` aparece no aviso da ação.
+- **O aviso dos segredos** aparece para o Admin que troca a URL base quando alguma operação tem valor fixo secreto,
+  contando as operações pela lista de `GET /http-tools/{id}/operations`; sem a lista, um aviso neutro, que não afirma
+  zero.
+- **Os motivos do teste de token** são uma lista própria da tela, sem ler a do MCP, amarrada ao enum da API pelo
+  `HttpToolFailureReasonWireAgreementTests` (acréscimo A6 do seletor).
+
+**As telas da operação** (`apps/frontend`; `telas-da-operacao`, #348, fatia 7 da #340): a tabela "Endpoints" no
+detalhe da Ferramenta (para os três papéis; o Leitor só lê), e, para Admin e Operador, o editor de endpoint em
+`/http-tools/{id}/operations/new` e `.../{operationId}/edit`, com "O que o agente vê", "Testar" e "Excluir" no
+cabeçalho. O princípio é **a tela não recalcula o que a API faz**: a prévia, o teste e as validações são da API, sobre
+o rascunho do editor; a tela barra só o vazio do path, do nome e da descrição, e o erro que vale é o `400` da API, no
+campo (`parameters[i].<campo>` na célula da linha; o prefixo `operation.` do teste sai antes). O que não se adivinha
+lendo o código:
+
+- **A ordem das chaves é contrato**: o body da operação e a `function` da prévia são lidos por um parser próprio
+  (`utils/orderedJson.ts`), porque o `JSON.parse` põe na frente as chaves numéricas; o body sai da mesma árvore.
+- **O segredo gravado nunca chega à tela**: o campo fica vazio com "Gravado · digite para trocar", e salvar sem tocar
+  manda o parâmetro secreto **sem** a chave `fixedValue`, que o `PUT` da #343 lê como "manter". A API aceita também
+  `""` como "manter"; só a tela impede o vazio. Desmarcar "Secreto", passar a Modelo ou remover a linha descarta o
+  segredo, com o aviso "Descartar valor secreto?" antes do `PUT`. O `HttpToolOperationSecretKeptWireAgreementTests`
+  envia o corpo real da tela (o fixture `test/operationPutSecretKept.json`) e prova pela rota de teste que o segredo
+  continua valendo (acréscimo A8 do seletor).
+- **A tela não mostra se a execução está recusando uma função**: a API não expõe os motivos da reconferência da
+  #345, que ficam no log do worker. A prévia diz de que a função depende para chegar ao agente; as regras que dependem
+  do cadastro reaparecem pela validação da API ao prever, testar ou salvar.
+- **"Testar" num POST, PUT ou PATCH** exige a caixa "Entendo que esta chamada cria ou altera dados de verdade",
+  desmarcada a cada abertura; sem ela, nenhuma chamada sai. Os onze desfechos têm título e nota numa lista própria da
+  tela, amarrada ao enum pelo `HttpToolOperationTestOutcomeWireAgreementTests` (acréscimo A7 do seletor).
+
+**A aba Ferramentas do agente** (`apps/frontend`; `aba-ferramentas-do-agente`, #349, fatia 8 da #340): a aba tem duas
+seções, "Servidores MCP" (a de antes) e "Ferramentas", que vincula operações pelo `PUT /agents/{id}/http-tools` da
+#344. O `AgentToolsTab` é o dono das duas; o carregamento e o erro da seção Ferramentas são dela, e os do catálogo MCP
+continuam no `AgentDetailPage`. O que não se adivinha lendo o código:
+
+- **O vínculo é por função, e a caixa da Ferramenta é "marcar todas"**: marcada com todas as funções, desmarcada com
+  nenhuma, intermediária com parte. A Ferramenta marcada sem função (a divergência do protótipo da #344) não existe na
+  tela. O "M" do "N de M selecionadas" vem do `operationCount`; com a lista lida, vale a lista. As funções das
+  Ferramentas já vinculadas são buscadas ao abrir a aba; as das outras, só ao expandir ou marcar.
+- **Edição exclusiva entre as seções (V5)**: enquanto uma seção tem alteração não salva, a outra fica travada, com uma
+  nota no topo. A barra é uma só, com os textos da seção em edição e "Salvar vínculo" nas duas (a troca para "Salvar"
+  é da #376), e um `PUT` por seção.
+- **A colisão entre Ferramentas é vista antes do `PUT`** (V3): entre as funções marcadas cujas listas foram lidas,
+  mesmo nome em duas Ferramentas (sensível a caixa, inativa contando) mostra o aviso e o selo "Nome repetido" e
+  desabilita o "Salvar vínculo". O `400` da API, se vier, é mostrado como veio. A colisão com tool MCP, de conhecimento
+  ou de delegação **não** é calculada: o dedupe do `apps/workers` renomeia, e a seção mostra uma nota fixa, sem
+  afirmar o nome final.
+- **O contador da aba soma cadastros vinculados** (V4): servidores MCP mais Ferramentas com pelo menos uma função
+  vinculada, do agente salvo.
+- **Limitação conhecida (D2)**: enquanto o catálogo MCP carrega ou se ele falha, a aba inteira mostra o estado dele, e
+  a seção Ferramentas some junto.
 
 **`AgentHttpToolOperation`** (`apps/api`; `vinculo-agente-operacao`, #344, fatia 3 da #340): vínculo
 N:N entre `Agent` e a operação da Ferramenta (`HttpToolOperation`, #343). `AgentId`, `OperationId` e
@@ -2956,7 +3039,7 @@ de propor algo nesta base:
     **A regra da versão única: o produto é um entregável só e tem UMA versão, a mesma
     em todos os componentes** — o `apps/api`, o `apps/inbox`, o `apps/connectors`, o
     `apps/workers`, o `apps/frontend` e os demais projetos (a `libs/ProviderCatalog`, a `libs/OutboundDestinations`,
-    os testes, o bundle do migrator). **Nenhum componente tem versão própria.** A
+    a `libs/HttpToolContract`, os testes, o bundle do migrator). **Nenhum componente tem versão própria.** A
     única exceção é o AgentCard da A2A, que é a versão do agente para o protocolo, e
     não a de um componente. As imagens de deploy da #293, quando vierem, levam a
     mesma versão na tag.
@@ -2971,7 +3054,7 @@ de propor algo nesta base:
       - o `apps/frontend/package.json`, com o `package-lock.json` (`npm version
         X.Y.Z --no-git-tag-version`; o diff do lock é só a versão, nas duas linhas);
       - a `<Version>` do `Directory.Build.props` da raiz, que vale para todos os
-        projetos .NET (os apps, a `libs/ProviderCatalog`, a `libs/OutboundDestinations`, os testes, e o bundle do
+        projetos .NET (os apps, a `libs/ProviderCatalog`, a `libs/OutboundDestinations`, a `libs/HttpToolContract`, os testes, e o bundle do
         migrator, que compila o api e o inbox). **Nenhum `.csproj` define
         `<Version>`, `<AssemblyVersion>` ou `<FileVersion>` próprio.**
 

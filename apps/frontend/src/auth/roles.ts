@@ -56,6 +56,13 @@ export interface Permissoes {
    * telas-mcp-oauth-client-credentials, D6). A API decide pelo papel gravado; isto escolhe a tela.
    */
   manterCredencialAoMudarUrl: boolean;
+  /**
+   * O destino de uma Ferramenta: cadastrar, alterar a URL base e a URL de token, entrar no OAuth e testar
+   * o token de uma configuração não salva. Só o Admin (V2 da #340; change telas-catalogo-de-ferramentas,
+   * D2). Diz outra coisa que `manterCredencialAoMudarUrl`, embora o papel seja o mesmo: uma não lê a outra.
+   * A API decide pelo papel gravado; isto escolhe a tela.
+   */
+  alterarDestinoFerramenta: boolean;
 }
 
 const LEITOR: Permissoes = {
@@ -64,6 +71,7 @@ const LEITOR: Permissoes = {
   verHistorico: false,
   usarConectores: false,
   manterCredencialAoMudarUrl: false,
+  alterarDestinoFerramenta: false,
 };
 const OPERADOR: Permissoes = {
   gerirAcesso: false,
@@ -71,6 +79,7 @@ const OPERADOR: Permissoes = {
   verHistorico: true,
   usarConectores: true,
   manterCredencialAoMudarUrl: false,
+  alterarDestinoFerramenta: false,
 };
 const ADMIN: Permissoes = {
   gerirAcesso: true,
@@ -78,6 +87,7 @@ const ADMIN: Permissoes = {
   verHistorico: true,
   usarConectores: true,
   manterCredencialAoMudarUrl: true,
+  alterarDestinoFerramenta: true,
 };
 
 /** O que a tela mostra para o papel; o desconhecido (`null`) tem as do Leitor. */

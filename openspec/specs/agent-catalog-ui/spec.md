@@ -499,8 +499,15 @@ resposta ou com falha, o diálogo SHALL ficar como hoje.
 O sistema SHALL organizar o conteúdo da página de detalhe do agente em cinco
 abas — visão geral, ferramentas, conhecimento, delegações e insights, nessa
 ordem — exibindo, na segunda, na terceira e na quarta, um contador com a
-quantidade de servidores MCP vinculados, de bases de conhecimento vinculadas e
+quantidade de cadastros vinculados, de bases de conhecimento vinculadas e
 de agentes-alvo de delegação, oculto quando a quantidade é zero.
+
+O contador da aba de ferramentas SHALL contar cadastros, e não funções nem
+tools (decisão V4 da #340): a quantidade de servidores MCP em `mcpServers` mais
+a quantidade de Ferramentas em `httpTools`, lidos de `GET /agents/{id}`. Uma
+Ferramenta entra em `httpTools` só com pelo menos uma operação vinculada
+(`agent-http-tool-binding`), então Ferramenta sem função marcada não conta.
+`httpTools` ausente na resposta SHALL valer como lista vazia.
 
 A aba de insights SHALL NOT exibir contador: ela não representa um vínculo, e um
 número ao lado do rótulo afirmaria uma quantidade que a aba não tem.
@@ -528,9 +535,25 @@ perdida sem aviso.
 - **THEN** a interface exibe, junto do rótulo da aba correspondente, a
   quantidade de itens de cada vínculo
 
+#### Scenario: O contador de ferramentas soma servidores MCP e Ferramentas
+- **WHEN** o agente exibido tem um servidor MCP em `mcpServers` e duas
+  Ferramentas em `httpTools`, uma com três operações vinculadas e outra com uma
+- **THEN** a aba de ferramentas exibe o contador `3`, e não a quantidade de
+  tools nem de funções
+
+#### Scenario: Só Ferramentas vinculadas
+- **WHEN** o agente exibido tem `mcpServers` vazio e uma Ferramenta em
+  `httpTools`
+- **THEN** a aba de ferramentas exibe o contador `1`
+
+#### Scenario: Agente sem `httpTools` na resposta
+- **WHEN** a resposta do agente não traz a chave `httpTools`, e `mcpServers`
+  tem um servidor
+- **THEN** a aba de ferramentas exibe o contador `1`, sem erro
+
 #### Scenario: Contador oculto quando o vínculo está vazio
-- **WHEN** o agente exibido tem `mcpServers` vazio, `knowledgeBases` vazio ou
-  `delegatesTo` vazio
+- **WHEN** o agente exibido tem `mcpServers` e `httpTools` vazios,
+  `knowledgeBases` vazio ou `delegatesTo` vazio
 - **THEN** a interface não exibe contador junto do rótulo da aba
   correspondente
 

@@ -28,6 +28,7 @@ using Buteco.Api.KnowledgeSync.Connectors;
 using Buteco.Api.KnowledgeSync.Endpoints;
 using Buteco.Api.McpServers.Connectivity;
 using Buteco.Api.McpServers.Endpoints;
+using Buteco.Api.HttpTools.Testing;
 using Buteco.Api.HttpTools.Connectivity;
 using Buteco.Api.HttpTools.Endpoints;
 using Buteco.Api.HttpTools.Security;
@@ -162,6 +163,10 @@ foreach (var tokenClientName in new[] { McpOAuthTokenCaller.HttpClientName, Http
 
 builder.Services.AddSingleton<OAuthTokenClient>();
 builder.Services.AddSingleton<HttpToolTokenTester>();
+// O "Testar" da operação (change testar-operacao, D9): o client com a guarda de destino, numa função própria para o
+// teste do registro exercitar ESTE registro, e o serviço, que pede o token pelo OAuthTokenClient acima, sem cache.
+HttpToolOperationTestHttpClient.Add(builder.Services);
+builder.Services.AddSingleton<HttpToolOperationTester>();
 
 // Validação de pasta de base sincronizada no apps/connectors (design.md da change
 // criacao-base-sincronizada, D1, D2 e D4). Registrado SEMPRE, e opcional por
@@ -311,6 +316,7 @@ app.MapProviderCurationEndpoints();
 app.MapMcpServerEndpoints();
 app.MapHttpToolEndpoints();
 app.MapHttpToolOperationEndpoints();
+app.MapHttpToolOperationTestEndpoints();
 app.MapAgentMcpBindingEndpoints();
 app.MapAgentDelegationEndpoints();
 app.MapAgentKnowledgeBindingEndpoints();

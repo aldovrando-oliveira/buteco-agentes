@@ -54,12 +54,18 @@ que não existe na árvore conta como apagado.
 | `apps/frontend/src/features/agents/components/AgentTable.tsx` | FE-FOLHA | linha 6, com as varreduras de `src/` |
 | `apps/frontend/src/utils/panelDates.ts` | FE-FOLHA | linha 6 |
 | `apps/frontend/src/test/setup.ts` | FE-FOLHA | linha 6: o `related` já puxa tudo a partir dele |
-| `apps/frontend/src/features/mcp-servers/utils/urlChanged.ts` | FE-FOLHA, `Buteco.OutboundDestinations.Tests[ListaDeEspacos]` | linha 6 + A3: o teste de acordo da lib lê a lista de espaços das pontas deste arquivo (#326) |
+| `apps/frontend/src/components/outbound-auth/urlChanged.ts` | FE-FOLHA, `Buteco.OutboundDestinations.Tests[ListaDeEspacos]` | linha 6 + A3: o teste de acordo da lib lê a lista de espaços das pontas deste arquivo (#326; no bloco compartilhado desde a #347) |
+| `apps/frontend/src/features/http-tools/types/httpTool.ts` | FE-FOLHA, `Buteco.Api.Tests[MotivosDoTokenDaFerramenta]` | linha 6 + A6: o acordo dos motivos do teste de token da Ferramenta, no api, lê a união deste arquivo (#347) |
+| `apps/frontend/src/features/http-tools/components/TokenTestResultAlert.tsx` | FE-FOLHA, `Buteco.Api.Tests[MotivosDoTokenDaFerramenta]` | linha 6 + A6: o mesmo acordo lê o `Record` de orientações deste arquivo (#347) |
+| `apps/frontend/src/features/http-tools/types/httpToolOperation.ts` | FE-FOLHA, `Buteco.Api.Tests[DesfechosDoTesteDaOperacao]` | linha 6 + A7: o acordo dos desfechos do "Testar" da operação, no api, lê a união deste arquivo (#348) |
+| `apps/frontend/src/features/http-tools/components/OperationTestResult.tsx` | FE-FOLHA, `Buteco.Api.Tests[DesfechosDoTesteDaOperacao]` | linha 6 + A7: o mesmo acordo lê o `Record` dos desfechos deste arquivo (#348) |
+| `apps/frontend/src/features/http-tools/test/operationPutSecretKept.json` | FE-FOLHA, `Buteco.Api.Tests[SegredoMantido]` | linha 6 + A8: o acordo do segredo mantido, no api, envia este corpo no PUT (#348) |
 | `apps/frontend/package.json` | FE-INTEIRO, `Buteco.Api.Tests[Versao]` | linha 7 + A2 |
 | `apps/frontend/vite.config.ts` | FE-INTEIRO | linha 7 |
 | `apps/frontend/index.html` | FE-INTEIRO | linha 7 (o `nginxHeaders.test.ts` lê o arquivo e está no Vitest inteiro) |
 | `tests/Shared/NginxRouting.cs` | TUDO | não reconhecido (decisão do dono) |
 | `tests/Shared/SharedPostgresServer.cs` | `Buteco.Api.Tests` | regra 9 (#354): a suíte completa de quem vincula o servidor Postgres compartilhado; hoje só o api |
+| `tests/Shared/RawHttpServer.cs` | `Buteco.Workers.Tests`, `Buteco.Api.Tests`, `CrossAppTaskStoreCompatibility.Tests` | regra 9 (#346): a suíte completa de quem vincula o servidor falso de linha HTTP bruta |
 | `libs/ProviderCatalog/ProviderCatalogEntry.cs` | TUDO | não reconhecido |
 | `libs/ProviderCatalog/Buteco.ProviderCatalog.csproj` | TUDO | não reconhecido + A1; o filtrado some |
 | `libs/OutboundDestinations/McpUrlRules.cs` | TUDO | não reconhecido (#326) |

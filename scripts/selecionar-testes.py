@@ -50,13 +50,16 @@ LEITOR_NGINX_DOTNET = "tests/Shared/NginxRouting.cs"  # linkado por Compile Incl
 # por Compile Include. Mudar só ele roda a suíte completa de cada um desses projetos, e nenhuma outra. O resto de
 # tests/Shared/ (o NginxRouting.cs) continua em "tudo", por decisão do dono.
 SERVIDOR_PG_COMPARTILHADO = "tests/Shared/SharedPostgresServer.cs"
+# A regra 9 estendida (#346, change testar-operacao, D3): o servidor falso que lê a linha HTTP bruta, compilado por
+# Compile Include no worker, no api e no acordo entre os apps. Mudar só ele roda a suíte completa de cada um deles.
+SERVIDOR_HTTP_BRUTO = "tests/Shared/RawHttpServer.cs"
 FILTRO_NGINX = "FullyQualifiedName~Nginx"
 LEITOR_NGINX_FRONTEND = "apps/frontend/src/app/nginxHeaders.test.ts"
 LEITOR_VERSAO = "apps/api/tests/Buteco.Api.Tests/ProductVersionCoherenceTests.cs"
 FILTRO_VERSAO = "FullyQualifiedName~ProductVersionCoherenceTests"
 # Acréscimo A3 (#326): o acordo da lista de espaços das pontas lê a cópia do frontend.
 LEITOR_LISTA_ESPACOS = "libs/OutboundDestinations.Tests/EdgeSpaceListAgreementTests.cs"
-FONTE_LISTA_ESPACOS = "apps/frontend/src/features/mcp-servers/utils/urlChanged.ts"
+FONTE_LISTA_ESPACOS = "apps/frontend/src/components/outbound-auth/urlChanged.ts"
 FILTRO_LISTA_ESPACOS = "FullyQualifiedName~EdgeSpaceListAgreementTests"
 # Acréscimo A4 (#167): o acordo dos motivos do teste de conexão MCP, no api, lê a união e o Record do frontend.
 LEITOR_MOTIVOS_TESTE = "apps/api/tests/Buteco.Api.Tests/McpFailureReasonWireAgreementTests.cs"
@@ -70,6 +73,32 @@ FILTRO_MOTIVOS_TESTE = "FullyQualifiedName~McpFailureReasonWireAgreementTests"
 LEITOR_CHAVE_DEV = "apps/workers/tests/Buteco.Workers.Tests/HttpTools/HttpToolRegistrationTests.cs"
 FONTE_CHAVE_DEV = "apps/api/src/Buteco.Api/appsettings.Development.json"
 FILTRO_CHAVE_DEV = "FullyQualifiedName~HttpToolRegistrationTests"
+# Acréscimo A6 (#347): o acordo dos motivos do teste de token da Ferramenta, no api, lê a união e o Record da tela da
+# Ferramenta (change telas-catalogo-de-ferramentas, D6).
+LEITOR_MOTIVOS_TOKEN_FERRAMENTA = "apps/api/tests/Buteco.Api.Tests/HttpTools/HttpToolFailureReasonWireAgreementTests.cs"
+FONTES_MOTIVOS_TOKEN_FERRAMENTA = (
+    "apps/frontend/src/features/http-tools/types/httpTool.ts",
+    "apps/frontend/src/features/http-tools/components/TokenTestResultAlert.tsx",
+)
+FILTRO_MOTIVOS_TOKEN_FERRAMENTA = "FullyQualifiedName~HttpToolFailureReasonWireAgreementTests"
+# Acréscimo A7 (#348): o acordo dos desfechos do "Testar" da operação, no api, lê a união e o Record da tela do
+# resultado do teste (change telas-da-operacao, D10).
+LEITOR_DESFECHOS_TESTE_OPERACAO = "apps/api/tests/Buteco.Api.Tests/HttpTools/HttpToolOperationTestOutcomeWireAgreementTests.cs"
+FONTES_DESFECHOS_TESTE_OPERACAO = (
+    "apps/frontend/src/features/http-tools/types/httpToolOperation.ts",
+    "apps/frontend/src/features/http-tools/components/OperationTestResult.tsx",
+)
+FILTRO_DESFECHOS_TESTE_OPERACAO = "FullyQualifiedName~HttpToolOperationTestOutcomeWireAgreementTests"
+# Acréscimo A8 (#348): o acordo do segredo mantido, no api, lê o fixture do corpo que o editor de endpoint envia ao
+# salvar sem tocar no segredo (change telas-da-operacao, D5). Os dois arquivos do apps/api já caem na linha 2; estão
+# aqui para o plano dizer por que o acordo roda.
+LEITOR_SEGREDO_MANTIDO = "apps/api/tests/Buteco.Api.Tests/HttpTools/HttpToolOperationSecretKeptWireAgreementTests.cs"
+FONTES_SEGREDO_MANTIDO = (
+    "apps/frontend/src/features/http-tools/test/operationPutSecretKept.json",
+    "apps/api/src/Buteco.Api/HttpTools/Commands/UpdateHttpToolOperation/UpdateHttpToolOperationCommand.cs",
+    "apps/api/src/Buteco.Api/HttpTools/Operations/HttpToolOperationParameters.cs",
+)
+FILTRO_SEGREDO_MANTIDO = "FullyQualifiedName~HttpToolOperationSecretKeptWireAgreementTests"
 # Lê o appsettings do próprio app: a linha 2 (apps/api/**) já roda a suíte inteira do api.
 LEITOR_APPSETTINGS_API = "apps/api/tests/Buteco.Api.Tests/McpServerDestinationTests.cs"
 
@@ -78,10 +107,13 @@ LEITURAS_CRUZADAS = {
     LEITOR_NGINX_DOTNET: "linha 4 (apps/frontend/deploy/**)",
     LEITOR_NGINX_FRONTEND: "linha 4 (apps/frontend/deploy/**) e linha 7 (index.html)",
     LEITOR_VERSAO: "acréscimos A1 (*.csproj) e A2 (apps/frontend/package.json); Directory.Build.props cai em tudo",
-    LEITOR_LISTA_ESPACOS: "acréscimo A3 (apps/frontend/src/features/mcp-servers/utils/urlChanged.ts)",
+    LEITOR_LISTA_ESPACOS: "acréscimo A3 (apps/frontend/src/components/outbound-auth/urlChanged.ts)",
     LEITOR_MOTIVOS_TESTE: "acréscimo A4 (types/mcpServer.ts e components/ConnectionTestResultAlert.tsx de mcp-servers)",
     LEITOR_APPSETTINGS_API: "linha 2 (apps/api/**): lê o appsettings do próprio app; Directory.Build.props cai em tudo",
     LEITOR_CHAVE_DEV: "linha 2 (apps/workers/**) para o appsettings do worker e acréscimo A5 para o do apps/api",
+    LEITOR_MOTIVOS_TOKEN_FERRAMENTA: "acréscimo A6 (types/httpTool.ts e components/TokenTestResultAlert.tsx de http-tools)",
+    LEITOR_DESFECHOS_TESTE_OPERACAO: "acréscimo A7 (types/httpToolOperation.ts e components/OperationTestResult.tsx de http-tools)",
+    LEITOR_SEGREDO_MANTIDO: "acréscimo A8 (test/operationPutSecretKept.json de http-tools); o handler e os parâmetros pela linha 2",
 }
 
 FRONTEND = "apps/frontend"
@@ -236,9 +268,15 @@ def classificar(caminho: str, existe: bool) -> str:
         return "7-frontend-resto"
     if partes[0] == "scripts" and len(partes) > 1:
         return "8-scripts"
-    if caminho == SERVIDOR_PG_COMPARTILHADO:
+    if caminho in _compartilhados_vinculados():
         return "9-shared-vinculado"
     return "tudo"
+
+
+def _compartilhados_vinculados() -> tuple[str, ...]:
+    """Os arquivos de tests/Shared/ da regra 9: cada um leva às suítes completas de quem o vincula, e a nenhuma outra.
+    Lidos na chamada, e não na importação, para os nomes do módulo valerem como estão (o teste do arquivo ausente)."""
+    return (SERVIDOR_PG_COMPARTILHADO, SERVIDOR_HTTP_BRUTO)
 
 
 def acrescimos(caminho: str) -> list[str]:
@@ -253,6 +291,12 @@ def acrescimos(caminho: str) -> list[str]:
         extras.append("A4-motivos-do-teste")
     if caminho == FONTE_CHAVE_DEV:
         extras.append("A5-chave-de-desenvolvimento")
+    if caminho in FONTES_MOTIVOS_TOKEN_FERRAMENTA:
+        extras.append("A6-motivos-do-token-da-ferramenta")
+    if caminho in FONTES_DESFECHOS_TESTE_OPERACAO:
+        extras.append("A7-desfechos-do-teste-da-operacao")
+    if caminho in FONTES_SEGREDO_MANTIDO:
+        extras.append("A8-segredo-mantido")
     return extras
 
 
@@ -393,12 +437,12 @@ def _planejar_por_regra(repo: Path, m: _Montagem, por_regra: dict[str, list[str]
         m.add("fe-nginx", "fe-arquivos", FRONTEND,
               ["npx", "vitest", "run", _relativo_ao_frontend(LEITOR_NGINX_FRONTEND)], motivo)
 
-    # Regra 9: o servidor Postgres compartilhado, compilado por quem o vincula. Se sumir, o plano falha nomeando-o.
-    if "9-shared-vinculado" in por_regra:
-        motivo = "regra 9: " + ", ".join(por_regra["9-shared-vinculado"])
-        _exigir(repo, SERVIDOR_PG_COMPARTILHADO)
-        for projeto in _dono(projetos, SERVIDOR_PG_COMPARTILHADO):
-            _dotnet_completo(m, projeto, motivo)
+    # Regra 9: cada arquivo compartilhado de tests/Shared/ (o servidor Postgres, o servidor HTTP bruto), compilado por
+    # quem o vincula. Se sumir, o plano falha nomeando-o.
+    for compartilhado in por_regra.get("9-shared-vinculado", []):
+        _exigir(repo, compartilhado)
+        for projeto in _dono(projetos, compartilhado):
+            _dotnet_completo(m, projeto, "regra 9: " + compartilhado)
 
     # Acréscimos A1 e A2: o teste de versão do api lê todo .csproj e o package.json do frontend.
     extras = por_regra.get("A1-csproj", []) + por_regra.get("A2-package-json", [])
@@ -427,6 +471,27 @@ def _planejar_por_regra(repo: Path, m: _Montagem, por_regra: dict[str, list[str]
         for projeto in _dono(projetos, LEITOR_CHAVE_DEV):
             _dotnet_filtrado(m, projeto, "ChaveDeDesenvolvimento", FILTRO_CHAVE_DEV,
                              "acréscimo A5: " + ", ".join(por_regra["A5-chave-de-desenvolvimento"]))
+
+    # Acréscimo A6: o acordo dos motivos do teste de token da Ferramenta, no api, lê dois arquivos do frontend.
+    if "A6-motivos-do-token-da-ferramenta" in por_regra:
+        _exigir(repo, LEITOR_MOTIVOS_TOKEN_FERRAMENTA)
+        for projeto in _dono(projetos, LEITOR_MOTIVOS_TOKEN_FERRAMENTA):
+            _dotnet_filtrado(m, projeto, "MotivosDoTokenDaFerramenta", FILTRO_MOTIVOS_TOKEN_FERRAMENTA,
+                             "acréscimo A6: " + ", ".join(por_regra["A6-motivos-do-token-da-ferramenta"]))
+
+    # Acréscimo A7: o acordo dos desfechos do "Testar" da operação, no api, lê dois arquivos do frontend.
+    if "A7-desfechos-do-teste-da-operacao" in por_regra:
+        _exigir(repo, LEITOR_DESFECHOS_TESTE_OPERACAO)
+        for projeto in _dono(projetos, LEITOR_DESFECHOS_TESTE_OPERACAO):
+            _dotnet_filtrado(m, projeto, "DesfechosDoTesteDaOperacao", FILTRO_DESFECHOS_TESTE_OPERACAO,
+                             "acréscimo A7: " + ", ".join(por_regra["A7-desfechos-do-teste-da-operacao"]))
+
+    # Acréscimo A8: o acordo do segredo mantido, no api, lê o fixture do corpo que o editor envia.
+    if "A8-segredo-mantido" in por_regra:
+        _exigir(repo, LEITOR_SEGREDO_MANTIDO)
+        for projeto in _dono(projetos, LEITOR_SEGREDO_MANTIDO):
+            _dotnet_filtrado(m, projeto, "SegredoMantido", FILTRO_SEGREDO_MANTIDO,
+                             "acréscimo A8: " + ", ".join(por_regra["A8-segredo-mantido"]))
 
     # Linhas 5 a 7: o frontend.
     nucleo = por_regra.get("5-frontend-nucleo", []) + por_regra.get("7-frontend-resto", [])

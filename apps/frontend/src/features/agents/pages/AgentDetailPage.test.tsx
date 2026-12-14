@@ -41,6 +41,13 @@ vi.mock('../../mcp-servers/api/mcpServersApi', async (importOriginal) => {
   return { ...actual, listMcpServers: vi.fn(), listMcpServerTools: vi.fn() };
 });
 
+// O catálogo de Ferramentas da seção nova (change aba-ferramentas-do-agente): só arranjo, vazio, para a seção não ir
+// à rede; nenhum caso deste arquivo muda de asserção (tasks.md, 5.2). Os casos da seção estão em arquivo próprio.
+vi.mock('../../http-tools/api/httpToolsApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../http-tools/api/httpToolsApi')>();
+  return { ...actual, listHttpTools: vi.fn(async () => []) };
+});
+
 vi.mock('../../knowledge-bases/api/knowledgeBasesApi', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('../../knowledge-bases/api/knowledgeBasesApi')>();

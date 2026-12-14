@@ -117,6 +117,46 @@ A execução das Ferramentas criou uma classe sem contêiner no `apps/api`, quat
 - **Sem mudar de categoria:** `AgentToolNamespaceTests` (casos novos do R10, com o resolvedor real das Ferramentas
   pelo `AddHttpTools`) e os harness que só ganharam o registro do resolvedor nulo.
 
+## Conferência da #346 (`testar-operacao`, sobre `07e2792`)
+
+O "Testar" da operação criou uma classe com contêiner e duas sem no `apps/api`, e uma com contêiner em `tests/`.
+Todas são `[MCP]`:
+
+- **`apps/api`, uma nova com contêiner:** `HttpTools/HttpToolOperationTestTests` (`HttpToolOperationTestFixture`,
+  derivada da `ApiFactoryFixture`: banco próprio copiado do template, no servidor compartilhado), **B**: o banco só
+  guarda a Ferramenta e a operação; o que decide é o servidor falso de linha bruta (requisição, corpo, prazo) e o log.
+- **`apps/api`, duas novas sem contêiner (U):** `HttpTools/HttpToolOperationTestOutcomeWireTests` e
+  `HttpTools/HttpToolOperationTestHttpClientTests`.
+- **`tests/`, uma nova com contêiner:** `CrossAppTaskStoreCompatibility.Tests/HttpToolTestExecutionAgreementTests`
+  (**A**, `[vazio]`: migração real do `apps/api`, a operação gravada por ele e lida pelo resolvedor real do worker;
+  um contêiner por caso, 12).
+- **O `RawHttpServer`** saiu de `apps/workers/tests` para `tests/Shared` (vinculado por `Compile Include` no worker, no
+  api e no acordo; regra 9 do seletor). As classes do worker que o usam não mudam de categoria.
+- **Sem mudar de categoria:** `RoleMatrixTests` e `FederatedClientWithoutProviderTests` (as duas rotas nas listas).
+
+## Conferência da #347 (`telas-catalogo-de-ferramentas`, sobre `57b8fb4`)
+
+As telas do catálogo de Ferramentas criaram uma classe com contêiner e uma sem no `apps/api`, as duas `[MCP]`:
+
+- **Uma nova com contêiner:** `HttpTools/HttpToolOperationCountTests` (`ApiFactoryFixture`: banco próprio copiado do
+  template, no servidor compartilhado), **A**: a contagem é da subconsulta que o EF manda ao Postgres, e
+  `List_CountsInASingleQuery` afirma sobre o SQL emitido pelo caminho de produção (`SqlCapture`). 4 casos.
+- **Uma nova sem contêiner (U):** `HttpTools/HttpToolFailureReasonWireAgreementTests`, o acordo dos motivos do teste
+  de token com a tela da Ferramenta (lê dois arquivos do frontend; acréscimo A6 do seletor). 2 casos.
+- **Sem mudar de categoria:** `libs/OutboundDestinations.Tests/EdgeSpaceListAgreementTests` (só o caminho do
+  `urlChanged.ts`, que foi para `components/outbound-auth/`).
+
+## Conferência da #348 (`telas-da-operacao`, sobre `a53465b`)
+
+As telas da operação criaram no `apps/api` só os dois testes de acordo com a tela, os dois `[MCP]`:
+
+- **Uma nova com contêiner:** `HttpTools/HttpToolOperationSecretKeptWireAgreementTests` (`HttpToolOperationTestFixture`:
+  banco próprio copiado do template, no servidor compartilhado), **B**: o banco só guarda a Ferramenta e a operação; o
+  que decide é a linha bruta que chega ao servidor falso, com o segredo gravado, depois do `PUT` com o fixture da tela
+  (acréscimo A8 do seletor). 2 casos.
+- **Uma nova sem contêiner (U):** `HttpTools/HttpToolOperationTestOutcomeWireAgreementTests`, o acordo dos desfechos
+  do "Testar" com a tela (lê dois arquivos do frontend; acréscimo A7 do seletor). 2 casos.
+
 ## F2 (#354, `api-postgres-compartilhado`): o destino das classes do `apps/api`
 
 A F2 levou o `apps/api` ao servidor Postgres compartilhado por processo, com banco próprio por classe
@@ -326,6 +366,9 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 | RouteDeclarationValidationTests | RouteDeclarationValidationTests.cs | AHC (já compartilhado) | D | `RealComposition_EveryAuthenticatedRouteIsDeclared` (:147); demais são puros | já otimizado | não |
 | McpConnectionTesterListToolsTests [MCP] | McpConnectionTesterListToolsTests.cs | MCT | D | `ListToolsAsync_HandshakeSuccessful_ReturnsToolsFromServer` (:11) resolve IMcpConnectionTester do DI, nunca toca banco | unitário: compor McpConnectionTester com FakeMcpServerHttpMessageHandler | não |
 | HttpTools/HttpToolCatalogTests [MCP] | HttpTools/HttpToolCatalogTests.cs e os parciais .Endpoints, .Destination, .Credential, .TokenTest, .Sentinel e, da #343, .Operations, .OperationSecrets, .BodyOrder | HTF (`HttpToolTestFixture`: PG próprio, endpoints de token falsos da Ferramenta e do MCP, captura de log) | A | `TiedCreation_IsOrderedById` (.Endpoints.cs): empate de `CreatedAt` forçado por `UPDATE` em SQL cru e ordem por id; `Admin_CreatesAnOAuthTool_WithResourceOffByDefault_AndTheMethodsAreStoredByName` (.Endpoints.cs): enums lidos por SQL cru na coluna; `BodyKeyOrder_SurvivesTheColumn_TheApi_AndThePreview` (.BodyOrder.cs, #343): ordem das chaves lida por SQL cru na coluna `json` | mantém; entrou com a #342 | não |
+| HttpTools/HttpToolOperationTestTests [MCP] | HttpTools/HttpToolOperationTestTests.cs | `HttpToolOperationTestFixture` (derivada da AF: banco do template; endpoint de token falso; destino em loopback; captura de log) | B | `Get_ReachesTheSavedBaseUrl_AndReturnsTheThreeParts`: decide pela linha bruta do servidor falso; o banco só guarda a Ferramenta e a operação. `TheTest_IsLoggedWithTheUser_WithoutTheOperationId_AndCreatesNoTask` conta `a2a_tasks` antes e depois | porta de catálogo das Ferramentas; entrou com a #346 | sim (porta) |
+| HttpTools/HttpToolOperationCountTests [MCP] | HttpTools/HttpToolOperationCountTests.cs | AF (banco do template) | A | `List_CountsInASingleQuery`: o SQL emitido pela lista (um comando lê `http_tools` e `http_tool_operations`); os outros casos leem a contagem da subconsulta | mantém; entrou com a #347 | não |
+| HttpTools/HttpToolOperationSecretKeptWireAgreementTests [MCP] | HttpTools/HttpToolOperationSecretKeptWireAgreementTests.cs | `HttpToolOperationTestFixture` (derivada da AF: banco do template; destino em loopback) | B | `ThePutTheEditorSends_KeepsTheSecret_ProvedByTheTestRoute`: decide pela linha bruta do servidor falso; o banco só guarda a Ferramenta e a operação | porta de catálogo das Ferramentas; entrou com a #348 | sim (porta) |
 | HttpTools/HttpToolTokenDestinationTests [MCP] | HttpTools/HttpToolTokenDestinationTests.cs | MD | D | `ATokenUrlResolvingToABlockedAddress_IsTokenEndpointBlocked_AndNothingIsSent`: guarda de destino do client `HttpToolOAuthToken`; banco só p/ boot e o Admin do arranjo | dividir host com McpServerOAuthDestinationTests; entrou com a #342 | não |
 | McpServerOAuthDestinationTests [MCP] | McpServerOAuthDestinationTests.cs | MD | D | `ATokenUrlResolvingToABlockedAddress_IsTokenEndpointBlocked_AndNothingIsSent` (:34) teste não salvo; banco só p/ boot/gate | compor serviços sem host, ou dividir host com McpServerRestrictedDestinationTests | não |
 | AgentCardSecuritySchemeTests | AgentCardSecuritySchemeTests.cs | AF | D | `GetAgentCard_DeclaresTheButecoOAuth2ClientCredentialsScheme` (:15) esquema estático; agente criado só p/ ter rota | unitário do montador do card, ou AHC | não |
@@ -377,6 +420,10 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 - HttpTools/HttpToolOperationUnitTests [MCP] — U (sem contêiner; entrou com a #343)
 - HttpTools/HttpToolPathRulesTests [MCP] — U (sem contêiner; entrou com a #343)
 - HttpTools/HttpToolHeaderAgreementTests [MCP] — U (sem contêiner; entrou com a #345)
+- HttpTools/HttpToolOperationTestOutcomeWireTests [MCP] — U (sem contêiner; entrou com a #346)
+- HttpTools/HttpToolOperationTestHttpClientTests [MCP] — U (sem contêiner; entrou com a #346)
+- HttpTools/HttpToolFailureReasonWireAgreementTests [MCP] — U (sem contêiner; entrou com a #347)
+- HttpTools/HttpToolOperationTestOutcomeWireAgreementTests [MCP] — U (sem contêiner; entrou com a #348)
 
 (Infrastructure/ e KnowledgeSync/ não têm classe com contêiner. Knowledge/KnowledgeSyncTestSeed.cs e Knowledge/KnowledgeTestClient.cs são helpers.)
 
@@ -397,12 +444,12 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 ### Contagem (classes com contêiner, 1 linha = 1 classe)
 
 - **A: 36** (34 na leitura; +1 `HttpToolCatalogTests`, da #342; +1 `AgentHttpToolBindingTests`, da #344)
-- **B: 31** (30 na leitura; +1 `McpServerSavedCredentialRecheckTests`, conferência contra `41c0d09`)
+- **B: 33** (30 na leitura; +1 `McpServerSavedCredentialRecheckTests`, conferência contra `41c0d09`; +1 `HttpToolOperationTestTests`, da #346; +1 `HttpToolOperationSecretKeptWireAgreementTests`, da #348)
 - **C: 0** (A2ATaskLifecycleTests.cs principal viraria C se a classe for separada)
 - **D: 13** (12 na leitura; +1 `HttpToolTokenDestinationTests`, da #342)
-- Total com contêiner: 80
-- U (sem contêiner): 46 (32 na leitura; +5 da #167 e da #341; +5 da #342; +2 da #343; +1 da #344; +1 da #345)
-- Marcadas [MCP] com contêiner: 25 (A 7, B 13, D 5; +1 da #344); unitárias [MCP]: 18 (+2 da #343; +1 da #344; +1 da #345)
+- Total com contêiner: 82
+- U (sem contêiner): 49 (32 na leitura; +5 da #167 e da #341; +5 da #342; +2 da #343; +1 da #344; +1 da #345; +2 da #346; +1 da #348)
+- Marcadas [MCP] com contêiner: 27 (A 7, B 15, D 5; +1 da #344; +1 da #346; +1 da #348); unitárias [MCP]: 21 (+2 da #343; +1 da #344; +1 da #345; +2 da #346; +1 da #348)
 
 ---
 
@@ -836,10 +883,10 @@ Fixture `Support/RoundTripFixture.cs`: **3 contêineres por classe** (:60-75): P
 | IssuerTokenRoundTripTests | IssuerTokenRoundTripTests.cs | RoundTripFixture / 3 | **A** | `RealUserToken_IsAcceptedByTheInbox_AndStillAcceptedWithTheApiUnreachable` (:27-62): typ/kid/iss/aud/sub do token real (:39-44) e jwks pelo endereço interno (:53-54). | PG api: necessário. PG inbox: necessário só para `/channels` responder 200. **RabbitMQ e workers: não usados.** | — |
 | RoleRoundTripTests | RoleRoundTripTests.cs | RoundTripFixture / 3 | **A** | `ATokenWithoutRole_Is401WithoutBody_OnBothApps_AndTheRenewalBringsTheRole` (:30-58): papel no token real; 401 sem corpo no api e no inbox; a renovação traz o papel (:47-49). | PG api: necessário. PG inbox: só para `/channels`. **RabbitMQ e workers: não usados.** | — |
 
-### Contagem — tests/ (16 classes, todas A por definição)
-- A: 16 (ApiConnectors 5, CrossApp 5, InboxOrchestrator 6; +1 da #345 no CrossApp).
+### Contagem — tests/ (17 classes, todas A por definição)
+- A: 17 (ApiConnectors 5, CrossApp 6, InboxOrchestrator 6; +1 da #345 e +1 da #346 no CrossApp).
 - Dentro delas, por contêiner: RabbitMQ necessário por semântica de broker em **2 classes** (Orphan, SessionSerialization); só transporte (C) em **2** (RoundTrip, ServiceToken[S2]); **não usado** em **2** (IssuerToken, Role). D embutido: **1 teste** (`EnabledLlmModels...TheMirrorMigration_HasTheSameSeedAsTheApiOne`).
-- Contêineres hoje: ApiConnectors 5, CrossApp 12 (+2 da #345), InboxOrchestrator 18, total **35**.
+- Contêineres hoje: ApiConnectors 5, CrossApp 24 (+2 da #345, +12 da #346), InboxOrchestrator 18, total **47**.
 
 ---
 
@@ -859,5 +906,5 @@ Fixture `Support/RoundTripFixture.cs`: **3 contêineres por classe** (:60-75): P
 | Escopo | A | B | C | D | U |
 |---|---|---|---|---|---|
 | apps/inbox | 8 | 13 | 0 | 5 | 20 |
-| tests/ (por classe) | 16 | 0 | 0 | 0 | 0 |
+| tests/ (por classe) | 17 | 0 | 0 | 0 | 0 |
 | tests/ (por contêiner RabbitMQ) | 2 necessários | — | 2 só transporte | — | 2 não usados |

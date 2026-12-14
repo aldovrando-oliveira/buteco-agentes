@@ -121,6 +121,17 @@ export function replaceAgentDelegations(agentId: string, targetAgentIds: string[
 // uma lista vazia é como se removem todos os vínculos — omitir o campo faz o
 // servidor responder 400, então `knowledgeBaseIds` sempre vai no corpo
 // (design.md, D3).
+// O conjunto inteiro das operações de Ferramenta vinculadas (PUT /agents/{id}/http-tools; spec
+// agent-http-tool-binding). A lista vazia remove todos os vínculos, e o campo ausente é 400, então `operationIds`
+// sempre vai no corpo. A resposta é o agente, sem chave cuja ordem seja contrato: o `request<T>` daqui basta
+// (change aba-ferramentas-do-agente, D11).
+export function replaceAgentHttpTools(agentId: string, operationIds: string[]): Promise<Agent> {
+  return request<Agent>(`/agents/${agentId}/http-tools`, {
+    method: 'PUT',
+    body: JSON.stringify({ operationIds }),
+  });
+}
+
 export function replaceAgentKnowledgeBases(
   agentId: string,
   knowledgeBaseIds: string[],

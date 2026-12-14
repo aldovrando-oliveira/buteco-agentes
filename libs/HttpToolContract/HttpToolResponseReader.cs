@@ -34,6 +34,11 @@ public static class HttpToolResponseReader
 
     private static readonly JsonSerializerOptions RelaxedJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
+    /// <summary>
+    /// A resposta → o texto ao modelo, como a execução a usa: decide antes de ler, e só lê o que entrega (D10 da #345).
+    /// É <see cref="Decide"/>, e, só no entregável, <see cref="ReadWindowAsync"/> e <see cref="Compose"/>: o "Testar"
+    /// (#346) compõe pela mesma <see cref="Compose"/>, e o texto ao modelo dos dois sai da mesma função.
+    /// </summary>
     /// <param name="response">A resposta, lida a partir dos headers (<c>ResponseHeadersRead</c>). Quem chama a descarta.</param>
     /// <param name="limit">O limite efetivo de caracteres (operação, ou Ferramenta).</param>
     /// <param name="secrets">Os segredos da chamada (credencial, access token, valores fixos secretos).</param>
@@ -47,28 +52,55 @@ public static class HttpToolResponseReader
         ArgumentNullException.ThrowIfNull(response);
         ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         var status = (int)response.StatusCode;
+        var decision = Decide(status, response.Content.Headers.ContentType);
+        if (decision != HttpToolResponseDecision.Deliverable)
+        {
+            return Compose(status, decision, body: null, limit);
+        }
 
+        var read = await ReadWindowAsync(response.Content, limit, secrets, cancellationToken);
+        return Compose(status, decision, read, limit);
+    }
+
+    /// <summary>
+    /// O primeiro passo, sem ler o corpo: entregável (2xx ou 4xx, JSON em UTF-8), ou o desfecho fixo (3xx, erro, não-JSON).
+    /// </summary>
+    public static HttpToolResponseDecision Decide(int status, MediaTypeHeaderValue? contentType)
+    {
         if (status is >= 300 and < 400)
         {
-            return new(HttpToolResponseOutcome.Redirect, status, HttpToolModelText.Redirect(status));
+            return HttpToolResponseDecision.Redirect;
         }
 
         if (status is not ((>= 200 and < 300) or (>= 400 and < 500)))
         {
-            return new(HttpToolResponseOutcome.ServerError, status, HttpToolModelText.ServerError(status));
+            return HttpToolResponseDecision.ServerError;
         }
 
-        if (!IsJsonInUtf8(response.Content.Headers.ContentType))
+        if (!IsJsonInUtf8(contentType))
         {
-            return NotJson(status);
+            return HttpToolResponseDecision.NotJson;
         }
 
+        return HttpToolResponseDecision.Deliverable;
+    }
+
+    /// <summary>
+    /// O segundo passo: o corpo lido do stream com o decodificador UTF-8 estrito, em blocos, até a janela
+    /// <c>limite + L + 1</c> (L = a maior forma de segredo), e com os segredos omitidos. Para no fim da janela, ou no
+    /// primeiro byte inválido em UTF-8 ou <c>\0</c> (binário: nada do corpo volta, e o resto não é lido). Nunca
+    /// <c>ReadAsStringAsync</c>. A execução só chama no entregável; o "Testar" chama sempre, com o mesmo teto.
+    /// </summary>
+    public static async Task<HttpToolBodyWindow> ReadWindowAsync(HttpContent content, int limit, IEnumerable<string> secrets, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
         var forms = RedactionForms(secrets);
         var window = limit + forms.Select(form => form.Length).DefaultIfEmpty(0).Max() + 1;
-        var read = await ReadWindowAsync(response.Content, window, cancellationToken);
+        var (read, bytesRead) = await ReadRawWindowAsync(content, window, cancellationToken);
         if (read is null)
         {
-            return NotJson(status);
+            return new HttpToolBodyWindow(null, IsBinary: true, Complete: false, bytesRead);
         }
 
         var (text, complete) = read.Value;
@@ -77,9 +109,47 @@ public static class HttpToolResponseReader
             text = text.Replace(form, HttpToolModelText.SecretOmitted, StringComparison.Ordinal);
         }
 
-        if (complete && text.Length <= limit)
+        return new HttpToolBodyWindow(text, IsBinary: false, complete, bytesRead);
+    }
+
+    /// <summary>
+    /// O terceiro passo: o desfecho e o texto ao modelo, da decisão e do corpo lido. A mesma função na execução e no
+    /// "Testar".
+    /// </summary>
+    public static HttpToolResponseText Compose(int status, HttpToolResponseDecision decision, HttpToolBodyWindow? body, int limit)
+    {
+        switch (decision)
         {
-            return new(HttpToolResponseOutcome.Delivered, status, HttpToolModelText.Delivered(status, text));
+            case HttpToolResponseDecision.Redirect:
+                return new(HttpToolResponseOutcome.Redirect, status, HttpToolModelText.Redirect(status));
+            case HttpToolResponseDecision.ServerError:
+                return new(HttpToolResponseOutcome.ServerError, status, HttpToolModelText.ServerError(status));
+            case HttpToolResponseDecision.NotJson:
+                return NotJson(status);
+        }
+
+        if (body is null || body.IsBinary || body.Text is null)
+        {
+            return NotJson(status);
+        }
+
+        var (text, truncated) = CutToLimit(body, limit);
+        return truncated
+            ? new(HttpToolResponseOutcome.DeliveredTruncated, status, HttpToolModelText.DeliveredTruncated(status, text, limit))
+            : new(HttpToolResponseOutcome.Delivered, status, HttpToolModelText.Delivered(status, text));
+    }
+
+    /// <summary>
+    /// O corpo lido cortado no limite (sem partir um par substituto), e se houve corte: o que o modelo recebe no
+    /// entregável e o que o operador vê no "Testar". Binário: nulo.
+    /// </summary>
+    public static (string Text, bool Truncated) CutToLimit(HttpToolBodyWindow body, int limit)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        var text = body.Text ?? string.Empty;
+        if (body.Complete && text.Length <= limit)
+        {
+            return (text, false);
         }
 
         var cut = Math.Min(limit, text.Length);
@@ -88,7 +158,7 @@ public static class HttpToolResponseReader
             cut--;
         }
 
-        return new(HttpToolResponseOutcome.DeliveredTruncated, status, HttpToolModelText.DeliveredTruncated(status, text[..cut], limit));
+        return (text[..cut], true);
     }
 
     /// <summary>
@@ -129,37 +199,54 @@ public static class HttpToolResponseReader
 
     // Nulo: binário (byte inválido em UTF-8, sequência incompleta no fim, ou \0). complete: o stream acabou
     // dentro da janela.
-    private static async Task<(string Text, bool Complete)?> ReadWindowAsync(HttpContent content, int window, CancellationToken cancellationToken)
+    private static async Task<((string Text, bool Complete)? Read, long BytesRead)> ReadRawWindowAsync(HttpContent content, int window, CancellationToken cancellationToken)
     {
         var decoder = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetDecoder();
         var bytes = new byte[BlockBytes];
         var chars = new char[BlockBytes + 4];
         var text = new StringBuilder();
+        long bytesRead = 0;
         await using var stream = await content.ReadAsStreamAsync(cancellationToken);
         try
         {
             while (text.Length < window)
             {
                 var count = await stream.ReadAsync(bytes, cancellationToken);
+                bytesRead += count;
                 var flush = count == 0;
                 var decoded = decoder.GetChars(bytes, 0, count, chars, 0, flush);
                 if (Array.IndexOf(chars, '\0', 0, decoded) >= 0)
                 {
-                    return null;
+                    return (null, bytesRead);
                 }
 
                 text.Append(chars, 0, decoded);
                 if (flush)
                 {
-                    return (text.ToString(), true);
+                    return ((text.ToString(), true), bytesRead);
                 }
             }
         }
         catch (DecoderFallbackException)
         {
-            return null;
+            return (null, bytesRead);
         }
 
-        return (text.ToString(0, window), false);
+        return ((text.ToString(0, window), false), bytesRead);
     }
 }
+
+/// <summary>A decisão sobre a resposta antes de ler o corpo (o primeiro passo).</summary>
+public enum HttpToolResponseDecision
+{
+    Deliverable,
+    NotJson,
+    Redirect,
+    ServerError,
+}
+
+/// <summary>
+/// O corpo lido no stream, na janela do limite, com os segredos omitidos (o segundo passo). <see cref="Text"/> é nulo no
+/// binário. <see cref="Complete"/>: o stream acabou dentro da janela. <see cref="BytesRead"/>: os bytes lidos até parar.
+/// </summary>
+public sealed record HttpToolBodyWindow(string? Text, bool IsBinary, bool Complete, long BytesRead);

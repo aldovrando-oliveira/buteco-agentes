@@ -366,6 +366,53 @@ Projeção feita durante a verificação é rascunho, não estimativa.
   Uma rota `/channels/{id}/algo` pode pertencer a outra feature que não
   `channels`.
 
+### Ações, botões e listas das telas de cadastro
+
+Definidas pelo dono para as telas das Ferramentas (#347) e seguidas pelas que vierem depois (#348, #349). As telas
+anteriores não foram migradas: mudam só quando uma change própria as tocar.
+
+- **Formulário:** as ações ficam no fim, alinhadas à esquerda, nesta ordem: a principal ("Cadastrar" ou
+  "Salvar"), "Cancelar" e a secundária (como "Testar conexão", com contorno azul).
+- **Detalhe:** as ações ficam no cabeçalho, à direita: "Editar", a secundária ("Testar conexão") e
+  "Desativar", com contorno vermelho e confirmação em modal. Não há card próprio de desativação no corpo.
+- **O botão diz só a ação**, sem o nome da entidade ("Salvar", não "Salvar ferramenta"). A exceção é o botão de
+  cadastro da lista ("Nova ferramenta").
+- **Lista sem quadros de contagem.** A tabela é o conteúdo; total e contagem por estado não aparecem fora dela.
+- **Registro sem detalhe próprio:** quando o registro só tem a página de edição (o endpoint da Ferramenta, #348),
+  "Excluir" mora no cabeçalho da edição, à direita, depois das secundárias, com contorno vermelho e confirmação em
+  modal. A lista ou a tabela que o mostra não ganha coluna de ações nem ícone sem texto.
+
+### Seções editáveis na mesma aba
+
+Quando uma aba tem mais de uma seção com rascunho próprio (os servidores MCP e as Ferramentas do agente, #349), a
+edição é **exclusiva**: a seção com alteração não salva trava a outra (caixas desabilitadas; ver a lista e abrir o link
+continuam), e a travada mostra no topo "Salve ou descarte as alterações em … para editar …". A barra de alterações é
+**uma só**, com os textos da seção em edição, e cada seção salva com o próprio `PUT`. A guarda de saída é uma, armada
+pela seção em edição. O rótulo do botão da barra é o mesmo nas seções ("Salvar vínculo" no agente, até a #376).
+
+### Regra de outro app que a tela não recalcula
+
+Quando o resultado depende de uma regra que só outro app aplica e a API não expõe (o dedupe de nomes de tool do
+`apps/workers`, #349), a tela mostra uma **nota fixa** sobre o efeito, sem calcular o caso nem afirmar o resultado (o
+nome final, o sufixo). A nota não bloqueia nada. O que a API recusa, a tela pode antecipar com os dados que já tem (a
+colisão entre Ferramentas, #349); o que outro app decide, não.
+
+### JSON cuja ordem das chaves é contrato
+
+O `JSON.parse` do navegador põe na frente, em ordem numérica, as chaves que parecem índice de array (`"10"`, `"2"`).
+Toda leitura em que a ordem das chaves é contrato (o body da operação e a função que o modelo vê, #348) passa pelo
+parser ordenado da feature (`features/http-tools/utils/orderedJson.ts`), para uma árvore com as propriedades em
+lista, e a escrita sai da mesma árvore, sem passar por objeto JS. `response.json()` nessas respostas reordena sem
+ninguém ver; o teste que protege isso usa uma chave numérica.
+
+### Bloco compartilhado com textos por consumidor
+
+Quando duas features têm o mesmo bloco de formulário (a autenticação de saída do servidor MCP e da Ferramenta, em
+`components/outbound-auth/`), o bloco é um componente só, e as frases que mudam de um consumidor para o outro vêm de
+um objeto de textos que cada feature declara **por inteiro**, letra por letra. Montar a frase por pedaço esconderia
+uma diferença de texto atrás de uma concatenação. O bloco não pergunta qual é o consumidor; o que é regra de um
+só (o teste de conexão, por exemplo) fica na feature.
+
 ### A UI nunca afirma mais do que o sistema sabe
 
 Se o dado não é coletado, a interface não o insinua. Um único indicador de

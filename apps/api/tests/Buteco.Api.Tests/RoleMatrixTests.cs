@@ -98,6 +98,8 @@ public class RoleMatrixTests(RoleMatrixTests.Fixture factory) : IClassFixture<Ro
         [("PUT", "/http-tools/{id:guid}/operations/{operationId:guid}")] = "A O",
         [("DELETE", "/http-tools/{id:guid}/operations/{operationId:guid}")] = "A O",
         [("POST", "/http-tools/{id:guid}/operations/preview")] = "A O",
+        [("POST", "/http-tools/{id:guid}/operations/test")] = "A O",
+        [("POST", "/http-tools/{id:guid}/operations/{operationId:guid}/test")] = "A O",
         [("GET", "/knowledge-bases/")] = "A O L",
         [("GET", "/knowledge-bases/indexing-summary")] = "A O L",
         [("GET", "/knowledge-bases/{id:guid}")] = "A O L",

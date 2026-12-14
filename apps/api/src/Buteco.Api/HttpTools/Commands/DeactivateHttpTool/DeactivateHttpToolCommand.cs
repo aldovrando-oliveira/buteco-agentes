@@ -20,6 +20,6 @@ public sealed class DeactivateHttpToolCommandHandler(AppDbContext dbContext) : I
         tool.Deactivate();
         await dbContext.SaveChangesAsync(cancellationToken);
 
-        return HttpToolResponse.FromEntity(tool);
+        return HttpToolResponse.FromEntity(tool, await HttpToolResponse.OperationCountOf(dbContext, tool.Id, cancellationToken));
     }
 }

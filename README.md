@@ -4,13 +4,13 @@ A self-hosted platform for building, configuring and operating AI agents that
 talk to real people on real messaging channels.
 
 You register an agent, give it instructions and a model, connect it to
-external tools over [MCP](https://modelcontextprotocol.io/), let it delegate
-to other agents, and attach it to a WhatsApp or Telegram inbox. Every agent is
+external tools over [MCP](https://modelcontextprotocol.io/) or plain REST APIs,
+let it delegate to other agents, and attach it to a WhatsApp or Telegram inbox. Every agent is
 also a first-class [A2A](https://a2a-protocol.org/latest/) endpoint, so other
 systems can discover and invoke it over an open protocol instead of a
 proprietary API.
 
-> **Status: [v1.1.0](https://github.com/aldovrando-oliveira/buteco-agentes/releases/tag/v1.1.0).**
+> **Status: [v1.2.0](https://github.com/aldovrando-oliveira/buteco-agentes/releases/tag/v1.2.0).**
 > The latest release, with a single version across all components. See the [changelog](CHANGELOG.md) for what is built and
 > [open items](#project-status) for what is not.
 
@@ -60,11 +60,11 @@ results back over webhooks.
 
 | App | Role | Stack |
 |---|---|---|
-| **`apps/api`** | Agent catalog, MCP catalog, delegation, knowledge bases, insights, A2A endpoint and agent card, external applications, and the OpenID Connect issuer with users, roles and Google sign-in. Never calls the LLM — it persists the task and publishes a job | .NET 10, ASP.NET Core Minimal API, EF Core, OpenIddict, RabbitMQ publisher |
-| **`apps/workers`** | Executes tasks: calls the LLM, resolves MCP tools, runs delegation, fires push notifications | .NET 10 Worker Service, `Microsoft.Agents.AI` |
+| **`apps/api`** | Agent catalog, MCP catalog, REST tool catalog, delegation, knowledge bases, insights, A2A endpoint and agent card, external applications, and the OpenID Connect issuer with users, roles and Google sign-in. Never calls the LLM — it persists the task and publishes a job | .NET 10, ASP.NET Core Minimal API, EF Core, OpenIddict, RabbitMQ publisher |
+| **`apps/workers`** | Executes tasks: calls the LLM, resolves MCP and REST tools, runs delegation, fires push notifications | .NET 10 Worker Service, `Microsoft.Agents.AI` |
 | **`apps/inbox`** | Inbound channel catalog, contact/session CRM, message history, debounce orchestrator, channel adapters | .NET 10 Minimal API, own isolated database |
 | **`apps/connectors`** | File-provider connectors for knowledge bases: folder browsing, folder description, root listing and markdown per file. Today, Google Drive through a service account. Part of the server stack, behind the panel's nginx | .NET 10 Minimal API, no database, plain REST calls to the provider |
-| **`apps/frontend`** | Operations panel for agents, MCP, delegation, channels, sessions and conversation history, knowledge bases, insights, external applications, users, identity and the user's own account | React 19, TypeScript, Vite, Mantine |
+| **`apps/frontend`** | Operations panel for agents, MCP, REST tools, delegation, channels, sessions and conversation history, knowledge bases, insights, external applications, users, identity and the user's own account | React 19, TypeScript, Vite, Mantine |
 
 The five apps never reference each other's code. Anything crossing an app
 boundary goes over authenticated HTTP. See
@@ -84,8 +84,13 @@ boundary goes over authenticated HTTP. See
 - **External applications** — other systems call agents over A2A with a
   credential issued by Buteco, granted agent by agent and per operation.
 - **MCP tools** — server catalog with encrypted credentials (no
-  authentication, bearer token, or a token in a custom header), a connection
-  test, per-binding tool selection, and real tool calls during execution.
+  authentication, bearer token, a token in a custom header, or OAuth 2.0 client
+  credentials), a connection test, per-binding tool selection, and real tool
+  calls during execution.
+- **REST tools** — REST APIs registered as agent functions: each endpoint
+  becomes a function with its parameters and body schema, the same
+  authentication options as MCP, a preview of exactly what the model sees, a
+  live test, and per-function binding to agents.
 - **Agent-to-agent delegation** — one-directional links with depth control,
   cycle detection, and a diagnosis for delegations that do not complete.
 - **Messaging channels** — WhatsApp (via [WAHA](https://waha.devlike.pro/))

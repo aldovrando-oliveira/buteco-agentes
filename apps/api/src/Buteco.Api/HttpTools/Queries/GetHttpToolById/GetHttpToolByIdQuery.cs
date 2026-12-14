@@ -12,6 +12,6 @@ public sealed class GetHttpToolByIdQueryHandler(AppDbContext dbContext) : IQuery
     public async ValueTask<HttpToolResponse?> Handle(GetHttpToolByIdQuery query, CancellationToken cancellationToken)
     {
         var tool = await dbContext.HttpTools.AsNoTracking().FirstOrDefaultAsync(tool => tool.Id == query.Id, cancellationToken);
-        return tool is null ? null : HttpToolResponse.FromEntity(tool);
+        return tool is null ? null : HttpToolResponse.FromEntity(tool, await HttpToolResponse.OperationCountOf(dbContext, tool.Id, cancellationToken));
     }
 }

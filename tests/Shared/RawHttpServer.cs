@@ -3,7 +3,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text;
 
-namespace Buteco.Workers.Tests.HttpTools.Support;
+namespace Buteco.Tests.Shared;
 
 /// <summary>Uma requisição como chegou no fio: a linha de requisição BRUTA, os headers e o corpo.</summary>
 public sealed record RawHttpRequest(string RequestLine, IReadOnlyList<KeyValuePair<string, string>> Headers, byte[] Body)
@@ -23,7 +23,9 @@ public sealed record RawHttpRequest(string RequestLine, IReadOnlyList<KeyValuePa
 
 /// <summary>
 /// Servidor falso em loopback que lê a linha de requisição <b>crua</b> (change execucao-de-ferramentas, D16;
-/// convenção 11): não o <c>RequestUri</c> de quem envia, nem o <c>Request.Path</c> do Kestrel, que decodifica.
+/// convenção 11). Em <c>tests/Shared</c> desde a change testar-operacao (D11), vinculado por <c>Compile Include</c>
+/// no <c>Buteco.Workers.Tests</c>, no <c>Buteco.Api.Tests</c> e no <c>CrossAppTaskStoreCompatibility.Tests</c>
+/// (regra 9 do <c>scripts/selecionar-testes.py</c>): não o <c>RequestUri</c> de quem envia, nem o <c>Request.Path</c> do Kestrel, que decodifica.
 /// Cada conexão atende uma requisição e fecha. A resposta é escrita pelo <see cref="Respond"/>.
 /// </summary>
 public sealed class RawHttpServer : IAsyncDisposable

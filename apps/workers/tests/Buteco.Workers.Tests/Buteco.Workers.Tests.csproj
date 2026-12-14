@@ -25,6 +25,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\..\..\tests\Shared\RawHttpServer.cs" Link="Support\RawHttpServer.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Buteco.Workers\Buteco.Workers.csproj" />
   </ItemGroup>
 
