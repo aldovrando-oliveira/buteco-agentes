@@ -1,21 +1,24 @@
 Saídas em `~/.cache/buteco-agents/workers-postgres-compartilhado/` (rodadas filtradas, diagnóstico, guardas, série) e
-`~/.cache/buteco-agents/355-baseline-07e2792/` (baseline de orientação). Roteiro: `~/.cache/buteco-agents/bin/suite-workers.sh`.
-Máquina: `srvlnxllm` (design, Context e D10). Toda rodada completa ou filtrada guarda a saída inteira em arquivo.
+`~/.cache/buteco-agents/355-baseline-f98f0d1/` (baseline de orientação). Roteiro: `~/.cache/buteco-agents/bin/suite-leves.sh`
+(passos `build-workers`, `workers`, `filt-workers`), sempre pelo lock das suítes. Máquina: o Mac, com a VM do Podman
+(design, Context e D10; decisão do dono de 13/12/2026, que revoga a do `srvlnxllm`). Toda rodada completa ou filtrada
+guarda a saída inteira em arquivo.
 
 ## 0. Preparação
 
-- [x] 0.1 (repo) Limpeza da F2: o PR #364 está mesclado (`e28abb9`); o worktree da change e a branch local
-  `test/354-api-postgres-compartilhado` já não existiam (nada a remover).
-- [x] 0.2 (repo) `main` em `07e2792` (= `origin/main`); branch `test/355-workers-postgres-compartilhado` e worktree
-  `.claude/worktrees/workers-postgres-compartilhado`; worktree de baseline `.claude/worktrees/baseline-workers-pg-compartilhado`,
-  destacado em `07e2792` e limpo. `.claude/worktrees/` no `.git/info/exclude` (local).
-- [x] 0.3 (apps/workers) Baseline de orientação no worktree de baseline: b1–b3 aprovadas, 144,7–147,5 s, janela da
-  coleção 122,9–126,2 s, 29 Postgres + 9 RabbitMQ + Ryuk (design, Context). Fora da comparação.
-- [ ] 0.4 (repo) Frente das Ferramentas imediatamente antes do apply: branches locais e remotas da #346–#349, PRs
-  abertos (com o `gh` ou pelo dono) e trabalho não commitado em worktrees; nenhuma toca `Support/` do workers, as 4
-  classes `[MCP]` da #345 nem as 3 anteriores. Se a `main` avançou: merge (não rebase) e reconferência de D1, D4, D6 e
-  da varredura.
-- [ ] 0.5 (repo) Decisão do dono sobre a `HttpToolEndToEndTests` (design, Open Questions) registrada em D1/D6.
+- [x] 0.1 (repo) Limpeza da F2 (13/12/2026): o PR #364 está mesclado; worktree
+  `.claude/worktrees/api-postgres-compartilhado` removido (o rascunho `comentario-340.md` já estava publicado na #340),
+  branch local apagada com `git branch -d` e a remota apagada.
+- [x] 0.2 (repo) `main` em `f98f0d1` (= `origin/main`). A branch `test/355-workers-postgres-compartilhado` da proposta
+  de 09/12 (`664fef6`, sobre `07e2792`) foi reaproveitada, por decisão do dono, com merge da `main` (`566ac8d`);
+  worktree `.claude/worktrees/workers-postgres-compartilhado`. Worktree de baseline `.claude/worktrees/355-baseline`,
+  destacado em `f98f0d1` e limpo.
+- [x] 0.3 (apps/workers) Baseline de orientação no Mac, sobre `f98f0d1` (design, Context). Fora da comparação.
+- [ ] 0.4 (repo) Frente das Ferramentas imediatamente antes do apply. Em 13/12/2026 a frente estava fechada (#346–#349
+  mescladas), sem PR aberto e sem trabalho tocando `Support/` do workers (design, D6). Repetir: PRs abertos, branches e
+  worktrees. Se a `main` avançou: merge (não rebase) e reconferência de D1, D4, D6 e da varredura.
+- [ ] 0.5 (repo) Decisões do dono (design, Open Questions) registradas em D1/D6: as 3 `[MCP]` anteriores ao aviso com a
+  frente fechada (#378), e a `HttpToolEndToEndTests`.
 
 ## 1. Vínculo e instância do workers (apps/workers, só testes)
 
@@ -38,7 +41,8 @@ Máquina: `srvlnxllm` (design, Context e D10). Toda rodada completa ou filtrada 
   sessão, sufixos `Command Timeout=3` e `Pooling=false`, e os 3 cenários da D5.
 - [ ] 2.6 `OwnContainerWorkerInfrastructureFixtureTests`: nenhum banco novo no servidor compartilhado.
 - [ ] 2.7 Rodada completa da suíte do workers no worktree da change, uma vez, antes dos guardas: aprovada, com o
-  `docker events` conferindo os contêineres da D1 (5 Postgres + 9 RabbitMQ + Ryuk esperados).
+  `podman events` conferindo os contêineres da D1 (5 Postgres + 9 RabbitMQ esperados) e o `podman ps -a` do fim sem
+  sobra.
 
 ## 3. Varredura (apps/workers)
 
@@ -47,9 +51,9 @@ Máquina: `srvlnxllm` (design, Context e D10). Toda rodada completa ou filtrada 
 
 ## 4. Guardas pela convenção 15 (apps/workers; defeitos temporários em `apps/workers/src/`)
 
-Protocolo da D4: defeito sozinho, cópia com `sha256` antes, classe filtrada em ≥3 rodadas válidas (sem throttle fora da
-rajada da largada, os primeiros 30 s; descartadas registradas), caso nomeado reprova 3/3, reversão conferida pelo `sha256`, 3 rodadas
-válidas verdes. Discriminação no worktree da baseline quando não reprovar 3/3.
+Protocolo da D4: defeito sozinho, cópia com `sha256` antes, classe filtrada (`filt-workers`) em ≥3 rodadas válidas
+(`CPU_Speed_Limit` 100 do início ao fim; descartadas registradas com a CPU mínima), caso nomeado reprova 3/3, reversão
+conferida pelo `sha256`, 3 rodadas válidas verdes. Discriminação no worktree da baseline quando não reprovar 3/3.
 
 - [ ] 4.1 Defeito 1 (`ConversationContextLock.cs:135-136`, sem unlock) → `TaskJobConsumerTests` (os dois casos).
 - [ ] 4.2 Defeito 2 (`TaskJobConsumer.cs:72`, prefetch 1) → `AgentDelegationConcurrencyTests`.
@@ -64,7 +68,8 @@ válidas verdes. Discriminação no worktree da baseline quando não reprovar 3/
 ## 5. Seletor (scripts)
 
 - [ ] 5.1 `test_selecionar_testes.py`: conjunto literal `{"Buteco.Api.Tests", "Buteco.Workers.Tests"}` e
-  `assertNotIn` do `InboxOrchestratorRoundTrip.Tests` (D7).
+  `assertNotIn` do `CrossAppTaskStoreCompatibility.Tests` (vincula só o `RawHttpServer.cs`) e do
+  `InboxOrchestratorRoundTrip.Tests` (D7). O teste do `RawHttpServer.cs` não muda.
 - [ ] 5.2 `selecao-esperada.md` com o workers na linha do `SharedPostgresServer.cs`.
 - [ ] 5.3 Prova: com o vínculo do workers removido do `.csproj`, o teste reprova; restaurado, passa.
   `python3 -B -m unittest discover -s scripts/tests` e `check-docs.py` verdes.
@@ -83,10 +88,10 @@ válidas verdes. Discriminação no worktree da baseline quando não reprovar 3/
   antes da série; tabela por rodada no design.
 - [ ] 7.4 Nomes (lista da baseline contra cada rodada da change) e pares "com item"/"sem item".
 - [ ] 7.5 Classes de prazo, dos dois lados (D10).
-- [ ] 7.6 `docker events`: contagem por imagem dos dois lados conferida com a D1.
+- [ ] 7.6 `podman events`: contagem por imagem dos dois lados conferida com a D1; `podman ps -a` de largada e fim.
 - [ ] 7.7 Recalibração do comentário da `WorkerHostCollection` (D9) e o que vai à #358 (comentário na issue).
-- [ ] 7.8 Docs: `docs/inventario-testes.md` (destino das 29, guardas), `docs/development.md` (fixture do workers, regra 9,
-  máquina e critério de CPU em Linux, o `suite-workers.sh`), `02-HISTORICO_E_STATUS.md` (entrada da fatia, série contra
-  a D4 da #352, calibração do Mac como histórico, gatilho da #358).
+- [ ] 7.8 Docs: `docs/inventario-testes.md` (destino das 29, guardas), `docs/development.md` (fixture do workers, regra 9
+  com o api e o workers), `02-HISTORICO_E_STATUS.md` (entrada da fatia, série contra a D4 da #352, a calibração da F1
+  como histórico, a decisão do Mac sobre o `srvlnxllm`, gatilho da #358).
 - [ ] 7.9 Suíte do workers e seletor verdes antes do PR (CONTRIBUTING); archive com sync da `test-infrastructure` antes
   do push do PR (convenção 24).
