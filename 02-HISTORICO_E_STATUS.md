@@ -20493,6 +20493,33 @@ um banco por classe. As rodadas foram alternadas, sobre `49d3d66`, com 6 threads
 - Achado do inventário: #358 (quatro classes de host do workers fora da `WorkerHostCollection`; não bloqueia nenhuma
   fatia e se decide logo depois da F5).
 
+### Critério de fim da trilha (decisão do dono, 14/12/2026)
+
+**Ao final da trilha, todos os testes do repositório passam, sem nenhum com erro e sem nenhum ignorado.**
+
+- **O que hoje viola o critério está na #381**, que a F4 (#357) fecha:
+  - os dois ignorados, `IdentityTokenPruneQueryPlanTests` (sem `BUTECO_MEDICAO=1`) e `ManualGoogleDriveTests` (sem
+    credenciais);
+  - as duas intermitentes do item "Duas falhas da baseline do `apps/api` da F2", `SummaryQuery_CostDoesNotGrowWithNumberOfBases`
+    e `TwoFactorRequiredRenewalTests`;
+  - os dois guardas fracos pré-existentes, o defeito 2 da F2 e o d1 da F5.
+- **O "Pronto quando" da F4** ganhou uma rodada completa de todas as suítes (.NET, `apps/frontend`, `scripts/`), com
+  zero falhas e zero ignorados, e a saída integral guardada (comentário na #357).
+- **Cada fatia** fecha com as próprias suítes 100% verdes e zero ignorados. A baseline de cada uma registra as falhas e
+  os ignorados de cada suíte (comentário na #356).
+
+**Duas decisões do dono, na mesma data:**
+
+- **O N das intermitentes do `02`.** Se uma intermitente fechar por rodadas, e não pela causa corrigida, conta toda
+  rodada aprovada, com qualquer CPU, pela regra assimétrica, como na #176. A CPU de cada rodada fica registrada.
+  - **Motivo:** as 8 ocorrências (7 da `SummaryQuery` e 1 da `TwoFactor`) foram todas com CPU abaixo de 100. Contar
+    só rodadas verdes com CPU 100 mediria onde a intermitente não aparece.
+  - O N proposto na #381 é 30 rodadas da suíte do `apps/api`.
+- **As 11 intermitentes com issue própria** (seção 4 da #381: #176, #61, #371, #231, #210, #130, #329, #135, #226,
+  #368, #370) seguem nas próprias issues e não são escopo da F4. A tabela é o mapa do risco da rodada final.
+  - Se alguma reprovar na rodada completa da F4, a causa é corrigida, com guarda, antes de fechar a trilha.
+  - A rodada não é repetida até passar.
+
 ## `catalogo-de-ferramentas` — O catálogo de Ferramentas (HttpTool) no apps/api (#342)
 
 **Change proposta e implementada em 06/12/2026**, na branch `feat/342-catalogo-de-ferramentas`, num worktree próprio a partir de `41c0d09` (merge do PR #351, a #341), e rebaseada antes do push sobre `0807ce8` (merge do PR #359, a #352). É a fatia 1 das Ferramentas REST (#340), a primeira visível: o cadastro da `HttpTool` ("Ferramenta" na tela) no `apps/api`. Operações, vínculo, execução e telas ficam para #343 a #349.
