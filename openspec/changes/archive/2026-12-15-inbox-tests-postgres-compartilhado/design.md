@@ -546,11 +546,12 @@ todas as rodadas de cada lado: inbox 27 → 1, `rt-crossapp` 24 → 1, `rt-conne
 |---|---|---|---|---|---|
 | `apps/inbox` | 44,6 s [41,4–53,0] | 39,4 s [34,8–39,7] | separadas | **ganho afirmado: −5,2 s** | [E] −5 a −10 s: dentro |
 | `CrossAppTaskStoreCompatibility` | 53,1 s [49,3–54,5] | 24,8 s [23,5–32,4] | separadas | **ganho afirmado: −28,3 s** | [E] `tests/` −5 a −10 s: acima, porque são 24 contêineres e não 10 (a classe por teste) |
-| `ApiConnectorsRoundTrip` | 39,9 s [39,7–41,9] | 40,1 s [37,2–42,5] | sobrepostas | **inconclusivo**: ganho não afirmado | — |
+| `ApiConnectorsRoundTrip` | 39,9 s [39,7–41,9] | 40,1 s [37,2–42,5] | sobrepostas | **inconclusivo** em duração; o ganho é de contêineres (5 → 1) | — |
 | `InboxOrchestratorRoundTrip` (controle) | 54,5 s [53,6–68,0] | 57,9 s [54,4–64,1] | sobrepostas | sem mudança, como esperado de controle | — |
 
-- **O ApiConnectors:** são só 5 contêineres, e as 5 classes migram o api do zero de qualquer jeito (`[vazio]`). A
-  subida economizada some no ruído desta máquina. A fatia não afirma ganho nele.
+- **O ApiConnectors (decisão do dono, 15/12/2026):** o ganho dessa suíte é de contêineres, 5 → 1 por rodada, com menos
+  memória na VM (#370), e não de duração. A migração do api do zero por classe, que o `[vazio]` exige, domina o tempo,
+  e a subida economizada de 4 contêineres some no ruído desta máquina. A fatia não afirma ganho de duração nele.
 - **O controle** não mudou de binário nem de código. A diferença entre os lados (+3,4 s de mediana, faixas
   sobrepostas) é ruído da máquina, e a leitura das outras três se faz com ela ao lado: o ganho do inbox (5,2 s) e o do
   CrossApp (28,3 s) ficam acima dela e com faixas separadas.
@@ -605,7 +606,7 @@ tests/ApiConnectorsRoundTrip.Tests/
 tests/InboxOrchestratorRoundTrip.Tests/                      nada
 scripts/tests/test_selecionar_testes.py, selecao-esperada.md conjunto literal dos cinco (D6)
 docs/inventario-testes.md, docs/development.md, 02-HISTORICO_E_STATUS.md
-openspec/changes/inbox-tests-postgres-compartilhado/         esta change
+openspec/changes/archive/2026-12-15-inbox-tests-postgres-compartilhado/   esta change (arquivada)
 ```
 
 Nada em `libs/`, em `apps/*/src` nem no `apps/frontend`. Os testes novos estão listados acima. O frontend não muda, e por isso não há teste dele nesta change.

@@ -798,7 +798,7 @@ de teste, com **banco próprio por classe**, copiado de um template migrado, nun
   - **Lock de contexto:** os guardas que contam ou derrubam o lock consultivo da conversa passam pelo
     `Support/ContextAdvisoryLocks.cs`, filtrado pelo próprio banco.
   - **`max_connections`:** é o padrão da imagem (100), pelo pico medido de 18 conexões, na largada.
-- **No `apps/inbox` (desde a F3):** o mesmo arquivo, vinculado, e a instância do inbox é a
+- **No `apps/inbox` (desde a F3, `openspec/changes/archive/2026-12-15-inbox-tests-postgres-compartilhado/`):** o mesmo arquivo, vinculado, e a instância do inbox é a
   `Support/InboxSharedPostgres.cs`, com a imagem `postgres:18` e a migração do `AppDbContext` do inbox.
   - **As quatro fixtures** (`InboxFactoryFixture`, `OrchestrationFactoryFixture`, `ReconciliationFactoryFixture` e
     `PostgresOnlyFixture`) recebem o banco do template e descartam o host antes do banco. A forma

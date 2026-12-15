@@ -98,5 +98,5 @@ O protocolo é o da D4: o defeito sozinho, a cópia com `sha256` antes, e a clas
   - `02-HISTORICO_E_STATUS.md`: a entrada da fatia e a série contra a D4 da #352;
   - comentário na #370, com a parte do servidor compartilhado resolvida e o diagnóstico do `ProcessExit`.
   - Feito em 15/12/2026; e o comentário na #381 com o caso que trava e o d2 (pedido do dono).
-- [ ] 7.9 Antes do PR, verdes e com zero ignorados: as quatro suítes da fatia, o seletor e o `check-docs`. O archive se faz com sync da `test-infrastructure` antes do push do PR (convenção 24).
-  - 15/12/2026: as quatro suítes 100% verdes e com zero ignorados nas 26 janelas da série; o seletor (18 OK) e o `check-docs` verdes. Falta o archive com sync, depois da revisão do dono.
+- [x] 7.9 Antes do PR, verdes e com zero ignorados: as quatro suítes da fatia, o seletor e o `check-docs`. O archive se faz com sync da `test-infrastructure` antes do push do PR (convenção 24).
+  - 15/12/2026: as quatro suítes 100% verdes e com zero ignorados nas 26 janelas da série; o seletor (18 OK) e o `check-docs` verdes. Archive com sync da `test-infrastructure` em 15/12/2026, depois da aprovação do dono (`11516fd`).

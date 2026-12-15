@@ -21091,6 +21091,7 @@ testes de `scripts/`, o `Buteco.Workers.Tests`, o `CrossAppTaskStoreCompatibilit
 - **Escopo:** testes do `apps/inbox`, do `CrossAppTaskStoreCompatibility` e do `ApiConnectorsRoundTrip`, o
   `tests/Shared/SharedPostgresServer.cs`, o `Directory.Packages.props`, o seletor e docs. Nenhum arquivo de produção.
 - **O `InboxOrchestratorRoundTrip` fica fora** (decisão do dono, acima); na série foi o controle.
+- **Arquivada** em `openspec/changes/archive/2026-12-15-inbox-tests-postgres-compartilhado/`, com sync da spec `test-infrastructure`.
 
 **O que entrou:**
 
@@ -21127,7 +21128,7 @@ janelas aprovadas, sem reprovado e sem ignorado; a `main` não mudou; VM vazia e
 |---|---|---|---|---|
 | `apps/inbox` | 44,6 s [41,4–53,0] | 39,4 s [34,8–39,7] | **ganho afirmado, −5,2 s** | −5 a −10 s: dentro |
 | `CrossAppTaskStoreCompatibility` | 53,1 s [49,3–54,5] | 24,8 s [23,5–32,4] | **ganho afirmado, −28,3 s** | `tests/` −5 a −10 s: acima (24 contêineres, e não 10) |
-| `ApiConnectorsRoundTrip` | 39,9 s [39,7–41,9] | 40,1 s [37,2–42,5] | inconclusivo | — |
+| `ApiConnectorsRoundTrip` | 39,9 s [39,7–41,9] | 40,1 s [37,2–42,5] | inconclusivo em duração; o ganho é de contêineres (5 → 1, menos memória na VM, #370): a migração do api do zero por classe, exigida pelo `[vazio]`, domina o tempo | — |
 | `InboxOrchestratorRoundTrip` (controle) | 54,5 s [53,6–68,0] | 57,9 s [54,4–64,1] | sem mudança | — |
 
 Nenhum nome da baseline sumiu; os casos a mais são só os de apoio (9 + 3 + 3). As classes de prazo do inbox ficaram
