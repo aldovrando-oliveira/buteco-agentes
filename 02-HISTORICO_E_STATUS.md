@@ -20520,6 +20520,42 @@ um banco por classe. As rodadas foram alternadas, sobre `49d3d66`, com 6 threads
   - Se alguma reprovar na rodada completa da F4, a causa é corrigida, com guarda, antes de fechar a trilha.
   - A rodada não é repetida até passar.
 
+**A F4 em changes (decisão do dono, 15/12/2026):** uma sub-issue da #357 por change, na ordem F4-0 (#383) → F4b
+(#384) → F4a1 (#385) → F4a2 (#386) → F4c2 (#387) → F4c1 (#388, fecha também a #232) → F4d (#389, fecha a #357 e a #381).
+- **A F4a não promete ganho de tempo.** Depois da F2 e da F3, uma classe D custa só a cópia do template e o host. O
+  motivo da extração é o teste não esconder o que afirma (comentário na #357).
+- **As 24 classes `[MCP]` do `apps/api`** com contêiner próprio ficam fora da F4, com a #378.
+
+**Regra para falha na rodada completa da F4d (#389): decisão do dono, 15/12/2026, registrada antes da rodada**
+(comentários na #357 e na #381):
+
+1. **Toda reprovação conta, com qualquer CPU.**
+   - Não há rodada descartada nem rodada repetida até passar.
+   - A CPU e o estado da VM da rodada ficam registrados.
+   - **É exceção explícita à regra assimétrica**, que só dá a reprovação como válida com CPU 100.
+   - **Motivo:** a decisão de 14/12 (seção 4 da #381) e as 8 ocorrências das intermitentes do `02`, todas com CPU
+     abaixo de 100. Descartar reprovação com CPU baixa esconderia justamente onde a intermitente aparece.
+2. **A classificação de "infraestrutura de fora do repositório" exige evidência.**
+   - A assinatura da issue tem de estar no log da rodada. Exemplos: "proxy already running" com a classe inteira em
+     cerca de 1 ms (#368); exit 137 com o OOM no journal da VM (#370).
+   - Sem a assinatura, a falha é tratada como defeito de teste ou de produção, e o caminho é causa corrigida com guarda.
+3. **Para infraestrutura de fora, conta como correção uma de duas saídas:**
+   - **(a) Mitigação no repositório, com guarda.** A mitigação fica na fixture (`tests/Shared/`) ou no roteiro
+     (`scripts/medicao/`) e reage só àquela assinatura, com limite e registro no log.
+     - **Guarda (convenção 15):** a falha forçada com a mesma assinatura reprova sem a mitigação e passa com ela.
+     - **Prova de que não mascara:** uma falha de outra assinatura, forçada, continua reprovando.
+     - A mitigação entra como change da issue da intermitente, e não dentro da F4d.
+   - **(b) Bloqueio.** Sem mitigação possível no repositório, a F4d não fecha.
+     - A issue da intermitente registra a causa externa e o que destrava (versão do Podman ou do Testcontainers, ou
+       configuração da VM).
+     - Quando destravar, o que mudou vai para o `docs/development.md`, com a versão fixada.
+4. **Depois da correção**, uma nova rodada completa corre sobre a `main` com a correção. Não conta como repetição,
+   porque a árvore mudou.
+   - A rodada que reprovou fica registrada aqui, com a causa e a saída.
+   - Uma nova falha passa pela mesma regra.
+5. **Não contam como correção:** `Skip`, filtro que exclui o caso, nova tentativa genérica (sem assinatura) e aumento de
+   prazo sem causa medida.
+
 ### `tests/InboxOrchestratorRoundTrip` fora da F3 (decisão do dono, 14/12/2026)
 
 - **Fica fora da F3 (#356):** é a suíte da #176, ainda aberta, e a F3 não muda nada nela. Na série do fechamento da F3
