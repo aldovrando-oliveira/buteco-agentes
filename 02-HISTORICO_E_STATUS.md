@@ -21081,3 +21081,54 @@ testes de `scripts/`, o `Buteco.Workers.Tests`, o `CrossAppTaskStoreCompatibilit
 - O contêiner do servidor compartilhado da rodada do workers ficou de pé depois dela (#370) e foi removido pelo rótulo
   `buteco.tests.shared-postgres`.
 
+
+## `inbox-tests-postgres-compartilhado` — F3 da #352: o `apps/inbox` e os `tests/` no servidor Postgres compartilhado (#356)
+
+**Proposta em 14/12/2026, revista e aprovada pelo dono na mesma data, implementada em 14 e 15/12/2026**, na branch
+`test/356-inbox-tests-postgres-compartilhado`, sobre `89cf527` (merge do PR #380, a F5).
+
+- **O primeiro commit da branch** (`e664d83`) é o critério de fim da trilha, acima, com a #381.
+- **Escopo:** testes do `apps/inbox`, do `CrossAppTaskStoreCompatibility` e do `ApiConnectorsRoundTrip`, o
+  `tests/Shared/SharedPostgresServer.cs`, o `Directory.Packages.props`, o seletor e docs. Nenhum arquivo de produção.
+- **O `InboxOrchestratorRoundTrip` fica fora** (decisão do dono, acima); na série foi o controle.
+
+**O que entrou:**
+
+- **`apps/inbox`:** as 4 fixtures (`InboxFactoryFixture`, `OrchestrationFactoryFixture`, `ReconciliationFactoryFixture` e
+  `PostgresOnlyFixture`) no banco do template, migrado pelo `AppDbContext` do inbox, com o host descartado antes do
+  banco. `Support/InboxSharedPostgres.cs` e `Support/ClassDatabase.cs`; as classes não mudaram. 27 Postgres por rodada
+  → 1.
+- **`CrossAppTaskStoreCompatibility` e `ApiConnectorsRoundTrip`:** banco vazio (`[vazio]`), por teste e por classe, com
+  as migrations do api do zero; o template é inalcançável (o delegado lança). Cada classe mudou só o campo do banco.
+  24 e 5 `pgvector` por rodada → 1.
+- **O servidor órfão (#370), no `SharedPostgresServer.cs`** (decisão do dono, pelo motivo da D13 da #352): o rótulo do
+  dono (PID, instante de início, máquina) e a remoção, na subida, dos servidores de processo morto, com tolerância de
+  ±1 s no instante. O `Docker.DotNet.Enhanced` 4.3.3 foi declarado no `Directory.Packages.props` e nos cinco
+  `.csproj`, porque a API pública do Testcontainers 4.13.0 não lista nem remove contêiner.
+- **Seletor:** o caso do servidor compartilhado afirma o conjunto literal dos cinco projetos que o vinculam.
+
+**O que o apply mediu** (design da change, "O que o apply mudou"):
+
+- **Guardas:** os 4 defeitos `[conc]` d3 a d6, o d1 (pelo `SamePair` e pelo `AfterTimeout`), os dois do `[vazio]` e os
+  quatro da limpeza reprovaram 3/3 com CPU 100. O d2 não reprova nem com contêiner próprio (guarda fraco anterior,
+  acima). O defeito do template deixa a suíte vermelha, mas o caso nomeado trava (acima). Os dois foram comentados na
+  #381.
+- **A limpeza entre processos:** depois de um testhost morto com `kill -9`, a rodada seguinte removeu o servidor órfão.
+- **O `ProcessExit`:** o handler começa o descarte e não termina (comentado na #370).
+- **`max_connections`:** o padrão da imagem nos três projetos, pelos picos de 21, 7 e 11 conexões.
+- **O api e o workers completos,** pela mudança no arquivo compartilhado: api 2643 aprovados e 1 ignorado (o da #381),
+  workers 584/584.
+
+**Série do fechamento, pela D8 (14 e 15/12/2026; tabela no design):** change em `167d382`, baseline em `89cf527`, pares
+(c1 b1), (b2 c2), (c3 b3) com as quatro suítes e (b4 c4) só do `rt-inbox`, pelo mínimo de 3 comparáveis. As 26
+janelas aprovadas, sem reprovado e sem ignorado; a `main` não mudou; VM vazia em todas as largadas.
+
+| Suíte | Baseline (mediana [faixa]) | Change | Decisão | D4 da #352 |
+|---|---|---|---|---|
+| `apps/inbox` | 44,6 s [41,4–53,0] | 39,4 s [34,8–39,7] | **ganho afirmado, −5,2 s** | −5 a −10 s: dentro |
+| `CrossAppTaskStoreCompatibility` | 53,1 s [49,3–54,5] | 24,8 s [23,5–32,4] | **ganho afirmado, −28,3 s** | `tests/` −5 a −10 s: acima (24 contêineres, e não 10) |
+| `ApiConnectorsRoundTrip` | 39,9 s [39,7–41,9] | 40,1 s [37,2–42,5] | inconclusivo | — |
+| `InboxOrchestratorRoundTrip` (controle) | 54,5 s [53,6–68,0] | 57,9 s [54,4–64,1] | sem mudança | — |
+
+Nenhum nome da baseline sumiu; os casos a mais são só os de apoio (9 + 3 + 3). As classes de prazo do inbox ficaram
+iguais nos dois lados.

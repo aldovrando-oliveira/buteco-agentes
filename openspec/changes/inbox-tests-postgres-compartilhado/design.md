@@ -496,6 +496,87 @@ com `datname = @name` do próprio banco) e os comentários do `max_connections`.
 `test_mudar_so_o_servidor_postgres_seleciona_exatamente_quem_o_vincula` reprova nomeando o projeto que falta;
 restaurado (`sha256` igual), passa. `python3 -B -m unittest discover -s scripts/tests`: 18 OK. `check-docs.py`: OK.
 
+### A série do fechamento (tarefa 7.3, 14 e 15/12/2026)
+
+Change em `167d382`, baseline em `89cf527` (worktree `356-baseline`, limpo), a D8 como registrada antes da série. Saída
+em `~/.cache/buteco-agents/inbox-tests-postgres-compartilhado/serie/` (roteiro `356-serie.sh`, leitor `356-tabela.py`).
+
+- **Antes de cada rodada:** `git fetch` e diff da `origin/main` contra `89cf527`: vazio nas 8 rodadas. VM vazia
+  (`podman ps -a`) na largada e no fim de todas as 26 janelas; nenhum contêiner de outro dono.
+- **Pares:** (c1 b1), (b2 c2), (c3 b3) com as quatro suítes, e (b4 c4) só do `rt-inbox`, pela regra do mínimo de 3
+  comparáveis por lado e por suíte: a b2 do `rt-inbox` ficou com CPU mín. 48. O par foi rodado pela regra registrada
+  antes da série, e não para desfazer sobreposição. A c4 ficou com CPU mín. 53 e também fica fora; as comparáveis do
+  `rt-inbox` são b1, b3, b4 e c1, c2, c3.
+- **Sem `--blame-hang-timeout`:** nenhuma rodada travou; os `TestResults/` dos dois worktrees ficaram vazios, sem dump.
+- **Builds** (uma vez por lado e por suíte, fora das janelas): todos com exit 0.
+
+| Rodada | Suíte | Duração (janela) | Casos | Contêineres (`podman events`) | CPU mín. / mediana (a cada 2 s) | Load (1 min) | VM antes → depois | Veredito | Comparável |
+|---|---|---|---|---|---|---|---|---|---|
+| c1 | inbox | 39.4 s | 371 (371 ok, 0 falha, 0 ignorado) | 1 postgres:18 | 100 / 100 | 6.34 | 0 ct, 4953 MB → 0 ct, 4911 MB | APROVADA | sim |
+| b1 | inbox | 44.6 s | 362 (362 ok, 0 falha, 0 ignorado) | 27 postgres:18 | 72 / 79 | 7.49 | 0 ct, 4866 MB → 0 ct, 4785 MB | APROVADA | sim |
+| b2 | inbox | 41.4 s | 362 (362 ok, 0 falha, 0 ignorado) | 27 postgres:18 | 90 / 100 | 7.28 | 0 ct, 4748 MB → 0 ct, 4665 MB | APROVADA | sim |
+| c2 | inbox | 39.7 s | 371 (371 ok, 0 falha, 0 ignorado) | 1 postgres:18 | 100 / 100 | 3.90 | 0 ct, 4770 MB → 0 ct, 4851 MB | APROVADA | sim |
+| c3 | inbox | 34.8 s | 371 (371 ok, 0 falha, 0 ignorado) | 1 postgres:18 | 100 / 100 | 5.82 | 0 ct, 4889 MB → 0 ct, 4876 MB | APROVADA | sim |
+| b3 | inbox | 53.0 s | 362 (362 ok, 0 falha, 0 ignorado) | 27 postgres:18 | 100 / 100 | 5.18 | 0 ct, 4833 MB → 0 ct, 4807 MB | APROVADA | sim |
+| c1 | rt-crossapp | 24.8 s | 27 (27 ok, 0 falha, 0 ignorado) | 1 pgvector:pg18 | 100 / 100 | 5.03 | 0 ct, 4899 MB → 0 ct, 4869 MB | APROVADA | sim |
+| b1 | rt-crossapp | 53.1 s | 24 (24 ok, 0 falha, 0 ignorado) | 24 pgvector:pg18 | 100 / 100 | 6.40 | 0 ct, 4765 MB → 0 ct, 4744 MB | APROVADA | sim |
+| b2 | rt-crossapp | 49.3 s | 24 (24 ok, 0 falha, 0 ignorado) | 24 pgvector:pg18 | 100 / 100 | 7.85 | 0 ct, 4661 MB → 0 ct, 4635 MB | APROVADA | sim |
+| c2 | rt-crossapp | 32.4 s | 27 (27 ok, 0 falha, 0 ignorado) | 1 pgvector:pg18 | 100 / 100 | 4.84 | 0 ct, 4841 MB → 0 ct, 4877 MB | APROVADA | sim |
+| c3 | rt-crossapp | 23.5 s | 27 (27 ok, 0 falha, 0 ignorado) | 1 pgvector:pg18 | 100 / 100 | 4.75 | 0 ct, 4861 MB → 0 ct, 4872 MB | APROVADA | sim |
+| b3 | rt-crossapp | 54.5 s | 24 (24 ok, 0 falha, 0 ignorado) | 24 pgvector:pg18 | 100 / 100 | 6.67 | 0 ct, 4808 MB → 0 ct, 4741 MB | APROVADA | sim |
+| c1 | rt-connectors | 42.5 s | 15 (15 ok, 0 falha, 0 ignorado) | 1 pgvector:pg18 | 100 / 100 | 4.54 | 0 ct, 4892 MB → 0 ct, 4955 MB | APROVADA | sim |
+| b1 | rt-connectors | 39.9 s | 12 (12 ok, 0 falha, 0 ignorado) | 5 pgvector:pg18 | 100 / 100 | 5.17 | 0 ct, 4738 MB → 0 ct, 4790 MB | APROVADA | sim |
+| b2 | rt-connectors | 39.7 s | 12 (12 ok, 0 falha, 0 ignorado) | 5 pgvector:pg18 | 97 / 100 | 4.64 | 0 ct, 4648 MB → 0 ct, 4751 MB | APROVADA | sim |
+| c2 | rt-connectors | 40.1 s | 15 (15 ok, 0 falha, 0 ignorado) | 1 pgvector:pg18 | 100 / 100 | 5.84 | 0 ct, 4883 MB → 0 ct, 4919 MB | APROVADA | sim |
+| c3 | rt-connectors | 37.2 s | 15 (15 ok, 0 falha, 0 ignorado) | 1 pgvector:pg18 | 100 / 100 | 4.39 | 0 ct, 4862 MB → 0 ct, 4883 MB | APROVADA | sim |
+| b3 | rt-connectors | 41.9 s | 12 (12 ok, 0 falha, 0 ignorado) | 5 pgvector:pg18 | 100 / 100 | 5.73 | 0 ct, 4739 MB → 0 ct, 4789 MB | APROVADA | sim |
+| c1 | rt-inbox | 64.1 s | 16 (16 ok, 0 falha, 0 ignorado) | 6 pgvector:pg18; 6 postgres:18; 6 rabbitmq:4.3-management | 95 / 100 | 5.63 | 0 ct, 4953 MB → 0 ct, 4857 MB | APROVADA | sim |
+| b1 | rt-inbox | 54.5 s | 16 (16 ok, 0 falha, 0 ignorado) | 6 pgvector:pg18; 6 postgres:18; 6 rabbitmq:4.3-management | 100 / 100 | 7.49 | 0 ct, 4780 MB → 0 ct, 4725 MB | APROVADA | sim |
+| b2 | rt-inbox | 73.5 s | 16 (16 ok, 0 falha, 0 ignorado) | 6 pgvector:pg18; 6 postgres:18; 6 rabbitmq:4.3-management | 48 / 56.5 | 7.32 | 0 ct, 4765 MB → 0 ct, 4762 MB | APROVADA | fora: CPU mín. 48 |
+| c2 | rt-inbox | 54.4 s | 16 (16 ok, 0 falha, 0 ignorado) | 6 pgvector:pg18; 6 postgres:18; 6 rabbitmq:4.3-management | 100 / 100 | 7.72 | 0 ct, 4915 MB → 0 ct, 4888 MB | APROVADA | sim |
+| c3 | rt-inbox | 57.9 s | 16 (16 ok, 0 falha, 0 ignorado) | 6 pgvector:pg18; 6 postgres:18; 6 rabbitmq:4.3-management | 100 / 100 | 3.87 | 0 ct, 4885 MB → 0 ct, 4834 MB | APROVADA | sim |
+| b3 | rt-inbox | 53.6 s | 16 (16 ok, 0 falha, 0 ignorado) | 6 pgvector:pg18; 6 postgres:18; 6 rabbitmq:4.3-management | 100 / 100 | 6.39 | 0 ct, 4793 MB → 0 ct, 4674 MB | APROVADA | sim |
+
+**Todas as 26 janelas aprovadas, sem reprovado e sem ignorado.** O número de contêineres por imagem foi o mesmo em
+todas as rodadas de cada lado: inbox 27 → 1, `rt-crossapp` 24 → 1, `rt-connectors` 5 → 1, `rt-inbox` 18 nos dois.
+
+**Decisão pela D8, por suíte** (mediana e faixa das 3 comparáveis de cada lado):
+
+| Suíte | Baseline: mediana [faixa] | Change: mediana [faixa] | Faixas | Decisão | D4 da #352 |
+|---|---|---|---|---|---|
+| `apps/inbox` | 44,6 s [41,4–53,0] | 39,4 s [34,8–39,7] | separadas | **ganho afirmado: −5,2 s** | [E] −5 a −10 s: dentro |
+| `CrossAppTaskStoreCompatibility` | 53,1 s [49,3–54,5] | 24,8 s [23,5–32,4] | separadas | **ganho afirmado: −28,3 s** | [E] `tests/` −5 a −10 s: acima, porque são 24 contêineres e não 10 (a classe por teste) |
+| `ApiConnectorsRoundTrip` | 39,9 s [39,7–41,9] | 40,1 s [37,2–42,5] | sobrepostas | **inconclusivo**: ganho não afirmado | — |
+| `InboxOrchestratorRoundTrip` (controle) | 54,5 s [53,6–68,0] | 57,9 s [54,4–64,1] | sobrepostas | sem mudança, como esperado de controle | — |
+
+- **O ApiConnectors:** são só 5 contêineres, e as 5 classes migram o api do zero de qualquer jeito (`[vazio]`). A
+  subida economizada some no ruído desta máquina. A fatia não afirma ganho nele.
+- **O controle** não mudou de binário nem de código. A diferença entre os lados (+3,4 s de mediana, faixas
+  sobrepostas) é ruído da máquina, e a leitura das outras três se faz com ela ao lado: o ganho do inbox (5,2 s) e o do
+  CrossApp (28,3 s) ficam acima dela e com faixas separadas.
+- **Ganho somado nas duas suítes afirmadas:** ~33,5 s por rodada.
+
+**Os nomes** (a lista por classe e caso do `.trx` da b1 contra cada rodada da change): nenhum nome ausente em nenhuma
+suíte e rodada. Os casos a mais são só os de apoio: 9 da `InboxSharedPostgresTests`, 3 da `CrossAppSharedPostgresTests`
+e 3 da `ApiConnectorsSharedPostgresTests`. O `rt-inbox` é idêntico nos dois lados.
+
+**As classes de prazo** (inbox, soma das durações dos casos de cada classe, em segundos; todos os casos aprovados nos
+dois lados; a parada abaixo de 10 s da `InboxShutdownUnderKestrelTests` é afirmada pelo próprio caso e passou em todas):
+
+| Classe | Casos | Baseline b1 / b2 / b3 | Change c1 / c2 / c3 | Mediana b → c | Maior caso b / c |
+|---|---|---|---|---|---|
+| `InboxShutdownUnderKestrelTests` | 4 | 22.4 / 23.4 / 23.4 | 23.6 / 22.4 / 23.5 | 23.4 → 23.5 | 8.5 / 9.3 |
+| `DispatchShutdownTests` | 2 | 9.9 / 9.8 / 10.2 | 9.9 / 10.0 / 10.5 | 9.9 → 10.0 | 8.8 / 9.1 |
+| `DebounceRestartAndConcurrencyTests` | 2 | 3.1 / 3.2 / 2.2 | 3.1 / 2.4 / 2.6 | 3.1 → 2.6 | 1.9 / 1.8 |
+| `DebounceSweepServiceTests` | 10 | 6.2 / 7.6 / 7.4 | 6.1 / 8.3 / 5.9 | 7.4 → 6.1 | 1.5 / 1.4 |
+| `IssuerKeysLifecycleTests` | 10 | 11.7 / 11.8 / 10.6 | 12.6 / 7.8 / 10.0 | 11.7 → 10.0 | 2.5 / 3.2 |
+
+Nenhuma classe de prazo ficou mais lenta além do ruído: a contenção do servidor único não aparece nelas. A #61
+(`DebounceSweepServiceTests`) não apareceu em nenhum lado, e isso não conta como correção (o mesmo cuidado da D10 da F2).
+
+**A varredura final** (tarefa 7.2, `serie/varredura-final.txt`, sobre `167d382`) é igual à do apply: só os testes de
+apoio, filtrados pelo próprio banco.
+
 ## Árvore do que muda
 
 ```

@@ -79,21 +79,24 @@ O protocolo é o da D4: o defeito sozinho, a cópia com `sha256` antes, e a clas
 ## 6. `max_connections` (inbox, tests/)
 
 - [x] 6.1 Rodada de diagnóstico por projeto, com `BUTECO_TESTES_PG_MAX_CONNECTIONS=1000` e o amostrador por rótulo (D7). Pico, p95 e mediana registrados na D7. O valor final é constante em cada instância, nulo se o pico for ≤ 50.
-- [ ] 6.2 Na mesma rodada, o diagnóstico do `ProcessExit` (D3), com o resultado comentado na #370.
-  - Feito o diagnóstico (design, "O que o apply mudou"): o handler começa e não termina. Falta o comentário na #370, que vai junto com o da 7.8.
+- [x] 6.2 Na mesma rodada, o diagnóstico do `ProcessExit` (D3), com o resultado comentado na #370.
+  - O handler começa e não termina (design, "O que o apply mudou"); comentado na #370 em 15/12/2026, junto com a prova da limpeza entre processos.
 
 ## 7. Fechamento (inbox, tests/, api, workers, scripts, docs)
 
-- [ ] 7.1 Commit do apply. O worktree de baseline fica no mesmo commit da `main`, limpo. Antes de cada rodada, `git diff --name-only` contra a `origin/main` (D8).
-- [ ] 7.2 A varredura final guardada.
-- [ ] 7.3 A série conjunta alternada (c1 b1), (b2 c2), (c3 b3), com as quatro suítes por rodada, mais pares por suíte até 3 comparáveis por lado, pela D8 como registrada antes da série. A tabela por suíte e por rodada vai ao design.
-- [ ] 7.4 Os nomes (a lista da baseline contra cada rodada da change) e os pares "com item"/"sem item".
-- [ ] 7.5 As classes de prazo, dos dois lados (D8).
-- [ ] 7.6 O `podman events`: contagem por imagem dos dois lados, conferida com a D1. O `podman ps -a` e o `free -m` de largada e fim.
+- [x] 7.1 Commit do apply. O worktree de baseline fica no mesmo commit da `main`, limpo. Antes de cada rodada, `git diff --name-only` contra a `origin/main` (D8).
+  - O apply é o `167d382`; o worktree de baseline ficou em `89cf527`, limpo; a `main` não mudou durante a série.
+- [x] 7.2 A varredura final guardada.
+- [x] 7.3 A série conjunta alternada (c1 b1), (b2 c2), (c3 b3), com as quatro suítes por rodada, mais pares por suíte até 3 comparáveis por lado, pela D8 como registrada antes da série. A tabela por suíte e por rodada vai ao design.
+- [x] 7.4 Os nomes (a lista da baseline contra cada rodada da change) e os pares "com item"/"sem item".
+- [x] 7.5 As classes de prazo, dos dois lados (D8).
+- [x] 7.6 O `podman events`: contagem por imagem dos dois lados, conferida com a D1. O `podman ps -a` e o `free -m` de largada e fim.
 - [x] 7.7 Fora da série: as suítes completas do `apps/api` e do `apps/workers` aprovadas (D3, D8), com o único ignorado sendo o da #381 no api.
-- [ ] 7.8 Docs e issues:
+- [x] 7.8 Docs e issues:
   - `docs/inventario-testes.md`: o destino das classes, os guardas e a linha da F3 na tabela de fatias;
   - `docs/development.md`: o inbox e os `tests/` no servidor compartilhado, a limpeza de órfãos e a regra 9 com os cinco projetos;
   - `02-HISTORICO_E_STATUS.md`: a entrada da fatia e a série contra a D4 da #352;
   - comentário na #370, com a parte do servidor compartilhado resolvida e o diagnóstico do `ProcessExit`.
+  - Feito em 15/12/2026; e o comentário na #381 com o caso que trava e o d2 (pedido do dono).
 - [ ] 7.9 Antes do PR, verdes e com zero ignorados: as quatro suítes da fatia, o seletor e o `check-docs`. O archive se faz com sync da `test-infrastructure` antes do push do PR (convenção 24).
+  - 15/12/2026: as quatro suítes 100% verdes e com zero ignorados nas 26 janelas da série; o seletor (18 OK) e o `check-docs` verdes. Falta o archive com sync, depois da revisão do dono.
