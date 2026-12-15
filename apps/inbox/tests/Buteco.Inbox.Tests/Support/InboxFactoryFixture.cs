@@ -6,17 +6,18 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Testcontainers.PostgreSql;
+using Buteco.Tests.Shared;
 
 namespace Buteco.Inbox.Tests.Support;
 
 public sealed class InboxFactoryFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18")
-        .WithDatabase("buteco_inbox_test")
-        .WithUsername("buteco")
-        .WithPassword("buteco_test_password")
-        .Build();
+    // O banco da classe no servidor compartilhado do processo (#356, D9).
+    private SharedDatabase? _database;
+
+    private string DatabaseConnectionString =>
+        _database?.ConnectionString
+        ?? throw new InvalidOperationException("o banco da classe ainda não foi criado (InitializeAsync)");
 
     public FakeAgentApiHttpMessageHandler AgentApiHandler { get; } = new();
 
@@ -47,7 +48,7 @@ public sealed class InboxFactoryFixture : WebApplicationFactory<Program>, IAsync
         // Program.cs já registrou AppDbContext (AddInfrastructure) apontando para a
         // connection string do appsettings.Development.json. Substituímos aqui, depois
         // que os serviços da aplicação já foram registrados, para garantir que os testes
-        // sempre usem o Postgres efêmero do Testcontainers, nunca um Postgres real do
+        // sempre usem o banco da classe no servidor compartilhado, nunca um Postgres real do
         // ambiente de desenvolvimento (mesmo mecanismo de ApiFactoryFixture, apps/api).
         builder.ConfigureServices(services =>
         {
@@ -57,7 +58,7 @@ public sealed class InboxFactoryFixture : WebApplicationFactory<Program>, IAsync
                 services.Remove(dbContextDescriptor);
             }
 
-            services.AddDbContext<AppDbContext>(options => options.UseNpgsql(_postgres.GetConnectionString()));
+            services.AddDbContext<AppDbContext>(options => options.UseNpgsql(DatabaseConnectionString));
 
             // Substitui o HttpMessageHandler primário do cliente nomeado
             // "AgentReferenceValidator" pelo fake, sem rede real (mesmo
@@ -77,7 +78,9 @@ public sealed class InboxFactoryFixture : WebApplicationFactory<Program>, IAsync
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        await _postgres.StartAsync();
+        // O banco chega migrado do template (#356, D2): o host não sobe antes do schema. A migração abaixo não aplica
+        // nada, e fica dizendo o que a fixture garante.
+        _database = await InboxSharedPostgres.Server.CreateFromTemplateAsync();
 
         using var scope = Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -90,6 +93,12 @@ public sealed class InboxFactoryFixture : WebApplicationFactory<Program>, IAsync
 
     async Task IAsyncLifetime.DisposeAsync()
     {
-        await _postgres.DisposeAsync();
+        // O host antes do banco: os serviços de fundo param de usar o pool, e só então o banco é apagado. O Dispose que
+        // o xUnit chama depois encontra o host já descartado.
+        await DisposeAsync();
+        if (_database is not null)
+        {
+            await _database.DisposeAsync();
+        }
     }
 }

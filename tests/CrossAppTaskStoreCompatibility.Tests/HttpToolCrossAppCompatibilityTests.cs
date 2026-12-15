@@ -18,7 +18,6 @@ using ApiOperation = Buteco.Api.HttpTools.Entities.HttpToolOperation;
 using ApiOperationDetails = Buteco.Api.HttpTools.Entities.HttpToolOperationDetails;
 using ApiParameter = Buteco.Api.HttpTools.Entities.HttpToolOperationParameter;
 using ApiPreview = Buteco.Api.HttpTools.Operations.HttpToolOperationPreview;
-using Testcontainers.PostgreSql;
 using WorkerCipher = Buteco.Workers.HttpTools.Security.AesGcmHttpToolCredentialCipher;
 using WorkerCryptoOptions = Buteco.Workers.HttpTools.Security.HttpToolCryptoOptions;
 using WorkerDbContext = Buteco.Workers.Infrastructure.AppDbContext;
@@ -46,11 +45,8 @@ public class HttpToolCrossAppCompatibilityTests : IAsyncLifetime
 
     private const string Body = """{"type":"object","properties":{"zeta":{"type":"string","maxLength":10},"alfa":{"type":"object","properties":{"y":{"type":"integer","minimum":1}}},"meio":{"type":"array","items":{"type":"string"}}},"required":["zeta"]}""";
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("pgvector/pgvector:pg18")
-        .WithDatabase("buteco_cross_app_http_tool_test")
-        .WithUsername("buteco")
-        .WithPassword("buteco_test_password")
-        .Build();
+    // O banco vazio do teste no servidor compartilhado do processo, com as migrations do api do zero (#356, D2).
+    private readonly EmptyDatabase _postgres = new();
 
     private IServiceScopeFactory _apiScopeFactory = null!;
 

@@ -351,10 +351,157 @@ O procedimento é o da D8 da F5, **por projeto**: cada um tem o próprio servido
   - Os usos de `_postgres.GetConnectionString()` passam a `_database.ConnectionString`. São 6 arquivos, só na fixture de cada um, sem mudar caso, nome ou asserção.
 - **`tests/ApiConnectorsRoundTrip.Tests/Support/ApiConnectorsSharedPostgres.cs` (nova):** o mesmo, e a `RoundTripFixture` troca o `_apiPostgres` pelo banco vazio da classe, descartado depois dos hosts (`:110-117` já descarta os hosts antes).
 
+## O que o apply mudou (14/12/2026, sobre `89cf527`)
+
+Saídas em `~/.cache/buteco-agents/inbox-tests-postgres-compartilhado/` (`apply/`, `guardas/`, `diag/`). Roteiros:
+`356-rodada.sh` (VM registrada antes e depois de cada passo, não larga com contêiner de outro dono), `356-guarda.py`,
+`356-guardas.sh` e `356-diag.sh`, em `~/.cache/buteco-agents/bin/`.
+
+### O cliente Docker (D3): dependência explícita
+
+- **A API pública do Testcontainers 4.13.0 não lista nem remove contêiner.** Conferido no assembly: o
+  `TestcontainersClient` e o `DockerContainerOperations` são `internal`. O único caminho público até o daemon, o
+  `TestcontainersSettings.OS.DockerEndpointAuthConfig.GetDockerClientBuilder()`, já devolve um tipo do
+  `Docker.DotNet`. A segunda opção da decisão do dono não existe nesta versão.
+- **Por isso:** `Docker.DotNet.Enhanced` 4.3.3, a versão que o Testcontainers 4.13.0 resolve (lida no
+  `project.assets.json`), entra no `Directory.Packages.props`, com o comentário de que sobe junto com o Testcontainers,
+  e a `PackageReference` nos cinco `.csproj` que vinculam o arquivo. Os tipos usados (`DockerClient`,
+  `ListContainersAsync`, `RemoveContainerAsync`, `InspectContainerAsync`, `CreateContainerAsync`,
+  `DockerContainerNotFoundException`) foram conferidos na 4.3.3. O cliente usa o mesmo endpoint do Testcontainers.
+- **O build do api e do workers** continua com os mesmos avisos de antes (`NU1903` do `SSH.NET` e do
+  `Microsoft.Bcl.Cryptography`, que vêm do Testcontainers e do api); nenhum aviso novo.
+- **O log de teste:** a linha `[buteco.tests.shared-postgres] limpeza de órfãos: N com o rótulo, M removidos, K sem dono
+  registrado` vai ao stderr do testhost. O `dotnet test` só a mostra com `--logger "console;verbosity=normal"` ou
+  quando o testhost aborta; na verbosidade padrão do roteiro ela não aparece (conferido nas rodadas completas). Ela
+  sempre vai ao arquivo de `BUTECO_TESTES_PG_DIAGNOSTICO`, quando a variável existe, e o `StartupCleanup` guarda o
+  resultado no processo.
+
+### Desvios do design
+
+1. **D9, as classes do CrossApp e a `RoundTripFixture`:** em vez de trocar `_postgres` por `_database` em todos os usos,
+   cada projeto ganhou um `EmptyDatabase` com a superfície do contêiner (`StartAsync`, `GetConnectionString()`,
+   `DisposeAsync`). Cada classe muda só o campo (5 linhas → 2) e o `using` do Testcontainers; o resto do arquivo fica
+   igual. O `EmptyDatabase` mora no mesmo arquivo da instância (`Support/CrossAppSharedPostgres.cs`,
+   `Support/ApiConnectorsSharedPostgres.cs`). Sem mudança de caso, nome ou asserção.
+2. **D3, o guarda "sem a chamada da limpeza" (premissa falsa):** o design dizia que tirar a chamada do `StartAsync`
+   faria o cenário 1 reprovar, mas o cenário 1 chama a limpeza direto, sem passar pelo `StartAsync`. Pelo critério de
+   parada, segue e registra: o guarda da chamada passa a ser o cenário 6, que afirma o `StartupCleanup` (só existe se o
+   `StartAsync` chamou a limpeza), e entrou um defeito a mais, "sem a remoção", para os cenários 1 e 4. As duas linhas
+   da chamada ficaram juntas (`StartupCleanup = await RemoveOrphansAsync(); Report(StartupCleanup);`) para o defeito
+   ser só a chamada.
+3. **D3, os cenários:** são seis no `InboxSharedPostgresTests`, mais três do D2 (bancos distintos, a última migration
+   no template, o descarte sem sessão). O cenário 3 desloca o instante relido em 500 ms, para a comparação exata
+   reprovar de forma determinística.
+4. **D6, o leitor do teste do seletor:** o `VINCULO_DO_SERVIDOR` do `test_selecionar_testes.py` exigia o caminho
+   `…\tests\Shared\`, e os dois projetos de `tests/` vinculam por `..\Shared\`. O seletor resolvia certo (o plano já
+   trazia os cinco); a expressão do teste passou a aceitar os dois caminhos, como a do `RawHttpServer.cs` já fazia.
+5. **D4, o caso nomeado do defeito 1:** o `NewPair` não passa pela retentativa da Session, nos dois lados (abaixo). Os
+   casos que o guardam são o `SamePair` e o `AfterTimeout`.
+6. **Os testes de apoio do CrossApp e do ApiConnectors** afirmam também que o template é inalcançável
+   (`TheTemplate_IsUnreachable`: o pedido lança, com `[vazio]` na mensagem).
+
+### As rodadas antes dos guardas (tarefa 2.7)
+
+`apply/02-completas/`, `AMOSTRA=2`, VM vazia antes e depois de cada suíte:
+
+| Suíte | Casos | Duração (`dotnet test`) | Contêineres (`podman events`) | CPU mín. / mediana |
+|---|---|---|---|---|
+| inbox | 371 (371 ok, 0 falha, 0 ignorado) | 32 s | 1 `postgres:18` | 100 / 100 |
+| rt-crossapp | 27 (27, 0, 0) | 19 s | 1 `pgvector:pg18` | 100 / 100 |
+| rt-connectors | 15 (15, 0, 0) | 38 s | 1 `pgvector:pg18` | 100 / 100 |
+
+Os casos a mais são só os de apoio: 9 no inbox, 3 em cada `tests/`. Duração de orientação, fora da série.
+
+### Os guardas (convenção 15)
+
+Cada defeito sozinho, a cópia com `sha256`, a classe filtrada em 3 rodadas válidas (CPU 100 do início ao fim) com o
+defeito e 3 revertido; a reversão conferida pelo `sha256` e pelo diff contra o HEAD. Nenhuma rodada descartada, salvo
+as do template, abaixo.
+
+| Id | Defeito | Classe | Com o defeito | Revertido |
+|---|---|---|---|---|
+| d1 | sem a retentativa da Session no 23505 (`ContactSessionResolver.cs:24`, filtro `when (false && …)`) | `ContactSessionResolverTests` | `SamePair` e `AfterTimeout` reprovam **3/3** (23505 escapa); o `NewPair` passa 3/3 | 3/3 verdes |
+| d2 | sem o detach do Contact no 23505 (`:121`) | `ContactSessionResolverTests` | **0/3**: nada reprova | 3/3 verdes |
+| d3 | sem `DetachAddedEntities()` no 23505 da criação (`InboundMessageOrchestrator.cs:78`) | `InboundMessageOrchestratorTests` | **3/3** | 3/3 |
+| d4 | conflito de `xmin` no append como sucesso (`:131-143` → `return true`) | `InboundMessageOrchestratorTests` | **3/3** | 3/3 |
+| d5 | o perdedor do claim segue (`DebounceSweepService.cs:178`, sem o `return`) | `DebounceRestartAndConcurrencyTests` | **3/3** | 3/3 |
+| d6 | o perdedor da reivindicação segue (`DispatchReconciliationService.cs:277`, `return pendingDispatch`) | `DispatchReconciliationTests` | **3/3** | 3/3 |
+| tpl | sem o filtro do índice único parcial (`20260810165646_AddPendingDispatch.cs:43-44`) | `DebounceSessionSerializationTests` | **3/3 vermelhas**: o `DispatchingWithinMaxWait_StillHoldsExpiredPending` reprova com 23505 no `IX_pending_dispatches_SessionId` na semeadura, e o caso nomeado **trava** (abaixo) | 3/3 |
+| vz-crossapp | `CreateFromTemplateAsync` no `EmptyDatabase` | todo o CrossApp | **3/3**: 27 de 27 reprovam, o apoio e as classes | 3/3 |
+| vz-connectors | idem | todo o ApiConnectors | **3/3**: 15 de 15 | 3/3 |
+| l1 | sem a chamada da limpeza no `StartAsync` | `InboxSharedPostgresTests` | cenário 6 **3/3** | 3/3 |
+| l2 | sem a remoção (`RemoveContainerAsync`) | `InboxSharedPostgresTests` | cenários 1 e 4 **3/3** | 3/3 |
+| l3 | sem a comparação do instante (`return true`) | `InboxSharedPostgresTests` | cenário 4 **3/3** | 3/3 |
+| l4 | comparação exata, sem a tolerância | `InboxSharedPostgresTests` | cenário 3 **3/3** | 3/3 |
+
+- **O template (tpl) prova que o banco do template carrega as migrations do build:** o 23505 sai do índice que o defeito
+  mudou. O caso nomeado, `SecondAndThirdMessages_WhileFirstIsDispatching_LeaveAsOneBatchAfterPushResolvesFirst`, não
+  reprova: fica em laço (testhost a ~75% de CPU). A primeira tentativa travou 40 min e foi parada à mão, com o arquivo
+  restaurado da cópia (`sha256` conferido). A segunda rodou com `--blame-hang-timeout 90s`: 5 rodadas descartadas por
+  CPU (mín. 58 a 76) e 3 válidas, todas com o testhost derrubado no caso nomeado (`Completed="False"` na sequência do
+  blame, em `guardas/tpl/blame/`). O guarda está de pé (a suíte fica vermelha), mas o caso trava em vez de reprovar:
+  registrado no `02`. Os dumps do blame (89 GB no `TestResults/` do worktree, ignorado pelo git) foram apagados; os
+  guardas seguintes rodaram com `--blame-hang-dump-type none`.
+- **Discriminação na baseline (d1, d2),** no worktree `356-baseline`, com o contêiner próprio de antes:
+  - d1: igual à change, 3/3 com o `SamePair` e o `AfterTimeout` reprovando e o `NewPair` passando. A fixture nova não
+    enfraqueceu o guarda; o caso nomeado no design é que não passa por aquele `catch`;
+  - d2: igual à change, 0/3. **Guarda fraco anterior à fatia**: o detach do Contact não tem caso que o veja. Item em
+    aberto no `02`; a classe fica no servidor compartilhado.
+
+### A limpeza entre processos (#370)
+
+- A rodada do guarda do template que travou foi encerrada com `kill -9` no testhost. O servidor dela ficou de pé, com
+  os três rótulos do dono (PID 35468). **A rodada seguinte do inbox o removeu na subida:** "limpeza de órfãos: 1 com o
+  rótulo, 1 removidos, 0 sem dono registrado". É o caso da #370 provado entre processos, e não só pelos cenários.
+- Nenhuma outra rodada do apply deixou servidor para trás.
+
+### `max_connections` e o `ProcessExit` (D7, tarefas 6.1 e 6.2)
+
+`diag/`, servidor a 1000, amostrador por rótulo a cada 3 s (o `podman exec` alonga o intervalo real):
+
+| Suíte | Pico de conexões de cliente | Ativas no pico | Bancos com conexão | Amostras | Valor final |
+|---|---|---|---|---|---|
+| inbox | 21 | 2 | 10 | 10 | nulo (padrão 100) |
+| rt-crossapp | 7 | 1 | 7 | 5 | nulo |
+| rt-connectors | 11 | 1 | 6 | 10 | nulo |
+
+Os três ficam abaixo de 50, e a regra deixa o padrão da imagem. A amostra é curta (as suítes duram 20 a 37 s);
+a medida se refaz quando a fixture mudar.
+
+**O `ProcessExit`:** nas três suítes, o arquivo de diagnóstico tem "descarte começou" e **nunca** "descarte terminou",
+e o servidor não existia mais 5 s depois. O processo é encerrado no meio do `DisposeAsync` do handler: a remoção
+chega ao daemon às vezes, e às vezes não (o caso da tarefa 7.9 da F5). A hipótese da D3 se confirma em parte: o
+handler não termina. A limpeza na subida não depende dele.
+
+### O api e o workers completos (tarefa 7.7, fora da série)
+
+`apply/07-api-workers/`, VM vazia antes e depois:
+
+| Suíte | Casos | Duração | Contêineres | CPU mín. / mediana | Veredito |
+|---|---|---|---|---|---|
+| `apps/api` | 2644 (2643 ok, 0 falha, **1 ignorado**), 6 threads | 8 min 26 s | 25 `pgvector:pg18` + 2 `rabbitmq` | 39 / 58 | APROVADA |
+| `apps/workers` | 584 (584 ok, 0, 0) | 3 min 17 s | 1 `pgvector:pg18` + 9 `rabbitmq` | 100 / 100 | APROVADA |
+
+O ignorado do api é a `IdentityTokenPruneQueryPlanTests.FourQueries_With150kTokens_StayUnder100Ms` (sem
+`BUTECO_MEDICAO=1`), o da #381, como a D8 previu. O arquivo compartilhado mudou, e as duas suítes passam com ele.
+
+### A varredura (D5, tarefa 3.1)
+
+`apply/03-varredura.txt`: as únicas ocorrências são as dos testes de apoio (`pg_database` e `pg_stat_activity`, sempre
+com `datname = @name` do próprio banco) e os comentários do `max_connections`. Nenhuma consulta sem filtro.
+
+### O seletor (D6, tarefas 5.1 a 5.3)
+
+`apply/05-seletor/log.txt`: com o vínculo tirado de cada um dos três projetos novos, um de cada vez, o
+`test_mudar_so_o_servidor_postgres_seleciona_exatamente_quem_o_vincula` reprova nomeando o projeto que falta;
+restaurado (`sha256` igual), passa. `python3 -B -m unittest discover -s scripts/tests`: 18 OK. `check-docs.py`: OK.
+
 ## Árvore do que muda
 
 ```
 tests/Shared/SharedPostgresServer.cs                         rótulo do dono e limpeza de órfãos (D3)
+Directory.Packages.props                                     Docker.DotNet.Enhanced 4.3.3 (D3, no apply)
+apps/api/tests/…/Buteco.Api.Tests.csproj, apps/workers/tests/…/Buteco.Workers.Tests.csproj   a PackageReference
 apps/inbox/tests/Buteco.Inbox.Tests/
   Buteco.Inbox.Tests.csproj                                  vínculo (D6)
   Support/InboxSharedPostgres.cs                             novo (D9)
@@ -366,12 +513,12 @@ apps/inbox/tests/Buteco.Inbox.Tests/
   InboxSharedPostgresTests.cs                                novo: template, descarte, órfãos (D2, D3)
 tests/CrossAppTaskStoreCompatibility.Tests/
   CrossAppTaskStoreCompatibility.Tests.csproj                vínculo
-  Support/CrossAppSharedPostgres.cs                          novo, template inalcançável
+  Support/CrossAppSharedPostgres.cs                          novo, template inalcançável, e o EmptyDatabase
   CrossAppSharedPostgresTests.cs                             novo: banco vazio, descarte
   *CompatibilityTests.cs, HttpToolTestExecutionAgreementTests.cs   só a fixture de cada classe
 tests/ApiConnectorsRoundTrip.Tests/
   ApiConnectorsRoundTrip.Tests.csproj                        vínculo
-  Support/ApiConnectorsSharedPostgres.cs                     novo, template inalcançável
+  Support/ApiConnectorsSharedPostgres.cs                     novo, template inalcançável, e o EmptyDatabase
   Support/RoundTripFixture.cs                                banco vazio por classe
   ApiConnectorsSharedPostgresTests.cs                        novo: banco vazio, descarte
 tests/InboxOrchestratorRoundTrip.Tests/                      nada

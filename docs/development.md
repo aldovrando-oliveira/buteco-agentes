@@ -773,8 +773,8 @@ fixture sobe e nenhum caso acessa. A que algum caso usa, mesmo só como gatilho,
 de teste, com **banco próprio por classe**, copiado de um template migrado, nunca dividido com outra classe.
 
 - **A fixture:** chega pelas fatias (F2 #354 no `apps/api`, F5 #355 no `apps/workers`, F3 #356 no `apps/inbox` e em
-  `tests/`), num arquivo de `tests/Shared/` vinculado a cada projeto. Até a fatia do seu app, cada classe ainda sobe o
-  próprio contêiner.
+  `tests/`), num arquivo de `tests/Shared/` vinculado a cada projeto. O `tests/InboxOrchestratorRoundTrip` continua
+  com os contêineres por classe (decisão do dono, #356).
 - **No `apps/api` (desde a F2):** o arquivo é o `tests/Shared/SharedPostgresServer.cs`, e a instância do api é a
   `Support/ApiSharedPostgres.cs`, com a imagem e a migração do `AppDbContext`.
   - **Classe nova com `ApiFactoryFixture`** recebe o banco do template no servidor compartilhado, sem fazer nada.
@@ -798,6 +798,25 @@ de teste, com **banco próprio por classe**, copiado de um template migrado, nun
   - **Lock de contexto:** os guardas que contam ou derrubam o lock consultivo da conversa passam pelo
     `Support/ContextAdvisoryLocks.cs`, filtrado pelo próprio banco.
   - **`max_connections`:** é o padrão da imagem (100), pelo pico medido de 18 conexões, na largada.
+- **No `apps/inbox` (desde a F3):** o mesmo arquivo, vinculado, e a instância do inbox é a
+  `Support/InboxSharedPostgres.cs`, com a imagem `postgres:18` e a migração do `AppDbContext` do inbox.
+  - **As quatro fixtures** (`InboxFactoryFixture`, `OrchestrationFactoryFixture`, `ReconciliationFactoryFixture` e
+    `PostgresOnlyFixture`) recebem o banco do template e descartam o host antes do banco. A forma
+    `fixture.Postgres.GetConnectionString()` não muda (`Support/ClassDatabase.cs`).
+  - **Não há contêiner próprio nem banco vazio** no inbox.
+  - **`max_connections`:** é o padrão da imagem (100), pelo pico medido de 21 conexões.
+- **Em `tests/CrossAppTaskStoreCompatibility` e `tests/ApiConnectorsRoundTrip` (desde a F3):** o mesmo arquivo,
+  vinculado, com `pgvector/pgvector:pg18`. As classes são `[vazio]`: recebem **banco vazio**, por teste no CrossApp e
+  por classe no ApiConnectors, e as migrations reais do api correm do zero. O `Support/EmptyDatabase` de cada projeto
+  tem a mesma superfície do contêiner (`StartAsync`, `GetConnectionString()`, `DisposeAsync`), e o template de cada
+  um é inalcançável: o delegado de migração lança. Picos medidos de 7 e 11 conexões, com o padrão da imagem.
+- **Servidor órfão (#370):** cada servidor sobe com o rótulo do processo dono (PID, instante de início e máquina), e cada
+  processo, antes de subir o próprio, remove os servidores cujo dono não existe mais, com tolerância de ±1 s no
+  instante. Servidor com dono vivo ou sem os rótulos do dono fica. A linha
+  `[buteco.tests.shared-postgres] limpeza de órfãos: …` vai ao stderr do testhost (visível com
+  `--logger "console;verbosity=normal"`) e, com `BUTECO_TESTES_PG_DIAGNOSTICO=<arquivo>`, a esse arquivo, junto com o
+  começo e o fim do descarte no `ProcessExit`. O cliente Docker é o `Docker.DotNet.Enhanced`, declarado
+  em cada projeto que vincula o arquivo, na versão que o Testcontainers resolve: sobem juntos.
 - **No servidor compartilhado:**
   - nenhum teste altera o servidor (roles, configuração, extensão fora do template, `template1`);
   - quem lê ou age sobre o servidor (`pg_locks`, `pg_stat_activity`, `pg_terminate_backend`) filtra pelo próprio banco;
@@ -873,7 +892,7 @@ projeto sem regra para isso. Essas duas coisas mudam em `apps/` e em `tests/`, n
 | `apps/frontend/src/**` (o resto) | `tsc -b`, lint, `vitest related --run <arquivos>` e as varreduras de `src/` |
 | `apps/frontend/**` (o resto: `package.json`, configuração, `index.html`) | `tsc -b`, lint e o Vitest inteiro |
 | `scripts/**` | nada além dos dois de sempre |
-| `tests/Shared/SharedPostgresServer.cs` | a suíte inteira de cada projeto que o vincula por `Compile Include` (o api e o workers), e nenhuma outra (F2, #354; F5, #355) |
+| `tests/Shared/SharedPostgresServer.cs` | a suíte inteira de cada projeto que o vincula por `Compile Include` (o api, o workers, o inbox, o `CrossAppTaskStoreCompatibility` e o `ApiConnectorsRoundTrip`), e nenhuma outra (F2, #354; F5, #355; F3, #356) |
 | `tests/Shared/RawHttpServer.cs` | a suíte inteira de cada projeto que o vincula por `Compile Include` (o worker, o api e o `CrossAppTaskStoreCompatibility`), e nenhuma outra (#346) |
 | **qualquer outro** (`Directory.*.props`, `global.json`, `libs/`, o resto de `tests/Shared/`, app novo, `deploy/`, compose) | **tudo** |
 | acréscimo: qualquer `*.csproj`, e `apps/frontend/package.json` | o `ProductVersionCoherenceTests` do api (filtrado) |

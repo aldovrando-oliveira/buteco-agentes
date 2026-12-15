@@ -7,6 +7,8 @@
   <ItemGroup>
     <PackageReference Include="Pgvector.EntityFrameworkCore" />
     <PackageReference Include="coverlet.collector" />
+    <!-- O cliente Docker do SharedPostgresServer.cs vinculado (#356, D3). -->
+    <PackageReference Include="Docker.DotNet.Enhanced" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
@@ -48,6 +50,8 @@
   <ItemGroup>
     <Compile Include="..\..\apps\connectors\tests\Buteco.Connectors.Tests\Support\FakeConnector.cs" Link="Support\FakeConnector.cs" />
     <Compile Include="..\..\apps\connectors\tests\Buteco.Connectors.Tests\Support\TestIssuer.cs" Link="Support\TestIssuer.cs" />
+    <!-- O servidor Postgres compartilhado por processo, com banco vazio por classe (#356, D2). -->
+    <Compile Include="..\Shared\SharedPostgresServer.cs" Link="Support\SharedPostgresServer.cs" />
   </ItemGroup>
 
 </Project>

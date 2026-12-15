@@ -9,7 +9,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
-using Testcontainers.PostgreSql;
+using Buteco.Tests.Shared;
 
 namespace Buteco.Inbox.Tests.Support;
 
@@ -27,11 +27,8 @@ public sealed class ReconciliationFactoryFixture : WebApplicationFactory<Program
 
     public static readonly TimeSpan UntrackedDispatchMaxAge = TimeSpan.FromSeconds(4);
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18")
-        .WithDatabase("buteco_inbox_reconciliation_test")
-        .WithUsername("buteco")
-        .WithPassword("buteco_test_password")
-        .Build();
+    // O banco da classe no servidor compartilhado do processo (#356, D9).
+    private SharedDatabase? _database;
 
     public FakeA2AClientFactory A2AClientFactory { get; } = new();
 
@@ -39,7 +36,9 @@ public sealed class ReconciliationFactoryFixture : WebApplicationFactory<Program
 
     public ConcurrentQueue<(LogLevel Level, string Category, string Message)> Logs { get; } = new();
 
-    public string ConnectionString => _postgres.GetConnectionString();
+    public string ConnectionString =>
+        _database?.ConnectionString
+        ?? throw new InvalidOperationException("o banco da classe ainda não foi criado (InitializeAsync)");
 
     /// <summary>O emissor de teste da fixture, com o token padrão dos clientes.</summary>
     public TestIssuer Issuer { get; } = new();
@@ -71,7 +70,7 @@ public sealed class ReconciliationFactoryFixture : WebApplicationFactory<Program
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<AppDbContext>>();
-            services.AddDbContext<AppDbContext>(options => options.UseNpgsql(_postgres.GetConnectionString()));
+            services.AddDbContext<AppDbContext>(options => options.UseNpgsql(ConnectionString));
 
             services.RemoveAll<IA2AClientFactory>();
             services.AddSingleton<IA2AClientFactory>(A2AClientFactory);
@@ -88,9 +87,11 @@ public sealed class ReconciliationFactoryFixture : WebApplicationFactory<Program
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        await _postgres.StartAsync();
+        // O banco chega migrado do template (#356, D2); a migração abaixo não aplica nada e fica dizendo o que a
+        // fixture garante.
+        _database = await InboxSharedPostgres.Server.CreateFromTemplateAsync();
 
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(_postgres.GetConnectionString()).Options;
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(ConnectionString).Options;
         await using var dbContext = new AppDbContext(options);
         await dbContext.Database.MigrateAsync();
 
@@ -101,7 +102,13 @@ public sealed class ReconciliationFactoryFixture : WebApplicationFactory<Program
 
     async Task IAsyncLifetime.DisposeAsync()
     {
-        await _postgres.DisposeAsync();
+        // O host antes do banco: os serviços de fundo param de usar o pool, e só então o banco é apagado. O Dispose que
+        // o xUnit chama depois encontra o host já descartado.
+        await DisposeAsync();
+        if (_database is not null)
+        {
+            await _database.DisposeAsync();
+        }
     }
 
     private sealed class QueueLoggerProvider(ConcurrentQueue<(LogLevel, string, string)> logs) : ILoggerProvider

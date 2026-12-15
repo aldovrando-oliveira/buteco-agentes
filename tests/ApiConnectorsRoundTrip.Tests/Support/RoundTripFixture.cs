@@ -12,7 +12,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Pgvector.EntityFrameworkCore;
-using Testcontainers.PostgreSql;
 using ApiAppDbContext = ApiAssembly::Buteco.Api.Infrastructure.AppDbContext;
 using ApiConnectorsFolderClient = ApiAssembly::Buteco.Api.KnowledgeSync.Connectors.ConnectorsFolderClient;
 using ApiProgram = ApiAssembly::Program;
@@ -65,11 +64,9 @@ public sealed class RoundTripFixture : IAsyncLifetime
 
     public IssuerKeysGate ApiIssuerKeys { get; } = new();
 
-    private readonly PostgreSqlContainer _apiPostgres = new PostgreSqlBuilder("pgvector/pgvector:pg18")
-        .WithDatabase("buteco_agents_connectors_roundtrip_test")
-        .WithUsername("buteco")
-        .WithPassword("buteco_test_password")
-        .Build();
+    // O banco vazio da classe no servidor compartilhado do processo, com as migrations do api do zero (#356, D2). É
+    // apagado no DisposeAsync, depois dos hosts.
+    private readonly EmptyDatabase _apiPostgres = new();
 
     private readonly List<IAsyncDisposable> _disposables = [];
 

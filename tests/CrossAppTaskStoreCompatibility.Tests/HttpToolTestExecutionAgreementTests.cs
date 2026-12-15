@@ -10,7 +10,6 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Testcontainers.PostgreSql;
 using ApiAgent = Buteco.Api.Agents.Entities.Agent;
 using ApiAuthMethod = Buteco.Api.OutboundAuth.OAuthClientAuthMethod;
 using ApiAuthType = Buteco.Api.OutboundAuth.OutboundAuthType;
@@ -48,11 +47,8 @@ public class HttpToolTestExecutionAgreementTests : IAsyncLifetime
 {
     private const string EncryptionKey = "QUVPYDZBoXc/5td07aAtb28F3M4Hoo3nYUxn8RX0b1w=";
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("pgvector/pgvector:pg18")
-        .WithDatabase("buteco_cross_app_http_tool_test_agreement")
-        .WithUsername("buteco")
-        .WithPassword("buteco_test_password")
-        .Build();
+    // O banco vazio do teste no servidor compartilhado do processo, com as migrations do api do zero (#356, D2).
+    private readonly EmptyDatabase _postgres = new();
 
     public async Task InitializeAsync()
     {

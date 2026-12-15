@@ -20530,6 +20530,20 @@ um banco por classe. As rodadas foram alternadas, sobre `49d3d66`, com 6 threads
   sem dividir a fixture. O motivo da D7 da #352 ("controles mutáveis da fixture serializariam as 6 classes") vale para
   dividir a fixture, não o servidor. Tiraria 12 Postgres por rodada; os 6 RabbitMQ continuam.
 
+### Itens em aberto achados nos guardas da F3 (#356, 14/12/2026)
+
+- **Guarda fraco anterior à F3: o detach do Contact no 23505 da `ContactSessionResolver`.** Tirar o
+  `dbContext.Entry(contact).State = EntityState.Detached;` (`Contacts/ContactSessionResolver.cs:121`) não reprova
+  nenhum caso da `ContactSessionResolverTests`, em 3/3 rodadas com CPU 100, **com a fixture nova e com o contêiner
+  próprio da `main`** (discriminação no worktree de baseline). A classe fica no servidor compartilhado. Entra na #381
+  com os outros guardas fracos.
+- **Caso que trava em vez de reprovar:** com o índice único parcial de `PendingDispatch` sem o filtro (o defeito do
+  template da F3), a `DebounceSessionSerializationTests.SecondAndThirdMessages_WhileFirstIsDispatching_LeaveAsOneBatchAfterPushResolvesFirst`
+  entra em laço, e a suíte só termina pelo `--blame-hang-timeout`. A suíte fica vermelha (outro caso da classe reprova
+  com 23505), mas o caso nomeado não tem prazo. Corrigir: um prazo no caso, para o defeito virar falha nomeada.
+- **O defeito 1 da D4 da F3** (sem a retentativa da Session) é visto pelo `SamePair` e pelo `AfterTimeout`, e não pelo
+  `NewPair`, nos dois lados: não é guarda fraco, era o caso nomeado errado no design.
+
 ## `catalogo-de-ferramentas` — O catálogo de Ferramentas (HttpTool) no apps/api (#342)
 
 **Change proposta e implementada em 06/12/2026**, na branch `feat/342-catalogo-de-ferramentas`, num worktree próprio a partir de `41c0d09` (merge do PR #351, a #341), e rebaseada antes do push sobre `0807ce8` (merge do PR #359, a #352). É a fatia 1 das Ferramentas REST (#340), a primeira visível: o cadastro da `HttpTool` ("Ferramenta" na tela) no `apps/api`. Operações, vínculo, execução e telas ficam para #343 a #349.
