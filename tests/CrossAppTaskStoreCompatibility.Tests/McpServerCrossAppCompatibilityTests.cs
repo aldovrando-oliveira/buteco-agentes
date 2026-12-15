@@ -2,7 +2,6 @@ using CrossAppTaskStoreCompatibility.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
-using Testcontainers.PostgreSql;
 using ApiAgent = Buteco.Api.Agents.Entities.Agent;
 using ApiAgentMcpServer = Buteco.Api.AgentMcpBindings.Entities.AgentMcpServer;
 using ApiAuthType = Buteco.Api.OutboundAuth.OutboundAuthType;
@@ -37,11 +36,8 @@ public class McpServerCrossAppCompatibilityTests : IAsyncLifetime
     // MCP_CREDENTIAL_ENCRYPTION_KEY, byte-idêntica em api e workers.
     private const string EncryptionKey = "NtxqjqnKG3sqy52PFRh/SGk573bsE9TrDtKOsDiR8uc=";
 
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("pgvector/pgvector:pg18")
-        .WithDatabase("buteco_cross_app_mcp_test")
-        .WithUsername("buteco")
-        .WithPassword("buteco_test_password")
-        .Build();
+    // O banco vazio do teste no servidor compartilhado do processo, com as migrations do api do zero (#356, D2).
+    private readonly EmptyDatabase _postgres = new();
 
     private IServiceScopeFactory _apiScopeFactory = null!;
 

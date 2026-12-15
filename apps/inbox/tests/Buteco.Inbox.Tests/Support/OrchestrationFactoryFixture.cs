@@ -6,13 +6,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Testcontainers.PostgreSql;
+using Buteco.Tests.Shared;
 
 namespace Buteco.Inbox.Tests.Support;
 
 /// <summary>
-/// Mesmo mecanismo de <see cref="InboxFactoryFixture"/> (Postgres efêmero
-/// via Testcontainers, sem rede real para apps/api), mais especificamente
+/// Mesmo mecanismo de <see cref="InboxFactoryFixture"/> (banco da classe no
+/// servidor Postgres compartilhado, sem rede real para apps/api), mais especificamente
 /// para os testes do orquestrador: <see cref="IA2AClientFactory"/>
 /// substituído por <see cref="FakeA2AClientFactory"/>, e
 /// <c>DebounceOptions</c> com janela/intervalo de varredura curtos para os
@@ -21,11 +21,12 @@ namespace Buteco.Inbox.Tests.Support;
 /// </summary>
 public sealed class OrchestrationFactoryFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18")
-        .WithDatabase("buteco_inbox_orchestration_test")
-        .WithUsername("buteco")
-        .WithPassword("buteco_test_password")
-        .Build();
+    // O banco da classe no servidor compartilhado do processo (#356, D9).
+    private SharedDatabase? _database;
+
+    private string DatabaseConnectionString =>
+        _database?.ConnectionString
+        ?? throw new InvalidOperationException("o banco da classe ainda não foi criado (InitializeAsync)");
 
     public FakeA2AClientFactory A2AClientFactory { get; } = new();
 
@@ -74,7 +75,7 @@ public sealed class OrchestrationFactoryFixture : WebApplicationFactory<Program>
             }
 
             services.AddDbContext<AppDbContext>(options => options
-                .UseNpgsql(_postgres.GetConnectionString())
+                .UseNpgsql(DatabaseConnectionString)
                 .AddInterceptors(CandidateQueryInterceptor));
 
             var a2AClientFactoryDescriptor = services.SingleOrDefault(d => d.ServiceType == typeof(IA2AClientFactory));
@@ -95,7 +96,9 @@ public sealed class OrchestrationFactoryFixture : WebApplicationFactory<Program>
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        await _postgres.StartAsync();
+        // O banco chega migrado do template (#356, D2); a migração abaixo não aplica nada e fica dizendo o que a
+        // fixture garante.
+        _database = await InboxSharedPostgres.Server.CreateFromTemplateAsync();
 
         // Migra com um AppDbContext isolado, sem tocar Services — acessar
         // Services aqui já constrói e INICIA o host (WebApplicationFactory),
@@ -107,9 +110,9 @@ public sealed class OrchestrationFactoryFixture : WebApplicationFactory<Program>
         // = StopHost por padrão), descartando o IServiceProvider antes de
         // qualquer teste rodar. Mesmo padrão de PostgresOnlyFixture: migration
         // via um AppDbContext próprio, options apontando direto pra
-        // connection string do Testcontainers.
+        // connection string do banco da classe.
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseNpgsql(_postgres.GetConnectionString())
+            .UseNpgsql(DatabaseConnectionString)
             .Options;
         await using var dbContext = new AppDbContext(options);
         await dbContext.Database.MigrateAsync();
@@ -121,6 +124,12 @@ public sealed class OrchestrationFactoryFixture : WebApplicationFactory<Program>
 
     async Task IAsyncLifetime.DisposeAsync()
     {
-        await _postgres.DisposeAsync();
+        // O host antes do banco: os serviços de fundo param de usar o pool, e só então o banco é apagado. O Dispose que
+        // o xUnit chama depois encontra o host já descartado.
+        await DisposeAsync();
+        if (_database is not null)
+        {
+            await _database.DisposeAsync();
+        }
     }
 }

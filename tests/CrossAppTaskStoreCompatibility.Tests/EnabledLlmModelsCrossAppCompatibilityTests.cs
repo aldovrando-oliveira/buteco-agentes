@@ -1,7 +1,6 @@
 using CrossAppTaskStoreCompatibility.Tests.Support;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Testcontainers.PostgreSql;
 using ApiDbContext = Buteco.Api.Infrastructure.AppDbContext;
 using ApiEnabledLlmModel = Buteco.Api.Providers.Entities.EnabledLlmModel;
 using WorkerDbContext = Buteco.Workers.Infrastructure.AppDbContext;
@@ -17,11 +16,8 @@ namespace CrossAppTaskStoreCompatibility.Tests;
 /// </summary>
 public class EnabledLlmModelsCrossAppCompatibilityTests : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("pgvector/pgvector:pg18")
-        .WithDatabase("buteco_cross_app_enabled_models_test")
-        .WithUsername("buteco")
-        .WithPassword("buteco_test_password")
-        .Build();
+    // O banco vazio do teste no servidor compartilhado do processo, com as migrations do api do zero (#356, D2).
+    private readonly EmptyDatabase _postgres = new();
 
     private IServiceScopeFactory _apiScopeFactory = null!;
 

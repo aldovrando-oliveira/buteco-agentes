@@ -7,6 +7,8 @@
   <ItemGroup>
     <PackageReference Include="Pgvector.EntityFrameworkCore" />
     <PackageReference Include="coverlet.collector" />
+    <!-- O cliente Docker do SharedPostgresServer.cs vinculado (#356, D3). -->
+    <PackageReference Include="Docker.DotNet.Enhanced" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
@@ -29,6 +31,8 @@
   -->
   <ItemGroup>
     <Compile Include="..\Shared\RawHttpServer.cs" Link="Support\RawHttpServer.cs" />
+    <!-- O servidor Postgres compartilhado por processo, com banco vazio por teste (#356, D2). -->
+    <Compile Include="..\Shared\SharedPostgresServer.cs" Link="Support\SharedPostgresServer.cs" />
   </ItemGroup>
 
   <ItemGroup>
