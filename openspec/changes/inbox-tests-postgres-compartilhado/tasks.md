@@ -19,16 +19,17 @@
   - a subseção do `02` é o primeiro commit desta branch (`e664d83`).
 - [x] 0.3 (repo) A `main` está em `89cf527` (= `origin/main`). A branch é `test/356-inbox-tests-postgres-compartilhado`, no worktree `.claude/worktrees/inbox-tests-postgres-compartilhado`. O worktree de baseline é `.claude/worktrees/356-baseline`, destacado em `89cf527` e limpo.
 - [x] 0.4 (inbox, tests/) Baseline de orientação das quatro suítes, sobre `89cf527` (design, Context). Fora da comparação.
-- [ ] 0.5 (repo) Decisões do dono sobre a proposta:
-  - o desvio do "entra por vínculo": o `SharedPostgresServer.cs` muda (D3);
-  - o `rt-inbox` fora (Open Questions);
-  - o `ApiConnectorsRoundTrip` em `[vazio]` (D1).
+- [x] 0.5 (repo) Decisões do dono sobre a proposta (revisão de 14/12/2026, `c65d22b`):
+  - a limpeza de órfãos no `SharedPostgresServer.cs`, pelo motivo da D13 da #352 (D3);
+  - o `rt-inbox` fora, por ser a suíte da #176; registrado no `02` como candidato a fatia própria se a rodada final da F4 (#357) mostrar pressão de memória nele (#370);
+  - o `ApiConnectorsRoundTrip` em `[vazio]`, pela spec (D1);
+  - na D3: a tolerância de ±1 s no instante de início, com o cenário do dono vivo relido; e o cliente Docker por dependência explícita ou só pela API pública do Testcontainers, decidido no apply.
 - [ ] 0.6 (repo) Imediatamente antes do apply: PRs abertos, branches e worktrees. Se a `main` avançou: merge (não rebase) e reconferência de D1, D4 e da varredura.
 
 ## 1. Servidor compartilhado: dono e órfãos (tests/Shared; afeta api, workers, inbox, CrossApp, ApiConnectors)
 
 - [ ] 1.1 `SharedPostgresServer.cs`: os três rótulos do dono no `StartAsync` (D3).
-- [ ] 1.2 `SharedPostgresServer.cs`: a limpeza de órfãos antes de subir o servidor, dentro do `_gate`, pelo cliente Docker do Testcontainers. A API conferida na 4.13.0 fica registrada. O 404 da remoção é ignorado, e o log diz quantos achou e quantos removeu.
+- [ ] 1.2 `SharedPostgresServer.cs`: a limpeza de órfãos antes de subir o servidor, dentro do `_gate`, com a tolerância de ±1 s no instante de início. O cliente Docker é decidido aqui (D3): dependência explícita no `Directory.Packages.props` e nos cinco `.csproj`, ou só a API pública do Testcontainers. A escolha, o motivo e a conferência contra a 4.13.0 ficam registrados. O 404 da remoção é ignorado, e o log diz quantos achou e quantos removeu.
 - [ ] 1.3 Conferir que o arquivo continua sem tipo de app e compila sem outra mudança no api e no workers (`dotnet build` dos dois projetos de teste).
 
 ## 2. Fixtures (só testes)
@@ -39,7 +40,7 @@
   - bancos distintos;
   - o template com a última migration do inbox;
   - o banco descartado sem sessão apontando para ele;
-  - os 4 cenários da D3.
+  - os 6 cenários da D3.
 - [ ] 2.4 (tests/CrossApp) O vínculo, o `Support/CrossAppSharedPostgres.cs` (delegado que lança) e as 6 classes com banco vazio por teste, só na fixture de cada uma. Entra o `CrossAppSharedPostgresTests`: banco vazio e descarte.
 - [ ] 2.5 (tests/ApiConnectors) O vínculo, o `Support/ApiConnectorsSharedPostgres.cs` (delegado que lança) e a `RoundTripFixture` com banco vazio por classe, descartado depois dos hosts. Entra o `ApiConnectorsSharedPostgresTests`: banco vazio e descarte.
 - [ ] 2.6 (inbox, tests/) Nenhum `PostgreSqlBuilder` sobra no inbox, no CrossApp nem no ApiConnectors: o `grep` só acha o arquivo vinculado.
@@ -64,7 +65,7 @@ O protocolo é o da D4: o defeito sozinho, a cópia com `sha256` antes, e a clas
 - [ ] 4.6 Defeito 6 (`DispatchReconciliationService.cs:272-278`, o perdedor da reivindicação segue) → `DispatchReconciliationTests`.
 - [ ] 4.7 Defeito do template (D2: sem o filtro de `20260810165646_AddPendingDispatch.cs:44`) → `DebounceSessionSerializationTests.SecondAndThirdMessages_WhileFirstIsDispatching_LeaveAsOneBatchAfterPushResolvesFirst`.
 - [ ] 4.8 Defeito da regra `[vazio]` (D2: `CreateFromTemplateAsync` no lugar do `CreateEmptyAsync`), no CrossApp e no ApiConnectors → o teste de apoio de cada um e as classes reprovam.
-- [ ] 4.9 Defeitos da limpeza (D3: sem a chamada; sem a comparação do instante de início) → `InboxSharedPostgresTests`, cenários 1 e "PID reaproveitado".
+- [ ] 4.9 Defeitos da limpeza (D3): sem a chamada → cenário 1; sem a comparação do instante de início → cenário 4 (PID reaproveitado); comparação exata, sem a tolerância → cenário 3 (dono vivo relido). Todos no `InboxSharedPostgresTests`.
 - [ ] 4.10 A tabela dos guardas em "O que o apply mudou" (ou "nada mudou"), com as rodadas válidas e as descartadas.
 
 ## 5. Seletor (scripts)

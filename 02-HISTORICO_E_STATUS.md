@@ -20520,6 +20520,16 @@ um banco por classe. As rodadas foram alternadas, sobre `49d3d66`, com 6 threads
   - Se alguma reprovar na rodada completa da F4, a causa é corrigida, com guarda, antes de fechar a trilha.
   - A rodada não é repetida até passar.
 
+### `tests/InboxOrchestratorRoundTrip` fora da F3 (decisão do dono, 14/12/2026)
+
+- **Fica fora da F3 (#356):** é a suíte da #176, ainda aberta, e a F3 não muda nada nela. Na série do fechamento da F3
+  ela é o controle.
+- **Candidata a fatia própria** se a rodada final da F4 (#357) mostrar pressão de memória nela (#370). Hoje ela sobe
+  18 contêineres por rodada (6 classes × Postgres do api e do workers, Postgres do inbox e RabbitMQ).
+- **O que a fatia própria faria:** dividir só o servidor, com um banco vazio por classe para o api e outro para o inbox,
+  sem dividir a fixture. O motivo da D7 da #352 ("controles mutáveis da fixture serializariam as 6 classes") vale para
+  dividir a fixture, não o servidor. Tiraria 12 Postgres por rodada; os 6 RabbitMQ continuam.
+
 ## `catalogo-de-ferramentas` — O catálogo de Ferramentas (HttpTool) no apps/api (#342)
 
 **Change proposta e implementada em 06/12/2026**, na branch `feat/342-catalogo-de-ferramentas`, num worktree próprio a partir de `41c0d09` (merge do PR #351, a #341), e rebaseada antes do push sobre `0807ce8` (merge do PR #359, a #352). É a fatia 1 das Ferramentas REST (#340), a primeira visível: o cadastro da `HttpTool` ("Ferramenta" na tela) no `apps/api`. Operações, vínculo, execução e telas ficam para #343 a #349.

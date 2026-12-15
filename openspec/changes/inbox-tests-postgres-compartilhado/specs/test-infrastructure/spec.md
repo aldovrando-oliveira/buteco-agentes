@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Servidor compartilhado órfão é removido no início do processo seguinte
-O servidor Postgres compartilhado SHALL subir com rótulos que identificam o processo dono: o PID, o instante de início do processo e a máquina. Antes de subir o próprio servidor, o processo de teste SHALL remover os contêineres com o rótulo do servidor compartilhado cujo dono, na mesma máquina, não é mais um processo vivo com aquele PID e aquele instante de início. Contêiner com dono vivo, de outra máquina, ou sem os rótulos do dono SHALL ficar, e o processo SHALL registrar no log de teste quantos achou e quantos removeu. A correção SHALL valer qualquer que seja o jeito como o processo anterior terminou, sem depender do descarte no fim do processo.
+O servidor Postgres compartilhado SHALL subir com rótulos que identificam o processo dono: o PID, o instante de início do processo e a máquina. Antes de subir o próprio servidor, o processo de teste SHALL remover os contêineres com o rótulo do servidor compartilhado cujo dono, na mesma máquina, não é mais um processo vivo com aquele PID e com o instante de início dentro de uma tolerância declarada na change (±1 s, porque duas leituras do instante do mesmo processo podem diferir). Contêiner com dono vivo, de outra máquina, ou sem os rótulos do dono SHALL ficar, e o processo SHALL registrar no log de teste quantos achou e quantos removeu. A correção SHALL valer qualquer que seja o jeito como o processo anterior terminou, sem depender do descarte no fim do processo.
 
 #### Scenario: O servidor de um processo que terminou é removido
 - **WHEN** existe um contêiner com o rótulo do servidor compartilhado cujo PID dono, nesta máquina, não é de nenhum processo vivo
@@ -11,8 +11,12 @@ O servidor Postgres compartilhado SHALL subir com rótulos que identificam o pro
 - **WHEN** duas suítes rodam ao mesmo tempo na mesma máquina, cada uma com o próprio servidor compartilhado
 - **THEN** a limpeza de uma não remove o servidor da outra, e as duas terminam com os próprios bancos
 
+#### Scenario: Outra leitura do instante do mesmo processo não o torna órfão
+- **WHEN** o rótulo do dono traz o PID de um processo vivo e um instante de início que difere do lido agora por menos que a tolerância
+- **THEN** o servidor fica
+
 #### Scenario: PID reaproveitado não protege o órfão
-- **WHEN** o PID dono de um servidor órfão pertence agora a outro processo, com outro instante de início
+- **WHEN** o PID dono de um servidor órfão pertence agora a outro processo, com instante de início fora da tolerância
 - **THEN** o servidor é removido como órfão
 
 #### Scenario: Contêiner sem dono registrado não é removido

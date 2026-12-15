@@ -96,7 +96,7 @@ Build (uma vez por suíte, fora das rodadas): inbox 13 s, rt-crossapp 23 s, rt-i
 
 **Non-Goals:**
 
-- **`tests/InboxOrchestratorRoundTrip`:** fica como está (D1 e Open Questions).
+- **`tests/InboxOrchestratorRoundTrip`:** fica como está (D1, decisão do dono de 14/12/2026). É a suíte da #176, ainda aberta. O `02` a registra como candidata a fatia própria se a rodada final da F4 (#357) mostrar pressão de memória nela (#370).
 - **Extrair as D:** `IssuerTokenSchemeSelection`, `IssuerTokenStartupValidation`, `FixtureIssuerKeysWait` e `TheMirrorMigration_HasTheSameSeedAsTheApiOne` ficam para a F4.
 - **Trocar B por dublê no inbox:** recusado pela D8 da #352.
 - **#61:** não trocar o banco da `DebounceSweepServiceTests` por dublê. Ela vai ao servidor compartilhado, com o motor real, e a carga que reproduz a #61 continua lá.
@@ -114,13 +114,13 @@ Build (uma vez por suíte, fora das rodadas): inbox 13 s, rt-crossapp 23 s, rt-i
 | `apps/inbox` | banco do template por classe (ou por coleção) | as 26 com contêiner: as 8 A, entre elas as 4 `[conc]` (D4); as 13 B; as 5 D, que vão ao servidor até a F4 as extrair | 27 `postgres:18` → **1** |
 | `tests/CrossAppTaskStoreCompatibility` | `[vazio]`: banco vazio **por teste**; a migração do api do zero continua em cada teste | `PostgresTaskStoreCompatibility`, `EnabledLlmModelsCrossAppCompatibility`, `TaskOwnerCompatibility`, `HttpToolCrossAppCompatibility`, `McpServerCrossAppCompatibility`, `HttpToolTestExecutionAgreement` | 24 `pgvector`, um por teste → **1** |
 | `tests/ApiConnectorsRoundTrip` | `[vazio]`: banco vazio **por classe**; a migração do api do zero continua por classe | `ExternalApplicationRoundTrip`, `FolderValidationRoundTrip` (2 arquivos), `IssuerTokenRoundTrip`, `RoleRoundTrip`, `ServiceAccessTokenRoundTrip` | 5 `pgvector` → **1** |
-| `tests/InboxOrchestratorRoundTrip` | fica: é o **controle** da série | as 6 | 12 Postgres + 6 RabbitMQ → os mesmos |
+| `tests/InboxOrchestratorRoundTrip` | fica (decisão do dono, 14/12/2026: é a suíte da #176, aberta): é o **controle** da série | as 6 | 12 Postgres + 6 RabbitMQ → os mesmos |
 
 - **Por projeto, um servidor por processo.** Cada projeto de teste é um processo do `dotnet test`. A imagem é `postgres:18` no inbox, a mesma das fixtures de hoje, e `pgvector/pgvector:pg18` nos dois `tests/`, porque as migrations do api criam a extensão `vector`.
 - **Por que o `ApiConnectorsRoundTrip` fica `[vazio]` mesmo sem afirmar a cadeia de migrations.**
   - O acordo afirmado ali é de token e de rota entre o api e o connectors, e não de schema. Um template migrado pelas mesmas migrations do api, no mesmo processo, daria o mesmo banco.
   - Mesmo assim, a #352 o marcou `[vazio]` (D6.3), e a spec manda que o acordo entre apps com as migrations reais parta do vazio.
-  - A fatia segue as duas. O ganho de usar o template seria a migração por classe (5 vezes), e fica em Open Questions, sem mudar aqui.
+  - A fatia segue as duas, e o dono confirmou o `[vazio]` pela spec na revisão da proposta (14/12/2026).
 - **O `IssuerTokenRoundTripTests.cs:63` não enfraquece:** o host e o banco continuam por classe. Só o contêiner passa a ser um.
 
 ### D2. O delegado de migração de cada projeto e a regra `[vazio]`
@@ -155,10 +155,11 @@ Build (uma vez por suíte, fora das rodadas): inbox 13 s, rt-crossapp 23 s, rt-i
 - **O rótulo do dono.** Cada servidor novo sobe com, além do `buteco.tests.shared-postgres=1` de hoje:
   - `buteco.tests.shared-postgres.pid`, o `Environment.ProcessId`;
   - `…started`, o instante de início do processo, em ticks UTC (`Process.GetCurrentProcess().StartTime`);
+    - **a comparação tem tolerância declarada de ±1 s** (decisão do dono, 14/12/2026). O `StartTime` é lido do sistema a cada chamada, e duas leituras do mesmo processo podem diferir no arredondamento. O erro perigoso é remover o servidor de uma rodada viva; o oposto, deixar um órfão cujo PID foi reaproveitado por um processo iniciado no mesmo segundo, só adia a limpeza;
   - `…host`, o `Environment.MachineName`.
 - **A limpeza, no `StartAsync`, antes de subir o próprio servidor e dentro do `_gate` que já existe:**
   - lista os contêineres com o rótulo, em qualquer estado;
-  - para cada um com os três rótulos do dono e o `…host` igual ao desta máquina, confere o processo: existe um processo com aquele PID **e** com aquele instante de início? Se não existe, o contêiner é removido (`force`, com os volumes);
+  - para cada um com os três rótulos do dono e o `…host` igual ao desta máquina, confere o processo: existe um processo com aquele PID **e** com o instante de início dentro de ±1 s do rótulo? Se não existe, o contêiner é removido (`force`, com os volumes);
   - registra no log de teste quantos achou e quantos removeu.
 - **O que ela não toca:**
   - contêiner com dono vivo;
@@ -169,20 +170,26 @@ Build (uma vez por suíte, fora das rodadas): inbox 13 s, rt-crossapp 23 s, rt-i
   - cada um sobe o próprio servidor, com o próprio rótulo de dono;
   - a limpeza de um vê o servidor do outro com o dono vivo, e não o toca;
   - o único caso em que um remove o servidor do outro é o outro processo já ter terminado, e aí o servidor já é órfão;
-  - PID reaproveitado por outro processo: o instante de início difere, e o contêiner conta como órfão, o que está certo;
+  - PID reaproveitado por outro processo: o instante de início difere em mais de 1 s, e o contêiner conta como órfão, o que está certo;
   - não há escrita compartilhada além do daemon do Podman, e a remoção de um contêiner que outro processo já removeu é tratada como feita (404 ignorado).
-- **Onde mora: no `tests/Shared/SharedPostgresServer.cs`, que muda.** O pedido dizia "entra por vínculo", e isto é um desvio, registrado aqui para o dono.
-  - **A alternativa** de pôr a limpeza nas cinco instâncias por app (`ApiSharedPostgres`, `WorkerSharedPostgres` e as três desta fatia) repetiria o mesmo código cinco vezes. É o que a D13 da #352 recusou: uma correção numa cópia deixaria as outras com o defeito.
-  - **A consequência:** o arquivo ganha uma dependência só do cliente Docker que o Testcontainers já traz. Isso continua sem tipo de app, e a spec continua valendo. O seletor seleciona as cinco suítes, e o fechamento roda o api e o workers completos (tarefa 7.9).
-- **O cliente Docker:** o mesmo endpoint que o Testcontainers usa (`TestcontainersSettings.OS.DockerEndpointAuthConfig`), pelo `Docker.DotNet` que ele já referencia. Nenhum pacote entra nos `.csproj`. O apply confere a API na versão 4.13.0 e registra.
+- **Onde mora: no `tests/Shared/SharedPostgresServer.cs`, que muda (decisão do dono, 14/12/2026, pelo motivo da D13 da #352).**
+  - Pôr a limpeza nas cinco instâncias por app (`ApiSharedPostgres`, `WorkerSharedPostgres` e as três desta fatia) repetiria o mesmo código cinco vezes, e uma correção numa cópia deixaria as outras com o defeito.
+  - O arquivo continua sem tipo de app, e a spec continua valendo. O seletor seleciona as cinco suítes, e o fechamento roda o api e o workers completos (tarefa 7.7).
+- **O cliente Docker (decisão do dono, 14/12/2026): não usar o `Docker.DotNet` só por vir junto com o Testcontainers.** O apply escolhe entre:
+  - **declarar a dependência explícita:** o pacote no `Directory.Packages.props`, na versão que o Testcontainers 4.13.0 resolve, e a `PackageReference` nos cinco `.csproj` que vinculam o arquivo;
+  - **ou só a API pública do Testcontainers.**
+
+  A escolha, o motivo e a conferência contra a versão em uso ficam registrados em "O que o apply mudou".
 - **Teste, `InboxSharedPostgresTests` (no inbox, o projeto novo que vincula o arquivo):**
   1. um contêiner criado, sem iniciar, com o rótulo e um dono morto (o PID de um processo que o teste iniciou e esperou terminar) é removido pela limpeza;
   2. um contêiner com o rótulo e o dono vivo (o próprio processo do teste, com o instante de início dele) fica;
-  3. um contêiner com o rótulo e sem os rótulos do dono fica;
-  4. o servidor do processo sobe com os três rótulos do dono.
+  3. **dono vivo com o instante lido de novo:** o rótulo leva o instante de outra leitura do mesmo processo (`Process.GetProcessById(Environment.ProcessId).StartTime`, num objeto novo), deslocado em 500 ms, dentro da tolerância; o contêiner fica;
+  4. **PID reaproveitado:** o PID do próprio processo, com o instante fora da tolerância (2 s ou mais); o contêiner é removido;
+  5. um contêiner com o rótulo e sem os rótulos do dono fica;
+  6. o servidor do processo sobe com os três rótulos do dono.
 
   A limpeza é chamada direto (método `internal` do arquivo). Os contêineres de apoio são criados sem iniciar, e o próprio teste os remove no fim.
-  - **Prova (convenção 15):** com a chamada da limpeza tirada do `StartAsync` e do teste, o cenário 1 reprova. Com a comparação do instante de início tirada, o caso do PID reaproveitado (variação do 2, com outro instante) reprova.
+  - **Prova (convenção 15):** com a chamada da limpeza tirada do `StartAsync` e do teste, o cenário 1 reprova. Com a comparação do instante de início tirada, o cenário 4 (PID reaproveitado) reprova. Com a tolerância tirada (comparação exata), o cenário 3 reprova, porque o rótulo está 500 ms fora do instante lido.
 - **Diagnóstico, sem mudar a decisão:** numa rodada de diagnóstico, o handler do `ProcessExit` escreve em arquivo quando começa e quando termina. Isso registra se o `DisposeAsync` chega a terminar, e o resultado vai à #370.
 
 ### D4. As 4 `[conc]` do inbox: o defeito de cada uma
@@ -393,9 +400,4 @@ Só testes. Para reverter, basta reverter o merge. A limpeza de órfãos só rem
 
 ## Open Questions
 
-- **O `rt-inbox` fica fora, como a #352 decidiu?**
-  - **O motivo registrado (D7 da #352):** "controles mutáveis da fixture serializariam as 6 classes". Ele vale para dividir a **fixture**.
-  - **Dividir só o servidor,** com um banco vazio por classe para o api e outro para o inbox, não serializa nada: cada classe continua com a própria fixture e os próprios controles. Isso tiraria 12 Postgres por rodada (o RabbitMQ continua por classe), que é a suíte que mais sofre com a memória da VM (#370).
-  - **Contra:** é a suíte da #176, ainda aberta.
-  - **A proposta mantém a decisão da #352** e pede ao dono que decida se ela vira escopo da F3 ou de uma fatia própria.
-- **O `ApiConnectorsRoundTrip` poderia usar o template** (D1), economizando a migração de 5 classes. A spec e a #352 mandam o vazio. Fica registrado, sem mudança.
+Nenhuma. As três da proposta foram decididas pelo dono na revisão de 14/12/2026: a limpeza de órfãos no arquivo compartilhado (D3), o `rt-inbox` fora (D1 e Non-Goals) e o `ApiConnectorsRoundTrip` em `[vazio]` (D1).
