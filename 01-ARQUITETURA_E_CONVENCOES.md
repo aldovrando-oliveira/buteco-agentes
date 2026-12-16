@@ -1636,8 +1636,9 @@ de propor algo nesta base:
    nunca do template; (c) a classe que afirma concorrência (`xmin`, índice único parcial com detach e nova busca,
    owned/JSON com token) é provada contra o defeito (convenção 15) na change que muda a fixture dela; (d) o servidor
    compartilhado mantém a configuração do contêiner que substitui, salvo o que a change justificar com medida; (e) teste
-   que afirma tempo de execução no Postgres (por exemplo `EXPLAIN ANALYZE` abaixo de um limite, como a
-   `IdentityTokenPruneQueryPlanTests`) não divide servidor, porque o cache e o I/O de outros bancos mudam o tempo.
+   que afirma tempo de execução no Postgres (por exemplo `EXPLAIN ANALYZE` abaixo de um limite) não divide servidor,
+   porque o cache e o I/O de outros bancos mudam o tempo. Teste que afirma só a forma do plano (nós e índices do
+   `EXPLAIN`), e não tempo, pode dividir servidor.
 
    **Dublê só onde a asserção não usa a infraestrutura**, em três formas e só nelas: (a) a classe que não usa o broker
    deixa de subi-lo, e a que só o usa como gatilho de entrada chama a entrada pública que o consumidor chamaria (ou um
