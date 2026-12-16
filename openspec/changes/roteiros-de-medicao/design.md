@@ -110,9 +110,23 @@ O mapa ganha `connectors`, `libs-provider-catalog`, `libs-outbound-destinations`
 - **Ignorados no rótulo:** com ignorados > 0, o veredito leva a contagem, `APROVADA (1 ignorado)`,
   `INCONCLUSIVA (2 ignorados)`, `REPROVADA (válida; 1 ignorado)`.
   - A F4d (#389) roda com `--ignorado-reprova`. O `rodada.sh` repassa a opção ao `suite.sh`.
-- **Código de saída do passo:** o `suite.sh` sai com 0 quando todos os passos são `APROVADA`, e com 6 quando algum não
-  é (`VAZIA`, reprovação ou inconclusiva). O de hoje saía sempre com 0. A série e o guarda leem o estado, e não o
-  código.
+- **Código de saída, um por veredito (ajuste do dono na revisão do apply, 16/12/2026).** No apply, todo passo que não
+  aprovava saía com 6, e a reprovação e o ignorado da F4d não se distinguiam pelo código. Agora:
+
+  | Código | Veredito |
+  |---|---|
+  | 0 | `APROVADA` |
+  | 6 | `REPROVADA (válida)`: reprovação com CPU 100 |
+  | 7 | reprovada pelo `--ignorado-reprova` (o rótulo continua `REPROVADA (válida; N ignorados)`) |
+  | 8 | `INCONCLUSIVA` |
+  | 9 | `VAZIA` |
+  | 10 | build que falhou (só no `suite.sh`) |
+
+  - O `suite.sh` e o `rodada.sh` saem com o mais grave dos passos, pelo `contagem.py pior`, na precedência 6, 7, 9,
+    10, 8. Um código fora da tabela vem antes de todos. O 2, o 3 e o 75 continuam como estavam.
+  - Com a opção, a regra 2 vem antes do exit: uma suíte com ignorado e com caso reprovado sai com 7. A contagem de
+    reprovados fica na linha `contagem:`.
+  - O de hoje saía sempre com 0. A série e o guarda leem o estado, e não o código.
 - **Sem `pmset`** (fora do Mac), a amostra é `n/d`.
   - A espera por CPU 100 é pulada, e a por load continua (`/proc/loadavg` ou `sysctl`).
   - Uma reprovação sem medida de CPU é `INCONCLUSIVA`, nunca `REPROVADA (válida)`.
@@ -186,7 +200,7 @@ O mapa ganha `connectors`, `libs-provider-catalog`, `libs-outbound-destinations`
   | .NET | `apps/*/tests/**/*.cs`, `libs/*.Tests/**/*.cs`, `tests/**/*.cs` | `\bSkip\s*=`, `SkippableFact`, `SkippableTheory`, `Skip\.If\(`, `Assert\.Skip\(` |
   | frontend | `apps/frontend/src/**/*.{ts,tsx}` | `\b(it\|test\|describe)\.(skip\|todo\|only\|skipIf\|runIf)\b`, `\bx(it\|describe)\(`, `\b(ctx\|context\|t)\.skip\(` |
   | frontend | `apps/frontend/vite.config.ts` | `exclude\s*:` dentro de `test` |
-  | Python | `scripts/tests/**/*.py` | `unittest\.skip`, `skipTest\(`, `xfail` |
+  | Python | `scripts/tests/**/*.py` | `unittest\.skip`, `skipTest\(`, `xfail`, `expectedFailure` (acrescentado no apply: a falha esperada também esconde o caso) |
 
 - **`\bSkip\s*=`, e não `Skip`:** o `.Skip(n)` do LINQ é comum nos testes e não é ignorado.
 - **Os testes de `scripts/` montam os exemplos por concatenação** (`"Sk" + "ip = ..."`), para o próprio
@@ -238,13 +252,14 @@ O mapa ganha `connectors`, `libs-provider-catalog`, `libs-outbound-destinations`
 | g9 | o veredito aprova com total 0 (sem a regra `VAZIA`) | `test_veredito_vazia` |
 | g10 | o `guarda.py` aceita reprovação de qualquer caso como "pegou" | `test_guarda_outro_caso_nao_conta` |
 | g11 | o veredito ignora o `--ignorado-reprova` | `test_veredito_ignorado_reprova` |
+| g13 | o ignorado sai com o código da reprovação (6) | `test_saida_ignorado_separada_da_reprovacao` |
 
 - **Desvio do texto da #383**, que pedia "o `guarda.py` sem a conferência do sha256 na restauração". Sozinho, esse
   defeito não se vê: se a restauração copia certo, o sha256 confere de qualquer jeito, e nenhum teste o distingue.
   - Os defeitos que a conferência pega são os do g4 (restauração que não acontece) e do g5 (defeito aplicado na
     faixa errada). Os dois ficam.
   - A conferência do sha256 continua no código, como defesa em profundidade.
-- **Quem aplica g1 a g11 é o próprio `guarda.py`**, sobre a cópia, com uma tabela JSON da change em `rascunhos/` (fora
+- **Quem aplica g1 a g13 é o próprio `guarda.py`**, sobre a cópia, com uma tabela JSON da change em `rascunhos/` (fora
   do git). O executor roda o `unittest` filtrado, e não um roteiro avulso desta change.
   - É também a primeira prova de uso real do `guarda.py` fora de uma suíte .NET. Para isso, a tabela aceita
     `"executor": "unittest"`. Nesse executor, a validade da rodada não depende de CPU, porque o teste é determinístico.
@@ -321,3 +336,93 @@ no lugar do "sem a conferência do sha256", D8) e pediu três ajustes, que estã
 - os casos nomeados no guarda, decididos como **todos** (D5; guarda g10);
 - ignorados no veredito, a opção `--ignorado-reprova` para a F4d (D4; guarda g11), e o `runIf` e o `.skip()` de
   contexto no levantamento, que é indício e não prova (D7).
+
+## O que o apply mudou
+
+**Apply em 15/12/2026**, sobre `9c626cb`. Saídas em `~/.cache/buteco-agents/roteiros-de-medicao/`.
+
+### Achados que mudaram o código durante o apply
+
+- **O ignorado do xUnit não está no `notExecuted`.** Na rodada real do `connectors` (4.3), o `.trx` trouxe
+  `total="340" executed="339" notExecuted="0"`, e a primeira versão da `contagem.py` contou 0 ignorados. Assim o
+  `ManualGoogleDriveTests` passaria sem aparecer no veredito. A contagem passou a ser o maior entre `notExecuted` e
+  `total − executed`. Ficaram o teste `test_contagem_trx_ignorado_do_xunit`, com os Counters no formato real, e o guarda
+  g12. Refeita a rodada, ela dá `ignorados 1` e `APROVADA (1 ignorado)`.
+- **`serie.py` sem permissão de execução.** Ele foi criado depois do `chmod`, e a série de fumaça saiu com 126.
+  Entrou o teste `test_roteiros_executaveis`, provado à mão: com `chmod -x serie.py`, ele reprova nomeando o
+  roteiro, e passa de novo depois de restaurado. O `guarda.py` só aplica defeito de texto.
+- **`expectedFailure` no levantamento de `scripts/tests`** (D7): a falha esperada também esconde o caso.
+
+### Guardas (convenção 15), pelo próprio `guarda.py`, executor `unittest`
+
+Tabela em `rascunhos/guardas.json`, com um defeito por vez. Em todos: 3/3 rodadas com o defeito reprovando o caso
+nomeado, 3/3 revertidas verdes, nenhum caso ausente, sha256 conferido na restauração, diff contra o HEAD igual ao de
+antes e `git status` idêntico depois de cada um. O filtro `-k` roda só o caso nomeado, e por isso nenhuma outra
+reprovação foi registrada.
+
+| Guarda | Defeito (arquivo:linha) | Caso que reprovou | sha256 (12) |
+|---|---|---|---|
+| g1 | `compare-trx.py:14`, sem a troca do GUID | `test_compare_guid` | `f166592eaf13` |
+| g2 | `contagem.py`, `INCONCLUSIVA` → `APROVADA` | `test_veredito_inconclusiva` | `2e45639a2e3b` |
+| g3 | `contagem.py`, `n/d` (e sem amostra) contam como 100 | `test_veredito_sem_cpu` | `2e45639a2e3b` |
+| g4 | `guarda.py`, restauração fora do `finally` (`except BaseException: raise`) | `test_guarda_restaura_interrompido` | `1103fd18851a` |
+| g5 | `guarda.py`, sem a conferência dos trechos | `test_guarda_trecho_nao_confere` | `1103fd18851a` |
+| g6 | `ignorados.sh:12`, sem `\bSkip\s*=` | `test_ignorados_dotnet` | `3e4d0f5dbce5` |
+| g7 | `serie.py:39`, a parada pelo binário devolve vazio | `test_serie_para_no_binario` | `389d45b8ff82` |
+| g8 | `selecionar-testes.py:269-270`, sem a linha 8 | `test_cada_linha_da_tabela` (G1) | `6949e8ecee18` |
+| g9 | `contagem.py`, sem a regra `VAZIA` | `test_veredito_vazia` | `2e45639a2e3b` |
+| g10 | `guarda.py`, "pegou" = exit ≠ 0, com qualquer caso | `test_guarda_outro_caso_nao_conta` | `1103fd18851a` |
+| g11 | `contagem.py`, sem o `--ignorado-reprova` | `test_veredito_ignorado_reprova` | `2e45639a2e3b` |
+| g12 | `contagem.py`, ignorado só pelo `notExecuted` | `test_contagem_trx_ignorado_do_xunit` | `2e45639a2e3b` |
+| g13 | `contagem.py:186`, o ignorado sai com 6 | `test_saida_ignorado_separada_da_reprovacao` | `2e45639a2e3b` |
+
+O sha256 é o do arquivo inteiro antes do defeito. Ele se repete entre guardas do mesmo arquivo, porque todos partem da
+mesma versão. Os g1 a g11 rodaram duas vezes: antes e depois da correção do g12, que mudou a `contagem.py` e o
+`test_medicao.py`. A tabela registra a segunda vez.
+
+Depois da revisão do apply, os códigos de saída foram separados por veredito (D4), e a `contagem.py` mudou de novo:
+g2, g3, g9, g11 e g12 foram refeitos com as linhas novas, e o g13 entrou, todos PROVADO, com `git status` idêntico.
+A tabela registra essa rodada (saídas em `~/.cache/buteco-agents/roteiros-de-medicao/guardas-codigos/`).
+
+### Equivalência (D9), `apps/inbox` no worktree desta change, VM vazia em todas as largadas
+
+| Rodada | Roteiro | Resultado | Contêineres | CPU mín. | Duração |
+|---|---|---|---|---|---|
+| cache | `suite-leves.sh` | 371/371, `APROVADA` | 1 `postgres:18` | 100 | 46,1 s |
+| repo | `suite.sh` | 370/371, `REPROVADA (válida)`, saída 6 | 1 `postgres:18` | 100 | 37,1 s |
+| repo-2 | `suite.sh` | 371/371, `APROVADA`, saída 0 | 1 `postgres:18` | 100 | 37,1 s |
+
+- **A reprovação da `repo`** é o `IssuerKeysRefreshServiceTests.RetriesEveryTenSecondsUntilObtained_…` ("esperava 2
+  chamadas, houve 1"), a intermitente de tempo da **#371**, com load 7,2. Esta change não muda código de app. O
+  roteiro a registrou como devia: `REPROVADA (válida)` e saída 6.
+- **O `rc=0` do runner.log** dessas duas rodadas é um erro do roteiro avulso da equivalência, e não do `suite.sh`: o
+  `$(date)` dentro do `echo` zera o `$?` antes. O código real foi conferido pelo subcomando (`veredito 1 …` → saída 6) e
+  na `repo-2`.
+- **Campos:** iguais nos dois estados, conferidos linha a linha sem os números. A única diferença é a linha
+  `contagem:` a mais no `suite.sh`.
+- **`compare-trx` cache × repo-2:** 371 de cada lado e 0 sem par. Na cache × repo, o único sem par é o caso da #371.
+
+### Passos novos, pelo `rodada.sh` (4.3)
+
+| Passo | Resumo da ferramenta | Linha `contagem:` | Veredito | CPU mín. |
+|---|---|---|---|---|
+| `connectors` (refeita, connectors-2) | 339 aprovados, 1 ignorado, 340 | total 340, 339, 0, ignorados 1 | `APROVADA (1 ignorado)` | 100 |
+| `libs-provider-catalog` | 6/6 | 6, 6, 0, 0 | `APROVADA` | 100 |
+| `libs-outbound-destinations` | 126/126 | 126, 126, 0, 0 | `APROVADA` | 100 |
+| `libs-http-tool-contract` | 136/136 | 136, 136, 0, 0 | `APROVADA` | 100 |
+| `frontend` (231,7 s) | `Tests 3500 passed (3500)` | 3500, 3500, 0, 0 | `APROVADA` | 58 |
+| `scripts` (antes do g12) | `Ran 53 tests`, `OK` | 53, 53, 0, 0 | `APROVADA` | 100 |
+
+- **`--ignorado-reprova` sobre a rodada real do `connectors`:** `REPROVADA (válida; 1 ignorado)`, saída 6. Com os códigos separados (D4), a mesma rodada sai com 7: conferido pelo subcomando `veredito` sobre o
+  `.trx` guardado.
+- **Série de fumaça (4.4):** `serie.py --so-baseline --suites scripts --minimo 1 --max 1`, sobre um worktree temporário
+  destacado em `265b468`, porque o desta branch tinha o apply sem commit.
+  - O critério foi para o `serie.log` antes da rodada.
+  - A conferência da `main` registrou `main = 265b468`.
+  - Resultado: b1 com 18 executados e CPU 100, comparável, `FIM` com saída 0.
+- **Levantamento (2.4), nesta branch:** exatamente as duas linhas da #381, `IdentityTokenPruneQueryPlanTests.cs:20` e
+  `ManualGoogleDriveTests.cs:23`, com saída 1.
+- **Seletor (6.1):** o plano do diff da branch, com 19 caminhos, tem só `check-docs` e `scripts-testes`. Os dois
+  passam: 55 testes de `scripts/` OK.
+- **Caminho pessoal (6.2):** nenhum `/Users/`, `/home/` nem o nome do diretório pessoal em `scripts/medicao/`, nem no
+  `git grep` nem na árvore.

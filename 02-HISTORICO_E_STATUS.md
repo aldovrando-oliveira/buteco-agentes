@@ -21169,3 +21169,60 @@ janelas aprovadas, sem reprovado e sem ignorado; a `main` não mudou; VM vazia e
 
 Nenhum nome da baseline sumiu; os casos a mais são só os de apoio (9 + 3 + 3). As classes de prazo do inbox ficaram
 iguais nos dois lados.
+
+## `roteiros-de-medicao` — F4-0 da #357: os roteiros de medição versionados em `scripts/medicao/` (#383)
+
+**Proposta em 15/12/2026, revista e aprovada pelo dono na mesma data (com os dois desvios do texto da #383 e três
+ajustes), implementada em 15/12/2026**, na branch `test/383-roteiros-de-medicao`, sobre `265b468` (merge do PR #382, a
+F3).
+
+- **O primeiro commit da branch** (`5b94d2e`) é a F4 em sete changes e a regra de falha da F4d, acima.
+- **Escopo:** só `scripts/`, `docs/development.md` e os registros. Nenhum arquivo de app, de teste .NET ou do frontend.
+
+**O que entrou:**
+
+- **`scripts/medicao/`:** `suite.sh` (as 12 suítes), `rodada.sh`, `serie.py`, `guarda.py` (tabela de defeitos em
+  JSON), `contagem.py`, `compare-trx.py`, `nomes-trx.py`, `tabela.py`, `ignorados.sh` e `README.md`, sem caminho
+  pessoal. O lock é o mesmo arquivo dos roteiros do cache.
+- **O veredito** ganhou `VAZIA` (nenhum caso executado nunca aprova, nem no guarda nem na série), a contagem de
+  ignorados no rótulo (`APROVADA (1 ignorado)`) e a opção `--ignorado-reprova`, para a F4d (#389).
+- **O guarda conta "pegou" só quando todos os casos nomeados reprovam.** Revertido, os casos nomeados têm de existir
+  e passar, e caso ausente é erro do guarda.
+- **Os dois desvios aprovados da #383:** o `serie.py` no lugar do `serie.sh`, e os guardas g4 e g5 no lugar de "sem a
+  conferência do sha256".
+- **`docs/development.md`:** a seção "Medição de suítes", com os pré-requisitos, exemplos, o que é do Mac e o que muda
+  fora dele.
+- **Testes:** `scripts/tests/test_medicao.py`, com 37 casos. O total de `scripts/` vai de 18 a 55. Também uma linha na
+  `selecao-esperada.md`.
+
+**O que o apply mediu** (design da change, "O que o apply mudou"):
+
+- **Guardas:** g1 a g13 aplicados pelo próprio `guarda.py`, executor `unittest`. Todos deram 3/3 com o defeito e 3/3
+  revertidos, com o sha256 conferido e a árvore idêntica depois de cada um.
+- **Achado do apply:** o xUnit grava o ignorado como `total − executed`, com `notExecuted="0"`. A primeira versão da
+  contagem não via o ignorado do `connectors`. Ela foi corrigida, com teste e o guarda g12.
+- **Equivalência com o `suite-leves.sh` do cache,** no `apps/inbox`:
+  - campos iguais, com a linha `contagem:` a mais;
+  - 371 casos de cada lado;
+  - 1 `postgres:18` em cada;
+  - `compare-trx` sem caso sem par.
+  - A primeira rodada pelo `suite.sh` reprovou 1 caso da intermitente da **#371**, com CPU 100 e load 7,2. O roteiro
+    registrou `REPROVADA (válida)` e saída 6. Ela fica registrada na #371, e a rodada seguinte deu 371/371.
+- **Passos novos,** com a contagem igual ao resumo da ferramenta:
+  - `connectors`: 339 aprovados e 1 ignorado, `APROVADA (1 ignorado)`. Com `--ignorado-reprova`, `REPROVADA (válida;
+    1 ignorado)`;
+  - libs: 6, 126 e 136;
+  - `frontend`: 3500/3500;
+  - `scripts`: verde.
+  - Também a série de fumaça só da baseline.
+- **Levantamento de ignorados na branch:** as duas linhas da #381, e nenhuma outra.
+- **Códigos de saída, um por veredito (revisão do apply, 16/12/2026):** 0 aprovada, 6 reprovada (válida), 7 reprovada
+  pelo `--ignorado-reprova`, 8 inconclusiva, 9 vazia, 10 build. O `suite.sh` e o `rodada.sh` saem com o mais grave
+  (precedência 6, 7, 9, 10, 8). Antes, tudo que não aprovava saía com 6. Tabela no README e no `docs/development.md`,
+  com testes e o guarda g13; o `connectors` com `--ignorado-reprova` sai com 7.
+
+### Para as próximas
+
+- **As changes #384 a #389 usam `scripts/medicao/`**, e não o cache. A F4d roda com `--ignorado-reprova`.
+- **O `ignorados.sh` é indício.** A prova de zero ignorados é a linha `contagem:` de cada estado.
+- **A F4d distingue pelo código:** 6 é suíte que reprovou, 7 é ignorado que reprovou.

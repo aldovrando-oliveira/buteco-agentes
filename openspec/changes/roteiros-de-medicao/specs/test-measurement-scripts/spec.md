@@ -69,6 +69,10 @@ O veredito SHALL trazer a contagem de ignorados quando ela for maior que 0, por 
 uma suíte com ignorado maior que 0 tem veredito `REPROVADA (válida; N ignorados)` e o passo sai com código diferente
 de 0, mesmo com a saída da ferramenta 0 e com qualquer CPU. Sem a opção, o ignorado só aparece no veredito.
 
+Cada veredito SHALL ter o próprio código de saída: 0 `APROVADA`, 6 `REPROVADA (válida)`, 7 reprovada pelo
+`--ignorado-reprova`, 8 `INCONCLUSIVA` e 9 `VAZIA`; um build que falha SHALL sair com 10. O `suite.sh` e o `rodada.sh`
+SHALL sair com o código mais grave dos passos, na precedência 6, 7, 9, 10, 8.
+
 #### Scenario: Reprovação com CPU 100 do início ao fim
 - **WHEN** o código de saída é diferente de 0 e toda amostra da janela tem CPU 100
 - **THEN** o veredito é `REPROVADA (válida)`
@@ -87,7 +91,11 @@ de 0, mesmo com a saída da ferramenta 0 e com qualquer CPU. Sem a opção, o ig
 
 #### Scenario: Ignorado com a opção da F4d
 - **WHEN** a suíte sai com 0, com um caso ignorado, com a opção `--ignorado-reprova`
-- **THEN** o veredito é `REPROVADA (válida; 1 ignorado)` e o passo sai com código diferente de 0
+- **THEN** o veredito é `REPROVADA (válida; 1 ignorado)` e o passo sai com 7
+
+#### Scenario: Suíte que reprovou e ignorado não se confundem
+- **WHEN** um passo reprova com CPU 100 e outro só tem ignorado com a opção `--ignorado-reprova`
+- **THEN** o primeiro sai com 6 e o segundo com 7, e a rodada com os dois sai com 6
 
 ### Requirement: O guarda aplica só o defeito nomeado e devolve o arquivo idêntico
 O `guarda.py` SHALL ler o defeito de um arquivo de tabela passado como argumento, e não do próprio código. Antes de
