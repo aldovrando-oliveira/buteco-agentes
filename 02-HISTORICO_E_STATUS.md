@@ -20520,6 +20520,42 @@ um banco por classe. As rodadas foram alternadas, sobre `49d3d66`, com 6 threads
   - Se alguma reprovar na rodada completa da F4, a causa é corrigida, com guarda, antes de fechar a trilha.
   - A rodada não é repetida até passar.
 
+**A F4 em changes (decisão do dono, 15/12/2026):** uma sub-issue da #357 por change, na ordem F4-0 (#383) → F4b
+(#384) → F4a1 (#385) → F4a2 (#386) → F4c2 (#387) → F4c1 (#388, fecha também a #232) → F4d (#389, fecha a #357 e a #381).
+- **A F4a não promete ganho de tempo.** Depois da F2 e da F3, uma classe D custa só a cópia do template e o host. O
+  motivo da extração é o teste não esconder o que afirma (comentário na #357).
+- **As 24 classes `[MCP]` do `apps/api`** com contêiner próprio ficam fora da F4, com a #378.
+
+**Regra para falha na rodada completa da F4d (#389): decisão do dono, 15/12/2026, registrada antes da rodada**
+(comentários na #357 e na #381):
+
+1. **Toda reprovação conta, com qualquer CPU.**
+   - Não há rodada descartada nem rodada repetida até passar.
+   - A CPU e o estado da VM da rodada ficam registrados.
+   - **É exceção explícita à regra assimétrica**, que só dá a reprovação como válida com CPU 100.
+   - **Motivo:** a decisão de 14/12 (seção 4 da #381) e as 8 ocorrências das intermitentes do `02`, todas com CPU
+     abaixo de 100. Descartar reprovação com CPU baixa esconderia justamente onde a intermitente aparece.
+2. **A classificação de "infraestrutura de fora do repositório" exige evidência.**
+   - A assinatura da issue tem de estar no log da rodada. Exemplos: "proxy already running" com a classe inteira em
+     cerca de 1 ms (#368); exit 137 com o OOM no journal da VM (#370).
+   - Sem a assinatura, a falha é tratada como defeito de teste ou de produção, e o caminho é causa corrigida com guarda.
+3. **Para infraestrutura de fora, conta como correção uma de duas saídas:**
+   - **(a) Mitigação no repositório, com guarda.** A mitigação fica na fixture (`tests/Shared/`) ou no roteiro
+     (`scripts/medicao/`) e reage só àquela assinatura, com limite e registro no log.
+     - **Guarda (convenção 15):** a falha forçada com a mesma assinatura reprova sem a mitigação e passa com ela.
+     - **Prova de que não mascara:** uma falha de outra assinatura, forçada, continua reprovando.
+     - A mitigação entra como change da issue da intermitente, e não dentro da F4d.
+   - **(b) Bloqueio.** Sem mitigação possível no repositório, a F4d não fecha.
+     - A issue da intermitente registra a causa externa e o que destrava (versão do Podman ou do Testcontainers, ou
+       configuração da VM).
+     - Quando destravar, o que mudou vai para o `docs/development.md`, com a versão fixada.
+4. **Depois da correção**, uma nova rodada completa corre sobre a `main` com a correção. Não conta como repetição,
+   porque a árvore mudou.
+   - A rodada que reprovou fica registrada aqui, com a causa e a saída.
+   - Uma nova falha passa pela mesma regra.
+5. **Não contam como correção:** `Skip`, filtro que exclui o caso, nova tentativa genérica (sem assinatura) e aumento de
+   prazo sem causa medida.
+
 ### `tests/InboxOrchestratorRoundTrip` fora da F3 (decisão do dono, 14/12/2026)
 
 - **Fica fora da F3 (#356):** é a suíte da #176, ainda aberta, e a F3 não muda nada nela. Na série do fechamento da F3
@@ -21133,3 +21169,63 @@ janelas aprovadas, sem reprovado e sem ignorado; a `main` não mudou; VM vazia e
 
 Nenhum nome da baseline sumiu; os casos a mais são só os de apoio (9 + 3 + 3). As classes de prazo do inbox ficaram
 iguais nos dois lados.
+
+## `roteiros-de-medicao` — F4-0 da #357: os roteiros de medição versionados em `scripts/medicao/` (#383)
+
+**Proposta em 15/12/2026, revista e aprovada pelo dono na mesma data (com os dois desvios do texto da #383 e três
+ajustes), implementada em 15/12/2026**, na branch `test/383-roteiros-de-medicao`, sobre `265b468` (merge do PR #382, a
+F3).
+
+- **O primeiro commit da branch** (`5b94d2e`) é a F4 em sete changes e a regra de falha da F4d, acima.
+- **Escopo:** só `scripts/`, `docs/development.md` e os registros. Nenhum arquivo de app, de teste .NET ou do frontend.
+
+**O que entrou:**
+
+- **`scripts/medicao/`:** `suite.sh` (as 12 suítes), `rodada.sh`, `serie.py`, `guarda.py` (tabela de defeitos em
+  JSON), `contagem.py`, `compare-trx.py`, `nomes-trx.py`, `tabela.py`, `ignorados.sh` e `README.md`, sem caminho
+  pessoal. O lock é o mesmo arquivo dos roteiros do cache.
+- **O veredito** ganhou `VAZIA` (nenhum caso executado nunca aprova, nem no guarda nem na série), a contagem de
+  ignorados no rótulo (`APROVADA (1 ignorado)`) e a opção `--ignorado-reprova`, para a F4d (#389).
+- **O guarda conta "pegou" só quando todos os casos nomeados reprovam.** Revertido, os casos nomeados têm de existir
+  e passar, e caso ausente é erro do guarda.
+- **Os dois desvios aprovados da #383:** o `serie.py` no lugar do `serie.sh`, e os guardas g4 e g5 no lugar de "sem a
+  conferência do sha256".
+- **`docs/development.md`:** a seção "Medição de suítes", com os pré-requisitos, exemplos, o que é do Mac e o que muda
+  fora dele.
+- **Testes:** `scripts/tests/test_medicao.py`, com 37 casos. O total de `scripts/` vai de 18 a 55. Também uma linha na
+  `selecao-esperada.md`.
+
+**O que o apply mediu** (design da change, "O que o apply mudou"):
+
+- **Guardas:** g1 a g13 aplicados pelo próprio `guarda.py`, executor `unittest`. Todos deram 3/3 com o defeito e 3/3
+  revertidos, com o sha256 conferido e a árvore idêntica depois de cada um.
+- **Achado do apply:** o xUnit grava o ignorado como `total − executed`, com `notExecuted="0"`. A primeira versão da
+  contagem não via o ignorado do `connectors`. Ela foi corrigida, com teste e o guarda g12.
+- **Equivalência com o `suite-leves.sh` do cache,** no `apps/inbox`:
+  - campos iguais, com a linha `contagem:` a mais;
+  - 371 casos de cada lado;
+  - 1 `postgres:18` em cada;
+  - `compare-trx` sem caso sem par.
+  - A primeira rodada pelo `suite.sh` reprovou 1 caso da intermitente da **#371**, com CPU 100 e load 7,2. O roteiro
+    registrou `REPROVADA (válida)` e saída 6. Ela fica registrada na #371, e a rodada seguinte deu 371/371.
+- **Passos novos,** com a contagem igual ao resumo da ferramenta:
+  - `connectors`: 339 aprovados e 1 ignorado, `APROVADA (1 ignorado)`. Com `--ignorado-reprova`, `REPROVADA (válida;
+    1 ignorado)`;
+  - libs: 6, 126 e 136;
+  - `frontend`: 3500/3500;
+  - `scripts`: verde.
+  - Também a série de fumaça só da baseline.
+- **Levantamento de ignorados na branch:** as duas linhas da #381, e nenhuma outra.
+- **Códigos de saída, um por veredito (revisão do apply, 16/12/2026):** 0 aprovada, 6 reprovada (válida), 7 reprovada
+  pelo `--ignorado-reprova`, 8 inconclusiva, 9 vazia, 10 build. O `suite.sh` e o `rodada.sh` saem com o mais grave
+  (precedência 6, 7, 9, 10, 8). Antes, tudo que não aprovava saía com 6. Tabela no README e no `docs/development.md`,
+  com testes e o guarda g13; o `connectors` com `--ignorado-reprova` sai com 7.
+- **Correção na revisão do PR #390 (16/12/2026):** dentro do passo, a reprovação vence o ignorado. Com caso reprovado,
+  o passo sai com 6 (CPU 100) ou 8, mesmo com `--ignorado-reprova`; o 7 fica para o ignorado como único motivo.
+  Teste `test_reprovacao_vence_ignorado` e guarda g14 (14 guardas, todos PROVADO).
+
+### Para as próximas
+
+- **As changes #384 a #389 usam `scripts/medicao/`**, e não o cache. A F4d roda com `--ignorado-reprova`.
+- **O `ignorados.sh` é indício.** A prova de zero ignorados é a linha `contagem:` de cada estado.
+- **A F4d distingue pelo código:** 6 é suíte que reprovou, 7 é ignorado que reprovou.

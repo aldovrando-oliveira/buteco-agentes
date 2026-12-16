@@ -24,6 +24,7 @@ Para o inventário completo de variáveis de ambiente, ver
 - [Autenticação em desenvolvimento](#autenticação-em-desenvolvimento)
 - [Checklists de round-trip manual](#checklists-de-round-trip-manual)
 - [Rodar os testes](#rodar-os-testes)
+- [Medição de suítes](#medição-de-suítes)
 - [Construir as imagens Docker](#construir-as-imagens-docker)
 
 ---
@@ -913,6 +914,85 @@ fechamento é completo.
 
 A expectativa das regras está escrita à parte, em `scripts/tests/selecao-esperada.md`. Ao mudar
 uma regra, mude a tabela primeiro.
+
+---
+
+## Medição de suítes
+
+Os roteiros de `scripts/medicao/` medem suítes, provam guardas pela convenção 15 e comparam rodadas. Foram versionados
+na #383. O que cada um faz e a regra do veredito estão no [`scripts/medicao/README.md`](../scripts/medicao/README.md).
+Aqui ficam o que eles exigem da máquina e como rodar.
+
+**Pré-requisitos:**
+
+- **Podman com a VM de pé.** O `suite.sh` monta o `DOCKER_HOST` a partir do `podman machine inspect`, como na seção
+  [Testcontainers com Podman](#testcontainers-com-podman).
+- **O `npm ci` feito em `apps/frontend`**, antes do passo `frontend`. O roteiro não instala nada: sem o `node_modules`,
+  ele sai com erro.
+- **A VM vazia na largada** (`podman ps -a`). O `rodada.sh` não larga com contêiner de outro dono. Derrube o compose
+  de desenvolvimento antes de medir.
+- **Uma suíte de cada vez.** O lock garante isso entre roteiros. Não rode build nem outra suíte à mão ao mesmo tempo.
+
+**Fixos em todo passo, por motivo do projeto:**
+
+- `TZ=America/Sao_Paulo`: sem ela, o `apps/api` reprova no boot com o fuso `Brazil/East`.
+- `DOTNET_SYSTEM_NET_DISABLEIPV6=1`: o restore do NuGet por IPv6 não conecta nesta rede.
+- `TESTCONTAINERS_RYUK_DISABLED=true`: o Ryuk tenta montar o socket do host, e o Podman no macOS recusa (seção
+  [Testcontainers com Podman](#testcontainers-com-podman)). A limpeza fica com cada fixture.
+
+**Exemplos** (`$WT` é o worktree medido, `$O` a saída):
+
+```bash
+# uma rodada: build e suíte do inbox, com a VM registrada antes e depois
+scripts/medicao/rodada.sh $WT $O/r1 build-inbox inbox
+
+# a rodada completa da F4d (#389): ignorado também reprova
+scripts/medicao/rodada.sh --ignorado-reprova $WT $O/f4d build-api api frontend scripts
+
+# uma série alternada change/baseline, com o critério registrado antes da primeira rodada
+scripts/medicao/serie.py --change $WT_C --baseline $WT_B --base $(git rev-parse --short origin/main) \
+  --suites inbox,rt-crossapp --saida $O/serie --cpu-min 60 --minimo 3 \
+  --conteineres c=postgres:18:1 --conteineres b=postgres:18:1
+
+# um guarda da tabela da change, um defeito por vez
+scripts/medicao/guarda.py openspec/changes/<change>/rascunhos/guardas.json d1 $WT $O/guardas
+
+# o levantamento de ignorados (sai com 1 quando acha)
+scripts/medicao/ignorados.sh
+```
+
+**Códigos de saída** do `suite.sh` e do `rodada.sh`, o mais grave dos passos (a tabela completa, com a dos outros
+roteiros, está no README):
+
+| Código | Significado |
+|---|---|
+| 0 | todo passo aprovado |
+| 6 | `REPROVADA (válida)`: caso reprovado com CPU 100 |
+| 7 | reprovada pelo `--ignorado-reprova` |
+| 8 | `INCONCLUSIVA` |
+| 9 | `VAZIA`: nenhum caso executado |
+| 10 | build que falhou |
+| 2 | argumento inválido |
+| 3 | VM com contêiner de outro dono (`rodada.sh`) |
+| 75 | lock ocupado (`suite.sh`; o `rodada.sh` espera) |
+
+A precedência entre passos é 6, 7, 9, 10, 8. Dentro do passo, a reprovação também vence o ignorado: com caso
+reprovado, o passo sai com 6 ou 8, e o 7 fica para o passo em que o ignorado é o único motivo.
+
+**O que é do Mac:**
+
+- **A CPU** vem do `pmset -g therm` (`CPU_Speed_Limit`). O `suite.sh` espera 100 antes de largar.
+- **O load** vem do `sysctl -n vm.loadavg`. O roteiro espera o de 1 e o de 5 minutos abaixo de 8 (`LOAD_MAX`).
+- **O lock** é o `zsystem flock` do zsh, em `${XDG_CACHE_HOME:-$HOME/.cache}/buteco-agents/suites.lock`.
+- **O relógio da VM** é acertado pelo `podman machine ssh` antes de cada passo, porque ele atrasa. O `free -m` da VM
+  também vem por ele.
+
+**Fora do Mac:**
+
+- Sem `pmset`, a CPU é registrada como `n/d`, e a espera por CPU é pulada.
+- O load vem do `/proc/loadavg`.
+- Uma reprovação sem medida de CPU é `INCONCLUSIVA`, nunca `REPROVADA (válida)`.
+- As séries e os guardas das changes continuam sendo rodados no Mac, onde a regra assimétrica tem a CPU para decidir.
 
 ---
 

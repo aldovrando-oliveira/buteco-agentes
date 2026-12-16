@@ -30,6 +30,7 @@ que não existe na árvore conta como apagado.
 | `.gitignore` | — | linha 1: só o da raiz; nenhum teste o lê, e os testes do script, de todo plano, cobrem a lista de arquivos que ele muda |
 | `apps/frontend/.gitignore` | FE-INTEIRO | linha 7: o `.gitignore` de dentro de um app não é o da raiz |
 | `scripts/check-docs.py` | — | linha 8: os testes do script já estão em todo plano |
+| `scripts/medicao/suite.sh` | — | linha 8: os roteiros de medição (#383) não acrescentam passo; os testes deles estão no `scripts-testes`, de todo plano |
 | `apps/api/src/Buteco.Api/Program.cs` | `Buteco.Api.Tests`, `CrossAppTaskStoreCompatibility.Tests`, `InboxOrchestratorRoundTrip.Tests`, `ApiConnectorsRoundTrip.Tests` | linha 2: o api e os três de `tests/` que o referenciam |
 | `apps/api/tests/Buteco.Api.Tests/AgentEndpointsTests.cs` | `Buteco.Api.Tests`, `CrossAppTaskStoreCompatibility.Tests`, `InboxOrchestratorRoundTrip.Tests`, `ApiConnectorsRoundTrip.Tests` | linha 2: o app inteiro, inclusive o `tests/` dele |
 | `apps/api/README.md` | `Buteco.Api.Tests`, `CrossAppTaskStoreCompatibility.Tests`, `InboxOrchestratorRoundTrip.Tests`, `ApiConnectorsRoundTrip.Tests` | linha 2: `.md` dentro de app não é documentação |

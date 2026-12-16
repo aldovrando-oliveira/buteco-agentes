@@ -15,6 +15,14 @@ o versionamento segue
 
 ## [Unreleased]
 
+### Added
+
+- **Roteiros de medição de suítes versionados em `scripts/medicao/`** (#383, F4-0 da #357). Rodada, série, guarda
+  pela convenção 15 com a tabela de defeitos em JSON, comparação por nome e levantamento de ignorados, para as 12
+  suítes do repositório e sem caminho pessoal. O veredito ganhou `VAZIA` (nenhum caso executado nunca aprova), a
+  contagem de ignorados, a opção `--ignorado-reprova` e um código de saída por veredito (6 reprovada, 7 ignorado,
+  8 inconclusiva, 9 vazia). Também a seção "Medição de suítes" no `docs/development.md`.
+
 ## [1.2.0] - 2026-12-11
 
 ### Added
