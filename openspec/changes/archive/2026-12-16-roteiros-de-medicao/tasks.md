@@ -123,5 +123,5 @@
   `pior`, o `suite.sh` e o `rodada.sh` com o mais grave, a tabela no README e no `docs/development.md`, os testes
   (`test_suite_codigo_por_veredito_cli`, `test_saida_ignorado_separada_da_reprovacao`, `test_saida_codigos_distintos`,
   `test_pior_precedencia`) e o guarda g13; g2, g3, g9, g11 e g12 refeitos com as linhas novas.
-- [ ] 6.3 Docs da change escritos antes do archive. Archive com sync da `test-measurement-scripts`, depois push e PR
+- [x] 6.3 Docs da change escritos antes do archive. Archive com sync da `test-measurement-scripts`, depois push e PR
   com `Closes #383`. A issue vai para In review.
