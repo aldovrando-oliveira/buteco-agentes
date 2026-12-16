@@ -74,8 +74,10 @@ uma suíte com ignorado maior que 0 tem veredito `REPROVADA (válida; N ignorado
 de 0, mesmo com a saída da ferramenta 0 e com qualquer CPU. Sem a opção, o ignorado só aparece no veredito.
 
 Cada veredito SHALL ter o próprio código de saída: 0 `APROVADA`, 6 `REPROVADA (válida)`, 7 reprovada pelo
-`--ignorado-reprova`, 8 `INCONCLUSIVA` e 9 `VAZIA`; um build que falha SHALL sair com 10. O `suite.sh` e o `rodada.sh`
-SHALL sair com o código mais grave dos passos, na precedência 6, 7, 9, 10, 8.
+`--ignorado-reprova` sem caso reprovado, 8 `INCONCLUSIVA` e 9 `VAZIA`; um build que falha SHALL sair com 10. O `suite.sh` e o `rodada.sh`
+SHALL sair com o código mais grave dos passos, na precedência 6, 7, 9, 10, 8. Dentro do mesmo passo, a reprovação
+SHALL vencer o ignorado: com caso reprovado, o veredito SHALL seguir a regra assimétrica (6 com CPU 100, 8 sem ela)
+mesmo com `--ignorado-reprova`, e o rótulo SHALL continuar mostrando os ignorados.
 
 #### Scenario: Reprovação com CPU 100 do início ao fim
 - **WHEN** o código de saída é diferente de 0 e toda amostra da janela tem CPU 100
@@ -100,6 +102,11 @@ SHALL sair com o código mais grave dos passos, na precedência 6, 7, 9, 10, 8.
 #### Scenario: Suíte que reprovou e ignorado não se confundem
 - **WHEN** um passo reprova com CPU 100 e outro só tem ignorado com a opção `--ignorado-reprova`
 - **THEN** o primeiro sai com 6 e o segundo com 7, e a rodada com os dois sai com 6
+
+#### Scenario: Ignorado e reprovado no mesmo passo
+- **WHEN** um passo tem um caso ignorado e um caso reprovado, com CPU 100 do início ao fim, com a opção `--ignorado-reprova`
+- **THEN** o veredito é `REPROVADA (válida; 1 ignorado)` e o passo sai com 6, não com 7
+- **AND** com uma amostra abaixo de 100, o veredito é `INCONCLUSIVA (1 ignorado)` e o passo sai com 8
 
 ### Requirement: O guarda aplica só o defeito nomeado e devolve o arquivo idêntico
 O `guarda.py` SHALL ler o defeito de um arquivo de tabela passado como argumento, e não do próprio código. Antes de

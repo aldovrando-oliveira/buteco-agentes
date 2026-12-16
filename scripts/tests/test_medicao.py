@@ -141,11 +141,15 @@ class Suite(Temp):
         falha, ign, vazio = self.tmp / "falha.trx", self.tmp / "ign.trx", self.tmp / "vazio.trx"
         falha.write_text(trx([("A.um", "Passed"), ("A.dois", "Failed")]))
         ign.write_text(trx([("A.um", "Passed"), ("A.dois", "NotExecuted")]))
+        ambos = self.tmp / "ambos.trx"
+        ambos.write_text(trx([("A.um", "Passed"), ("A.dois", "Failed"), ("A.tres", "NotExecuted")]))
         vazio.write_text(trx([]))
         casos = [
             (["0", cem, ign], 0, "APROVADA (1 ignorado)"),
             (["1", cem, falha], 6, "REPROVADA (válida)"),
             (["0", cem, ign, "--ignorado-reprova"], 7, "REPROVADA (válida; 1 ignorado)"),
+            (["1", cem, ambos, "--ignorado-reprova"], 6, "REPROVADA (válida; 1 ignorado)"),
+            (["1", setenta, ambos, "--ignorado-reprova"], 8, "INCONCLUSIVA (1 ignorado)"),
             (["1", setenta, falha], 8, "INCONCLUSIVA"),
             (["0", cem, vazio], 9, "VAZIA"),
         ]
@@ -219,13 +223,23 @@ class Veredito(unittest.TestCase):
         """O --ignorado-reprova sai com 7; a suíte que reprovou, com 6, com ou sem ignorado no rótulo."""
         c = contagem.Contagem(10, 9, 0, 1)
         r = contagem.veredito(0, ["70"], c, ignorado_reprova=True)
-        self.assertEqual(contagem.saida(r, c, ignorado_reprova=True), 7)
+        self.assertEqual(contagem.saida(r, 0), 7)
         f = contagem.Contagem(10, 8, 1, 1)
         r = contagem.veredito(1, ["100"], f)
-        self.assertEqual((r, contagem.saida(r, f)), ("REPROVADA (válida; 1 ignorado)", 6))
+        self.assertEqual((r, contagem.saida(r, 1)), ("REPROVADA (válida; 1 ignorado)", 6))
+
+    def test_reprovacao_vence_ignorado(self):
+        """Com --ignorado-reprova, ignorado e caso reprovado no mesmo passo: a reprovação decide (6 ou 8), não o 7."""
+        f = contagem.Contagem(10, 8, 1, 1)
+        r = contagem.veredito(1, ["100", "100"], f, ignorado_reprova=True)
+        self.assertEqual((r, contagem.saida(r, 1)), ("REPROVADA (válida; 1 ignorado)", 6))
+        r = contagem.veredito(1, ["100", "70"], f, ignorado_reprova=True)
+        self.assertEqual((r, contagem.saida(r, 1)), ("INCONCLUSIVA (1 ignorado)", 8))
+        r = contagem.veredito(1, ["n/d"], f, ignorado_reprova=True)
+        self.assertEqual((r, contagem.saida(r, 1)), ("INCONCLUSIVA (1 ignorado)", 8))
 
     def test_saida_codigos_distintos(self):
-        codigos = {contagem.saida(r, self.UM) for r in ("APROVADA", "REPROVADA (válida)", "INCONCLUSIVA", "VAZIA")}
+        codigos = {contagem.saida(r, 1) for r in ("APROVADA", "REPROVADA (válida)", "INCONCLUSIVA", "VAZIA")}
         codigos.add(contagem.SAIDAS["IGNORADO"])
         codigos.add(contagem.SAIDAS["BUILD"])
         self.assertEqual(codigos, {0, 6, 7, 8, 9, 10})

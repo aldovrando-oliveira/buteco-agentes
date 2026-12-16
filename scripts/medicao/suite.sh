@@ -10,7 +10,8 @@
 #      rt-crossapp rt-inbox rt-connectors frontend scripts
 #
 # Cada passo tem o código do veredito (0 APROVADA, 6 REPROVADA válida, 7 reprovada pelo --ignorado-reprova,
-# 8 INCONCLUSIVA, 9 VAZIA, 10 build falhou; tabela no contagem.py e no README). O suite.sh sai com o mais grave dos
+# 8 INCONCLUSIVA, 9 VAZIA, 10 build falhou; tabela no contagem.py e no README). No mesmo passo, a reprovação vence o
+# ignorado: com caso reprovado, sai com 6 (CPU 100) ou 8, nunca com 7. O suite.sh sai com o mais grave dos
 # passos (precedência 6, 7, 9, 10, 8), com 75 com o lock ocupado e com 2 com argumento inválido. O lock é ${XDG_CACHE_HOME:-$HOME/.cache}/buteco-agents/suites.lock, o mesmo dos roteiros antigos.
 # Fora do Mac (sem pmset), a CPU é "n/d", a espera por CPU é pulada e reprovação é INCONCLUSIVA.
 set -u

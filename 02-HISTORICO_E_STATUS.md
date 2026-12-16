@@ -21220,6 +21220,9 @@ F3).
   pelo `--ignorado-reprova`, 8 inconclusiva, 9 vazia, 10 build. O `suite.sh` e o `rodada.sh` saem com o mais grave
   (precedência 6, 7, 9, 10, 8). Antes, tudo que não aprovava saía com 6. Tabela no README e no `docs/development.md`,
   com testes e o guarda g13; o `connectors` com `--ignorado-reprova` sai com 7.
+- **Correção na revisão do PR #390 (16/12/2026):** dentro do passo, a reprovação vence o ignorado. Com caso reprovado,
+  o passo sai com 6 (CPU 100) ou 8, mesmo com `--ignorado-reprova`; o 7 fica para o ignorado como único motivo.
+  Teste `test_reprovacao_vence_ignorado` e guarda g14 (14 guardas, todos PROVADO).
 
 ### Para as próximas
 

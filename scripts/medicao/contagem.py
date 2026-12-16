@@ -16,7 +16,8 @@ uso:
 Códigos de saída do veredito, um por resultado, para a F4d separar a suíte que reprovou do ignorado que reprovou:
   0  APROVADA
   6  REPROVADA (válida): reprovação com CPU 100 do início ao fim
-  7  REPROVADA pelo --ignorado-reprova: ignorado > 0 (a regra 2 vem antes do exit, então vale mesmo com caso reprovado)
+  7  REPROVADA pelo --ignorado-reprova: ignorado > 0 e nenhuma reprovação. Com caso reprovado também, a reprovação
+     vence: 6 com CPU 100, 8 sem ela, e o rótulo continua mostrando os ignorados
   8  INCONCLUSIVA
   9  VAZIA: nenhum caso executado
   10 build falhou (só no suite.sh)
@@ -155,18 +156,19 @@ def ler_cpu(arquivo: Path) -> list[str]:
 
 
 def veredito(exit_code: int, cpus: list[str], c: Contagem, ignorado_reprova: bool = False) -> str:
-    """A regra da D4, na ordem: VAZIA; ignorado com a opção; exit 0; reprovação com CPU 100; inconclusiva."""
+    """A regra da D4, na ordem: VAZIA; reprovação com CPU 100; reprovação sem CPU 100 (inconclusiva); ignorado com a
+    opção; aprovada. A reprovação vence o ignorado dentro do passo, como entre passos."""
     qualif: list[str] = []
     if c.executados == 0:
         base = "VAZIA"
+    elif exit_code != 0 and cpus and all(v.isdigit() for v in cpus) and min(int(v) for v in cpus) >= 100:
+        base, qualif = "REPROVADA", ["válida"]
+    elif exit_code != 0:
+        base = "INCONCLUSIVA"
     elif ignorado_reprova and c.ignorados > 0:
         base, qualif = "REPROVADA", ["válida"]
-    elif exit_code == 0:
-        base = "APROVADA"
-    elif cpus and all(v.isdigit() for v in cpus) and min(int(v) for v in cpus) >= 100:
-        base, qualif = "REPROVADA", ["válida"]
     else:
-        base = "INCONCLUSIVA"
+        base = "APROVADA"
     if c.ignorados > 0:
         qualif.append(f"{c.ignorados} ignorado" + ("s" if c.ignorados > 1 else ""))
     return base + (f" ({'; '.join(qualif)})" if qualif else "")
@@ -179,10 +181,11 @@ def aprovada(rotulo: str) -> bool:
 PRECEDENCIA = (6, 7, 9, 10, 8)
 
 
-def saida(rotulo: str, c: Contagem, ignorado_reprova: bool = False) -> int:
-    """O código de saída do veredito: o do rótulo, e 7 quando a reprovação veio do --ignorado-reprova (regra 2 da D4)."""
+def saida(rotulo: str, exit_code: int) -> int:
+    """O código de saída do veredito: o do rótulo, e 7 quando a reprovação veio do --ignorado-reprova, que é a única
+    `REPROVADA` com exit 0 (a reprovação da ferramenta vence o ignorado e sai com 6)."""
     base = rotulo.split(" (")[0]
-    if base == "REPROVADA" and ignorado_reprova and c.ignorados > 0:
+    if base == "REPROVADA" and exit_code == 0:
         return SAIDAS["IGNORADO"]
     return SAIDAS[base]
 
@@ -211,7 +214,7 @@ def main(argv: list[str]) -> int:
         c, ign = contar(argv[3], Path(argv[4])), "--ignorado-reprova" in argv[5:]
         rotulo = veredito(int(argv[1]), ler_cpu(Path(argv[2])), c, ign)
         print(rotulo)
-        return saida(rotulo, c, ign)
+        return saida(rotulo, int(argv[1]))
     if len(argv) >= 2 and argv[0] == "pior" and all(re.fullmatch(r"\d+", x) for x in argv[1:]):
         print(pior([int(x) for x in argv[1:]]))
         return 0

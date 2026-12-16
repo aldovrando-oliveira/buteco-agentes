@@ -976,7 +976,8 @@ roteiros, está no README):
 | 3 | VM com contêiner de outro dono (`rodada.sh`) |
 | 75 | lock ocupado (`suite.sh`; o `rodada.sh` espera) |
 
-A precedência entre passos é 6, 7, 9, 10, 8.
+A precedência entre passos é 6, 7, 9, 10, 8. Dentro do passo, a reprovação também vence o ignorado: com caso
+reprovado, o passo sai com 6 ou 8, e o 7 fica para o passo em que o ignorado é o único motivo.
 
 **O que é do Mac:**
 

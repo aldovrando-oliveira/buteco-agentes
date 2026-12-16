@@ -35,10 +35,13 @@ Em ordem:
 
 1. **Nenhum caso executado** (aprovados + reprovados = 0) → `VAZIA`. Vale com qualquer exit e qualquer CPU, e nunca
    conta como aprovada. Isso inclui resultado ausente e o caso em que todo caso foi ignorado.
-2. **`--ignorado-reprova` com ignorado > 0** → `REPROVADA (válida)`. É a opção da F4d (#389).
-3. **Exit 0** → `APROVADA`.
-4. **Exit ≠ 0 com CPU 100 em toda amostra** → `REPROVADA (válida)`.
-5. **Qualquer outro caso** → `INCONCLUSIVA`. Inclui a CPU `n/d`, fora do Mac.
+2. **Exit ≠ 0 com CPU 100 em toda amostra** → `REPROVADA (válida)`.
+3. **Exit ≠ 0 sem CPU 100 do início ao fim** → `INCONCLUSIVA`. Inclui a CPU `n/d`, fora do Mac.
+4. **Exit 0 com `--ignorado-reprova` e ignorado > 0** → `REPROVADA (válida)`. É a opção da F4d (#389).
+5. **Exit 0** → `APROVADA`.
+
+A reprovação vence o ignorado dentro do passo, como entre passos: um passo com caso ignorado e caso reprovado é
+decidido pela reprovação, e o rótulo continua mostrando os ignorados, por exemplo `REPROVADA (válida; 1 ignorado)`.
 
 Com ignorado, o rótulo leva a contagem: `APROVADA (1 ignorado)`.
 
@@ -59,8 +62,8 @@ Cada veredito tem o seu código. O `suite.sh` e o `rodada.sh` saem com o mais gr
 | 75 | lock ocupado (o `rodada.sh` espera) | `suite.sh` |
 
 - **Precedência** entre passos: 6, 7, 9, 10, 8. Um código fora da tabela vem antes de todos.
-- Com `--ignorado-reprova`, o ignorado vem antes do exit: uma suíte com ignorado e caso reprovado sai com 7. A
-  contagem de reprovados fica na linha `contagem:` do estado.
+- O 7 é só para o passo em que o ignorado é o único motivo. Com caso reprovado também, sai com 6 (CPU 100) ou 8
+  (sem ela), com ou sem `--ignorado-reprova`.
 - O `guarda.py` sai com 0 (provado), 1 (não provado, inclusive com caso nomeado ausente) ou 2. O `serie.py` sai com 0, 3, 4 (a `main` mudou no binário ou o
   worktree não confere) ou 5 (rodada `VAZIA` ou reprovação com CPU 100). O `ignorados.sh` sai com 0, 1 (achou) ou 2.
 

@@ -125,7 +125,8 @@ O mapa ganha `connectors`, `libs-provider-catalog`, `libs-outbound-destinations`
   - O `suite.sh` e o `rodada.sh` saem com o mais grave dos passos, pelo `contagem.py pior`, na precedência 6, 7, 9,
     10, 8. Um código fora da tabela vem antes de todos. O 2, o 3 e o 75 continuam como estavam.
   - Com a opção, a regra 2 vem antes do exit: uma suíte com ignorado e com caso reprovado sai com 7. A contagem de
-    reprovados fica na linha `contagem:`.
+    reprovados fica na linha `contagem:`. **Corrigido depois do archive (revisão do PR #390, 16/12/2026):** ver a
+    nota no fim deste documento.
   - O de hoje saía sempre com 0. A série e o guarda leem o estado, e não o código.
 - **Sem `pmset`** (fora do Mac), a amostra é `n/d`.
   - A espera por CPU 100 é pulada, e a por load continua (`/proc/loadavg` ou `sysctl`).
@@ -426,3 +427,27 @@ A tabela registra essa rodada (saídas em `~/.cache/buteco-agents/roteiros-de-me
   passam: 55 testes de `scripts/` OK.
 - **Caminho pessoal (6.2):** nenhum `/Users/`, `/home/` nem o nome do diretório pessoal em `scripts/medicao/`, nem no
   `git grep` nem na árvore.
+
+## Correção depois do archive: a reprovação vence o ignorado (revisão do PR #390, 16/12/2026)
+
+O texto acima registra a regra como foi arquivada, e fica como está. Na revisão do PR, o dono apontou que, com
+`--ignorado-reprova`, um passo com caso ignorado **e** caso reprovado saía com 7: a reprovação ficava escondida atrás
+do ignorado. A regra passou a ser a mesma dentro do passo e entre passos, a reprovação vence:
+
+1. nenhum caso executado → `VAZIA` (9);
+2. exit ≠ 0 com CPU 100 em toda amostra → `REPROVADA (válida)` (6);
+3. exit ≠ 0 sem CPU 100 → `INCONCLUSIVA` (8);
+4. exit 0, `--ignorado-reprova` e ignorado > 0 → `REPROVADA (válida)` (7);
+5. exit 0 → `APROVADA` (0).
+
+- O rótulo continua mostrando os ignorados: `REPROVADA (válida; 1 ignorado)`, `INCONCLUSIVA (1 ignorado)`.
+- O código 7 sai da `contagem.saida` pelo exit: a única `REPROVADA` com exit 0 é a do ignorado.
+- **Teste:** `test_reprovacao_vence_ignorado` (CPU 100 → 6; CPU 70 e `n/d` → 8), mais dois casos na
+  `test_suite_codigo_por_veredito_cli`. A suíte de `scripts/` vai a 60 testes.
+- **Guarda g14:** o ignorado avaliado antes da reprovação, como no texto arquivado. Faz o
+  `test_reprovacao_vence_ignorado` reprovar.
+- **Guardas refeitos pelo `guarda.py`** sobre o `contagem.py` novo (sha256 `86ea44093888`): g2, g3 (trecho novo,
+  com o `exit_code != 0`), g9, g11, g12, g13 e g14, todos 3/3 com o defeito e 3/3 revertidos, `git status` idêntico.
+  Saídas em `~/.cache/buteco-agents/roteiros-de-medicao/guardas-reprovacao-vence/`.
+- A spec viva `test-measurement-scripts` ganhou o cenário "Ignorado e reprovado no mesmo passo". O delta arquivado fica
+  como foi.
