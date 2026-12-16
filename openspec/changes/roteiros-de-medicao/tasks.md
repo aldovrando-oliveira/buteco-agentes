@@ -20,7 +20,9 @@
   - a regra de falha da F4d em comentário na #357 e na #381, e no `02` (`5b94d2e`, primeiro commit desta branch).
 - [x] 0.3 (repo) A branch é `test/383-roteiros-de-medicao`, no worktree `.claude/worktrees/roteiros-de-medicao`, sobre
   `265b468` (= `origin/main`).
-- [ ] 0.4 (repo) Revisão da proposta pelo dono, com os dois desvios do texto da #383 (design, Open Questions).
+- [x] 0.4 (repo) Revisão da proposta pelo dono (15/12/2026): aprovada com os dois desvios do texto da #383, e com três
+  ajustes antes do apply, já na spec e no design: `VAZIA` (D4), os casos nomeados do guarda, decididos como todos
+  (D5), e os ignorados no veredito com `--ignorado-reprova` (D4, D7).
 - [ ] 0.5 (repo) Imediatamente antes do apply: PRs abertos, branches e worktrees. Se a `main` avançou, merge (não
   rebase).
 
@@ -31,22 +33,28 @@
   - a recusa de passo desconhecido antes do lock;
   - o subcomando `veredito`;
   - a CPU `n/d` sem `pmset`;
-  - a conferência do `node_modules` no `frontend`.
-- [ ] 1.2 `scripts/medicao/contagem.py`, para os formatos `.trx`, JUnit e `unittest` (D3).
-- [ ] 1.3 `scripts/medicao/rodada.sh`, a partir do `356-rodada.sh`, sem caminho fixo.
+  - a conferência do `node_modules` no `frontend`;
+  - `VAZIA`, os ignorados no rótulo, `--ignorado-reprova` e o código de saída 6 (D4).
+- [ ] 1.2 `scripts/medicao/contagem.py`, para os formatos `.trx`, JUnit e `unittest` (D3): `contar`, `resultados` e
+  `veredito`.
+- [ ] 1.3 `scripts/medicao/rodada.sh`, a partir do `356-rodada.sh`, sem caminho fixo, repassando o
+  `--ignorado-reprova`.
 - [ ] 1.4 `scripts/medicao/serie.py`, a partir do `355-fechamento.py` e do `356-serie.sh` (D6):
-  - as funções de parada pela `main`, de rodada comparável e de alternância, importáveis.
+  - as funções de parada pela `main`, de rodada comparável e de alternância, importáveis;
+  - a rodada `VAZIA` não comparável, com parada.
 - [ ] 1.5 `scripts/medicao/guarda.py`, a partir do `356-guarda.py` (D5):
   - a tabela JSON;
   - o executor por `MEDICAO_RODADA` e o executor `unittest`;
-  - a restauração no `finally`, com sha256 e `os.utime`.
+  - a restauração no `finally`, com sha256 e `os.utime`;
+  - os casos nomeados: todos reprovam com o defeito, todos existem e passam revertido, ausente é erro, `VAZIA` não
+    conta (D5).
 - [ ] 1.6 `scripts/medicao/compare-trx.py`, `nomes-trx.py` e `tabela.py`, sem mudança de comportamento, só sem
   caminho fixo.
-- [ ] 1.7 `scripts/medicao/ignorados.sh` (D7).
+- [ ] 1.7 `scripts/medicao/ignorados.sh` (D7), com o `runIf` e o `.skip()` de contexto.
 - [ ] 1.8 `scripts/medicao/README.md`:
   - o que é cada roteiro e o uso;
   - o que ficou no cache e por quê (proposta, "Roteiros do cache que ficam fora");
-  - o limite do `ignorados.sh` (design, Risks).
+  - o limite do `ignorados.sh` (design, Risks): a prova final é a contagem do `.trx`/JUnit/`unittest`, e não o grep.
 
 ## 2. Testes de scripts/ (scripts)
 
@@ -61,7 +69,7 @@
 
 ## 3. Guardas pela convenção 15 (scripts; defeitos temporários só em `scripts/`)
 
-- [ ] 3.1 A tabela JSON dos guardas g1 a g8 (design, D8) em `rascunhos/`, com os trechos conferidos contra os
+- [ ] 3.1 A tabela JSON dos guardas g1 a g11 (design, D8) em `rascunhos/`, com os trechos conferidos contra os
   arquivos de 1.x.
 - [ ] 3.2 Cada guarda pelo `guarda.py`, com o executor `unittest`, um de cada vez:
   - o teste nomeado reprova com o defeito;

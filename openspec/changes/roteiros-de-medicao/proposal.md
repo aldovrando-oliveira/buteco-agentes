@@ -24,18 +24,26 @@ muda.**
   hoje.
   - **`suite.sh`**, vindo do `suite-leves.sh`:
     - lock, espera por CPU e load, amostragem, `podman events` e veredito assimétrico, como hoje;
-    - o mapa passa a cobrir as **12 suítes** do repositório: as dez .NET, `apps/frontend` e `scripts/`.
+    - o mapa passa a cobrir as **12 suítes** do repositório: as dez .NET, `apps/frontend` e `scripts/`;
+    - **suíte sem caso executado tem veredito próprio, `VAZIA`**, que nunca é `APROVADA`, também no guarda e na série;
+    - **o veredito traz a contagem de ignorados** (`APROVADA (1 ignorado)`), e a opção `--ignorado-reprova`, para a
+      F4d, faz ignorado > 0 reprovar o passo.
   - **`rodada.sh`**, vindo do `356-rodada.sh`: o estado da VM antes e depois, e não larga com contêiner de outro dono.
-  - **`serie.sh`**, vindo do `356-serie.sh`, do `356-baseline.sh` e do `355-fechamento.py`:
+  - **`serie.py`**, vindo do `356-serie.sh`, do `356-baseline.sh` e do `355-fechamento.py` (desvio do nome da #383,
+    aprovado pelo dono: em Python, as decisões da série são testáveis sem suíte):
     - série alternada entre change e baseline, ou só a baseline;
     - critério de rodada comparável por argumento;
     - para se a `main` mudar no binário.
   - **`guarda.py`**, vindo do `354-guarda.py` ao `356-guarda.py`:
     - o motor fica no repositório;
-    - a tabela de defeitos é um arquivo JSON da change, passado como argumento.
+    - a tabela de defeitos é um arquivo JSON da change, passado como argumento;
+    - com o defeito, a rodada só "pegou" se **todos** os casos nomeados na tabela reprovaram, e não outro caso
+      qualquer; revertido, os casos nomeados têm de existir no resultado e passar. Caso nomeado ausente é erro do
+      guarda.
   - **`compare-trx.py`, `nomes-trx.py` e `tabela.py`.**
-  - **`ignorados.sh`:** o levantamento de ignorados da #381, nas três famílias (.NET, `apps/frontend` e `scripts/`). Sai
-    com código diferente de 0, e a lista, quando acha algo.
+  - **`ignorados.sh`:** o levantamento de ignorados da #381, nas três famílias (.NET, `apps/frontend` e `scripts/`),
+    com o `runIf` e o `.skip()` de contexto do vitest. Sai com código diferente de 0, e a lista, quando acha algo. É
+    indício: a prova é a contagem de ignorados no `.trx`, no JUnit ou no `unittest`.
   - **`README.md`:** o que é cada roteiro, e o que ficou fora e por quê.
 - **`docs/development.md`, seção nova "Medição de suítes":**
   - como rodar uma rodada, uma série, um guarda e o levantamento;

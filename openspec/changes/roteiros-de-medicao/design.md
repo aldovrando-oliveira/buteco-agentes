@@ -87,17 +87,32 @@ O mapa ganha `connectors`, `libs-provider-catalog`, `libs-outbound-destinations`
 - **`build-<s>`** existe só para as .NET.
 - **O `frontend` exige o `npm ci` feito antes.** O roteiro confere `apps/frontend/node_modules` e sai com erro nomeado,
   em vez de instalar por conta própria.
-- **`contagem.py <tipo> <arquivo>`** devolve `total aprovados reprovados ignorados` para os três formatos. O
-  `suite.sh` grava isso no estado. É a mesma função que os testes exercitam.
+- **`contagem.py`** lê os três formatos (`trx`, `junit`, `unittest`), só com a biblioteca padrão:
+  - `contagem.py contar <tipo> <arquivo>` devolve `total aprovados reprovados ignorados`. O `suite.sh` grava isso no
+    estado, na linha `contagem:`. Arquivo ausente ou ilegível é total 0 (e o veredito vira `VAZIA`, D4).
+  - `contagem.py resultados <tipo> <arquivo>` devolve uma linha por caso, `resultado<TAB>nome`, com o resultado
+    normalizado para `Passed`, `Failed` ou `NotExecuted`. É o que o guarda lê (D5), em qualquer executor.
+  - `contagem.py veredito …` é a regra da D4. As três são funções importáveis, as mesmas que os testes exercitam.
 - **Passo desconhecido:** é recusado antes do lock, sem tocar em VM nem em suíte.
 
 ### D4. Veredito e CPU
 
-- **O veredito vira o subcomando `suite.sh veredito <exit> <arquivo-cpu>`.** O laço o usa, e os testes também.
-- **Regra, igual à de hoje:**
-  - exit 0 → `APROVADA`;
-  - exit ≠ 0 e todas as amostras com 100 → `REPROVADA (válida)`;
-  - qualquer outro caso → `INCONCLUSIVA`.
+- **O veredito vira o subcomando `suite.sh veredito <exit> <arquivo-cpu> <tipo> <resultado> [--ignorado-reprova]`**,
+  que chama o `contagem.py veredito`. O laço o usa, e os testes também.
+- **Regra, a de hoje mais dois pontos novos (ajustes do dono na revisão, 15/12/2026):**
+  1. nenhum caso executado (aprovados + reprovados = 0) → `VAZIA`, com qualquer exit e qualquer CPU. Total 0 e "todos
+     ignorados" caem aqui. `VAZIA` nunca é `APROVADA`;
+  2. com `--ignorado-reprova` e ignorados > 0 → `REPROVADA (válida)`, com qualquer exit e qualquer CPU, e o passo sai
+     com 6. O ignorado é contado no arquivo de resultado, e não depende de CPU, por isso a reprovação é válida;
+  3. exit 0 → `APROVADA`;
+  4. exit ≠ 0 e todas as amostras com 100 → `REPROVADA (válida)`;
+  5. qualquer outro caso → `INCONCLUSIVA`.
+- **Ignorados no rótulo:** com ignorados > 0, o veredito leva a contagem, `APROVADA (1 ignorado)`,
+  `INCONCLUSIVA (2 ignorados)`, `REPROVADA (válida; 1 ignorado)`.
+  - A F4d (#389) roda com `--ignorado-reprova`. O `rodada.sh` repassa a opção ao `suite.sh`.
+- **Código de saída do passo:** o `suite.sh` sai com 0 quando todos os passos são `APROVADA`, e com 6 quando algum não
+  é (`VAZIA`, reprovação ou inconclusiva). O de hoje saía sempre com 0. A série e o guarda leem o estado, e não o
+  código.
 - **Sem `pmset`** (fora do Mac), a amostra é `n/d`.
   - A espera por CPU 100 é pulada, e a por load continua (`/proc/loadavg` ou `sysctl`).
   - Uma reprovação sem medida de CPU é `INCONCLUSIVA`, nunca `REPROVADA (válida)`.
@@ -129,6 +144,18 @@ O mapa ganha `connectors`, `libs-provider-catalog`, `libs-outbound-destinations`
   7. A linha `RESULTADO`.
 - **Rodada válida no guarda:** CPU 100 do início ao fim, como nas F2 a F3. A tabela pode trocar o limiar (`cpu_min`)
   se uma change decidir outro.
+- **Os casos nomeados (ajuste do dono na revisão, 15/12/2026).** A decisão é **todos**, a mesma do `356-guarda.py`:
+  - **com o defeito, "pegou"** só quando cada caso de `casos` tem ao menos um resultado `Failed`. Uma `Theory` conta
+    se ao menos uma linha dela reprova. Reprovação de caso fora da lista fica registrada (`outros reprovados: …`), mas
+    não conta, nem para pegar nem para descartar a rodada;
+  - **revertido, "verde"** só com exit 0, caso executado, e todo resultado dos casos de `casos` `Passed`;
+  - **caso nomeado ausente** do resultado é erro do guarda (`ERRO: caso nomeado ausente: <nome>`), e a rodada não conta
+    como "pegou" nem como verde. Um filtro errado ou um caso renomeado não vira verde por omissão;
+  - **rodada `VAZIA`** (D4) não conta como "pegou" nem como verde;
+  - **casamento do nome:** o nome do resultado, sem os argumentos e com o GUID normalizado, é igual ao caso ou termina
+    em `.` + caso. Caso com `(` casa o nome inteiro.
+  - Por que todos, e não ao menos um: a tabela nomeia os casos que provam o defeito. Se um deles passa com o defeito,
+    ele não prova o que a tabela diz, e isso é o que o guarda tem de mostrar.
 - **O executor de rodada** é o `rodada.sh` vizinho, ou o que `MEDICAO_RODADA` apontar. Os testes passam um executor
   falso, que grava estado e `.trx` de exemplo. Assim provam a aplicação, a restauração e a contagem sem build nem
   contêiner.
@@ -148,6 +175,7 @@ O mapa ganha `connectors`, `libs-provider-catalog`, `libs-outbound-destinations`
 - **O critério vai para o log antes da primeira rodada**, por exigência da `test-infrastructure`. Mudar argumento no
   meio da série é recomeçar a série.
 - **Reprovação com CPU 100** para a série (código 5), como no `355-fechamento.py`.
+- **Rodada `VAZIA`** (D4) não é comparável e para a série (código 5), com o motivo no log.
 
 ### D7. O levantamento de ignorados
 
@@ -156,7 +184,7 @@ O mapa ganha `connectors`, `libs-provider-catalog`, `libs-outbound-destinations`
   | Família | Onde | Padrão |
   |---|---|---|
   | .NET | `apps/*/tests/**/*.cs`, `libs/*.Tests/**/*.cs`, `tests/**/*.cs` | `\bSkip\s*=`, `SkippableFact`, `SkippableTheory`, `Skip\.If\(`, `Assert\.Skip\(` |
-  | frontend | `apps/frontend/src/**/*.{ts,tsx}` | `\b(it\|test\|describe)\.(skip\|todo\|only\|skipIf)\b`, `\bx(it\|describe)\(` |
+  | frontend | `apps/frontend/src/**/*.{ts,tsx}` | `\b(it\|test\|describe)\.(skip\|todo\|only\|skipIf\|runIf)\b`, `\bx(it\|describe)\(`, `\b(ctx\|context\|t)\.skip\(` |
   | frontend | `apps/frontend/vite.config.ts` | `exclude\s*:` dentro de `test` |
   | Python | `scripts/tests/**/*.py` | `unittest\.skip`, `skipTest\(`, `xfail` |
 
@@ -164,6 +192,11 @@ O mapa ganha `connectors`, `libs-provider-catalog`, `libs-outbound-destinations`
 - **Os testes de `scripts/` montam os exemplos por concatenação** (`"Sk" + "ip = ..."`), para o próprio
   `test_medicao.py` não aparecer no levantamento.
   - O `ignorados.sh` não procura em `scripts/medicao/`, que não é teste.
+- **`.runIf` e o `.skip()` de contexto** (ajuste do dono na revisão): `it.runIf(cond)` não roda o caso quando a
+  condição é falsa, e `ctx.skip()` ignora o caso de dentro dele. Os nomes de contexto procurados são os usuais
+  (`ctx`, `context`, `t`); um nome diferente não é pego.
+- **É indício, não prova.** O `README.md` diz que a prova de "zero ignorados" é a contagem de ignorados do `.trx`, do
+  JUnit ou do `unittest` da rodada (a linha `contagem:` do estado e o veredito), que pega qualquer forma de ignorar.
 - **Saída:** `família<TAB>arquivo:linha<TAB>texto`. Sai com 1 quando há linha e com 0 quando não há.
 - **Na `main` de hoje,** as duas linhas do Context. A F4b as tira.
 
@@ -178,9 +211,12 @@ O mapa ganha `connectors`, `libs-provider-catalog`, `libs-outbound-destinations`
 | `test_sem_caminho_pessoal` | nenhum `/Users/`, `/home/` nem `$HOME` literal em `scripts/medicao/` |
 | `test_lock_ocupado_sai_75` | o lock tomado pelo teste (`fcntl.lockf`), e o `suite.sh scripts` sai com 75 |
 | `test_passo_desconhecido` | o `suite.sh xyz` sai com erro, sem criar o lock nem a saída |
-| `test_contagem_*` | `.trx`, JUnit e `unittest` de exemplo, com um ignorado cada |
-| `test_veredito_*` | os três vereditos e o `n/d` |
+| `test_contagem_*` | `.trx`, JUnit e `unittest` de exemplo, com um ignorado cada; arquivo ausente é total 0 |
+| `test_veredito_*` | os três vereditos, o `n/d`, `VAZIA` (total 0 e todos ignorados), ignorado no rótulo e `--ignorado-reprova` |
+| `test_suite_veredito_cli` | o subcomando `suite.sh veredito`, com e sem `--ignorado-reprova` |
 | `test_guarda_trecho_nao_confere`, `test_guarda_restaura_*` | o executor falso; sucesso, falha da suíte e interrupção (`KeyboardInterrupt` no executor) |
+| `test_guarda_outro_caso_nao_conta`, `test_guarda_caso_ausente`, `test_guarda_vazia` | o executor falso: reprova outro caso; caso nomeado fora do resultado; rodada com 0 casos |
+| `test_serie_vazia_para` | a função de rodada comparável com contagem 0 |
 | `test_compare_guid`, `test_compare_sumiu` | `.trx` de exemplo |
 | `test_ignorados_*` | um repositório git temporário com um `Skip` de exemplo em cada família, e um sem nenhum |
 | `test_serie_para_no_binario`, `test_serie_segue_em_docs`, `test_serie_comparavel` | as funções do `serie.py` |
@@ -199,13 +235,16 @@ O mapa ganha `connectors`, `libs-provider-catalog`, `libs-outbound-destinations`
 | g6 | o `ignorados.sh` sem o padrão `\bSkip\s*=` | `test_ignorados_dotnet` (o `Skip` de exemplo, a prova pedida na #383) |
 | g7 | o `serie.py` sem a parada por mudança no binário | `test_serie_para_no_binario` |
 | g8 | o seletor sem a linha 8 (`scripts/**` cai em "roda tudo") | G1, linha `scripts/medicao/suite.sh` |
+| g9 | o veredito aprova com total 0 (sem a regra `VAZIA`) | `test_veredito_vazia` |
+| g10 | o `guarda.py` aceita reprovação de qualquer caso como "pegou" | `test_guarda_outro_caso_nao_conta` |
+| g11 | o veredito ignora o `--ignorado-reprova` | `test_veredito_ignorado_reprova` |
 
 - **Desvio do texto da #383**, que pedia "o `guarda.py` sem a conferência do sha256 na restauração". Sozinho, esse
   defeito não se vê: se a restauração copia certo, o sha256 confere de qualquer jeito, e nenhum teste o distingue.
   - Os defeitos que a conferência pega são os do g4 (restauração que não acontece) e do g5 (defeito aplicado na
     faixa errada). Os dois ficam.
   - A conferência do sha256 continua no código, como defesa em profundidade.
-- **Quem aplica g1 a g8 é o próprio `guarda.py`**, sobre a cópia, com uma tabela JSON da change em `rascunhos/` (fora
+- **Quem aplica g1 a g11 é o próprio `guarda.py`**, sobre a cópia, com uma tabela JSON da change em `rascunhos/` (fora
   do git). O executor roda o `unittest` filtrado, e não um roteiro avulso desta change.
   - É também a primeira prova de uso real do `guarda.py` fora de uma suíte .NET. Para isso, a tabela aceita
     `"executor": "unittest"`. Nesse executor, a validade da rodada não depende de CPU, porque o teste é determinístico.
@@ -276,6 +315,9 @@ Nada em `apps/`, `libs/` nem `tests/`.
 
 ## Open Questions
 
-Nenhuma de negócio. Dois desvios do texto da #383 estão registrados aqui para a revisão do dono:
-- o `serie.py` no lugar do `serie.sh` (D1);
-- os guardas g4 e g5 no lugar do "sem a conferência do sha256" (D8).
+Nenhuma. Na revisão (15/12/2026), o dono aprovou os dois desvios do texto da #383 (o `serie.py`, D1; os guardas g4 e g5
+no lugar do "sem a conferência do sha256", D8) e pediu três ajustes, que estão na spec e aqui:
+- `VAZIA` para suíte sem caso executado (D4, D5, D6; guarda g9);
+- os casos nomeados no guarda, decididos como **todos** (D5; guarda g10);
+- ignorados no veredito, a opção `--ignorado-reprova` para a F4d (D4; guarda g11), e o `runIf` e o `.skip()` de
+  contexto no levantamento, que é indício e não prova (D7).
