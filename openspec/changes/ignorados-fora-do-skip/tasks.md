@@ -24,7 +24,10 @@
   (design, Context).
 - [x] 0.4 (repo) Plano de hoje medido antes da proposta, com `BUTECO_MEDICAO=1`, CPU 100: dois `Seq Scan` (design,
   Context). Daí o desvio 1.
-- [ ] 0.5 (repo) Revisão da proposta pelo dono: desvio 1 (D1) e desvio 2 (D6).
+- [x] 0.5 (repo) Revisão da proposta pelo dono (16/12/2026), aprovada em `024b640`:
+  - desvio 1 aceito, com a atribuição corrigida na D1;
+  - desvio 2 aprovado, com o g3;
+  - a cópia dos guardas da F4-0 foi para `~/.cache/buteco-agents/roteiros-de-medicao/guardas-f40.json`.
 - [ ] 0.6 (repo) Imediatamente antes do apply: PRs abertos, branches e worktrees. Se a `main` avançou: merge (não
   rebase), e o levantamento da 0.3 de novo.
 
@@ -62,7 +65,7 @@
 ## 3. O Drive (connectors)
 
 - [ ] 3.1 Sai a `ManualGoogleDriveTests`, com o `ManualDriveFactAttribute`.
-- [ ] 3.2 **Só com o desvio 2 aprovado:** `GoogleDriveContentSourceCompositionTests`, pela D6. O `IFolderContentSource`
+- [ ] 3.2 `GoogleDriveContentSourceCompositionTests`, pela D6. O `IFolderContentSource`
   keyed do host do `ConnectorsFactory`, com listagem, markdown exportado e baixado, e `access-denied` com o e-mail da
   conta.
 - [ ] 3.3 O seletor (`scripts/selecionar-testes.py --passos` sobre o diff da branch) para os arquivos tocados: nenhuma regra nova, e o
@@ -82,7 +85,7 @@
 
 ## 5. Guardas (repo)
 
-- [ ] 5.1 `rascunhos/guardas.json` com o g1, o g2 e, com o desvio 2, o g3 (D8), com os trechos conferidos contra a
+- [ ] 5.1 `rascunhos/guardas.json` com o g1, o g2 e o g3 (D8), com os trechos conferidos contra a
   árvore.
 - [ ] 5.2 `scripts/medicao/guarda.py` para cada um, no worktree da change. Registrar o resultado no design: 3/3 com o
   defeito, 3/3 revertidos, o sha256 conferido e a árvore idêntica depois.

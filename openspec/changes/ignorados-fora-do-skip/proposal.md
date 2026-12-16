@@ -16,7 +16,7 @@ Os dois existem para medir ou conferir algo que a suíte padrão não afirma: o 
 e o Drive real. Esta change tira os dois da suíte. O que pode ser afirmado sempre vira caso sempre ligado. O resto vira
 roteiro em `docs/`.
 
-## Dois desvios do texto da #384, para decisão do dono
+## Dois desvios do texto da #384, decididos pelo dono (16/12/2026)
 
 Os dois saíram de medida e leitura feitas antes desta proposta. O detalhe está no design (D1 e D6).
 
@@ -30,6 +30,8 @@ Os dois saíram de medida e leitura feitas antes desta proposta. O detalhe está
    prune), que fica fora da F4b. **Proposta (D1):** o plano de cada consulta tem os índices esperados, e o único
    `Seq Scan` aceito é o de cada uma dessas duas consultas, nomeado. Qualquer outro `Seq Scan` reprova. Nas duas
    revogações, a regra é a da #384: nenhum `Seq Scan`.
+   **Aceito pelo dono.** O `Seq Scan` do prune de tokens foi aceito na D6 da #209. O do prune de autorizações é aceito
+   agora, pelo mesmo motivo (sem índice em `"CreationDate"`) e pela medida (3,6–4,4 ms com 1.500 autorizações).
 2. **O `RawHttpServer` não cobre nada a mais do código do repositório, mas o caminho do manual também não tem caso
    automatizado inteiro.**
    - O que é do repositório (parâmetros, o `Bearer` por chamada, os prazos, o mapeamento de erro, o markdown) já é
@@ -44,6 +46,7 @@ Os dois saíram de medida e leitura feitas antes desta proposta. O detalhe está
      registros.
    - **Proposta (D6):** um caso novo pelo host de teste (`ConnectorsFactory`, `GoogleDriveFakeHandler`), **sem**
      `RawHttpServer`, sem vínculo novo e sem mudança no seletor. Ele cobre essa composição, e tem guarda.
+   **Aprovado pelo dono, com o g3.**
 
 ## What Changes
 
@@ -62,7 +65,7 @@ Os dois saíram de medida e leitura feitas antes desta proposta. O detalhe está
     quantidade de linhas e não liga nem desliga nada (D4).
 - **`apps/connectors`:**
   - sai a `ManualGoogleDriveTests`, com o `ManualDriveFactAttribute` e o `[Trait("Category", "Manual")]`;
-  - entra o caso da D6, se o dono aprovar o desvio 2.
+  - entra o caso da D6 (desvio 2 aprovado).
 - **`docs/`:**
   - dois roteiros novos: a medição de tempo do prune, a 150.000 linhas pelo `suite.sh` (D4), e a conferência no
     Drive real, com as mesmas variáveis e a mesma saída, sem conteúdo nem chave (D7);
@@ -71,7 +74,7 @@ Os dois saíram de medida e leitura feitas antes desta proposta. O detalhe está
 - **Guardas (convenção 15), pelo `scripts/medicao/guarda.py`:**
   - sem o `IX_openiddict_tokens_AuthorizationId` na migração, o caso do plano reprova;
   - sem o `IX_openiddict_tokens_ApplicationId_Status_Subject_Type`, também reprova;
-  - com o desvio 2 aprovado, o defeito na composição do content source do Google faz o caso novo reprovar (D8).
+  - o defeito na composição do content source do Google faz o caso novo reprovar (D8).
 - **Pronto quando:**
   - o `ignorados.sh` volta vazio (código 0);
   - `apps/api`, `apps/connectors` e `scripts/` aprovam pelo `suite.sh --ignorado-reprova`, com código 0 (zero

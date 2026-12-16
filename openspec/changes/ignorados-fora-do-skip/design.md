@@ -78,7 +78,7 @@ autorizações, com `ANALYZE`. A duração do caso foi de 9 s, com a subida do c
 
 ## Decisions
 
-### D1. A forma do plano: índices esperados e `Seq Scan` só onde a D6 aceitou
+### D1. A forma do plano: índices esperados e dois `Seq Scan` aceitos, nomeados e exatos
 
 A #384 pede: "em cada uma das 4 consultas, o índice esperado aparece no `EXPLAIN` e não há `Seq Scan` em
 `openiddict_tokens` nem em `openiddict_authorizations`". A medida acima mostra que a segunda parte reprova hoje em duas
@@ -103,7 +103,12 @@ consultas. **Proposta**, por consulta:
 - **Alternativa recusada:** a asserção literal da #384. Ela reprova na `main`, e passar exigiria produção (Non-Goals).
 - **Alternativa recusada:** afirmar só os índices, sem olhar `Seq Scan`. Assim, uma revogação que passasse a varrer a
   tabela inteira e ainda tocasse o índice em outro nó não seria vista.
-- **Decisão do dono:** este é o desvio 1 da proposta.
+- **Por que cada `Seq Scan` é aceito:**
+  - **o do prune de tokens** foi aceito explicitamente pela D6 da #209: um índice em `"CreationDate"` custaria uma
+    escrita a mais por token emitido, para economizar numa consulta que roda de hora em hora;
+  - **o do prune de autorizações** é aceito nesta change, por decisão do dono (16/12/2026). O motivo é o mesmo, sem
+    índice em `"CreationDate"`, e a medida confirma: 3,6 a 4,4 ms com 1.500 autorizações.
+- **Decisão do dono (16/12/2026):** desvio 1 aceito, com os dois `Seq Scan` nomeados e exatos.
 
 ### D2. Menos linhas, com a prova de que a forma não muda
 
@@ -223,8 +228,8 @@ caminho". **O caminho do manual não tem caso existente inteiro.** Ele é:
 - **sem `RawHttpServer`,** sem vínculo novo e sem linha nova no seletor. O arquivo novo cai na regra do
   `apps/connectors`, que já existe.
 
-**Alternativa:** só o roteiro, registrando as três classes acima como a cobertura em partes. Fica o buraco em (2) e
-(3). O dono decide entre as duas. É o desvio 2 da proposta.
+**Alternativa recusada:** só o roteiro, registrando as três classes acima como a cobertura em partes. Ficaria o buraco
+em (2) e (3). **Decisão do dono (16/12/2026):** desvio 2 aprovado, com o g3.
 
 ### D7. O manual sai e vira roteiro em `docs/`
 
@@ -266,7 +271,6 @@ design.
 - **Por que a migração, e não `DROP INDEX` no teste:** o defeito tem de estar fora do caso que o pega. Como o template
   é migrado pelo assembly, o defeito no `Up` chega ao banco da classe. É a "migração revertida no banco do teste" da
   #384.
-- **Com o g3:** se o dono recusar o desvio 2, o g3 sai.
 - **Os três dependem da escolha da D2.** Se a quantidade escolhida mudar o caminho, o guarda pega. Por isso os
   guardas rodam depois da D2.
 - **Se um guarda não reprovar 3/3,** a discriminação roda no worktree de baseline, onde houver o mesmo caso. Para o g1
@@ -292,7 +296,7 @@ apps/api/tests/Buteco.Api.Tests/
 └── Support/QueryPlanPostgresFixture.cs            SAI
 apps/connectors/tests/Buteco.Connectors.Tests/
 ├── ManualGoogleDriveTests.cs                      SAI
-└── GoogleDriveContentSourceCompositionTests.cs    NOVO, só com o desvio 2 (D6)
+└── GoogleDriveContentSourceCompositionTests.cs    NOVO (D6)
 docs/
 ├── development.md                                 MUDA: roteiro da medição do prune (D4) e da conferência no Drive real (D7)
 └── inventario-testes.md                           MUDA: a linha da classe do plano (D3) e a do manual
@@ -324,8 +328,8 @@ Não há deploy: só testes e docs. Para reverter, basta o revert do merge.
 
 ## Open Questions
 
-- **Desvio 1 (D1):** aceitar os dois `Seq Scan` nomeados, ou abrir issue de produção para o literal da #384?
-- **Desvio 2 (D6):** o caso novo pelo host, ou só o roteiro com a cobertura em partes?
+Nenhuma. Os dois desvios foram decididos pelo dono em 16/12/2026: o desvio 1 aceito (D1), e o desvio 2 aprovado, com o
+caso novo pelo `ConnectorsFactory` e o g3 (D6, D8).
 
 ## O que o apply mudou
 
