@@ -302,7 +302,7 @@ docs/
 └── inventario-testes.md                           MUDA: a linha da classe do plano (D3) e a do manual
 01-ARQUITETURA_E_CONVENCOES.md                     MUDA: o exemplo da convenção 5 (e)
 02-HISTORICO_E_STATUS.md, CHANGELOG.md             entrada da change
-openspec/changes/ignorados-fora-do-skip/           proposal, design, tasks, specs/test-infrastructure
+openspec/changes/archive/2026-12-16-ignorados-fora-do-skip/   (arquivada) proposal, design, tasks, specs/test-infrastructure
 ```
 
 Nada em `libs/`, em `tests/Shared/`, em código de produção nem em `scripts/`.
@@ -488,8 +488,17 @@ comparáveis: CPU mínima 58 contra 60, sem alternância.
   - Também escolhe `ApiConnectorsRoundTrip`, `CrossAppTaskStoreCompatibility` e `InboxOrchestratorRoundTrip`, pela
     regra que já existia para mudança em `apps/<app>/`. Nenhuma regra nova entrou.
   - Nenhum arquivo tocado é compilado por esses projetos: os únicos vínculos de testes de app neles são o
-    `FakeConnector.cs` e o `TestIssuer.cs` do connectors, que não mudaram. Por isso eles não entraram na rodada, que
-    seguiu o "Pronto quando" do dono.
+    `FakeConnector.cs` e o `TestIssuer.cs` do connectors, que não mudaram.
+  - **Rodados antes do archive, por decisão do dono:** a regra do fechamento é o seletor decidir, sem exceção por
+    argumento. Por isso os três rodaram pelo `suite.sh --ignorado-reprova` sobre `5e76d27`, com código 0, em
+    16/12/2026. Durante a rodada, a árvore tinha só o sync da spec `test-infrastructure`, um markdown fora da
+    compilação.
+
+  | Suíte | Contagem (`.trx`) | Veredito | Duração | CPU mín. / mediana |
+  |---|---|---|---|---|
+  | `rt-connectors` | 15: 15 aprovados, 0 reprovados, 0 ignorados | `APROVADA` | 44,3 s | 100 / 100 |
+  | `rt-crossapp` | 27: 27 aprovados, 0 reprovados, 0 ignorados | `APROVADA` | 22,7 s | 100 / 100 |
+  | `rt-inbox` | 16: 16 aprovados, 0 reprovados, 0 ignorados | `APROVADA` | 59,7 s | 100 / 100 |
 
 ### Premissas falsas e desvios no apply
 

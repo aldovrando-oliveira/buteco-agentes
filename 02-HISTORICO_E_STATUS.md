@@ -21295,8 +21295,15 @@ igual depois.
 | `api` | 2643 e 1 ignorado de 2644 (358,1 s, CPU mín. 60) | **2644/2644, 0 ignorados** (390,1 s, CPU mín. 58, mediana 67) |
 | `connectors` | 339 e 1 ignorado de 340 | **341/341, 0 ignorados** |
 | `scripts` | 60/60 | 60/60 |
+| `rt-connectors` | — | **15/15, 0 ignorados** |
+| `rt-crossapp` | — | **27/27, 0 ignorados** |
+| `rt-inbox` | — | **16/16, 0 ignorados** |
 
-O `compare-trx` contra a baseline só tem sem par o ignorado que saiu e o caso novo de cada suíte.
+O `compare-trx` contra a baseline só tem sem par o ignorado que saiu e o caso novo de cada suíte. Os três projetos de
+`tests/` são os que o seletor escolhe para o diff, pela regra de `apps/<app>/`. Rodaram antes do archive, pelo
+`suite.sh --ignorado-reprova`, com código 0 e CPU 100, porque o fechamento segue o seletor sem exceção.
+
+- **Arquivada** em `openspec/changes/archive/2026-12-16-ignorados-fora-do-skip/`, com sync da spec `test-infrastructure`.
 
 ### Para as próximas
 

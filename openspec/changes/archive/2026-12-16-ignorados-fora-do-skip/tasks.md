@@ -2,7 +2,7 @@
 
 - **Saídas:** `~/.cache/buteco-agents/ignorados-fora-do-skip/`, com o levantamento, as rodadas, as provas da D2 e os
   guardas.
-- **Rascunhos** (fora do git): `openspec/changes/ignorados-fora-do-skip/rascunhos/`, com a tabela JSON dos guardas.
+- **Rascunhos** (fora do git): `openspec/changes/archive/2026-12-16-ignorados-fora-do-skip/rascunhos/` (antes do archive, `openspec/changes/ignorados-fora-do-skip/rascunhos/`), com a tabela JSON dos guardas.
 - **Máquina:** o Mac, com a VM do Podman. As rodadas passam pelo lock do `scripts/medicao/suite.sh`, uma de cada vez.
   Nenhum `dotnet test` direto.
 - **Cada tarefa diz o app:** "(api)" só muda testes do `apps/api`, "(connectors)" só testes do `apps/connectors`,
@@ -74,6 +74,7 @@
 - [x] 3.3 O seletor (`scripts/selecionar-testes.py --passos` sobre o diff da branch) para os arquivos tocados: nenhuma regra nova, e o
   `RawHttpServer` sem vínculo novo (D5).
   - **Feito:** nenhuma regra nova. Os três projetos de `tests/` saem pela regra que já existia, e nenhum compila arquivo tocado (design).
+  - **Rodados antes do archive, a pedido do dono:** `rt-connectors` 15/15, `rt-crossapp` 27/27 e `rt-inbox` 16/16, todos com 0 ignorados, pelo `suite.sh --ignorado-reprova`, com código 0 (design).
 
 ## 4. Roteiros e docs (docs)
 
@@ -111,4 +112,5 @@
 - [x] 7.2 `02-HISTORICO_E_STATUS.md` (entrada da change, com o custo isolado e a decisão sobre o servidor compartilhado)
   e `CHANGELOG.md`, **antes** do archive.
 - [ ] 7.3 Comentário na #381, seção 1: os dois ignorados fechados, com o link do PR quando houver.
-- [ ] 7.4 `/opsx:archive` com sync da `test-infrastructure`, e só então o push e o PR, com `Closes #384`.
+  - Depois do PR, na própria #381: o link do PR só existe depois do archive.
+- [x] 7.4 `/opsx:archive` com sync da `test-infrastructure`, e só então o push e o PR, com `Closes #384`.
