@@ -17,8 +17,14 @@ namespace Buteco.Api.Tests;
 /// <c>401</c> do destino sem repetir a chamada. Reescrito na servicos-token-emissor: antes,
 /// era um token novo por requisição, assinado com a chave compartilhada (mudança de asserção
 /// declarada no design, D6).
+///
+/// <para>
+/// No host compartilhado de composição desde a change api-logica-pura-fora-do-conteiner (#385, D2): do host vem só o
+/// anel de chaves, e cada caso cria o seu emissor, então nenhum cache passa de uma classe para outra.
+/// </para>
 /// </summary>
-public class ServiceTokenDelegatingHandlerTests(ApiFactoryFixture factory) : IClassFixture<ApiFactoryFixture>, IAsyncLifetime
+[Collection(ApiHostCompositionCollection.Name)]
+public class ServiceTokenDelegatingHandlerTests(ApiFactoryFixture factory) : IAsyncLifetime
 {
     public async Task InitializeAsync() =>
         Assert.True((await factory.CreateClient().GetAsync("/.well-known/jwks")).IsSuccessStatusCode);

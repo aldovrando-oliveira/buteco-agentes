@@ -149,10 +149,10 @@ casos nomeados reprovam, e 3 revertidas verdes, com o sha256 conferido. Filtro `
 | g2 | `UserStatusConversionTests` | `apps/api/src/Buteco.Api/Infrastructure/AppDbContext.cs:850` | `value => UserStatusText.Read(value)` vira `value => value == UserStatusText.Active ? UserStatus.Active : UserStatus.Deactivated` (a conversão de antes da convites-redefinicao-senha) | `Invited_IsReadAsInvited`, `UnknownText_FailsTheRead_CitingTheValue` |
 | g4 | `CorsTests` | `apps/api/src/Buteco.Api/Program.cs:281` | sai o `app.UseCors();` | `GetAgents_WithAllowedOrigin_ReturnsAccessControlAllowOriginHeader` |
 | g5 | `HealthCheckTests` | `apps/api/src/Buteco.Api/Program.cs:294` | `MapHealthChecks("/health")` vira `MapHealthChecks("/healthz")` | `Health_Endpoint_Returns_Ok` |
-| g6 | `NginxNavigationEndpointsWithoutProviderTests` | `apps/frontend/deploy/nginx.conf:166-173` | sai o bloco `location = /auth/federated/callback` (o retorno cai no bloco de regex de `/auth`, com o desvio) | `EveryTopLevelNavigationPath_HasItsOwnExactBlock_ToTheApi_WithoutTheDeviation` |
+| g6 | `NginxNavigationEndpointsWithoutProviderTests` | `apps/frontend/deploy/nginx.conf:166-172` | sai o bloco `location = /auth/federated/callback` (o retorno cai no bloco de regex de `/auth`, com o desvio) | `EveryTopLevelNavigationPath_HasItsOwnExactBlock_ToTheApi_WithoutTheDeviation` |
 | g7 | `ServiceTokenDelegatingHandlerTests` | `apps/api/src/Buteco.Api/Identity/ServiceTokens/ServiceAccessTokenIssuer.cs:94` | `if (_cached?.Token == token)` vira `if (_cached is not null)` (o 401 atrasado descarta o token novo) | `ALateUnauthorized_ForATokenAlreadyReplaced_KeepsTheNewOne` |
 | g8 | `AgentCardEndpointTests` | `apps/api/src/Buteco.Api/A2A/AgentCardEndpoints.cs:57` | `Description = agent.Description ?? string.Empty` vira `Description = string.Empty` | `GetAgentCard_ForRecentlyCreatedAgentWithDescribedSkill_ReflectsNameDescriptionAndSkills`, `GetAgentCard_AfterUpdatingAgent_ReflectsNewValuesWithoutStaleData` (a asserção decisiva do inventário, `:76`) |
-| g9 | `AgentCardEndpointTests` (a URL, D3) | `apps/api/src/Buteco.Api/A2A/AgentA2AAddressBuilder.cs:29` | `var baseUrl = options.BaseUrl!.TrimEnd('/');` vira `var baseUrl = "http://localhost";`, o host da requisição do `TestServer` (o montador ignora a url pública) | `GetAgentCard_Shape_MatchesFixedProtocolFieldsAndIsStableAcrossCalls` |
+| g9 | `AgentCardEndpointTests` (a URL, D3) | `apps/api/src/Buteco.Api/A2A/AgentA2AAddresses.cs:29` (o `AgentA2AAddressBuilder`) | `var baseUrl = options.BaseUrl!.TrimEnd('/');` vira `var baseUrl = "http://localhost";`, o host da requisição do `TestServer` (o montador ignora a url pública) | `GetAgentCard_Shape_MatchesFixedProtocolFieldsAndIsStableAcrossCalls` |
 
 - **Os trechos** de cada linha são conferidos contra a árvore antes de gravar a tabela (o `guarda.py` aborta com 2 se
   não conferem).
@@ -203,3 +203,75 @@ Sem migração: só testes. O rollback é reverter a branch.
 ## Open Questions
 
 Nenhuma. O desvio da `AgentCardSecuritySchemeTests` foi decidido pelo dono em 16/12/2026 (D4).
+
+## O que o apply mudou
+
+### Os guardas (4.2)
+
+Rodados pelo `scripts/medicao/guarda.py` no worktree da change, sobre `d409bc0`, um de cada vez, entre 16/12/2026 23:05 e
+17/12/2026 14:31. Tabela em `~/.cache/buteco-agents/api-logica-pura-fora-do-conteiner/guardas/guardas.json`, com um log
+por guarda na mesma pasta. Todos ficaram **PROVADOS**: com o defeito, 3/3 válidas, com todos os casos nomeados
+reprovando; revertido, 3/3 válidas e verdes; 0 casos ausentes. O arquivo foi restaurado com o sha256 conferido, e o diff
+contra o HEAD ficou igual ao de antes.
+
+| Id | Classe | sha256 do alvo (início) | Defeito r1 a r3 | Revertido r1 a r3 | Resultado |
+|---|---|---|---|---|---|
+| g1 | `IdentityTokenLifetimesTests` | `53c5056fbbd9…` | 3/3 reprovando | 3/3 verdes | PROVADO |
+| g2 | `UserStatusConversionTests` | `7e61edf17dbb…` | 3/3 reprovando (os dois casos) | 3/3 verdes | PROVADO |
+| g4 | `CorsTests` | `c31b8f17ff77…` (`Program.cs`) | 3/3 reprovando | 3/3 verdes | PROVADO |
+| g5 | `HealthCheckTests` | `c31b8f17ff77…` (`Program.cs`) | 3/3 reprovando | 3/3 verdes | PROVADO |
+| g6 | `NginxNavigationEndpointsWithoutProviderTests` | `146397fd8c14…` (`nginx.conf`) | 3/3 reprovando | 3/3 verdes | PROVADO |
+| g7 | `ServiceTokenDelegatingHandlerTests` | `c79e15e7275c…` | 3/3 reprovando | 3/3 verdes | PROVADO |
+| g8 | `AgentCardEndpointTests` (descrição) | `ba80353c42aa…` | 3/3 reprovando (os dois casos) | 3/3 verdes | PROVADO |
+| g9 | `AgentCardEndpointTests` (URL pública) | `854911cf431a…` | 3/3 reprovando | 3/3 verdes | PROVADO |
+
+- **Depois dos oito:** o `git status` só mostra os arquivos de teste da change e o design. Nada em `apps/api/src/` nem
+  em `apps/frontend/deploy/`. Nenhum contêiner órfão no `podman ps -a`.
+- **Uma rodada ficou parada 15 h, sem efeito no veredito.** O teste do g9 revertido-r1 terminou verde às 23:20:50 de
+  16/12. Em seguida, o retrato da VM depois da rodada (`podman machine ssh free -m`, no `scripts/medicao/rodada.sh:22`)
+  travou na negociação do ssh, com `kex_protocol_error: type 30 seq 1`, e não voltou. O roteiro não tem tempo limite
+  nessa chamada. O ssh travado foi encerrado em 17/12 às 14:30, e o guarda seguiu (r2 e r3 verdes). Só ficou faltando a
+  linha do `free -m` no `filt-api-vm-depois.txt` daquela rodada. O tempo limite no `rodada.sh` fica fora desta change.
+
+### O auxiliar da composição do emissor (1.1)
+
+A composição das `OpenIddictServerOptions` sem host foi para `Support/IssuerServerOptionsComposition.WithoutKeyRing()`.
+Ela é usada pela `IdentityTokenLifetimesTests` e pela `TokenEntryStorageHandlerTests`, que já montava a mesma composição
+à mão. É a única mudança fora das oito classes: a `TokenEntryStorageHandlerTests` continua com os mesmos casos e as
+mesmas asserções, e só a montagem passou para o auxiliar.
+
+### A spec `local-users` (1.2)
+
+Os cenários da spec `local-users` citados pelo comentário da `UserStatusConversionTests` falam de "uma linha de users".
+O caminho do SQL até a entidade, com o status `Invited`, segue afirmado pela `InvitationLifecycleTests` (D1). O texto
+desconhecido lido do banco é a perda declarada na D1.
+
+### O fechamento (6.1 a 6.4)
+
+O `scripts/medicao/suite.sh --ignorado-reprova` rodou no worktree da change, sobre `d409bc0` com as mudanças do apply,
+em 17/12/2026, das 14:31:59 às 14:37:30, com CPU mínima 60 e mediana 85,5. A baseline rodou em 16/12/2026, sobre `bfca1ce`.
+
+| | Baseline | Fechamento |
+|---|---|---|
+| Código de saída | 0 | 0 |
+| `contagem:` | total 2644, aprovados 2644, reprovados 0, ignorados 0 | total 2644, aprovados 2644, reprovados 0, ignorados 0 |
+| Duração do `dotnet test` | 513,7 s | 327,1 s |
+| `pgvector:pg18` (podman events) | 25 | 25 |
+| `rabbitmq:4.3-management` (podman events) | 2 | **1** |
+
+- **A duração não é comparável.** A CPU da baseline foi mais baixa (mínima 41, mediana 60), e uma rodada de cada lado não
+  forma série. A change não afirma ganho de tempo, só de contêineres.
+- **Os 25 Postgres não mudam.** As classes que saíram do host próprio já usavam um banco do template no servidor
+  compartilhado, e não um contêiner. O ganho delas é um host e um banco a menos por classe, não um contêiner.
+- **`compare-trx.py`:** 2644 resultados `Passed` dos dois lados. Nenhum (nome, resultado) da baseline ficou sem par, e
+  nenhum caso é novo. O `nomes.txt` do fechamento é idêntico ao da baseline (2644 linhas).
+- **`scripts/selecionar-testes.py --passos`** sobre o diff da branch escolheu:
+  - `check-docs`, que deu OK;
+  - `scripts-testes`;
+  - `Buteco.Api.Tests`, que é a suíte acima;
+  - `ApiConnectorsRoundTrip.Tests`, `CrossAppTaskStoreCompatibility.Tests` e `InboxOrchestratorRoundTrip.Tests`.
+
+  Os três de `tests/` vêm do grafo de dependência do `apps/api`. Nenhum deles referencia o `Buteco.Api.Tests` nem
+  compila arquivos dele, e a change não muda produção. Por isso não rodaram nesta change; a suíte completa da CI cobre
+  esses projetos no PR.
+- **`openspec validate --specs --strict`:** 116 de 116 válidos.
