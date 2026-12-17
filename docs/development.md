@@ -748,10 +748,9 @@ Motivo, da série da F2 (`api-postgres-compartilhado`, #354, 08/12/2026):
 O `apps/workers` e os projetos de `tests/` continuam no padrão do xUnit: o paralelismo deles não
 foi medido.
 
-A suíte do `apps/connectors` tem um teste marcado `Category=Manual`, que fica pulado a
-menos que `GoogleDrive__ServiceAccountKeyBase64` e `CONNECTORS_MANUAL_FOLDER_ID`
-estejam no ambiente: ele lista a raiz de uma pasta real e baixa o markdown de cada
-arquivo, imprimindo só nomes, códigos e tamanhos.
+Nenhuma suíte tem caso ignorado (#384). A conferência contra o Google Drive real e a medição de tempo do prune de
+tokens ficam fora da suíte, como roteiros: [Conferência no Drive real](#conferência-no-drive-real) e
+[Medição de tempo do prune de tokens](#medição-de-tempo-do-prune-de-tokens).
 
 Os três projetos em `tests/` são as únicas exceções ao isolamento entre apps,
 e existem exatamente para verificar acordos que nenhum app sozinho consegue
@@ -827,8 +826,8 @@ de teste, com **banco próprio por classe**, copiado de um template migrado, nun
 - **Exceções ao template** (marcadas `[vazio]` no inventário): o teste de migration, o que afirma o estado antes de
   migrar e o de acordo entre apps que migra do zero recebem **banco vazio**, nunca o template. Um teste de migration
   que recebesse o template poderia ficar verde testando outro caminho.
-- **Teste que afirma tempo de execução no Postgres** (como a `IdentityTokenPruneQueryPlanTests`) fica num contêiner só
-  dele.
+- **Teste que afirma tempo de execução no Postgres** fica num contêiner só dele. Teste que afirma só a forma do plano,
+  como a `IdentityTokenPruneQueryPlanTests` desde a #384, não afirma tempo e usa o servidor compartilhado.
 - **Classe de concorrência cuja fixture muda** (marcada `[conc]`): é provada contra o defeito com a fixture nova.
 
 **3. Dublê só onde a asserção não usa a infraestrutura**, e só numa destas três formas:
@@ -993,6 +992,95 @@ reprovado, o passo sai com 6 ou 8, e o 7 fica para o passo em que o ignorado é 
 - O load vem do `/proc/loadavg`.
 - Uma reprovação sem medida de CPU é `INCONCLUSIVA`, nunca `REPROVADA (válida)`.
 - As séries e os guardas das changes continuam sendo rodados no Mac, onde a regra assimétrica tem a CPU para decidir.
+
+### Medição de tempo do prune de tokens
+
+A `IdentityTokenPruneQueryPlanTests` (`apps/api`) afirma só a **forma** do plano das quatro consultas do prune e da
+revogação de tokens: os índices esperados e nenhum `Seq Scan` além dos dois aceitos (#384). Ela sempre imprime o SQL, a
+forma e o `Execution Time` de cada consulta. A quantidade de linhas da suíte é a menor que mantém a forma de 150.000
+tokens. A variável `BUTECO_PLANO_TOKENS` troca só a carga (as autorizações ficam em 1% dos tokens). Ela não liga nem
+desliga caso e não muda asserção.
+
+Para medir o tempo com a carga da decisão original (D6 da #209, 150.000 tokens):
+
+```bash
+BUTECO_PLANO_TOKENS=150000 FILTRO='FullyQualifiedName~IdentityTokenPruneQueryPlanTests' \
+  scripts/medicao/suite.sh $WT $O build-api filt-api
+```
+
+- **Os tempos** estão no `StdOut` do `$O/filt-api.trx`, numa linha `Execution Time:` por consulta.
+- **Só vale com CPU 100 do início ao fim**, pelo `$O/filt-api-estado.txt`, e sem outra suíte na máquina. O lock
+  garante a segunda condição.
+- **A referência** é a rodada válida da #209: 36 / 3,6 / 3,5 / 43 ms (prune de tokens, prune de autorizações,
+  revogação por autorização, revogação por subject). Acima de 100 ms em qualquer uma, a decisão de índice volta ao
+  dono, como na D6 da #209.
+
+### Conferência no Drive real
+
+O caminho do conector Google é coberto sem rede pela `GoogleDriveContentSourceCompositionTests` (o content source
+composto pelo registro do host) e pela `GoogleDriveFolderContentSourceTests`. A conferência contra o Drive real fica
+fora da suíte (#384). Ela usa as variáveis do antigo teste manual e imprime a mesma saída: nomes, códigos, tamanhos e
+MD5, **nunca o conteúdo nem a chave**.
+
+- **`GoogleDrive__ServiceAccountKeyBase64`:** a chave da service account em base64, como em
+  [apps/connectors](#appsconnectors). Monte-a no próprio comando, sem gravar nem imprimir o valor.
+- **`CONNECTORS_MANUAL_FOLDER_ID`:** o id de uma pasta compartilhada com o `client_email` da conta como Leitor.
+
+O programa abaixo é descartável. Grave-o **fora do repositório** (por exemplo `/tmp/drive-real/drive-real.cs`) e
+troque `<repo>` pelo caminho absoluto do clone. Ele usa o `AddGoogleDriveConnector` do `apps/connectors` pela
+referência de projeto do `dotnet run` de arquivo único:
+
+```csharp
+#:project <repo>/apps/connectors/src/Buteco.Connectors/Buteco.Connectors.csproj
+using System.Security.Cryptography;
+using System.Text;
+using Buteco.Connectors.Connectors;
+using Buteco.Connectors.Connectors.GoogleDrive;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+var configuration = new ConfigurationBuilder().AddEnvironmentVariables().Build();
+var services = new ServiceCollection()
+    .AddLogging(logging => logging.SetMinimumLevel(LogLevel.Warning))
+    .AddSingleton(TimeProvider.System);
+services.AddGoogleDriveConnector(configuration);
+await using var provider = services.BuildServiceProvider();
+var source = provider.GetRequiredKeyedService<IFolderContentSource>(GoogleDriveRegistrationExtensions.ProviderKey);
+
+var listing = await source.ListRootAsync(Environment.GetEnvironmentVariable("CONNECTORS_MANUAL_FOLDER_ID")!, CancellationToken.None);
+foreach (var file in listing.Files)
+    Console.WriteLine($"suportado: {file.Name} | {file.MimeType} | versão {file.ExternalVersion}");
+foreach (var ignored in listing.Ignored)
+    Console.WriteLine($"ignorado: {ignored.Name} | {ignored.Code} | {ignored.Detail}");
+foreach (var file in listing.Files)
+{
+    var started = System.Diagnostics.Stopwatch.StartNew();
+    try
+    {
+        var bytes = Encoding.UTF8.GetBytes(await source.GetMarkdownAsync(file, CancellationToken.None));
+        var md5 = Convert.ToHexString(MD5.HashData(bytes)).ToLowerInvariant();
+        var image = Encoding.UTF8.GetString(bytes).Contains("data:image", StringComparison.Ordinal);
+        Console.WriteLine($"markdown: {file.Name} | {bytes.Length} B | md5 {md5} | data:image presente: {image} | {started.Elapsed.TotalSeconds:F1} s");
+    }
+    catch (ConnectorFailure failure)
+    {
+        Console.WriteLine($"markdown: {file.Name} | falhou com {failure.Code} | {started.Elapsed.TotalSeconds:F1} s");
+    }
+}
+```
+
+```bash
+GoogleDrive__ServiceAccountKeyBase64="$(base64 -i caminho/da/chave.json | tr -d '\n')" \
+CONNECTORS_MANUAL_FOLDER_ID=<id da pasta> \
+  dotnet run /tmp/drive-real/drive-real.cs
+```
+
+- **Uma linha por item:** `suportado: nome | mimeType | versão`, `ignorado: nome | código | detalhe` e
+  `markdown: nome | bytes | md5 | data:image presente | segundos`, ou `falhou com <código>`.
+- **Por que programa e não a sincronização real:** a listagem da raiz e a entrega do markdown não têm rota no
+  `apps/connectors`. A sincronização exigiria o `apps/api`, uma base cadastrada e a leitura dos documentos pela API,
+  e não daria essa saída. O programa é o menor código fora do repositório que dá a mesma saída.
 
 ---
 

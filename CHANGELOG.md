@@ -23,6 +23,17 @@ o versionamento segue
   contagem de ignorados, a opção `--ignorado-reprova` e um código de saída por veredito (6 reprovada, 7 ignorado,
   8 inconclusiva, 9 vazia). Também a seção "Medição de suítes" no `docs/development.md`.
 
+### Changed
+
+- **Nenhum teste ignorado no `apps/api` nem no `apps/connectors`** (#384, F4b da #357).
+  - **O plano do prune:** a `IdentityTokenPruneQueryPlanTests` deixa a asserção de tempo e o `Skip` sem
+    `BUTECO_MEDICAO=1`. Ela passa a afirmar sempre a forma do plano das quatro consultas do prune e da revogação de
+    tokens: os índices esperados e só os dois `Seq Scan` aceitos. Roda com 50.000 tokens, no servidor Postgres
+    compartilhado.
+  - **O Drive:** o teste manual contra o Drive real sai da suíte. No lugar dele, um caso sem rede cobre o content
+    source composto pelo registro do host.
+  - **Roteiros:** a medição de tempo e a conferência no Drive real ficam no `docs/development.md`.
+
 ## [1.2.0] - 2026-12-11
 
 ### Added

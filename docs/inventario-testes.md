@@ -167,9 +167,8 @@ passam a significar "banco do template no servidor compartilhado", e não mais "
 
 | Destino | Classes | Quantas |
 |---|---|---|
-| **Banco do template**, servidor compartilhado | todas as da `ApiFactoryFixture` e derivadas (LU, EA, MC, `UserBootstrap`, `FederatedLogin` e derivadas, as `Fixture` aninhadas, AHC), mais ADF, APR, `NoProvidersConfiguredFixture` e o Postgres da A2AF (o RabbitMQ dela fica). Inclui a `AgentHttpToolBindingTests`, `[MCP]` nova da #344, que segue o padrão | 145 |
+| **Banco do template**, servidor compartilhado | todas as da `ApiFactoryFixture` e derivadas (LU, EA, MC, `UserBootstrap`, `FederatedLogin` e derivadas, as `Fixture` aninhadas, AHC), mais ADF, APR, `NoProvidersConfiguredFixture` e o Postgres da A2AF (o RabbitMQ dela fica). Inclui a `AgentHttpToolBindingTests`, `[MCP]` nova da #344, que segue o padrão, e a `IdentityTokenPruneQueryPlanTests`, que veio do contêiner próprio na F4b (#384) | 146 |
 | **Banco vazio**, servidor compartilhado (`[vazio]`) | `IdentityKeyRingGateTests` e `AgentBeforeCurationMigrationTests` (`MigratesOnInitialize = false`); na coleção nova `SharedMigrationCollection`, sem pool: `AgentDescriptionAndSkills`, `AgentMcpServerAllowedTools`, `EmbeddingMetrics`, `ExecutionMetrics` e `LlmEnabledModels` (`*MigrationTests`, antes um contêiner por teste), e `KnowledgeBaseContentMode`, `KnowledgeDocumentEvents`, `KnowledgeIndexingRequests`, `RejectionMetrics`, `ExtendIdentityKeyRetention`, `IdentityIssuer` e `UserRole` (`*MigrationTests`), `IdentityTokenPruneConcurrencyTests` e `IdentityKeyRingConcurrencyTests` (antes na MPC) | 16 |
-| **Contêiner próprio, banco vazio** | `IdentityTokenPruneQueryPlanTests` (`QueryPlanPostgresFixture`; sem `BUTECO_MEDICAO=1` não sobe contêiner) | 1 |
 | **`[MCP]` anteriores ao aviso da #340, no contêiner em que estavam** | 3 na `OwnContainerApiFactoryFixture` (`AgentMcpBindingEndpoints`, `McpServerEndpoints`, `HttpClientHeaderRedaction`, antes na AF); 2 na MPC, que ficou só com elas (`McpServerAuthHeaderNameMigration`, `McpServerOAuthMigration`); 14 na MCT; 4 na MD e derivada; 1 na `HttpToolTestFixture` | 24 |
 
 - **Contêineres numa rodada da suíte:** 25 Postgres e 2 RabbitMQ.
@@ -227,10 +226,10 @@ Marcas novas nas linhas das tabelas:
 
 - **[vazio]**: **fora do template**. A classe parte do schema vazio (ou do passo intermediário que escolhe), porque
   afirma a cadeia de migrations a partir do zero, o estado anterior à migração, ou o acordo entre apps com as migrations
-  reais. Num servidor compartilhado recebe banco vazio (`template1`), nunca o template (design, D6.3). São 28: as 15
-  `*MigrationTests` do api, `IdentityKeyRingGateTests` (503 **antes** de migrar), as 3 que migram do zero dentro da
-  `MigrationPostgresCollection` (`IdentityTokenPruneConcurrency`, `IdentityKeyRingConcurrency`,
-  `IdentityTokenPruneQueryPlan`), as 4 de `tests/CrossAppTaskStoreCompatibility` e as 5 de `tests/ApiConnectorsRoundTrip`.
+  reais. Num servidor compartilhado recebe banco vazio (`template1`), nunca o template (design, D6.3). São 27: as 15
+  `*MigrationTests` do api, `IdentityKeyRingGateTests` (503 **antes** de migrar), as 2 que migram do zero dentro da
+  `MigrationPostgresCollection` (`IdentityTokenPruneConcurrency` e `IdentityKeyRingConcurrency`; a
+  `IdentityTokenPruneQueryPlan` saiu do `[vazio]` na F4b, #384, e usa o template), as 4 de `tests/CrossAppTaskStoreCompatibility` e as 5 de `tests/ApiConnectorsRoundTrip`.
   As 6 de `tests/InboxOrchestratorRoundTrip` também migram do zero e **ficam como estão** (sem reuso).
 - **[conc]**: **A de concorrência** (`xmin`, token, índice único parcial com 23505 e detach, lock consultivo). A fatia que
   mudar a fixture dela reintroduz o defeito, vê reprovar e reverte (design, D5). São 18.
@@ -244,7 +243,7 @@ Destino por fatia (classes `[MCP]` fora de todas até a frente fechar):
 | F1 workers | C: publisher em memória | `AgentDelegationExecution` |
 | F2 api | servidor compartilhado, banco do template por classe | todas as A, B e D com host, salvo `[vazio]` e `[MCP]` |
 | F2 api | servidor compartilhado, banco vazio por teste | 18 das 19 `[vazio]` do api |
-| F2 api | **contêiner próprio**, banco vazio (design D6.6) | `IdentityTokenPruneQueryPlanTests`: afirma tempo de `EXPLAIN ANALYZE`, que o cache e o I/O de outros bancos mudariam; só roda com `BUTECO_MEDICAO=1`, então o reuso não ganharia nada |
+| F2 api | **contêiner próprio**, banco vazio (design D6.6) | `IdentityTokenPruneQueryPlanTests`: afirma tempo de `EXPLAIN ANALYZE`, que o cache e o I/O de outros bancos mudariam; só roda com `BUTECO_MEDICAO=1`, então o reuso não ganharia nada. **Mudou na F4b (#384, `ignorados-fora-do-skip`, 16/12/2026; arquivada em `openspec/changes/archive/2026-12-16-ignorados-fora-do-skip/`):** sem asserção de tempo, sempre ligada, no banco do template do servidor compartilhado |
 | F3 inbox (**feito**, `inbox-tests-postgres-compartilhado`, #356, 15/12/2026; arquivada em `openspec/changes/archive/2026-12-15-inbox-tests-postgres-compartilhado/`) | servidor `postgres:18` compartilhado, banco do template por classe, pelas 4 fixtures | as 26: 27 contêineres por rodada → 1; série: −5,2 s (44,6 → 39,4 s, faixas separadas) |
 | F3 `tests/` (**feito**, #356) | servidor por assembly, banco vazio, template inalcançável | `rt-crossapp` (por teste, 24 contêineres → 1; série: −28,3 s), `rt-connectors` (por classe, 5 → 1; série inconclusiva em duração: o ganho é de contêineres e de memória na VM, #370, porque a migração do api do zero por classe, exigida pelo `[vazio]`, domina o tempo) |
 | F4 | D extraída | api: `IdentityTokenLifetimes`, `UserStatusConversion`, `AgentCardSecurityScheme` (sem host); `Cors`, `HealthCheck`, `NginxNavigationEndpointsWithoutProvider`, `ServiceTokenDelegatingHandler` (host compartilhado); `AgentCardEndpoint` sem RabbitMQ. inbox: `IssuerTokenSchemeSelection`, `IssuerTokenStartupValidation`, `FixtureIssuerKeysWait`. `tests/`: o caso `TheMirrorMigration_HasTheSameSeedAsTheApiOne` |
@@ -491,7 +490,7 @@ Siglas na coluna dublê: **PA** = porta do anel de chaves (hoje `IdentityKeyRing
 | AuthorizeBeforeCatalogTests | Identity/UserLoginFlowTests.cs | IClassFixture<Fixture : LocalUsersFixture> | B | `Authorize_Is400InvalidRequest…`: cliente ausente no store (:214-228) | SO + PA (catálogo já é porta) | sim |
 | IdentityIssuerTokenTests | Identity/IdentityIssuerTokenTests.cs | IClassFixture<ApiFactoryFixture> | B | `ClientCredentials_IssuesAJwt…` (:27-54) | SO + PA | sim |
 | IdentityKeyRetentionRefreshTests | Identity/IdentityKeyRetentionRefreshTests.cs | IClassFixture<LocalUsersFixture> | B | `ARefreshSignedByThePreviousKey_Renews…` (:32-62) | PA + SO + PU | sim |
-| IdentityTokenPruneQueryPlanTests [vazio] | Identity/IdentityTokenPruneQueryPlanTests.cs | collection Migration Postgres (só com BUTECO_MEDICAO=1) | A | `EXPLAIN ANALYZE` < 100 ms com 150 mil tokens (:47-114) | mantém; **F2: contêiner próprio** (decisão, design D6.6) | não |
+| IdentityTokenPruneQueryPlanTests | Identity/IdentityTokenPruneQueryPlanTests.cs | banco do template no servidor compartilhado, criado no próprio caso | A | forma do plano das 4 consultas, com 50 mil tokens: índices esperados e só os dois `Seq Scan` nomeados (F4b, #384) | mantém; **F2: contêiner próprio**; **F4b: servidor compartilhado** (sem asserção de tempo) | não |
 | IdentityTokenStorageTests | Identity/IdentityTokenStorageTests.cs | IClassFixture<ApiFactoryFixture> | B | `ClientCredentials_WritesNoTokenAndNoAuthorization…` (:33-61) | SO (contar chamadas ao store) + PA | sim |
 | IdentityUserTokenStorageTests | Identity/IdentityTokenStorageTests.cs | IClassFixture<LocalUsersFixture> | B | `UserFlow_WritesOnlyTheCodeAndTheRefresh…` (:87-115) | SO + PU + PA | sim |
 | ServiceClientRouteTests | Identity/ServiceClientRouteTests.cs | IClassFixture<ApiFactoryFixture> | B | `TheInboxClient_ReadsAnAgent_AndIsForbidden…` (:38-46) | SO + PA + agente (fora do escopo) | sim |
@@ -634,7 +633,7 @@ Siglas na coluna dublê: **PA** = porta do anel de chaves (hoje `IdentityKeyRing
    - Identity: ServiceClientTokenTests, IdentityTokenPruneConcurrencyTests, UserFederatedIdentityStorageTests, FederatedInvitationAcceptTests, FederatedInvitationConcurrencyTests, FederatedInvitationStartTests, FederatedLoginTests.
    - Users: SessionCsrfTests, UserDeactivationTests, UserStatusConversionTests, UserBootstrapTests (e a WithoutEmail), LoginThrottleTests, TwoFactorRequiredRenewalTests, TwoFactorRequiredLoginTests, TwoFactorCallerTests, TwoFactorEmergencyResetTests, TwoFactorThrottleTests, TwoFactorLoginTests, TwoFactorKeyChangeTests, TwoFactorEnrollmentTests, TwoFactorAdminResetTests, TwoFactorResetParityTests, TwoFactorEnrollmentLogoutTests, UserDetailTests, UserActivationTests, UserEditTests, UserListTests, UserListInvitationTests, UserDeactivationRoutesTests, UserSessionsAdminTests, UserRoutesCallerTests, AccessLinkPublicRoutesTests, PasswordResetLinkCommandTests, AccessLinkCallerTests, InvitationLifecycleTests, InvitationCreateTests, AccessLinkRateLimitTests, AccessLinkCallerPasswordTests, AccessLinkLogTests, PasswordResetLinkParityTests, PasswordResetTests, InvitationAcceptTests, AccountSessionsTests, AccountPasswordTests, InvitedLoginTests.
    - FederatedDiscoveryCacheTests e FederatedRemovedProviderTests citam guarda sem a frase exata.
-10. **Já baratos:** as 6 classes da collection `Migration Postgres` dividem um contêiner. São IdentityTokenPruneConcurrency, ExtendIdentityKeyRetentionMigration, IdentityIssuerMigration, IdentityKeyRingConcurrency, IdentityTokenPruneQueryPlan (pulada sem `BUTECO_MEDICAO=1`) e UserRoleMigration. O mais caro da área é IdentityKeyRingGateTests, com 3 contêineres em série.
+10. **Já baratos:** as 6 classes da collection `Migration Postgres` dividem um contêiner. São IdentityTokenPruneConcurrency, ExtendIdentityKeyRetentionMigration, IdentityIssuerMigration, IdentityKeyRingConcurrency, IdentityTokenPruneQueryPlan (no servidor compartilhado desde a F4b, #384) e UserRoleMigration. O mais caro da área é IdentityKeyRingGateTests, com 3 contêineres em série.
 11. **LoginThrottlePruneTests é A fraco.** A regra "parada > 24 h e fora de bloqueio" poderia virar unidade, mas o caso afirma o DELETE do pruner sob lock. Fica A.
 
 ### Contagem

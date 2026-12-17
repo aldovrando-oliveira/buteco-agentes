@@ -21229,3 +21229,86 @@ F3).
 - **As changes #384 a #389 usam `scripts/medicao/`**, e não o cache. A F4d roda com `--ignorado-reprova`.
 - **O `ignorados.sh` é indício.** A prova de zero ignorados é a linha `contagem:` de cada estado.
 - **A F4d distingue pelo código:** 6 é suíte que reprovou, 7 é ignorado que reprovou.
+
+## `ignorados-fora-do-skip` — F4b da #357: os dois ignorados da #381 fora do `Skip` (#384)
+
+**Proposta em 16/12/2026, revista e aprovada pelo dono na mesma data, com os dois desvios do texto da #384,
+implementada em 16/12/2026**, na branch `test/384-ignorados-fora-do-skip`, sobre `72e0e08` (merge do PR #390, a
+F4-0).
+
+- **Escopo:** testes do `apps/api` e do `apps/connectors`, docs e registros. Nenhum arquivo de produção.
+- **O levantamento na `main`** (`ignorados.sh`, código 1) achou só as duas linhas da #381. Na branch, voltou vazio.
+
+**Os dois desvios do texto da #384, decididos pelo dono (16/12/2026):**
+
+- **Os dois `Seq Scan` nomeados e exatos.** O plano medido na `main` tinha `Seq Scan` em duas das quatro consultas.
+  - O do prune de tokens foi aceito pela D6 da #209: um índice em `"CreationDate"` custaria uma escrita a mais por
+    token, para uma consulta de hora em hora.
+  - O do prune de autorizações é aceito agora, por decisão do dono, pelo mesmo motivo e pela medida: 3,6 a 4,4 ms
+    com 1.500 autorizações.
+  - Nas duas revogações, nenhum `Seq Scan`.
+- **O caso do Drive pelo host, sem `RawHttpServer`.**
+  - O `RawHttpServer` não cobria nada a mais do código do repositório, só o `SocketsHttpHandler` do .NET.
+  - Mas nenhum caso resolvia o content source composto pelo `AddGoogleDriveConnector`, e o caso novo cobre isso,
+    com o guarda g3.
+
+**O que entrou:**
+
+- **`IdentityTokenPruneQueryPlanTests`:**
+  - `[Fact]` sempre ligado, sem `MeasurementFact` e sem `Category=Medicao`;
+  - lê o plano em `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` e afirma os índices esperados e os dois `Seq Scan`
+    aceitos;
+  - imprime a forma e o tempo de cada consulta;
+  - `BUTECO_PLANO_TOKENS` só troca a carga;
+  - a `QueryPlanPostgresFixture` saiu.
+- **A quantidade, 50.000 tokens**, é a menor em que as quatro formas são iguais às de 150.000.
+  - Com 15.000, o prune de autorizações e a revogação por autorização já trocam índice por `Seq Scan`, e o caso
+    reprova. Com 5.000, as quatro mudam.
+  - Três rodadas de estabilidade com 50.000, todas iguais.
+- **Servidor compartilhado (decisão registrada):** a classe usa o banco do template do `ApiSharedPostgres`. A forma
+  com 50.000 é a mesma do contêiner próprio. A convenção 5 (e) deixa de citá-la, e o inventário a passa para o grupo
+  do template.
+- **`apps/connectors`:**
+  - sai a `ManualGoogleDriveTests`;
+  - entra a `GoogleDriveContentSourceCompositionTests`, com 2 casos: listagem, markdown exportado e baixado, e
+    `access-denied` com o e-mail da conta, pelo `ConnectorsFactory`.
+- **Roteiros no `docs/development.md`:**
+  - "Medição de tempo do prune de tokens": 150.000 pelo `suite.sh`, com a referência da #209;
+  - "Conferência no Drive real": um programa de arquivo único fora do repositório, com as mesmas variáveis e a mesma
+    saída, sem conteúdo nem chave. Ele compila, e não foi executado contra o Drive.
+
+**Custo do caso do plano na suíte padrão, leitura isolada:** 3,3 s no fechamento, com o servidor já de pé (CPU mínima
+58). No `filt-api` isolado foram 12,5 s, com a subida do servidor e a migração do template. Antes, com
+`BUTECO_MEDICAO=1` e contêiner próprio, eram 9,1 s com 150.000 tokens.
+
+**Guardas, pelo `guarda.py`:** todos PROVADO, com 3/3 com o defeito e 3/3 revertido, o sha256 conferido e a árvore
+igual depois.
+
+- **g1:** sem o `IX_openiddict_tokens_AuthorizationId` na migração.
+- **g2:** sem o `IX_openiddict_tokens_ApplicationId_Status_Subject_Type`.
+- **g3:** o e-mail da conta trocado no content source do registro.
+
+**Suítes, pelo `suite.sh`** (baseline em `72e0e08`; fechamento na branch com `--ignorado-reprova`, código 0):
+
+| Suíte | Baseline | Fechamento |
+|---|---|---|
+| `api` | 2643 e 1 ignorado de 2644 (358,1 s, CPU mín. 60) | **2644/2644, 0 ignorados** (390,1 s, CPU mín. 58, mediana 67) |
+| `connectors` | 339 e 1 ignorado de 340 | **341/341, 0 ignorados** |
+| `scripts` | 60/60 | 60/60 |
+| `rt-connectors` | — | **15/15, 0 ignorados** |
+| `rt-crossapp` | — | **27/27, 0 ignorados** |
+| `rt-inbox` | — | **16/16, 0 ignorados** |
+
+O `compare-trx` contra a baseline só tem sem par o ignorado que saiu e o caso novo de cada suíte. Os três projetos de
+`tests/` são os que o seletor escolhe para o diff, pela regra de `apps/<app>/`. Rodaram antes do archive, pelo
+`suite.sh --ignorado-reprova`, com código 0 e CPU 100, porque o fechamento segue o seletor sem exceção.
+
+- **Arquivada** em `openspec/changes/archive/2026-12-16-ignorados-fora-do-skip/`, com sync da spec `test-infrastructure`.
+
+### Para as próximas
+
+- **Nenhum ignorado no repositório,** pelo `ignorados.sh` e pela contagem do `.trx`. A F4d (#389) roda com
+  `--ignorado-reprova` sobre isso.
+- **A forma do plano do prune é a de 50.000 tokens no `pgvector:pg18`.** Imagem nova que mude a escolha é achado, e
+  a mensagem de falha traz o plano inteiro.
+- **O caminho do Drive real** é conferido pelo roteiro, que exige credencial e pasta compartilhada.
