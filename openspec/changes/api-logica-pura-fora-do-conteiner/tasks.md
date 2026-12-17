@@ -26,7 +26,10 @@
   - **Feito (16/12/2026, `bfca1ce`):** código 0, `APROVADA`; `contagem: total 2644 aprovados 2644 reprovados 0
     ignorados 0`; 513,7 s; 25 `pgvector:pg18` e 2 `rabbitmq:4.3-management`; CPU mínima 41, mediana 60; 6 threads. O
     `nomes.txt` tem 2644 linhas, 24 delas das 8 classes.
-- [ ] 0.4 (repo) Revisão da proposta pelo dono, com a decisão do desvio da `AgentCardSecuritySchemeTests`.
+- [x] 0.4 (repo) Revisão da proposta pelo dono (16/12/2026), aprovada em `41dec72` com três decisões:
+  - `AgentCardSecuritySchemeTests` fica como está (D4); o critério do AHC não muda; o guarda dela sai;
+  - a URL da `AgentCardEndpointTests` sai da url pública, com o guarda g9 (D3, D5);
+  - na D1, a classe e o caso que afirmam o status pelo banco, e a perda declarada do texto desconhecido.
 - [ ] 0.5 (repo) Imediatamente antes do apply: PRs abertos, branches e worktrees. Se a `main` avançou: merge (não
   rebase), e as linhas da tabela da D5 conferidas de novo.
 
@@ -39,9 +42,8 @@
 
 ## 2. Host compartilhado (api)
 
-- [ ] 2.1 `ApiHostCompositionCollection`: o comentário com o critério da D2.
-- [ ] 2.2 `CorsTests`, `HealthCheckTests`, `ServiceTokenDelegatingHandlerTests` e `AgentCardSecuritySchemeTests` (se o
-  dono aprovar o desvio) para a coleção.
+- [ ] 2.1 `ApiHostCompositionCollection`: o comentário cita as quatro novas; o critério não muda (D2).
+- [ ] 2.2 `CorsTests`, `HealthCheckTests` e `ServiceTokenDelegatingHandlerTests` para a coleção.
 - [ ] 2.3 `NginxNavigationEndpointsWithoutProviderTests` para a coleção, com `ApiFactoryFixture` no lugar da
   `LocalUsersFixture`.
 
@@ -51,7 +53,7 @@
 
 ## 4. Guardas (repo)
 
-- [ ] 4.1 `rascunhos/guardas.json` com g1 a g8 (D5), com os trechos conferidos contra a árvore.
+- [ ] 4.1 `rascunhos/guardas.json` com g1, g2 e g4 a g9 (D5; o g3 saiu com a decisão do dono), com os trechos conferidos contra a árvore.
 - [ ] 4.2 `scripts/medicao/guarda.py` para cada um, no worktree da change, um de cada vez. Registrar no design: 3/3 com
   o defeito, 3/3 revertidos, o sha256 conferido e a árvore idêntica depois (`git status` limpo fora do que a change
   mudou).

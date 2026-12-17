@@ -20,7 +20,7 @@ ignorados 0`, 513,7 s, 25 Postgres (`pgvector:pg18`) e 2 RabbitMQ nos `podman ev
 |---|---|---|---|
 | `IdentityTokenLifetimesTests` | `ApiFactoryFixture` | `IOptionsMonitor<OpenIddictServerOptions>` do host, depois de carregar o anel; os valores vêm de `IdentityIssuerServiceCollectionExtensions.cs:120-123` | 4 |
 | `UserStatusConversionTests` | `LocalUsersFixture` (aninhada) | `SignedInUser.ReloadAsync` depois de um `UPDATE users SET status`; o conversor é `AppDbContext.cs:849-850` → `UserStatusText.Read` | 2 |
-| `AgentCardSecuritySchemeTests` | `ApiFactoryFixture` | o card de um agente criado pela rota; esquema em `AgentCardEndpoints.cs:84-100` e `:105-122`, dentro do handler privado | 2 |
+| `AgentCardSecuritySchemeTests` | `ApiFactoryFixture` | o card de um agente criado pela rota; esquema em `AgentCardEndpoints.cs:84-100` e `:105-122`, dentro do handler privado. **Fica** (D4) | 2 |
 | `CorsTests` | `ApiFactoryFixture` | header `Access-Control-Allow-Origin` do `GET /agents`; `Program.cs:226-227` e `:281` | 1 |
 | `HealthCheckTests` | `ApiFactoryFixture` | `GET /health` = 200; `Program.cs:69` e `:294`, sem check de banco | 1 |
 | `NginxNavigationEndpointsWithoutProviderTests` | `LocalUsersFixture` | `OpenIddictClientOptions` compostas e o `apps/frontend/deploy/nginx.conf` | 1 (herdado) |
@@ -31,7 +31,7 @@ ignorados 0`, 513,7 s, 25 Postgres (`pgvector:pg18`) e 2 RabbitMQ nos `podman ev
 
 **Goals:**
 
-- Cada uma das 8 classes no destino da D1 a D3, sem mudar produção e sem mudar nome de caso.
+- Sete das 8 classes da #385 no destino da D1 a D3 (a oitava fica, D4), sem mudar produção e sem mudar nome de caso.
 - O guarda da D5 da #357 por classe extraída, pelo `scripts/medicao/guarda.py`.
 - A suíte do `apps/api` verde pelo `suite.sh --ignorado-reprova`, código 0.
 - O inventário atualizado.
@@ -65,17 +65,24 @@ auxiliar da classe; se a `TokenEntryStorageHandlerTests` e esta ficarem com o me
 `ConvertFromProvider("invited")` = `UserStatus.Invited`; `ConvertFromProvider("qualquer")` lança
 `InvalidOperationException` com `'qualquer'` na mensagem. É o mesmo delegate que o EF usa na materialização.
 
-- **O que deixa de ser visto:** o caminho SQL → materialização. A asserção da classe é sobre o texto da coluna, e o
-  delegate é o mesmo; a leitura de usuário pelo banco continua em toda classe que faz login. O apply confere na spec
-  `local-users` que o requisito citado no comentário da classe fala da conversão, e registra se não falar.
+- **O caminho SQL → entidade continua afirmado** por outra classe: `Users/AccessLinks/InvitationLifecycleTests`,
+  caso `Activate_OnTheInvited_Is409_AndItStaysInvited` (`:34`), que lê o usuário pelo `SignedInUser.ReloadAsync`
+  (`AppDbContext.Users`, `Support/SignedInUser.cs:63-67`) e afirma `UserStatus.Invited` (`:43`); na mesma classe,
+  `CancellingAnAcceptedInvitation_Is409_AndTheUserStaysActive` afirma `Active` (`:116`). Com o defeito do g2, o
+  `invited` seria lido como `Deactivated`, e o primeiro reprovaria.
+- **Perda declarada:** nenhuma classe lê pelo banco um texto **desconhecido** e afirma a falha. Esse lado passa a ser
+  afirmado só sobre o delegate do modelo (`UnknownText_FailsTheRead_CitingTheValue`), que é o mesmo que o EF usa na
+  materialização.
+- O apply confere na spec `local-users` que o requisito citado no comentário da classe fala da conversão, e registra se
+  não falar.
 - **InMemory não entra:** a entidade de usuário tem índice único de e-mail (requisito "Dublê só nas formas aceitas"). O
   modelo sem conexão não é dublê de banco: nenhum dado passa por ele.
 
-### D2. Host compartilhado de composição (AHC): cinco classes, e o critério da coleção
+### D2. Host compartilhado de composição (AHC): quatro classes, com o critério de hoje
 
 Entram na `ApiHostCompositionCollection` (`ICollectionFixture<ApiFactoryFixture>`), com `[Collection(...)]` no lugar do
 `IClassFixture`: `CorsTests`, `HealthCheckTests`, `NginxNavigationEndpointsWithoutProviderTests`,
-`ServiceTokenDelegatingHandlerTests` e, pelo desvio da proposta, `AgentCardSecuritySchemeTests`.
+e `ServiceTokenDelegatingHandlerTests`.
 
 - **`NginxNavigationEndpointsWithoutProviderTests`** troca `LocalUsersFixture` por `ApiFactoryFixture`. O que a
   `LocalUsersFixture` acrescenta (`FakeTimeProvider`, o intervalo do aquecimento do anel, o limitador de login desligado)
@@ -84,12 +91,17 @@ Entram na `ApiHostCompositionCollection` (`ICollectionFixture<ApiFactoryFixture>
 - **`ServiceTokenDelegatingHandlerTests`** mantém o `InitializeAsync` que pede o JWKS: com o anel carregado pelo host
   compartilhado, o pedido é idempotente. Cada caso cria o seu `ServiceAccessTokenIssuer`, então nenhum cache passa de uma
   classe para outra.
-- **`AgentCardSecuritySchemeTests`** cria um agente pela rota em cada caso. Por isso o critério da coleção muda.
+**O critério da coleção não muda** (decisão do dono, 16/12/2026): *só lê a composição do host construído, e não lê
+nem grava estado de banco; o contêiner existe porque o host não sobe sem ele.* As quatro cumprem:
 
-**O critério novo**, no comentário da `ApiHostCompositionCollection`: *a classe precisa do host montado, e nenhum caso
-afirma estado de banco. Ela pode gravar o que precisa para chegar à rota (um agente), mas nada que outra classe da coleção
-leia.* As duas de hoje (`NginxRouteCoverage`, `RouteDeclarationValidation`) cumprem. O `CorsTests` lê `GET /agents`, mas
-afirma só o header.
+- `CorsTests`: a rota `GET /agents` lê a tabela, mas a asserção é só o header, que não depende do que ela devolve; nada
+  é gravado.
+- `HealthCheckTests`: `GET /health`, sem check de banco.
+- `NginxNavigationEndpointsWithoutProviderTests`: opções do cliente OIDC e o `nginx.conf`.
+- `ServiceTokenDelegatingHandlerTests`: o anel de chaves é estado do host, carregado pelo `InitializeAsync` da própria
+  fixture da coleção (o JWKS só confirma); nenhuma linha de domínio é gravada nem lida.
+
+O comentário da coleção passa a citar as quatro novas, e deixa de dizer "as duas".
 
 - **Paralelismo:** classes da mesma coleção não rodam em paralelo entre si. Os casos são sub-segundo, salvo a espera de
   até 10 s do `ServiceTokenDelegatingHandlerTests`, que só acontece em falha. Não se mede (Non-Goals).
@@ -106,6 +118,10 @@ porque os casos afirmam o card depois de gravar e alterar o agente (critério da
   `ApiFactoryFixture` fixa `PublicBaseUrl` (`https://api.exemplo.test`) justamente para nenhum teste depender desse
   arquivo. A asserção passa a `$"{ApiFactoryFixture.PublicBaseUrl}/agents/{agentId}/a2a"`. **O que ela afirma não muda**
   (a URL sai da url pública, pelo `AgentA2AAddressBuilder`); muda o valor esperado, e o nome do caso fica.
+- **Guarda da URL (g9, decisão do dono):** com a fixture de hoje a url pública coincide com o endereço de
+  desenvolvimento, e um montador que a ignorasse e usasse um endereço fixo de desenvolvimento passaria. Com a
+  `PublicBaseUrl` própria, o montador que usa o host da requisição (`http://localhost`, o do `TestServer`) faz o caso da
+  URL reprovar.
 - **`TestAuthentication.InboxServiceClient(fixture)`** recebe a `ApiFactoryFixture` como recebia a outra; conferido no
   apply pela compilação.
 
@@ -119,8 +135,9 @@ porque os casos afirmam o card depois de gravar e alterar o agente (critério da
 | `NginxRouteCoverageTests` | AHC | já no host compartilhado |
 | `RouteDeclarationValidationTests` | AHC | já no host compartilhado |
 | `NginxNavigationEndpointsTests` | `FederatedLoginFixture` | host com provedor federado; não há coleção desse host, e criar uma para uma classe não vale |
+| `AgentCardSecuritySchemeTests` | `ApiFactoryFixture` | **decisão do dono (16/12/2026):** sem host pediria extrair o montador do card (produção); no AHC afrouxaria o critério da coleção (grava agente no banco compartilhado) e continuaria com host e banco, sem servir ao motivo da extração. Sem guarda nesta change |
 
-### D5. Os guardas, um defeito por classe extraída
+### D5. Os guardas: um defeito por classe extraída, e o da URL do card
 
 Pelo `scripts/medicao/guarda.py`, com a tabela em `rascunhos/guardas.json` (fora do git, como na F4b), no worktree da
 change **depois** da extração. Cada um: 3 rodadas válidas com o defeito (CPU 100 do início ao fim) em que **todos** os
@@ -130,12 +147,12 @@ casos nomeados reprovam, e 3 revertidas verdes, com o sha256 conferido. Filtro `
 |---|---|---|---|---|
 | g1 | `IdentityTokenLifetimesTests` | `apps/api/src/Buteco.Api/Identity/IdentityIssuerServiceCollectionExtensions.cs:120` | sai o `server.SetAccessTokenLifetime(IdentityTokenLifetimes.AccessToken);` (volta o padrão de 1 h do OpenIddict, contra 15 min) | `AccessToken_IsTheConstant` |
 | g2 | `UserStatusConversionTests` | `apps/api/src/Buteco.Api/Infrastructure/AppDbContext.cs:850` | `value => UserStatusText.Read(value)` vira `value => value == UserStatusText.Active ? UserStatus.Active : UserStatus.Deactivated` (a conversão de antes da convites-redefinicao-senha) | `Invited_IsReadAsInvited`, `UnknownText_FailsTheRead_CitingTheValue` |
-| g3 | `AgentCardSecuritySchemeTests` | `apps/api/src/Buteco.Api/A2A/AgentCardEndpoints.cs:113` | `"connect/token"` vira `"token"` | `GetAgentCard_DeclaresTheButecoOAuth2ClientCredentialsScheme` |
 | g4 | `CorsTests` | `apps/api/src/Buteco.Api/Program.cs:281` | sai o `app.UseCors();` | `GetAgents_WithAllowedOrigin_ReturnsAccessControlAllowOriginHeader` |
 | g5 | `HealthCheckTests` | `apps/api/src/Buteco.Api/Program.cs:294` | `MapHealthChecks("/health")` vira `MapHealthChecks("/healthz")` | `Health_Endpoint_Returns_Ok` |
 | g6 | `NginxNavigationEndpointsWithoutProviderTests` | `apps/frontend/deploy/nginx.conf:166-173` | sai o bloco `location = /auth/federated/callback` (o retorno cai no bloco de regex de `/auth`, com o desvio) | `EveryTopLevelNavigationPath_HasItsOwnExactBlock_ToTheApi_WithoutTheDeviation` |
 | g7 | `ServiceTokenDelegatingHandlerTests` | `apps/api/src/Buteco.Api/Identity/ServiceTokens/ServiceAccessTokenIssuer.cs:94` | `if (_cached?.Token == token)` vira `if (_cached is not null)` (o 401 atrasado descarta o token novo) | `ALateUnauthorized_ForATokenAlreadyReplaced_KeepsTheNewOne` |
 | g8 | `AgentCardEndpointTests` | `apps/api/src/Buteco.Api/A2A/AgentCardEndpoints.cs:57` | `Description = agent.Description ?? string.Empty` vira `Description = string.Empty` | `GetAgentCard_ForRecentlyCreatedAgentWithDescribedSkill_ReflectsNameDescriptionAndSkills`, `GetAgentCard_AfterUpdatingAgent_ReflectsNewValuesWithoutStaleData` (a asserção decisiva do inventário, `:76`) |
+| g9 | `AgentCardEndpointTests` (a URL, D3) | `apps/api/src/Buteco.Api/A2A/AgentA2AAddressBuilder.cs:29` | `var baseUrl = options.BaseUrl!.TrimEnd('/');` vira `var baseUrl = "http://localhost";`, o host da requisição do `TestServer` (o montador ignora a url pública) | `GetAgentCard_Shape_MatchesFixedProtocolFieldsAndIsStableAcrossCalls` |
 
 - **Os trechos** de cada linha são conferidos contra a árvore antes de gravar a tabela (o `guarda.py` aborta com 2 se
   não conferem).
@@ -151,7 +168,7 @@ casos nomeados reprovam, e 3 revertidas verdes, com o sha256 conferido. Filtro `
 - **Nomes:** `compare-trx.py` do `.trx` da baseline contra o do fechamento, e o `nomes.txt` dos dois. Nenhum caso sem par.
   A troca de fixture não muda o nome no `.trx` (o nome é `Namespace.Classe.Método`).
 - **Pronto quando:** `scripts/medicao/suite.sh --ignorado-reprova <worktree> <saida> build-api api`, código 0, com zero
-  reprovados e zero ignorados na `contagem:`; os 8 guardas provados (ou a exceção da D5 registrada); o inventário
+  reprovados e zero ignorados na `contagem:`; os 8 guardas (g1, g2, g4 a g9) provados (ou a exceção da D5 registrada); o inventário
   atualizado; `openspec validate --specs --strict` e `scripts/check-docs.py` sem erro.
 - **O seletor** (`scripts/selecionar-testes.py --passos` sobre o diff) é registrado: só testes do `apps/api` mudam, e
   `nginx.conf` não é tocado fora do guarda.
@@ -160,11 +177,11 @@ casos nomeados reprovam, e 3 revertidas verdes, com o sha256 conferido. Filtro `
 
 `docs/inventario-testes.md`:
 
-- as linhas das 8 classes na leitura de 06/12 ganham o destino feito;
+- as linhas das 8 classes na leitura de 06/12 ganham o destino feito (ou o motivo de ficar);
 - a linha **F4** da tabela de destino por fatia passa a dizer o que foi feito no `apps/api` (com a change e a data), e o
   que fica para a F4a2;
 - a tabela da F2: a `AgentCardEndpointTests` sai de "o Postgres da A2AF (o RabbitMQ dela fica)" e os 2 RabbitMQ por
-  rodada viram 1; as 3 sem host saem da contagem de classes com contêiner (185 → 182 no api, D 18 → 15).
+  rodada viram 1; as 2 sem host saem da contagem de classes com contêiner (185 → 183 no api, D 18 → 16), e a `AgentCardSecuritySchemeTests` ganha o motivo de ficar.
 
 Os números finais são os medidos no fechamento, não os desta lista.
 
@@ -174,8 +191,6 @@ Os números finais são os medidos no fechamento, não os desta lista.
   nas classes de login e de usuários.
 - **[Composição sem host diverge do host]** → a composição usa o registro real; uma configuração das durações fora do
   `AddIdentityIssuer` não seria vista. Mitigação: o comentário da classe diz isso, e hoje não existe nenhuma.
-- **[AHC acumula estado]** → `AgentCardSecuritySchemeTests` grava agentes no banco da coleção. Nenhuma classe da coleção
-  afirma agentes. O critério novo vai no comentário da coleção, para a próxima classe que entrar.
 - **[Mudança de valor esperado na `AgentCardEndpointTests`]** → o caso continua afirmando a URL a partir da url pública;
   só deixa de depender do `appsettings.Development.json`. Declarado aqui e na proposta.
 - **[Rodadas com CPU abaixo de 100]** → os guardas só contam rodadas válidas, até 10 tentativas por fase (regra do
@@ -187,5 +202,4 @@ Sem migração: só testes. O rollback é reverter a branch.
 
 ## Open Questions
 
-- **O desvio da `AgentCardSecuritySchemeTests`** (AHC em vez de sem host): decisão do dono na revisão. A alternativa é
-  deixá-la como está, na D4.
+Nenhuma. O desvio da `AgentCardSecuritySchemeTests` foi decidido pelo dono em 16/12/2026 (D4).
