@@ -11,6 +11,11 @@ namespace Buteco.Inbox.Tests;
 /// inicialização de uma fixture que espera termina sempre em <see cref="TimeoutException"/>;
 /// a de uma fixture sem a espera terminaria bem, e o primeiro pedido dela responderia
 /// <c>503</c>, sempre. A espera é encurtada só aqui, para o caso não custar 15 s por fixture.
+/// <para>
+/// Sem banco (change inbox-logica-pura-fora-do-conteiner, #386, D3): as fixtures sobem sobre o
+/// <see cref="NoDatabase"/>, sem copiar o template nem migrar. A espera é a mesma linha do <c>InitializeAsync</c> com
+/// banco, e não o lê.
+/// </para>
 /// </summary>
 public class FixtureIssuerKeysWaitTests
 {
@@ -57,13 +62,13 @@ public class FixtureIssuerKeysWaitTests
         switch (name)
         {
             case nameof(InboxFactoryFixture):
-                var inbox = new InboxFactoryFixture();
+                var inbox = new InboxFactoryFixture { WithoutDatabase = true };
                 return (inbox, inbox.Issuer, wait => inbox.IssuerKeysWait = wait);
             case nameof(OrchestrationFactoryFixture):
-                var orchestration = new OrchestrationFactoryFixture();
+                var orchestration = new OrchestrationFactoryFixture { WithoutDatabase = true };
                 return (orchestration, orchestration.Issuer, wait => orchestration.IssuerKeysWait = wait);
             case nameof(ReconciliationFactoryFixture):
-                var reconciliation = new ReconciliationFactoryFixture();
+                var reconciliation = new ReconciliationFactoryFixture { WithoutDatabase = true };
                 return (reconciliation, reconciliation.Issuer, wait => reconciliation.IssuerKeysWait = wait);
             default:
                 throw new ArgumentOutOfRangeException(nameof(name), name, null);

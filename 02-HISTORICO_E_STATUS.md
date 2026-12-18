@@ -20571,8 +20571,11 @@ um banco por classe. As rodadas foram alternadas, sobre `49d3d66`, com 6 threads
 - **Guarda fraco anterior à F3: o detach do Contact no 23505 da `ContactSessionResolver`.** Tirar o
   `dbContext.Entry(contact).State = EntityState.Detached;` (`Contacts/ContactSessionResolver.cs:121`) não reprova
   nenhum caso da `ContactSessionResolverTests`, em 3/3 rodadas com CPU 100, **com a fixture nova e com o contêiner
-  próprio da `main`** (discriminação no worktree de baseline). A classe fica no servidor compartilhado. Entra na #381
-  com os outros guardas fracos.
+  próprio da `main`** (discriminação no worktree de baseline). A classe fica no servidor compartilhado. Está no escopo
+  da F4c2 (#387), com os outros guardas fracos da #381.
+  - **A F4a2 (#386, 18/12/2026) confirmou de novo** que o guarda já era fraco: o mesmo defeito (o c2 da F4a2) ficou 0/3
+    na fixture nova da F4a2 (a `InboxFactoryFixture` com a opção `WithoutDatabase` desligada) e 0/3 na baseline
+    (`b4d690e`, worktree `386-baseline`), com CPU 100 e 3/3 verde revertido nos dois lados.
 - **Caso que trava em vez de reprovar:** com o índice único parcial de `PendingDispatch` sem o filtro (o defeito do
   template da F3), a `DebounceSessionSerializationTests.SecondAndThirdMessages_WhileFirstIsDispatching_LeaveAsOneBatchAfterPushResolvesFirst`
   entra em laço, e a suíte só termina pelo `--blame-hang-timeout`. A suíte fica vermelha (outro caso da classe reprova
@@ -21375,7 +21378,7 @@ igual depois.
 - **O seletor** escolheu o `api`, os três de `tests/` e o `scripts-testes`. Todos rodaram antes do archive.
 - **Um ssh travado parou o g9 por 15 h** (16/12, 23:20, a 17/12, 14:30): o `podman machine ssh free -m` do
   `rodada.sh` não tem tempo limite. O processo foi encerrado à mão, sem efeito no veredito. O tempo limite em toda
-  chamada à VM fica para uma sub-issue nova da #357, antes da F4c1.
+  chamada à VM fica para a #393, sub-issue da #357, depois da F4c2 e antes da F4c1.
 - **Dois `using` sem uso** ficaram na `TokenEntryStorageHandlerTests`, registrados na #386 para sair na próxima mudança
   no arquivo.
 - **Arquivada** em `openspec/changes/archive/2026-12-18-api-logica-pura-fora-do-conteiner/`, com sync da spec
@@ -21386,3 +21389,80 @@ igual depois.
 - **O AHC tem seis classes,** com o critério de sempre: nenhuma afirma, lê para decidir ou grava estado de banco.
   Classe que grava estado não entra, mesmo que pareça lógica pura.
 - **A suíte do `apps/api` sobe 25 Postgres e 1 RabbitMQ.**
+
+## `inbox-logica-pura-fora-do-conteiner` — F4a2 da #357: classes de lógica pura do `apps/inbox` e o caso do espelho sem banco (#386)
+
+**Proposta em 18/12/2026, aprovada pelo dono na mesma data com duas decisões, implementada e arquivada em 18/12/2026**,
+na branch `test/386-inbox-logica-pura-fora-do-conteiner`, sobre `b4d690e` (merge do PR #392, a F4a1).
+
+- **Escopo:** testes do `apps/inbox` e do `tests/CrossAppTaskStoreCompatibility.Tests`, o inventário e registros.
+  Nenhum arquivo de produção. As classes de mesmo nome do `apps/connectors` ficam fora.
+- **Baseline** (`b4d690e`, worktree `386-baseline`, `suite.sh --ignorado-reprova`): código 0; `inbox` 371/371 e
+  `rt-crossapp` 27/27, 0 ignorados, CPU 100.
+
+**As decisões do dono (18/12/2026):**
+
+- **O caso do espelho fica na classe:** o `TheMirrorMigration_HasTheSameSeedAsTheApiOne` continua na
+  `EnabledLlmModelsCrossAppCompatibilityTests`, que perde o `IAsyncLifetime`. O caso de banco cria e descarta o
+  próprio banco, num `try/finally` (o `EmptyDatabase` não é `IAsyncDisposable`).
+- **As `[conc]` das fixtures alteradas se provam:** o g3 fica no código de teste, mas os guardas da F3 das três `[conc]`
+  das fixtures alteradas (`ContactSessionResolverTests`, `InboundMessageOrchestratorTests` e
+  `DispatchReconciliationTests`) rodam de novo, com a opção `WithoutDatabase` desligada.
+
+**O que entrou:**
+
+- **Host real sem banco:** a `NoDatabase` dá um endereço que recusa conexão (`127.0.0.1:1`). A `IssuerTokenFactory`
+  aceita a connection string direto.
+- **`IssuerTokenSchemeSelectionTests` e `IssuerTokenStartupValidationTests`** saem da `PostgresOnlyFixture`. O caso
+  de log de boot da segunda sobe o host sem banco: o boot valida antes do `Run()` e não lê o banco.
+- **`FixtureIssuerKeysWaitTests`:** as três fixtures (`InboxFactoryFixture`, `OrchestrationFactoryFixture` e
+  `ReconciliationFactoryFixture`) ganham a opção `WithoutDatabase`, ligada só por essa classe. Desligada, o
+  `InitializeAsync` faz o mesmo de antes, num `PrepareDatabaseAsync`.
+- **O escopo da migração na `InboxFactoryFixture`:** o `using var scope` da migração termina no fim do
+  `PrepareDatabaseAsync`, antes da espera das chaves, e não mais no fim do `InitializeAsync`. A espera não usa o
+  escopo, e o c1, c3 e c4 provaram as `[conc]` da fixture com a mudança.
+- **Nenhum caso muda de nome ou de classe.** Pelo `compare-trx`, `inbox` e `rt-crossapp` ficam sem caso sem par nem
+  novo, e o `nomes.txt` é igual.
+- **Inventário:** a linha F4a2 virou feita, com as classes e o caso do espelho.
+
+**Guardas, pelo `guarda.py`** (3/3 com o defeito, 3/3 revertido, CPU 100, sha256 conferido e árvore igual depois):
+
+| Id | Classe | Defeito | Resultado |
+|---|---|---|---|
+| g1 | `IssuerTokenSchemeSelection` | um middleware depois do `app.UseAuthentication()` responde 401 ao token inválido na rota anônima | PROVADO |
+| g2 | `IssuerTokenStartupValidation` | sem o log da configuração conferida (`IssuerTokenStartupValidation.cs:59-62`) | PROVADO |
+| g3 | `FixtureIssuerKeysWait` | sem a espera das chaves na `InboxFactoryFixture` (linha 98) | PROVADO |
+| g4 | `EnabledLlmModelsCrossAppCompatibility` | a carga do espelho (`AddLlmEnabledModels` do workers) diverge da do api | PROVADO |
+| c1 | `ContactSessionResolver` `[conc]` | sem o `catch` do 23505 (`ContactSessionResolver.cs:24`) | PROVADO |
+| c2 | `ContactSessionResolver` `[conc]` | sem o detach do Contact (`ContactSessionResolver.cs:121`) | **NÃO PROVADO**, 0/3 também na baseline |
+| c3 | `InboundMessageOrchestrator` `[conc]` | sem o `DetachAddedEntities()` (`InboundMessageOrchestrator.cs:78`) | PROVADO |
+| c4 | `InboundMessageOrchestrator` `[conc]` | sem a retentativa do append (`InboundMessageOrchestrator.cs:131-143`) | PROVADO |
+| c6 | `DispatchReconciliation` `[conc]` | `return null;` vira `return pendingDispatch;` (`DispatchReconciliationService.cs:277`) | PROVADO |
+
+- **O c2** é o guarda fraco anterior à F3: 0/3 na change e 0/3 na baseline. A fixture fica. O item está no escopo da
+  F4c2 (#387).
+- **O c5 (o d5 da F3) não roda:** a `DebounceRestartAndConcurrencyTests` usa a `PostgresOnlyFixture`, que a branch
+  não muda.
+
+**Suítes, pelo `suite.sh --ignorado-reprova`** (código 0):
+
+| Suíte | Baseline | Fechamento |
+|---|---|---|
+| `inbox` | 371/371, 0 ignorados (36,6 s) | **371/371, 0 ignorados** (34,8 s, CPU 100) |
+| `rt-crossapp` | 27/27, 0 ignorados (22,2 s) | **27/27, 0 ignorados** (21,2 s, CPU 100) |
+| `rt-inbox` | — | **16/16, 0 ignorados** (51,7 s, CPU 100) |
+| `scripts` | — | **60/60, 0 ignorados** |
+
+- **O seletor** escolheu `check-docs`, `scripts-testes`, `inbox`, `rt-crossapp` e `rt-inbox`. Todos rodaram antes do
+  archive.
+- **O `rt-inbox` não reprovou.** Se reprovasse pela #176, a ocorrência viria para cá (caso, mensagem, CPU e saída),
+  com um comentário lá. A repetição só valeria porque a change não toca o `rt-inbox`.
+- **A duração não é ganho medido:** uma rodada de cada lado não forma série.
+- **Arquivada** em `openspec/changes/archive/2026-12-18-inbox-logica-pura-fora-do-conteiner/`, com sync da spec
+  `test-infrastructure`.
+
+### Para as próximas
+
+- **A opção `WithoutDatabase`** das três fixtures é só para a `FixtureIssuerKeysWaitTests`. Classe nova que a ligar
+  deixa de ver o banco, e precisa de guarda.
+- **A próxima fatia da #357 é a F4c2 (#387)**, depois a #393 (tempo limite da VM), a F4c1 (#388) e a F4d (#389).

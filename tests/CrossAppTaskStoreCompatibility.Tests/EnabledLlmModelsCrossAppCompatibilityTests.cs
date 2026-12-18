@@ -13,46 +13,51 @@ namespace CrossAppTaskStoreCompatibility.Tests;
 /// <c>apps/api</c>, com a carga inicial, e o contexto espelho do <c>apps/workers</c> lê um par
 /// da carga e um par gravado pelo modelo EF do <c>apps/api</c>, o mesmo que a rota de habilitar
 /// usa. Fixture montada com o mesmo modelo dos dois lados não provaria nada.
+/// <para>
+/// A classe não tem banco (change inbox-logica-pura-fora-do-conteiner, #386, D4): o caso que lê o banco cria e
+/// descarta o próprio, e o caso do espelho, que compara duas constantes, roda sem banco. Nenhum caso muda de classe,
+/// então os nomes ficam.
+/// </para>
 /// </summary>
-public class EnabledLlmModelsCrossAppCompatibilityTests : IAsyncLifetime
+public class EnabledLlmModelsCrossAppCompatibilityTests
 {
-    // O banco vazio do teste no servidor compartilhado do processo, com as migrations do api do zero (#356, D2).
-    private readonly EmptyDatabase _postgres = new();
-
-    private IServiceScopeFactory _apiScopeFactory = null!;
-
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync();
-
-        var apiServices = new ServiceCollection();
-        apiServices.AddDbContext<ApiDbContext>(options => options.UseButecoAgentsNpgsql(_postgres.GetConnectionString()));
-        _apiScopeFactory = apiServices.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
-
-        using var scope = _apiScopeFactory.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<ApiDbContext>().Database.MigrateAsync();
-    }
-
-    public async Task DisposeAsync() => await _postgres.DisposeAsync();
-
     [Fact]
     public async Task WorkersReads_APairFromTheSeed_AndAPairWrittenByTheApi()
     {
-        using (var scope = _apiScopeFactory.CreateScope())
+        // O banco vazio do caso no servidor compartilhado do processo, com as migrations do api do zero (#356, D2).
+        var postgres = new EmptyDatabase();
+        await postgres.StartAsync();
+        try
         {
-            var dbContext = scope.ServiceProvider.GetRequiredService<ApiDbContext>();
-            dbContext.EnabledLlmModels.Add(new ApiEnabledLlmModel("gemini", "gemini-habilitado-pelo-api"));
-            await dbContext.SaveChangesAsync();
+            var apiServices = new ServiceCollection();
+            apiServices.AddDbContext<ApiDbContext>(options => options.UseButecoAgentsNpgsql(postgres.GetConnectionString()));
+            var apiScopeFactory = apiServices.BuildServiceProvider().GetRequiredService<IServiceScopeFactory>();
+
+            using (var scope = apiScopeFactory.CreateScope())
+            {
+                await scope.ServiceProvider.GetRequiredService<ApiDbContext>().Database.MigrateAsync();
+            }
+
+            using (var scope = apiScopeFactory.CreateScope())
+            {
+                var dbContext = scope.ServiceProvider.GetRequiredService<ApiDbContext>();
+                dbContext.EnabledLlmModels.Add(new ApiEnabledLlmModel("gemini", "gemini-habilitado-pelo-api"));
+                await dbContext.SaveChangesAsync();
+            }
+
+            await using var workerContext = CreateWorkerContext(postgres.GetConnectionString());
+            var pairs = await workerContext.EnabledLlmModels.AsNoTracking()
+                .Select(enabled => new { enabled.Provider, enabled.Model })
+                .ToListAsync();
+
+            Assert.Contains(pairs, pair => pair.Provider == "openai" && pair.Model == "gpt-5.6-sol");
+            Assert.Contains(pairs, pair => pair.Provider == "gemini" && pair.Model == "gemini-habilitado-pelo-api");
+            Assert.Equal(10, pairs.Count);
         }
-
-        await using var workerContext = CreateWorkerContext();
-        var pairs = await workerContext.EnabledLlmModels.AsNoTracking()
-            .Select(enabled => new { enabled.Provider, enabled.Model })
-            .ToListAsync();
-
-        Assert.Contains(pairs, pair => pair.Provider == "openai" && pair.Model == "gpt-5.6-sol");
-        Assert.Contains(pairs, pair => pair.Provider == "gemini" && pair.Model == "gemini-habilitado-pelo-api");
-        Assert.Equal(10, pairs.Count);
+        finally
+        {
+            await postgres.DisposeAsync();
+        }
     }
 
     /// <summary>
@@ -65,6 +70,6 @@ public class EnabledLlmModelsCrossAppCompatibilityTests : IAsyncLifetime
             Buteco.Api.Infrastructure.Migrations.AddLlmEnabledModels.SeedSql,
             Buteco.Workers.Infrastructure.Migrations.AddLlmEnabledModels.SeedSql);
 
-    private WorkerDbContext CreateWorkerContext() =>
-        new(new DbContextOptionsBuilder<WorkerDbContext>().UseButecoAgentsNpgsql(_postgres.GetConnectionString()).Options);
+    private static WorkerDbContext CreateWorkerContext(string connectionString) =>
+        new(new DbContextOptionsBuilder<WorkerDbContext>().UseButecoAgentsNpgsql(connectionString).Options);
 }

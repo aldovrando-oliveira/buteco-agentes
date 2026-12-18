@@ -42,6 +42,15 @@ o versionamento segue
   - **O card A2A sem o RabbitMQ:** a `AgentCardEndpointTests` sobe só o Postgres, e a URL esperada vem da url pública.
     A suíte do `apps/api` sobe um RabbitMQ a menos (2 → 1).
   - **Fica:** a `AgentCardSecuritySchemeTests`, por decisão do dono.
+- **Classes de lógica pura do `apps/inbox` e o caso do espelho sem banco** (#386, F4a2 da #357). Só testes, sem
+  mudança de produção.
+  - **Sem banco:** a `IssuerTokenSchemeSelectionTests` e a `IssuerTokenStartupValidationTests` sobem o host real com
+    um endereço de banco que recusa conexão, sem a `PostgresOnlyFixture`.
+  - **A espera das chaves sem banco:** as três fixtures do inbox ganham a opção `WithoutDatabase`, ligada só pela
+    `FixtureIssuerKeysWaitTests`.
+  - **O caso do espelho:** a `EnabledLlmModelsCrossAppCompatibilityTests` perde o `IAsyncLifetime`, e só o caso que
+    lê pelo workers cria e descarta o próprio banco.
+  - **Os mesmos nomes:** 371 casos no `inbox` e 27 no `rt-crossapp`, sem ignorados.
 
 ## [1.2.0] - 2026-12-11
 
