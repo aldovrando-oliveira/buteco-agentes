@@ -201,7 +201,11 @@ seção 2, com a opção `WithoutDatabase` desligada, que é o padrão, e com o 
   `386-baseline` com o mesmo defeito. Se lá também ficar 0/3, vale a regra de sempre: é guarda fraco anterior à fatia, a
   fixture fica, e o item no `02` é atualizado com esta fatia. Se reprovar na baseline e não na change, a fixture volta
   ao que era.
-- **O d5** é da `DebounceRestartAndConcurrencyTests`, que não usa fixture alterada, e não roda.
+- **O c5 (o d5 da F3)** é da `DebounceRestartAndConcurrencyTests`, com o defeito em
+  `Orchestration/DebounceSweepService.cs:178` (o `return;` do `catch (DbUpdateConcurrencyException)` do claim sai) e o
+  caso `TwoInstances_CompetingForSameExpiredPendingDispatch_OnlyOneDispatches`. A classe usa a `PostgresOnlyFixture`
+  e monta os próprios hosts (`BuildHost`), sem `WebApplicationFactory`. Nenhuma das três fixtures alteradas entra nela,
+  e a `PostgresOnlyFixture` não está no diff da branch. Por isso o c5 não roda.
 
 - **Os trechos** de cada linha são conferidos contra a árvore antes de gravar a tabela. O `guarda.py` aborta com 2 se
   não conferem.
@@ -319,6 +323,11 @@ trecho. A única mudança foram os casos do c1 (D5). Todas as rodadas foram vál
 - **Depois dos nove:** cada arquivo foi restaurado com o sha256 conferido. O diff de cada um contra o HEAD ficou igual
   ao de antes do defeito. O `git status` ficou idêntico ao de antes dos guardas (só os arquivos da change). A VM ficou
   sem contêiner no `podman ps -a`.
+
+- **O c5 não rodou,** conferido de novo antes do archive: a `DebounceRestartAndConcurrencyTests` usa a
+  `PostgresOnlyFixture` (`IClassFixture<PostgresOnlyFixture>`, linha 19), e o `git diff origin/main...HEAD` não toca
+  essa fixture nem a classe. As fixtures alteradas são só a `InboxFactoryFixture`, a `OrchestrationFactoryFixture` e a
+  `ReconciliationFactoryFixture`.
 
 ### O fechamento (6.1 a 6.3)
 

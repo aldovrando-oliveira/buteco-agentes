@@ -99,5 +99,5 @@
 
 - [x] 7.1 No design, "O que o apply mudou": os guardas, a decisão do dono sobre os desvios, os logs de conexão recusada
   (D3, Risks) e qualquer premissa falsa.
-- [ ] 7.2 `02-HISTORICO_E_STATUS.md` e `CHANGELOG.md`, **antes** do archive.
-- [ ] 7.3 `/opsx:archive` com sync da `test-infrastructure`. Só então o push e o PR, com `Closes #386`.
+- [x] 7.2 `02-HISTORICO_E_STATUS.md` e `CHANGELOG.md`, **antes** do archive.
+- [x] 7.3 `/opsx:archive` com sync da `test-infrastructure`. Só então o push e o PR, com `Closes #386`.
