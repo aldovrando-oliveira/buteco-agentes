@@ -12,8 +12,13 @@ namespace Buteco.Inbox.Tests;
 /// Checagens de boot da validação do token do emissor (spec <c>issuer-token-validation</c>;
 /// design.md da change validacao-jwks-inbox-connectors, D7; convenção 8). Sem
 /// <c>Identity:Issuer</c>, o boot falha (change remover-hmac-token-servico, D2).
+/// <para>
+/// Sem banco (change inbox-logica-pura-fora-do-conteiner, #386, D2): as checagens de boot rodam depois do
+/// <c>Build()</c> e antes do <c>app.Run()</c>, sem resolver o <c>AppDbContext</c>, e o log da configuração conferida sai
+/// ali. O caso do log sobe o host real sobre o <see cref="NoDatabase"/>.
+/// </para>
 /// </summary>
-public class IssuerTokenStartupValidationTests(PostgresOnlyFixture postgres) : IClassFixture<PostgresOnlyFixture>
+public class IssuerTokenStartupValidationTests
 {
     [Fact]
     public void WithoutIssuer_FailsTheRealApplicationStartup_NamingTheKey()
@@ -28,7 +33,7 @@ public class IssuerTokenStartupValidationTests(PostgresOnlyFixture postgres) : I
     [Fact]
     public async Task WithIssuer_BootLogsTheCheckedConfiguration()
     {
-        await using var factory = new IssuerTokenFactory(postgres, new TestIssuer());
+        await using var factory = new IssuerTokenFactory(NoDatabase.ConnectionString, new TestIssuer());
         _ = factory.Server;
 
         Assert.Contains(factory.Logs.ToList(), entry =>

@@ -16,8 +16,10 @@ public sealed class InboxFactoryFixture : WebApplicationFactory<Program>, IAsync
     private SharedDatabase? _database;
 
     private string DatabaseConnectionString =>
-        _database?.ConnectionString
-        ?? throw new InvalidOperationException("o banco da classe ainda não foi criado (InitializeAsync)");
+        WithoutDatabase
+            ? NoDatabase.ConnectionString
+            : _database?.ConnectionString
+              ?? throw new InvalidOperationException("o banco da classe ainda não foi criado (InitializeAsync)");
 
     public FakeAgentApiHttpMessageHandler AgentApiHandler { get; } = new();
 
@@ -32,6 +34,12 @@ public sealed class InboxFactoryFixture : WebApplicationFactory<Program>, IAsync
 
     /// <summary>Quanto a inicialização espera a primeira obtenção das chaves.</summary>
     public TimeSpan IssuerKeysWait { get; set; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// Sobe o host sobre o <see cref="NoDatabase"/>, sem copiar o template nem migrar. Só a
+    /// <c>FixtureIssuerKeysWaitTests</c> liga (change inbox-logica-pura-fora-do-conteiner, #386, D3).
+    /// </summary>
+    public bool WithoutDatabase { get; set; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -78,6 +86,20 @@ public sealed class InboxFactoryFixture : WebApplicationFactory<Program>, IAsync
 
     async Task IAsyncLifetime.InitializeAsync()
     {
+        // Sem banco só na FixtureIssuerKeysWaitTests (change inbox-logica-pura-fora-do-conteiner, #386, D3): a
+        // espera das chaves é a mesma linha nos dois caminhos.
+        if (!WithoutDatabase)
+        {
+            await PrepareDatabaseAsync();
+        }
+
+        // O token padrão é do emissor de teste (fixtures-token-emissor, D2): o primeiro pedido
+        // só passa depois da primeira obtenção das chaves.
+        await TestAuthentication.WaitForIssuerKeysAsync(Services, IssuerKeysWait);
+    }
+
+    private async Task PrepareDatabaseAsync()
+    {
         // O banco chega migrado do template (#356, D2): o host não sobe antes do schema. A migração abaixo não aplica
         // nada, e fica dizendo o que a fixture garante.
         _database = await InboxSharedPostgres.Server.CreateFromTemplateAsync();
@@ -85,10 +107,6 @@ public sealed class InboxFactoryFixture : WebApplicationFactory<Program>, IAsync
         using var scope = Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await dbContext.Database.MigrateAsync();
-
-        // O token padrão é do emissor de teste (fixtures-token-emissor, D2): o primeiro pedido
-        // só passa depois da primeira obtenção das chaves.
-        await TestAuthentication.WaitForIssuerKeysAsync(Services, IssuerKeysWait);
     }
 
     async Task IAsyncLifetime.DisposeAsync()

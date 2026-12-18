@@ -289,3 +289,66 @@ Esta change só mexe em testes. Não há código novo de produção a cobrir, ne
 ## Migration Plan
 
 Sem migração: só testes. O rollback é reverter a branch.
+
+## O que o apply mudou
+
+### Os guardas (4.2 e 4.3)
+
+Os guardas rodaram pelo `scripts/medicao/guarda.py` no worktree da change, sobre `f33dc49` com as seções 1 a 3 na árvore,
+um de cada vez, em 18/12/2026, das 16:23 às 16:41. A tabela está em
+`~/.cache/buteco-agents/inbox-logica-pura-fora-do-conteiner/guardas/guardas.json`, com o log de cada guarda na mesma
+pasta. Os c foram convertidos da tabela do `~/.cache/buteco-agents/bin/356-guarda.py`, sem mudar defeito, faixa nem
+trecho. A única mudança foram os casos do c1 (D5). Todas as rodadas foram válidas, com CPU 100.
+
+| Id | Classe | Alvo (sha256 do início) | Com o defeito | Revertido | Resultado |
+|---|---|---|---|---|---|
+| g1 | `IssuerTokenSchemeSelectionTests` | `Program.cs` (`c0abc243f764…`) | 3/3 reprovando | 3/3 verdes | PROVADO |
+| g2 | `IssuerTokenStartupValidationTests` | `IssuerTokenStartupValidation.cs` (`d151a5b88908…`) | 3/3 reprovando | 3/3 verdes | PROVADO |
+| g3 | `FixtureIssuerKeysWaitTests` | `Support/InboxFactoryFixture.cs:98` (`7526a7b26a40…`) | 3/3 reprovando (linha `InboxFactoryFixture`) | 3/3 verdes | PROVADO |
+| g4 | `EnabledLlmModelsCrossAppCompatibilityTests` | `AddLlmEnabledModels.cs` do workers (`0fbd31e6199c…`) | 3/3 reprovando | 3/3 verdes | PROVADO |
+| c1 | `ContactSessionResolverTests` `[conc]` | `ContactSessionResolver.cs:24` (`f6949ec1dcf1…`) | 3/3, com `SamePair` e `AfterTimeout` reprovando | 3/3 verdes | PROVADO |
+| c2 | `ContactSessionResolverTests` `[conc]` | `ContactSessionResolver.cs:121` (`f6949ec1dcf1…`) | **0/3** | 3/3 verdes | NÃO PROVADO |
+| c3 | `InboundMessageOrchestratorTests` `[conc]` | `InboundMessageOrchestrator.cs:78` (`4b6d8750257e…`) | 3/3 reprovando | 3/3 verdes | PROVADO |
+| c4 | `InboundMessageOrchestratorTests` `[conc]` | `InboundMessageOrchestrator.cs:131-143` (`4b6d8750257e…`) | 3/3 reprovando | 3/3 verdes | PROVADO |
+| c6 | `DispatchReconciliationTests` `[conc]` | `DispatchReconciliationService.cs:277` (`c35cb6246d99…`) | 3/3 reprovando | 3/3 verdes | PROVADO |
+
+- **A discriminação do c2** rodou no `386-baseline` (`b4d690e`), com o mesmo defeito. Ficou 0/3 com o defeito e 3/3
+  verde revertido, como na change e como na F3. É o guarda fraco anterior à fatia: o detach do Contact não tem caso que o
+  veja. A fixture fica, porque a fatia não enfraqueceu nada. O item que a F3 deixou no `02` é atualizado com esta fatia
+  na 7.2.
+- **Depois dos nove:** cada arquivo foi restaurado com o sha256 conferido. O diff de cada um contra o HEAD ficou igual
+  ao de antes do defeito. O `git status` ficou idêntico ao de antes dos guardas (só os arquivos da change). A VM ficou
+  sem contêiner no `podman ps -a`.
+
+### O fechamento (6.1 a 6.3)
+
+`scripts/medicao/suite.sh --ignorado-reprova <worktree> <saida>/fechamento build-inbox inbox build-rt-crossapp
+rt-crossapp build-rt-inbox rt-inbox scripts`, em 18/12/2026, saiu com **código 0**. A saída está em
+`~/.cache/buteco-agents/inbox-logica-pura-fora-do-conteiner/fechamento/`.
+
+| Suíte | Baseline (`b4d690e`) | Fechamento | Contêineres (`podman events`) | CPU mín./mediana |
+|---|---|---|---|---|
+| `inbox` | 371/371, 0 ignorados, 36,6 s | 371/371, 0 ignorados, 34,8 s | 1 e 1 | 100/100 |
+| `rt-crossapp` | 27/27, 0 ignorados, 22,2 s | 27/27, 0 ignorados, 21,2 s | 1 e 1 | 100/100 |
+| `rt-inbox` | sem baseline (D6) | 16/16, 0 ignorados, 51,7 s | 18 | 100/100 |
+| `scripts` | sem baseline (D6) | 60/60, 0 ignorados, 10,3 s | 0 | 100/100 |
+
+- **O seletor** (`scripts/selecionar-testes.py --passos` sobre o diff da branch) escolheu o `check-docs`, o
+  `scripts-testes`, o `inbox`, o `rt-crossapp` e o `rt-inbox`. É o mesmo plano da simulação da proposta. Todos rodaram
+  acima, e o `check-docs` rodou sem erro depois do inventário.
+- **O `rt-inbox` não reprovou**, então a regra da #176 (D6) não foi usada.
+- **Nomes:** pelo `compare-trx.py`, o `inbox` e o `rt-crossapp` não têm nenhum caso sem par e nenhum novo (371 e 27).
+  O `nomes.txt` das duas suítes é igual linha a linha. As durações são de orientação: o ganho não é promessa
+  (Non-Goals).
+- **Os logs de conexão recusada** (Risks) não aparecem no `inbox.log`. A verbosidade do `dotnet test` não mostra o log
+  do host, e o arquivo tem 5 linhas nos dois lados.
+
+### O que mais mudou
+
+- **A opção só é ligada pela `FixtureIssuerKeysWaitTests`** (2.2). A busca de `WithoutDatabase = true` em `apps/` e
+  `tests/` acha só as três linhas do `Create` dela.
+- **O escopo da migração na `InboxFactoryFixture`:** o `using var scope` da migração, que antes durava até o fim do
+  `InitializeAsync`, passa a terminar no fim do `PrepareDatabaseAsync`, antes da espera das chaves. A espera não usa o
+  escopo, e o c1 e o c3/c4 provaram as `[conc]` dessa fixture com a mudança.
+- **Nenhuma premissa falsa.** A verificação antes dos guardas (`verificacao/`, código 0, 371 e 27) e o fechamento
+  conferem com a leitura do "Context": o host do inbox sobe e responde sobre um banco que recusa conexão.

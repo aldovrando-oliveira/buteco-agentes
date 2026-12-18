@@ -17,14 +17,24 @@ namespace Buteco.Inbox.Tests.Support;
 /// <see cref="TestIssuer"/> (change validacao-jwks-inbox-connectors, D9): <c>Identity:Issuer</c>
 /// e <c>Api:BaseUrl</c> do emissor de teste, o cliente <c>IssuerKeys</c> com o handler
 /// dele, e um <see cref="IssuerKeysSchedule"/> escolhido pelo teste. Uma instância por
-/// teste, porque o estado das chaves é do processo; o Postgres é o da classe.
+/// teste, porque o estado das chaves é do processo. O banco é o da classe, ou o <see cref="NoDatabase"/> quando nenhum
+/// caminho do caso toca o banco (change inbox-logica-pura-fora-do-conteiner, #386, D1).
 /// </summary>
 public sealed class IssuerTokenFactory(
-    PostgresOnlyFixture postgres,
+    string connectionString,
     TestIssuer issuer,
     IssuerKeysSchedule? schedule = null,
     Dictionary<string, string?>? configuration = null) : WebApplicationFactory<Program>
 {
+    public IssuerTokenFactory(
+        PostgresOnlyFixture postgres,
+        TestIssuer issuer,
+        IssuerKeysSchedule? schedule = null,
+        Dictionary<string, string?>? configuration = null)
+        : this(postgres.Postgres.GetConnectionString(), issuer, schedule, configuration)
+    {
+    }
+
     public List<CapturedLogEntry> Logs { get; } = [];
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -54,7 +64,7 @@ public sealed class IssuerTokenFactory(
                 services.Remove(dbContextDescriptor);
             }
 
-            services.AddDbContext<AppDbContext>(options => options.UseNpgsql(postgres.Postgres.GetConnectionString()));
+            services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 
             services.Replace(ServiceDescriptor.Singleton(schedule ?? new IssuerKeysSchedule()));
             services.AddHttpClient(IssuerKeysRetriever.HttpClientName)
