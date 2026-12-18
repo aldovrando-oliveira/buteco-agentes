@@ -21375,7 +21375,7 @@ igual depois.
 - **O seletor** escolheu o `api`, os três de `tests/` e o `scripts-testes`. Todos rodaram antes do archive.
 - **Um ssh travado parou o g9 por 15 h** (16/12, 23:20, a 17/12, 14:30): o `podman machine ssh free -m` do
   `rodada.sh` não tem tempo limite. O processo foi encerrado à mão, sem efeito no veredito. O tempo limite em toda
-  chamada à VM fica para uma sub-issue nova da #357, antes da F4c1.
+  chamada à VM fica para a #393, sub-issue da #357, depois da F4c2 e antes da F4c1.
 - **Dois `using` sem uso** ficaram na `TokenEntryStorageHandlerTests`, registrados na #386 para sair na próxima mudança
   no arquivo.
 - **Arquivada** em `openspec/changes/archive/2026-12-18-api-logica-pura-fora-do-conteiner/`, com sync da spec
