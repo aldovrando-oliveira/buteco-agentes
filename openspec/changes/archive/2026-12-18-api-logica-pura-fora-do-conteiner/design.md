@@ -271,7 +271,17 @@ em 17/12/2026, das 14:31:59 às 14:37:30, com CPU mínima 60 e mediana 85,5. A b
   - `Buteco.Api.Tests`, que é a suíte acima;
   - `ApiConnectorsRoundTrip.Tests`, `CrossAppTaskStoreCompatibility.Tests` e `InboxOrchestratorRoundTrip.Tests`.
 
-  Os três de `tests/` vêm do grafo de dependência do `apps/api`. Nenhum deles referencia o `Buteco.Api.Tests` nem
-  compila arquivos dele, e a change não muda produção. Por isso não rodaram nesta change; a suíte completa da CI cobre
-  esses projetos no PR.
+  Os três de `tests/` vêm do grafo de dependência do `apps/api`. Por decisão do dono (18/12/2026), o fechamento segue o
+  seletor sem exceção, como na F4b, e a CI não conta ignorados. Eles e o `scripts-testes` rodaram pelo `suite.sh --ignorado-reprova`, sobre
+  `0f29a02`, com código 0:
+
+  | Suíte | Resultado | Duração | CPU mín. | Contêineres (podman events) |
+  |---|---|---|---|---|
+  | `rt-connectors` | **15/15, 0 ignorados** | 41,5 s | 100 | 1 `pgvector:pg18` |
+  | `rt-crossapp` | **27/27, 0 ignorados** | 22,4 s | 100 | 1 `pgvector:pg18` |
+  | `rt-inbox` | **16/16, 0 ignorados** | 58,1 s | 100 | 6 `pgvector:pg18`, 6 `postgres:18`, 6 `rabbitmq:4.3-management` |
+  | `scripts` (o `scripts-testes`) | **60/60, 0 ignorados** | 11,2 s | 100 | nenhum |
+
+  Os números são os mesmos da F4b (#384). Saída em
+  `~/.cache/buteco-agents/api-logica-pura-fora-do-conteiner/fechamento-tests/`.
 - **`openspec validate --specs --strict`:** 116 de 116 válidos.

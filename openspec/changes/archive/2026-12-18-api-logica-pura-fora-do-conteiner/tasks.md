@@ -1,7 +1,7 @@
 **Onde fica cada coisa:**
 
 - **Saídas:** `~/.cache/buteco-agents/api-logica-pura-fora-do-conteiner/`, com a baseline, os guardas e o fechamento.
-- **Rascunhos** (fora do git): `openspec/changes/api-logica-pura-fora-do-conteiner/rascunhos/`, com a tabela JSON dos
+- **Rascunhos** (fora do git): `openspec/changes/archive/2026-12-18-api-logica-pura-fora-do-conteiner/rascunhos/`, com a tabela JSON dos
   guardas.
 - **Máquina:** o Mac, com a VM do Podman. As rodadas passam pelo lock do `scripts/medicao/suite.sh`, uma de cada vez.
   Nenhum `dotnet test` direto. **Nada é editado, nem sync/archive, num worktree enquanto uma suíte roda nele.**
@@ -85,5 +85,8 @@
 
 - [x] 7.1 Design, "O que o apply mudou": os guardas, a decisão do auxiliar da 1.1, os contêineres da rodada e qualquer
   premissa falsa.
-- [ ] 7.2 `02-HISTORICO_E_STATUS.md` e `CHANGELOG.md`, **antes** do archive.
-- [ ] 7.3 `/opsx:archive` com sync da `test-infrastructure`, e só então o push e o PR, com `Closes #385`.
+- [x] 7.2 `02-HISTORICO_E_STATUS.md` e `CHANGELOG.md`, **antes** do archive.
+- [x] 7.3 `/opsx:archive` com sync da `test-infrastructure`, e só então o push e o PR, com `Closes #385`.
+  - **Feito (18/12/2026):** antes, as três suítes de `tests/` e o `scripts` escolhidos pelo seletor, com código 0 e zero
+    ignorados (design, "O fechamento"). Sync do requisito "Lógica pura não sobe host nem banco próprio" na
+    `test-infrastructure`; arquivada em `openspec/changes/archive/2026-12-18-api-logica-pura-fora-do-conteiner/`.

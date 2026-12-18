@@ -33,6 +33,15 @@ o versionamento segue
   - **O Drive:** o teste manual contra o Drive real sai da suíte. No lugar dele, um caso sem rede cobre o content
     source composto pelo registro do host.
   - **Roteiros:** a medição de tempo e a conferência no Drive real ficam no `docs/development.md`.
+- **Classes de lógica pura do `apps/api` fora do contêiner** (#385, F4a1 da #357). Só testes, sem mudança de
+  produção.
+  - **Sem host nem banco:** a `IdentityTokenLifetimesTests` lê as durações da composição do emissor, e a
+    `UserStatusConversionTests` lê o conversor do modelo, sem conexão.
+  - **No host compartilhado de composição:** `Cors`, `HealthCheck`, `NginxNavigationEndpointsWithoutProvider` e
+    `ServiceTokenDelegatingHandler`, com o critério da coleção sem mudança.
+  - **O card A2A sem o RabbitMQ:** a `AgentCardEndpointTests` sobe só o Postgres, e a URL esperada vem da url pública.
+    A suíte do `apps/api` sobe um RabbitMQ a menos (2 → 1).
+  - **Fica:** a `AgentCardSecuritySchemeTests`, por decisão do dono.
 
 ## [1.2.0] - 2026-12-11
 

@@ -21312,3 +21312,77 @@ O `compare-trx` contra a baseline só tem sem par o ignorado que saiu e o caso n
 - **A forma do plano do prune é a de 50.000 tokens no `pgvector:pg18`.** Imagem nova que mude a escolha é achado, e
   a mensagem de falha traz o plano inteiro.
 - **O caminho do Drive real** é conferido pelo roteiro, que exige credencial e pasta compartilhada.
+
+## `api-logica-pura-fora-do-conteiner` — F4a1 da #357: classes de lógica pura do `apps/api` fora do contêiner (#385)
+
+**Proposta em 16/12/2026, revista e aprovada pelo dono na mesma data, com três decisões, implementada em 16 e
+17/12/2026**, na branch `test/385-api-logica-pura-fora-do-conteiner`, sobre `bfca1ce` (merge do PR #391, a F4b).
+
+- **Escopo:** testes do `apps/api`, o inventário e registros. Nenhum arquivo de produção.
+- **Baseline** (`bfca1ce`, `suite.sh --ignorado-reprova`): código 0, 2644/2644, 0 ignorados; 25 `pgvector:pg18` e 2
+  `rabbitmq:4.3-management`.
+
+**As três decisões do dono (16/12/2026):**
+
+- **A `AgentCardSecuritySchemeTests` fica como está.** Levá-la ao host compartilhado de composição (AHC) afrouxaria o
+  critério da coleção, e ela continuaria com host e banco. O critério do AHC não muda, e o guarda dela saiu.
+- **A URL do card sai da url pública**, com um guarda novo (g9): o montador que ignora a url pública faz o caso
+  reprovar.
+- **A leitura do status pelo banco:** o caminho do SQL até a entidade segue afirmado pela `InvitationLifecycleTests`
+  (`Activate_OnTheInvited_Is409_AndItStaysInvited` e `CancellingAnAcceptedInvitation_Is409_AndTheUserStaysActive`).
+  O texto desconhecido lido pelo banco é perda declarada: nenhum outro caso o cobre.
+
+**O que entrou:**
+
+- **Sem host nem banco:**
+  - `IdentityTokenLifetimesTests`: as quatro durações pela composição do `AddIdentityIssuer`, sem o configurer do anel.
+    A composição foi para `Support/IssuerServerOptionsComposition.WithoutKeyRing()`, compartilhada com a
+    `TokenEntryStorageHandlerTests`, que a montava à mão.
+  - `UserStatusConversionTests`: o `ValueConverter` de `User.Status` tirado do modelo do `AppDbContext`, sem conexão.
+- **No AHC (de 2 para 6 classes, com o mesmo critério):** `CorsTests`, `HealthCheckTests`,
+  `NginxNavigationEndpointsWithoutProviderTests` (com a `ApiFactoryFixture` no lugar da `LocalUsersFixture`) e
+  `ServiceTokenDelegatingHandlerTests`.
+- **Sem o RabbitMQ:** a `AgentCardEndpointTests` passa para a `ApiFactoryFixture`, e a URL esperada vem da
+  `PublicBaseUrl`.
+- **Inventário:** 185 → 183 classes com contêiner no `apps/api` (D 18 → 16); a linha F4 virou F4a1 (feita) e F4a2.
+
+**Guardas, pelo `guarda.py`:** os oito PROVADO, com 3/3 com o defeito e 3/3 revertido, o sha256 conferido e a árvore
+igual depois.
+
+| Id | Classe | Defeito |
+|---|---|---|
+| g1 | `IdentityTokenLifetimes` | sem o `SetAccessTokenLifetime` do emissor |
+| g2 | `UserStatusConversion` | a conversão de antes dos convites (só `Active` e `Deactivated`) |
+| g4 | `Cors` | sem o `app.UseCors()` |
+| g5 | `HealthCheck` | `/health` vira `/healthz` |
+| g6 | `NginxNavigationEndpointsWithoutProvider` | sem o bloco `location = /auth/federated/callback` do `nginx.conf` |
+| g7 | `ServiceTokenDelegatingHandler` | o 401 atrasado descarta o token novo |
+| g8 | `AgentCardEndpoint` | a descrição do agente some do card |
+| g9 | `AgentCardEndpoint` | o montador de endereços ignora a url pública |
+
+**Suítes, pelo `suite.sh --ignorado-reprova`** (código 0 em todas):
+
+| Suíte | Baseline | Fechamento |
+|---|---|---|
+| `api` | 2644/2644, 0 ignorados (513,7 s, CPU mín. 41); 2 RabbitMQ | **2644/2644, 0 ignorados** (327,1 s, CPU mín. 60, mediana 85,5); **1 RabbitMQ** |
+| `rt-connectors` | — | **15/15, 0 ignorados** |
+| `rt-crossapp` | — | **27/27, 0 ignorados** |
+| `rt-inbox` | — | **16/16, 0 ignorados** |
+| `scripts` | — | **60/60, 0 ignorados** |
+
+- **A duração não é ganho medido:** a CPU da baseline foi mais baixa, e uma rodada de cada lado não forma série.
+- **O `compare-trx`** contra a baseline não deixou nenhum caso sem par, e o `nomes.txt` é idêntico (2644 linhas).
+- **O seletor** escolheu o `api`, os três de `tests/` e o `scripts-testes`. Todos rodaram antes do archive.
+- **Um ssh travado parou o g9 por 15 h** (16/12, 23:20, a 17/12, 14:30): o `podman machine ssh free -m` do
+  `rodada.sh` não tem tempo limite. O processo foi encerrado à mão, sem efeito no veredito. O tempo limite em toda
+  chamada à VM fica para uma sub-issue nova da #357, antes da F4c1.
+- **Dois `using` sem uso** ficaram na `TokenEntryStorageHandlerTests`, registrados na #386 para sair na próxima mudança
+  no arquivo.
+- **Arquivada** em `openspec/changes/archive/2026-12-18-api-logica-pura-fora-do-conteiner/`, com sync da spec
+  `test-infrastructure`.
+
+### Para as próximas
+
+- **O AHC tem seis classes,** com o critério de sempre: nenhuma afirma, lê para decidir ou grava estado de banco.
+  Classe que grava estado não entra, mesmo que pareça lógica pura.
+- **A suíte do `apps/api` sobe 25 Postgres e 1 RabbitMQ.**
