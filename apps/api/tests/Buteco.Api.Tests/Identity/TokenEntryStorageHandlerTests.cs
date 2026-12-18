@@ -85,31 +85,13 @@ public class TokenEntryStorageHandlerTests
     }
 
     /// <summary>
-    /// As opções do servidor pelo registro real (<c>AddIdentityIssuer</c>), menos o
-    /// configurer do anel, que exigiria as chaves, e ordenadas como o
+    /// As opções do servidor pelo registro real, sem o configurer do anel
+    /// (<see cref="IssuerServerOptionsComposition"/>), ordenadas como o
     /// <c>OpenIddictServerConfiguration.PostConfigure</c> ordena (l. 541).
     /// </summary>
     private static List<OpenIddictServerHandlerDescriptor> ComposedHandlers()
     {
-        var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(TestAuthentication.ConfigOverrides)
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["PublicUrl:BaseUrl"] = ApiFactoryFixture.PublicBaseUrl })
-            .Build();
-
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddSingleton(TimeProvider.System);
-        services.AddDbContext<AppDbContext>(options => options.UseButecoAgentsNpgsql("Host=localhost"));
-        services.AddIdentityIssuer(configuration);
-
-        using var provider = services.BuildServiceProvider();
-        var options = new OpenIddictServerOptions();
-        foreach (var configurer in provider.GetServices<IConfigureOptions<OpenIddictServerOptions>>()
-                     .Where(configurer => configurer is not IdentityKeyRingOptionsConfigurer))
-        {
-            configurer.Configure(options);
-        }
-
+        var options = IssuerServerOptionsComposition.WithoutKeyRing();
         var handlers = options.Handlers.ToList();
         handlers.Sort(static (left, right) => left.Order.CompareTo(right.Order));
         return handlers;

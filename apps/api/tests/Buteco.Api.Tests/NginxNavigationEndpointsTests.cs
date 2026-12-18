@@ -54,6 +54,11 @@ public abstract class NginxNavigationEndpointsTestsBase(ApiFactoryFixture fixtur
 public class NginxNavigationEndpointsTests(FederatedLoginFixture fixture)
     : NginxNavigationEndpointsTestsBase(fixture), IClassFixture<FederatedLoginFixture>;
 
-/// <summary>O host sem nenhum provedor: o cliente OIDC sem registração, com o retorno (#281).</summary>
-public class NginxNavigationEndpointsWithoutProviderTests(LocalUsersFixture fixture)
-    : NginxNavigationEndpointsTestsBase(fixture), IClassFixture<LocalUsersFixture>;
+/// <summary>
+/// O host sem nenhum provedor: o cliente OIDC sem registração, com o retorno (#281). No host compartilhado de
+/// composição desde a change api-logica-pura-fora-do-conteiner (#385, D2): o que a <see cref="LocalUsersFixture"/>
+/// acrescentava (relógio, aquecimento do anel, limite de login) não entra nas opções do cliente OIDC.
+/// </summary>
+[Collection(ApiHostCompositionCollection.Name)]
+public class NginxNavigationEndpointsWithoutProviderTests(ApiFactoryFixture fixture)
+    : NginxNavigationEndpointsTestsBase(fixture);

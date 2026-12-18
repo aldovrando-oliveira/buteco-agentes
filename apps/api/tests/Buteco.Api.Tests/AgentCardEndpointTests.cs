@@ -10,7 +10,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Buteco.Api.Tests;
 
-public class AgentCardEndpointTests(A2ATaskLifecycleFixture fixture) : IClassFixture<A2ATaskLifecycleFixture>
+// Sem o RabbitMQ da A2ATaskLifecycleFixture desde a change api-logica-pura-fora-do-conteiner (#385, D3): nenhum caso
+// publica nem consome. A url pública é a da ApiFactoryFixture, e não mais a do appsettings.Development.json.
+public class AgentCardEndpointTests(ApiFactoryFixture fixture) : IClassFixture<ApiFactoryFixture>
 {
     private readonly HttpClient _client = fixture.CreateClient();
 
@@ -146,7 +148,7 @@ public class AgentCardEndpointTests(A2ATaskLifecycleFixture fixture) : IClassFix
         Assert.True(capabilities.GetProperty("pushNotifications").GetBoolean());
 
         var supportedInterface = Assert.Single(firstCard.GetProperty("supportedInterfaces").EnumerateArray());
-        Assert.Equal($"http://localhost:5017/agents/{agentId}/a2a", supportedInterface.GetProperty("url").GetString());
+        Assert.Equal($"{ApiFactoryFixture.PublicBaseUrl}/agents/{agentId}/a2a", supportedInterface.GetProperty("url").GetString());
 
         var firstSkillId = firstCard.GetProperty("skills")[0].GetProperty("id").GetString();
         var secondSkillId = secondCard.GetProperty("skills")[0].GetProperty("id").GetString();

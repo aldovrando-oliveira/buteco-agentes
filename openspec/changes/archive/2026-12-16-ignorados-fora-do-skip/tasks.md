@@ -111,6 +111,9 @@
   roteiro do Drive e qualquer premissa falsa.
 - [x] 7.2 `02-HISTORICO_E_STATUS.md` (entrada da change, com o custo isolado e a decisão sobre o servidor compartilhado)
   e `CHANGELOG.md`, **antes** do archive.
-- [ ] 7.3 Comentário na #381, seção 1: os dois ignorados fechados, com o link do PR quando houver.
+- [x] 7.3 Comentário na #381, seção 1: os dois ignorados fechados, com o link do PR quando houver.
   - Depois do PR, na própria #381: o link do PR só existe depois do archive.
+  - **Feito na #381 depois do PR #391** (16/12/2026,
+    [comentário](https://github.com/aldovrando-oliveira/buteco-agentes/issues/381#issuecomment-7791884023)). Marcada
+    aqui no primeiro commit da F4a1 (#385), porque o archive veio antes do PR.
 - [x] 7.4 `/opsx:archive` com sync da `test-infrastructure`, e só então o push e o PR, com `Closes #384`.

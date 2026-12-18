@@ -2,7 +2,10 @@ using Buteco.Api.Tests.Support;
 
 namespace Buteco.Api.Tests;
 
-public class CorsTests(ApiFactoryFixture factory) : IClassFixture<ApiFactoryFixture>
+// No host compartilhado de composição desde a change api-logica-pura-fora-do-conteiner (#385, D2): a asserção é só o
+// header do pipeline, que não depende do banco.
+[Collection(ApiHostCompositionCollection.Name)]
+public class CorsTests(ApiFactoryFixture factory)
 {
     private readonly HttpClient _client = factory.CreateClient();
 
