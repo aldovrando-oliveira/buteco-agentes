@@ -30,18 +30,21 @@ O destino de cada classe da #386 (o porquê de cada uma está no design, D1 a D4
 **As classes de mesmo nome no `apps/connectors`** (`IssuerTokenSchemeSelectionTests` e
 `IssuerTokenStartupValidationTests`) **ficam fora** (texto da #386).
 
-## Dois desvios do texto da #386, para decisão do dono
+## Dois desvios do texto da #386, decididos pelo dono (18/12/2026)
 
-1. **O caso do espelho não vai para outra classe.** A #386 diz que ele "vai para uma classe sem banco". O nome no
-   `.trx` é `Namespace.Classe.Método`. Mudar de classe muda o nome, e o critério é "os mesmos nomes da baseline". A
-   proposta tira o banco **da classe**: sai o `IAsyncLifetime`, e o `WorkersReads_APairFromTheSeed_AndAPairWrittenByTheApi`
-   cria e descarta o próprio banco vazio dentro do caso. O caso do espelho passa a rodar numa classe sem banco, com o
-   nome de hoje (D4).
-2. **O guarda da `FixtureIssuerKeysWaitTests` é um defeito em código de teste.** O que essa classe protege é a espera
-   das chaves no `InitializeAsync` das fixtures (`Support/`). O defeito da D5 da #357 ("o que a asserção protege") cai
-   ali, e não em produção (D5, g3). Para sair do banco, as três fixtures ganham uma opção de teste (D3). Quando ela não
-   é ligada, nenhuma linha do caminho de hoje muda. Por isso a proposta não repete os guardas das `[conc]` dessas
-   fixtures (D3, com o motivo). A alternativa é a classe ficar como está, com 3 cópias do template por rodada.
+1. **Aprovado: o caso do espelho não vai para outra classe.** A #386 diz que ele "vai para uma classe sem banco". O nome
+   no `.trx` é `Namespace.Classe.Método`, e mudar de classe muda o nome. O critério é "os mesmos nomes da baseline".
+   - Por isso, sai o `IAsyncLifetime` da classe.
+   - O `WorkersReads_APairFromTheSeed_AndAPairWrittenByTheApi` passa a criar e descartar o próprio banco vazio.
+   - O caso do espelho roda numa classe sem banco, com o nome de hoje (D4).
+2. **Aprovado em parte: o guarda da `FixtureIssuerKeysWaitTests` é um defeito em código de teste.**
+   - O que essa classe protege é a espera das chaves no `InitializeAsync` das fixtures (`Support/`), e o defeito da D5
+     da #357 cai ali (D5, g3). Para sair do banco, as três fixtures ganham uma opção de teste (D3).
+   - **Recusada a outra metade:** os guardas das `[conc]` das fixtures alteradas são repetidos. São
+     `ContactSessionResolverTests`, `InboundMessageOrchestratorTests` e `DispatchReconciliationTests`. O código das três
+     fixtures muda, e "fixture alterada em `[conc]` se prova, não se argumenta".
+   - Os defeitos são os da F3 (#356), com as linhas conferidas contra a `main` do dia, e rodam com a opção
+     `WithoutDatabase` desligada (D5).
 
 ## O que muda também
 
@@ -50,8 +53,10 @@ O destino de cada classe da #386 (o porquê de cada uma está no design, D1 a D4
   `IssuerKeysLifecycleTests` não mudam (D1).
 - **Um endereço que recusa conexão** em `Support/`, `NoDatabase.ConnectionString` (`Host=127.0.0.1;Port=1`). É o banco
   do host sem banco: recusa na hora, sem DNS e sem rede. Não é dublê, porque nenhum dado passa por ele (D1).
-- **Guarda por classe extraída** (D5): um defeito por classe, 4 ao todo, com arquivo, linha e caso que reprova, pelo
-  `scripts/medicao/guarda.py`, 3/3 com o defeito e 3/3 revertido, CPU 100.
+- **Guarda por classe extraída** (D5): um defeito por classe, 4 ao todo (g1 a g4), com arquivo, linha e caso que
+  reprova, pelo `scripts/medicao/guarda.py`, 3/3 com o defeito e 3/3 revertido, CPU 100.
+- **Guarda das `[conc]` das fixtures alteradas** (D5): os defeitos da F3 para as três classes, c1 a c4 e c6, pelo mesmo
+  roteiro, com a opção sem banco desligada.
 - **Nomes de caso** iguais aos da baseline, pelo `compare-trx.py` e pelo `nomes.txt` (14 resultados desta fatia, de 398).
 - **`docs/inventario-testes.md`:** as linhas das 4 classes, a da F4a2 na tabela de destino e a contagem do inbox (D7).
 - **Fora:** a `TokenEntryStorageHandlerTests` do `apps/api` (os dois `using` sem uso do comentário na #386). Esta change
@@ -81,4 +86,5 @@ Nenhuma.
 - **Pronto quando:** `scripts/medicao/suite.sh --ignorado-reprova` sai com código 0 (zero reprovados, zero ignorados)
   no `inbox`, no `rt-crossapp` e em toda suíte que o `scripts/selecionar-testes.py --passos` escolher sobre o diff. A
   simulação de hoje escolhe também o `rt-inbox` (`InboxOrchestratorRoundTrip`), o `scripts` e o `check-docs`. Cada
-  classe extraída tem o guarda registrado, os nomes são os da baseline e o inventário está atualizado.
+  classe extraída e cada `[conc]` das fixtures alteradas têm o guarda registrado, os nomes são os da baseline e o
+  inventário está atualizado.

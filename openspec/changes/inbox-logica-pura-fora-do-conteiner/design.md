@@ -122,11 +122,12 @@ As três fixtures (`InboxFactoryFixture`, `OrchestrationFactoryFixture` e `Recon
 - **O caso** liga a opção junto com a `IssuerKeysWait`, no `Create` (`FixtureIssuerKeysWaitTests.cs:55-71`). O corpo e as
   asserções não mudam.
 
-**Com a opção desligada, o caminho de hoje não muda de comportamento:** as mesmas chamadas, na mesma ordem. Por isso
-a proposta **não repete** os guardas das `[conc]` dessas fixtures (`ContactSessionResolverTests`,
-`InboundMessageOrchestratorTests` e `DispatchReconciliationTests`), que a F3 provou com o servidor compartilhado. O
-modelo da seção 3 pede o guarda para a `[conc]` "cuja fixture a fatia muda". A leitura aqui é que a fixture delas
-continua a mesma. **É decisão do dono** (proposta, desvio 2). A alternativa é repetir os três guardas da F3.
+**Com a opção desligada, o caminho de hoje faz as mesmas chamadas, na mesma ordem.** Mesmo assim, o código das três
+fixtures muda. **Decisão do dono (18/12/2026):** "fixture alterada em `[conc]` se prova, não se argumenta". Os guardas
+das `[conc]` dessas fixtures são repetidos com a opção desligada (D5, c1 a c4 e c6). São a
+`ContactSessionResolverTests` e a `InboundMessageOrchestratorTests` (`InboxFactoryFixture`), e a
+`DispatchReconciliationTests` (`ReconciliationFactoryFixture`). A `OrchestrationFactoryFixture` não tem `[conc]`. A
+`DebounceRestartAndConcurrencyTests` (`[conc]`) usa a `PostgresOnlyFixture`, que não muda.
 
 - **O que o caso deixa de ver:** a espera depois do banco criado e migrado. A asserção é sobre a espera, que não lê o
   banco.
@@ -137,7 +138,7 @@ continua a mesma. **É decisão do dono** (proposta, desvio 2). A alternativa é
 
 ### D4. O caso do espelho: a classe perde o `IAsyncLifetime`, e o caso de banco cria o próprio
 
-**O desvio do texto da #386** (proposta, desvio 1): o caso fica na `EnabledLlmModelsCrossAppCompatibilityTests`, porque
+**O desvio do texto da #386, aprovado pelo dono em 18/12/2026** (proposta, desvio 1): o caso fica na `EnabledLlmModelsCrossAppCompatibilityTests`, porque
 o nome no `.trx` é `CrossAppTaskStoreCompatibility.Tests.EnabledLlmModelsCrossAppCompatibilityTests.<Método>`. É a
 classe que passa a não ter banco.
 
@@ -175,10 +176,33 @@ change, **depois** da extração.
   `ValidateRouteAuthenticationClassification` (`Program.cs:164-167`). Sem o `AllowAnonymous`, o boot cairia, e o caso
   reprovaria pela fixture, não pela asserção. O guarda pareceria mais forte do que é. O middleware do g1 é o defeito
   que a classe nomeia: um token inválido muda a resposta de uma rota anônima.
-- **O g3 é código de teste** (proposta, desvio 2). O `casos` pede só a linha da `InboxFactoryFixture`. As outras duas
+- **O g3 é código de teste** (proposta, desvio 2, aprovado nessa parte). O `casos` pede só a linha da `InboxFactoryFixture`. As outras duas
   linhas da Theory continuam com a espera e aprovam, e o `guarda.py` registra isso sem contar.
 - **O g4 com o `WorkersReads_…`:** o defeito está na carga do espelho. O `WorkersReads_…` migra pelo api, então não
   reprova. Só o caso nomeado conta.
+**Os guardas das `[conc]` das fixtures alteradas** (decisão do dono, 18/12/2026). São os defeitos da F3 (#356), da tabela
+do `~/.cache/buteco-agents/bin/356-guarda.py`, que a F3 rodou pelo roteiro antigo. No cache da F3 não há
+`guardas.json`: a tabela é convertida para o formato do `guarda.py`, sem mudar defeito, faixa nem trecho. As linhas
+foram conferidas contra a `main` em `b4d690e` (18/12/2026), e todas batem. Todos rodam no worktree da change, depois da
+seção 2, com a opção `WithoutDatabase` desligada, que é o padrão, e com o filtro `FullyQualifiedName~.<Classe>.`.
+
+| Id (F3) | Classe `[conc]` | Arquivo e linha | Defeito | Caso(s) nomeado(s) | Na F3 |
+|---|---|---|---|---|---|
+| c1 (d1) | `ContactSessionResolverTests` | `Contacts/ContactSessionResolver.cs:24` | `when (IsUniqueViolation(exception))` vira `when (false && IsUniqueViolation(exception))` | `…_ConcurrentCallsSamePair_ResolveToSameContactWithoutDuplicatingContact`, `…_ConcurrentCallsAfterTimeout_ResolveToSingleNewSessionAndClosesThePrevious` | 3/3, com estes dois reprovando |
+| c2 (d2) | `ContactSessionResolverTests` | `Contacts/ContactSessionResolver.cs:121` | sai o `dbContext.Entry(contact).State = EntityState.Detached;` | `…_ConcurrentCallsSamePair_ResolveToSameContactWithoutDuplicatingContact` | **0/3**, também na baseline: guarda fraco anterior, no `02` |
+| c3 (d3) | `InboundMessageOrchestratorTests` | `Orchestration/InboundMessageOrchestrator.cs:78` | sai o `DetachAddedEntities();` | `ReceiveMessageAsync_ConcurrentCallsSameSession_ResolveToSinglePendingDispatch` | 3/3 |
+| c4 (d4) | `InboundMessageOrchestratorTests` | `Orchestration/InboundMessageOrchestrator.cs:131-143` | o `catch (DbUpdateConcurrencyException)` passa a `return true;` | `ReceiveMessageAsync_ConcurrentCallsExistingPendingDispatch_AppendsAllMessagesWithoutLoss` | 3/3 |
+| c6 (d6) | `DispatchReconciliationTests` | `Orchestration/DispatchReconciliationService.cs:277` | `return null;` vira `return pendingDispatch;` | `Tracked_TwoInstancesReconcilingTheSameRow_DeliverOnce` | 3/3 |
+
+- **Os casos do c1:** a tabela da F3 nomeava o `NewPair` e o `AfterTimeout`. O registro da F3 mostra que reprovaram o
+  `SamePair` e o `AfterTimeout`, e que o `NewPair` passou 3/3: o `NewPair` não passa por aquele `catch`. O `guarda.py`
+  exige que **todos** os casos nomeados reprovem. Por isso, o c1 nomeia os dois que a F3 mediu reprovando.
+- **O c2 roda de novo,** embora a F3 o tenha registrado como guarda fraco anterior. Se ficar 0/3, a discriminação roda no
+  `386-baseline` com o mesmo defeito. Se lá também ficar 0/3, vale a regra de sempre: é guarda fraco anterior à fatia, a
+  fixture fica, e o item no `02` é atualizado com esta fatia. Se reprovar na baseline e não na change, a fixture volta
+  ao que era.
+- **O d5** é da `DebounceRestartAndConcurrencyTests`, que não usa fixture alterada, e não roda.
+
 - **Os trechos** de cada linha são conferidos contra a árvore antes de gravar a tabela. O `guarda.py` aborta com 2 se
   não conferem.
 - **Se um guarda não for provado:** a classe volta à fixture anterior (requisito "Troca de infraestrutura prova…"),
@@ -193,10 +217,14 @@ change, **depois** da extração.
   rt-crossapp` sai com código 0, com zero reprovados e zero ignorados na `contagem:`. **Toda suíte que o
   `scripts/selecionar-testes.py --passos` escolher sobre o diff da branch** roda também pelo `suite.sh
   --ignorado-reprova`, com código 0. A simulação de hoje, com os arquivos previstos, escolhe o `rt-inbox`
-  (`InboxOrchestratorRoundTrip`), o `scripts` e o `check-docs`. Também entram os 4 guardas provados (ou a exceção da D5
-  registrada), o inventário atualizado e o `openspec validate --specs --strict` e o `scripts/check-docs.py` sem erro.
+  (`InboxOrchestratorRoundTrip`), o `scripts` e o `check-docs`. Também entram os guardas g1 a g4 e c1 a c4 e c6
+  provados (ou a exceção da D5 registrada), o `grep` de que só a `FixtureIssuerKeysWaitTests` liga a opção, o
+  inventário atualizado e o `openspec validate --specs --strict` e o `scripts/check-docs.py` sem erro.
 - **O `rt-inbox` não tem baseline nesta change**, como os `tests/` do seletor na F4a1. O fechamento dele vale pelo código
-  0. A intermitente conhecida dele é a #176. Se aparecer, é comentada lá, e a rodada se repete.
+  0. A intermitente conhecida dele é a #176. Se ele reprovar, a ocorrência vai para o `02`, com o caso, a mensagem, a
+  CPU e a saída, e para um comentário na #176. Depois a rodada se repete. **A repetição só vale porque esta change não
+  toca o `rt-inbox`:** nenhum arquivo do `tests/InboxOrchestratorRoundTrip.Tests` muda, e ele está no plano só pela regra
+  do seletor (decisão do dono, 18/12/2026).
 
 ### D7. O inventário
 
@@ -252,16 +280,12 @@ Esta change só mexe em testes. Não há código novo de produção a cobrir, ne
   em asserção. O apply registra se o volume deles atrapalhar a leitura do `inbox.log`.
 - **[Rodadas com CPU abaixo de 100]** → os guardas só contam rodadas válidas, até 10 tentativas por fase (regra do
   `guarda.py`). O "Pronto quando" segue a regra assimétrica do roteiro.
-- **[O `rt-inbox` intermitente (#176)]** → comentar na #176 e repetir a rodada. Não abrir issue nova.
+- **[O `rt-inbox` intermitente (#176)]** → a ocorrência vai para o `02` (caso, mensagem, CPU, saída) e para um
+  comentário na #176, e a rodada se repete. A repetição só vale porque a change não toca o `rt-inbox` (D6). Não abrir
+  issue nova.
+- **[Um guarda das `[conc]` não provar com a fixture alterada]** → discriminação no `386-baseline` e a regra da D5. O c2
+  já é conhecido como fraco desde a F3.
 
 ## Migration Plan
 
 Sem migração: só testes. O rollback é reverter a branch.
-
-## Open Questions
-
-Os dois desvios da proposta pedem decisão do dono antes do apply:
-
-1. o caso do espelho fica na classe, que perde o banco (D4);
-2. o guarda da `FixtureIssuerKeysWaitTests` em código de teste, e os guardas das `[conc]` das três fixtures não
-   repetidos (D3, D5).

@@ -38,7 +38,12 @@
 - [x] 0.4 (repo) Conferência da frente das Ferramentas (D10 da #352): a frente fechou com a #349 (fechada). O
   `apps/inbox` não tem classe `[MCP]`. No `rt-crossapp`, a `HttpToolCrossAppCompatibilityTests` é `[MCP]` e não muda:
   não divide fixture nem classe com a `EnabledLlmModelsCrossAppCompatibilityTests`.
-- [ ] 0.5 (repo) Revisão da proposta pelo dono, com os dois desvios (proposta; design, "Open Questions").
+- [x] 0.5 (repo) Revisão da proposta pelo dono (18/12/2026), aprovada em `3508b6d` com três decisões:
+  - desvio 1 aprovado: o caso do espelho fica na classe, que perde o `IAsyncLifetime` (D4);
+  - desvio 2 aprovado em parte: o g3 em código de teste fica. Os guardas das três `[conc]` das fixtures alteradas são
+    repetidos com a opção desligada, com os defeitos da F3 conferidos contra a `main` (D5, c1 a c4 e c6);
+  - `rt-inbox` (#176): uma reprovação vai para o `02` e para a #176, e a repetição só vale porque a change não o toca
+    (D6).
 - [ ] 0.6 (repo) Imediatamente antes do apply, conferir os PRs abertos, as branches e os worktrees. Se a `main`
   avançou: merge (não rebase), e as linhas da tabela da D5 conferidas de novo.
 
@@ -64,13 +69,14 @@
 
 ## 4. Guardas (repo)
 
-- [ ] 4.1 `rascunhos/guardas.json` com g1 a g4 (D5), com os trechos conferidos contra a árvore depois das seções 1 a 3
-  (a linha do g3 muda com a 2.1).
+- [ ] 4.1 `rascunhos/guardas.json` com g1 a g4 e c1 a c4 e c6 (D5), com os trechos conferidos contra a árvore depois
+  das seções 1 a 3 (a linha do g3 muda com a 2.1). A tabela da F3 está no `~/.cache/buteco-agents/bin/356-guarda.py`,
+  convertida sem mudar defeito, faixa nem trecho. Os casos do c1 são os que a F3 mediu reprovando.
 - [ ] 4.2 Rodar o `scripts/medicao/guarda.py` para cada guarda, no worktree da change, um de cada vez. Registrar no
   design: 3/3 com o defeito, 3/3 revertidos, o sha256 conferido e a árvore idêntica depois (`git status` limpo fora do
   que a change mudou). Nenhum contêiner órfão no `podman ps -a` no fim.
-- [ ] 4.3 Se um guarda não for PROVADO: a discriminação no worktree de baseline. A classe volta à fixture anterior, ou
-  fica com o guarda fraco registrado no `02` (D5).
+- [ ] 4.3 Se um guarda não for PROVADO: a discriminação no worktree de baseline, com o mesmo defeito. A classe (ou a
+  fixture, nos guardas c) volta ao que era, ou fica com o guarda fraco registrado no `02` (D5). O c2 já foi fraco na F3.
 
 ## 5. Docs (docs)
 
@@ -83,8 +89,8 @@
   rt-crossapp`: código 0, zero reprovados e zero ignorados na `contagem:`.
 - [ ] 6.2 `scripts/selecionar-testes.py --passos` sobre o diff da branch. Registrar os passos. Toda suíte escolhida além
   das da 6.1 roda pelo `suite.sh --ignorado-reprova`, com código 0. A simulação de hoje escolhe o `rt-inbox`, o
-  `scripts` e o `check-docs`. Uma reprovação do `rt-inbox` pela intermitente vai como comentário na #176, e a rodada se
-  repete.
+  `scripts` e o `check-docs`. Se o `rt-inbox` reprovar, a ocorrência vai para o `02` (caso, mensagem, CPU, saída) e
+  para um comentário na #176, e a rodada se repete. A repetição só vale porque a change não toca o `rt-inbox` (D6).
 - [ ] 6.3 `compare-trx.py` contra a baseline (0.3), por suíte, e o `nomes.txt` dos dois: nenhum caso sem par.
 - [ ] 6.4 `openspec validate --specs --strict` sem erro.
 
