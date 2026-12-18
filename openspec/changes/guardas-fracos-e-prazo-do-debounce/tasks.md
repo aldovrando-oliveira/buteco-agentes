@@ -41,7 +41,11 @@
   - **Feito (18/12/2026):**
     - r-a, r-b e r-c passaram 3/3 com o defeito e 3/3 revertido;
     - o r-d travou em 4 de 4 rodadas, mortas no prazo de 240 s do invólucro, e ficou 3/3 verde revertido.
-- [ ] 0.5 (repo) Revisão da proposta pelo dono.
+- [x] 0.5 (repo) Revisão da proposta pelo dono: aprovada em `0210fd0` (18/12/2026), com um ajuste.
+  - Os prazos novos vêm de medida (D8): o `ReceiveDeadline` da D4 e as esperas dos passos 4 e 5 da D1.
+  - E um comentário na #393: o invólucro com prazo mostrou o valor de uma rede de proteção, e a proposta é avaliar lá
+    um limite largo por suíte para a F4d.
+    - **Feito (18/12/2026):** o comentário está na #393.
 - [ ] 0.6 (repo) Imediatamente antes do apply, conferir os PRs abertos, as branches e os worktrees. Se a `main`
   avançou: merge (não rebase), e as linhas da tabela da D5 conferidas de novo.
 
@@ -84,7 +88,11 @@
 - [ ] 5.2 g-a, g-b e g-c pelo `guarda.py` no worktree da change: 3/3 com o defeito e 3/3 revertido, CPU 100.
 - [ ] 5.3 g-d pelo `guarda.py` com o invólucro (`MEDICAO_RODADA`, `PRAZO_RODADA=240`). Vale com 3/3 reprovando pelo
   caso, e com o `prazo.log` de toda rodada dizendo "dentro do prazo". Uma rodada morta pelo invólucro não conta.
-- [ ] 5.4 Registrar no design, em "O que o apply mudou", o resultado de cada guarda, com a saída e o `defeito.diff`.
+- [ ] 5.4 (repo) Medida dos prazos (D8):
+  - as linhas `[prazo]` de todas as rodadas do apply em que os casos a e d rodam, com a CPU de cada rodada;
+  - o máximo medido, o valor escolhido e a folga no design;
+  - se 10 s não tiver a folga, o valor ajustado e os guardas g-a e g-d repetidos com ele.
+- [ ] 5.5 Registrar no design, em "O que o apply mudou", o resultado de cada guarda, com a saída e o `defeito.diff`.
 
 ## 6. Documentação (docs)
 

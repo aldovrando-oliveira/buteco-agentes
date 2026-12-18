@@ -86,9 +86,9 @@ não há corrida.
    para os outros casos.
 2. O host da segunda instância sobe **antes** (acesso a `Services` fora do `WhenAll`).
 3. O gancho segura **só a primeira** chamada: sinaliza "primeira presa" e espera "solta".
-4. O caso inicia a varredura da fixture e espera a "primeira presa", com prazo. Nesse ponto, ela está dentro da
+4. O caso inicia a varredura da fixture e espera a "primeira presa", com prazo (D8). Nesse ponto, ela está dentro da
    transação, depois do `SELECT … FOR UPDATE SKIP LOCKED`, com os pedidos tomados.
-5. Roda a varredura da segunda instância até o fim, com prazo (`WaitAsync`), e guarda o retorno (pedidos publicados).
+5. Roda a varredura da segunda instância até o fim, com prazo (`WaitAsync`, D8), e guarda o retorno (pedidos publicados).
 6. Solta a primeira (num `finally`, para não deixá-la presa se o passo 5 falhar) e espera o fim dela.
 7. Afirma: a segunda publicou **0**; cada documento tem **uma** publicação; nenhum pedido sobrou.
 
@@ -173,7 +173,8 @@ lados).
 
 **Como fica:**
 
-- O `ReceiveAsync` da classe cria um `CancellationTokenSource` com `ReceiveDeadline` = 10 s e passa o token.
+- O `ReceiveAsync` da classe cria um `CancellationTokenSource` com `ReceiveDeadline` (10 s de partida, valor final pela
+  D8) e passa o token.
 - Num `OperationCanceledException` com esse token cancelado, lança
   `TimeoutException($"ReceiveMessageAsync(\"{text}\") não terminou em {ReceiveDeadline.TotalSeconds:F0} s.")`.
 - Vale para os quatro casos da classe, que usam o mesmo `ReceiveAsync`.
@@ -181,8 +182,7 @@ lados).
 **Com o defeito:** a primeira volta depois do prazo lança no `IsDuplicateAsync`. O caso reprova com o próprio nome, em
 cerca de 10 s, e não trava.
 
-**O prazo:** uma recepção normal leva milissegundos. As outras esperas da classe são de 5 s. 10 s dá folga para a
-contenção da VM sem alongar a falha. Não é "aumento de prazo sem causa": hoje o prazo não existe.
+**O prazo:** o valor sai da medida da D8. Não é "aumento de prazo sem causa": hoje o prazo não existe.
 
 **Alternativa recusada:** *`WaitAsync` sem token.* O caso reprovaria, mas o laço continuaria no testhost (~75% de CPU),
 contaminando os casos seguintes da suíte.
@@ -209,6 +209,34 @@ Pelo `scripts/medicao/guarda.py`, no worktree da change, com as seções 1 a 4 n
   mudança de critério.
 - **Se um guarda não provar**, o caso volta à prancheta. Não há discriminação na baseline: lá o resultado já é
   conhecido (a reprodução).
+
+### D8 — Os prazos vêm de medida (ajuste do dono na aprovação, 18/12/2026)
+
+Na F4d toda reprovação conta, com qualquer CPU. Um prazo apertado viraria intermitente nova. Por isso, cada prazo novo
+desta change tem regra própria:
+
+- **Quais são:** o `ReceiveDeadline` da D4 e as esperas dos passos 4 e 5 da D1. São duas: a primeira varredura chegar
+  ao portão e a segunda terminar.
+- **A medida:** cada trecho imprime a própria duração numa linha `[prazo] <trecho>: <ms> ms`, que vai para o `.trx`.
+  Medem-se todas as rodadas do apply em que o caso roda: os guardas revertidos, o fechamento e o que mais rodar. As de
+  CPU abaixo de 100 entram, com a CPU anotada.
+- **A baseline** não tem a linha. Dela vale a duração do caso inteiro, que é limite superior de cada trecho:
+
+  | Rodada | CPU mín. / mediana | `TwoConcurrentSweeps_…` | `SecondAndThirdMessages_…` |
+  |---|---|---|---|
+  | baseline `api` | 32 / 67 | 4,75 s | — |
+  | baseline `inbox` | 100 / 100 | — | 3,42 s |
+  | r-a revertido r1 a r3 | 100 / 100 | 2,03 a 2,06 s | — |
+  | r-d revertido r1 a r3 | 100 / 100 | — | 3,66 a 3,77 s |
+
+  No `SecondAndThirdMessages_…`, 2,7 s do caso são as três esperas fixas de 900 ms. As três recepções somam no máximo
+  1,07 s.
+- **O valor:** pelo menos **5 vezes o máximo medido do trecho**, tomado na pior CPU observada para ele. Os 10 s da D4
+  são o ponto de partida e mudam se não tiverem essa folga. O máximo medido, o valor escolhido e a folga ficam em "O que
+  o apply mudou".
+- **Com o defeito,** o g-d e o g-a continuam reprovando dentro do prazo, pelo `guarda.py`. No g-d, a falha é a
+  `TimeoutException` do `ReceiveDeadline`. No g-a, é a asserção de publicação única, porque a segunda varredura termina
+  sem esperar.
 
 ### D6 — Inventário e nomes
 
@@ -245,8 +273,8 @@ Pelo `scripts/medicao/guarda.py`, no worktree da change, com as seções 1 a 4 n
   `ClearPool` no fim fecha as conexões ociosas dela.
 - **[O interceptor da D3 disparar em outro `SaveChanges`]** → dispara uma vez só, e só com Contact Added. O
   `AppDbContext` é do caso, fora do contêiner de DI.
-- **[O prazo de 10 s da D4 reprovar por contenção sem defeito]** → 10 s é duas vezes a maior espera da classe, e uma
-  recepção normal leva milissegundos. Uma reprovação assim, na série, vai para o `02` pela regra da F4d, e não leva a
+- **[Um prazo novo reprovar por contenção sem defeito]** → os prazos saem da medida da D8, com folga de pelo menos 5
+  vezes o máximo medido na pior CPU observada. Uma reprovação assim, na série, vai para o `02` pela regra da F4d, e não leva a
   aumentar o prazo sem causa medida.
 - **[O caso a passar a depender da ordem dos lotes]** → com `BatchSize` 100, a primeira varredura toma tudo. Se a
   tabela da classe tiver mais de 100 pedidos pendentes quando o caso roda, a afirmação "a segunda publicou 0" deixa de
