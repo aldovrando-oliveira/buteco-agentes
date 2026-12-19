@@ -4,6 +4,7 @@ using Buteco.Workers.Tests.Support;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Hosting;
 using Moq;
+using Npgsql;
 using RabbitMQ.Client;
 
 namespace Buteco.Workers.Tests;
@@ -127,7 +128,10 @@ public partial class TaskJobConsumerTests
     /// </para>
     /// <para>
     /// <b>O que ele pega, medido por mutação:</b> a ordem antiga da parada (fechar o
-    /// canal antes de <c>base.StopAsync</c>, a #49) leva 30,4 s e reprova. <b>O que ele
+    /// canal antes de <c>base.StopAsync</c>, a #49) leva 30,4 s e reprova. Sem o
+    /// <c>pg_advisory_unlock</c> de <c>ConversationContextLock.DisposeAsync</c>, os dois locks
+    /// ficam depois da parada e o caso reprova, porque o host roda sem o reset de sessão do
+    /// pool (change guardas-fracos-e-prazo-do-debounce, #387, D2). <b>O que ele
     /// NÃO pega:</b> o <c>nack</c> da parada removido ou com <c>requeue: false</c>, porque
     /// quem devolve os jobs é o fechamento do canal (#177). "Dois jobs na fila" prova o
     /// resultado, não o caminho.
@@ -168,7 +172,13 @@ public partial class TaskJobConsumerTests
         Exception? stopFailure = null;
         long locksWhileInFlight;
 
-        using (var host = BuildHost(chatClient.Object, maxConcurrentExecutions: 2))
+        // Sem o reset de sessão (DISCARD ALL) no pool do host: com ele, o pool solta o
+        // lock de sessão ao reusar a conexão, dentro da própria parada, e um unlock que
+        // não rodou ficaria invisível na contagem (sonda da F5, no 02). A string é só
+        // deste caso, então o pool também é; a contagem usa a da fixture, outro pool.
+        var hostConnectionString = new NpgsqlConnectionStringBuilder(ConnectionString) { NoResetOnClose = true }.ConnectionString;
+
+        using (var host = BuildHost(chatClient.Object, maxConcurrentExecutions: 2, connectionString: hostConnectionString))
         {
             await host.StartAsync();
             foreach (var (taskId, contextId) in tasks)
@@ -200,6 +210,11 @@ public partial class TaskJobConsumerTests
             Working: await CountInStateAsync(tasks, nameof(TaskState.Working)),
             Ready: await ReadyTaskMessagesAsync(),
             LocksAfterStop: await CountLocksAsync(agentId, tasks));
+        using (var hostConnection = new NpgsqlConnection(hostConnectionString))
+        {
+            NpgsqlConnection.ClearPool(hostConnection);
+        }
+
         output.WriteLine(
             $"parada com N = 2: {stopwatch.Elapsed.TotalSeconds:F1} s, exceção = {stopFailure?.GetType().Name ?? "nenhuma"}, " +
             $"entraram = {snapshot.Entered}, locks em voo/depois = {snapshot.LocksWhileInFlight}/{snapshot.LocksAfterStop}, " +

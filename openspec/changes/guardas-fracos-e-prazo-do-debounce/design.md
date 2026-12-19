@@ -288,3 +288,82 @@ Só testes. Não há deploy nem rollback além do revert do commit.
 ## Open Questions
 
 Nenhuma de produto. As quatro saídas estão decididas acima e passam pela revisão do dono antes do apply.
+
+## O que o apply mudou
+
+O apply rodou em 18/12/2026, no worktree da change, sobre `4b2e413` com as seções 1 a 4 na árvore. As saídas estão em
+`~/.cache/buteco-agents/guardas-fracos-e-prazo-do-debounce/`: `apply-verde/`, `guardas/` e `fechamento/`.
+
+**Desvios do desenho:** nenhum. Dois detalhes de implementação:
+
+- No caso c, o `Options.Create` vai qualificado (`Microsoft.Extensions.Options.Options`), porque o inbox tem o namespace
+  `Buteco.Inbox.Options`.
+- O caso a afirma antes da corrida que a tabela tem no máximo 100 pedidos (o risco do lote).
+
+### Guardas
+
+Pelo `guarda.py`, tabela em `rascunhos/guardas.json`. Os quatro estão provados: 3/3 válidas com o defeito, 3/3 válidas
+revertidas, CPU 100 em todas, sha256 conferido e árvore igual depois. Nenhuma rodada foi descartada, e nenhuma usou
+`--blame-hang-timeout`.
+
+| id | Caso nomeado | Com o defeito (r1 a r3) | Falha |
+|---|---|---|---|
+| g-a | `TwoConcurrentSweeps_PublishEachRequestExactlyOnce` | Failed 3/3, 2,5 a 2,8 s | `Assert.Equal`: esperado 0, real 6. A segunda varredura publicou os 6 pedidos |
+| g-b | `StopAsync_WithTwoExecutionsInFlight_…` | Failed 3/3, 1,7 a 1,8 s | o retrato esperado `(2, 2, 2, 2, 0)`, real `(2, 2, 2, 2, 2)`: os dois locks ficaram |
+| g-c | `FindOrCreateSessionAsync_ContactCreatedBetweenReadAndInsert_KeepsThisCallsDisplayName` | Failed 3/3, 0,14 a 0,15 s | nome esperado "Desta chamada", real "Rival". Os outros 14 casos da classe passaram |
+| g-d | `SecondAndThirdMessages_WhileFirstIsDispatching_…` | Failed 3/3, 10,8 s | `TimeoutException`: `ReceiveMessageAsync("msg2") não terminou em 10 s.` |
+
+O g-d rodou pelo invólucro com prazo de 240 s, só como rede. O `prazo.log` das 6 rodadas diz "dentro do prazo"
+(com o defeito: 86, 26 e 26 s; revertido: 18, 20 e 18 s). O invólucro não matou nenhum processo.
+
+### Medida dos prazos (D8)
+
+As linhas `[prazo]` saíram de todas as rodadas com o código correto: a verde filtrada, as 6 revertidas de g-a e g-d e o
+fechamento. O roteiro de leitura é `rascunhos/prazos.py`, fora do git.
+
+| Trecho | Medidas | Máximo medido | CPU das rodadas (mín. / mediana) | Prazo | Folga sobre o máximo |
+|---|---|---|---|---|---|
+| a, passo 4: a primeira varredura chega ao portão | 5 | 13 ms (CPU 100); 4 ms na de CPU 60 | 100/100 (4), 60/80 (1, o `api` inteiro) | `SweepWait` 30 s | ~2300× |
+| a, passo 5: a segunda varredura termina | 5 | 6 ms (CPU 100); 3 ms na de CPU 60 | idem | `SweepWait` 30 s | ~5000× |
+| d, cada `ReceiveAsync` | 19 | 446 ms, a primeira recepção da classe na rodada filtrada | 100/100 em todas | `ReceiveDeadline` 10 s | ~22× |
+
+**A leitura conservadora, pela baseline sem a linha `[prazo]`:**
+
+- No a, o caso inteiro levou no máximo 4,75 s na baseline (`api` com CPU 32/67, a pior CPU observada nesta change) e
+  7,26 s no fechamento (CPU 60/80). Cada trecho é uma parte disso, e 30 s ficam acima de 4× o caso inteiro mais lento.
+- No d, as três recepções do caso somam no máximo 1,07 s na baseline. 10 s são 9,3× isso.
+- **Extrapolação, não medida:** nenhuma rodada do `inbox` teve CPU abaixo de 100 nesta change. Escalar a maior recepção
+  (446 ms) pela pior CPU observada no Mac (32) dá ~1,4 s, e 10 s ainda seriam ~7×.
+
+**Valores:** ficam os de partida, `SweepWait` 30 s e `ReceiveDeadline` 10 s. Os dois têm a folga de 5× sobre o máximo
+medido de cada trecho, também na rodada de CPU 60 do a. O g-a e o g-d reprovam dentro do prazo: o g-a pela asserção,
+em 2,5 a 2,8 s, sem esperar; o g-d pela `TimeoutException`, em 10,8 s.
+
+### Fechamento
+
+`scripts/medicao/suite.sh --ignorado-reprova <worktree> <saida>/fechamento build-api api build-workers workers
+build-inbox inbox build-rt-connectors rt-connectors build-rt-crossapp rt-crossapp build-rt-inbox rt-inbox scripts`:
+código 0. O seletor (`--base origin/main --passos`) escolheu exatamente esses passos e o `check-docs`, que passou.
+
+| Suíte | Baseline (`19bde81`) | Fechamento | Contêineres | CPU mín. / mediana |
+|---|---|---|---|---|
+| `api` | 2644/2644, 392,4 s | **2644/2644, 0 ignorados**, 364,8 s | 25 `pgvector`, 1 `rabbitmq` (igual) | 60 / 80 |
+| `workers` | 584/584, 194,3 s | **584/584, 0 ignorados**, 183,5 s | 1 `pgvector`, 9 `rabbitmq` (igual) | 100 / 100 |
+| `inbox` | 371/371, 35,6 s | **372/372, 0 ignorados**, 37,2 s | 1 `postgres` (igual) | 100 / 100 |
+| `rt-connectors` | — | **15/15, 0 ignorados**, 36,2 s | 1 | 100 / 100 |
+| `rt-crossapp` | — | **27/27, 0 ignorados**, 20,5 s | 1 | 100 / 100 |
+| `rt-inbox` | — | **16/16, 0 ignorados**, 54,1 s | 18 | 100 / 100 |
+| `scripts` | — | **60/60, 0 ignorados**, 10,2 s | 0 | 100 / 100 |
+
+- **O `rt-inbox` não reprovou** (#176).
+- **A duração não é ganho medido** nem meta: a change não mexe em infraestrutura.
+
+### Nomes
+
+- `compare-trx.py` da baseline contra o fechamento:
+  - `api`: 2644 contra 2644, nenhum sem par, nenhum novo;
+  - `workers`: 584 contra 584, idem;
+  - `inbox`: 371 contra 372, nenhum sem par, **1 novo**.
+- O `diff` do `nomes.txt` da baseline contra o do fechamento (as mesmas três suítes) tem uma linha só:
+  `> inbox Passed Buteco.Inbox.Tests.ContactSessionResolverTests.FindOrCreateSessionAsync_ContactCreatedBetweenReadAndInsert_KeepsThisCallsDisplayName`.
+- Nenhuma troca de nome.

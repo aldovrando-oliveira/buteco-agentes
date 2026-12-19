@@ -46,13 +46,14 @@
   - E um comentário na #393: o invólucro com prazo mostrou o valor de uma rede de proteção, e a proposta é avaliar lá
     um limite largo por suíte para a F4d.
     - **Feito (18/12/2026):** o comentário está na #393.
-- [ ] 0.6 (repo) Imediatamente antes do apply, conferir os PRs abertos, as branches e os worktrees. Se a `main`
+- [x] 0.6 (repo) Imediatamente antes do apply, conferir os PRs abertos, as branches e os worktrees. Se a `main`
   avançou: merge (não rebase), e as linhas da tabela da D5 conferidas de novo.
+  - **Feito (18/12/2026):** nenhum PR aberto; `origin/main` = `19bde81`, sem merge.
 
 ## 1. a — a corrida das duas varreduras (api)
 
-- [ ] 1.1 `FakeKnowledgeIndexingJobPublisher` com o gancho `BeforePublish`, nulo por padrão (D1).
-- [ ] 1.2 `TwoConcurrentSweeps_PublishEachRequestExactlyOnce`, com os passos da D1:
+- [x] 1.1 `FakeKnowledgeIndexingJobPublisher` com o gancho `BeforePublish`, nulo por padrão (D1).
+- [x] 1.2 `TwoConcurrentSweeps_PublishEachRequestExactlyOnce`, com os passos da D1:
   - o host da segunda instância sobe antes;
   - o portão segura só a primeira publicação, e cada espera tem prazo;
   - o "solta" fica num `finally`;
@@ -62,16 +63,16 @@
 
 ## 2. b — a liberação dos locks com duas em voo (workers)
 
-- [ ] 2.1 `BuildHost` com o parâmetro opcional `connectionString` (D2). Conferir pela compilação que os outros chamadores
+- [x] 2.1 `BuildHost` com o parâmetro opcional `connectionString` (D2). Conferir pela compilação que os outros chamadores
   não mudam.
-- [ ] 2.2 `StopAsync_WithTwoExecutionsInFlight_…`:
+- [x] 2.2 `StopAsync_WithTwoExecutionsInFlight_…`:
   - o host recebe a string com `NoResetOnClose = true`;
   - a contagem fica onde está;
   - no fim, o `ClearPool` da string do host.
 
 ## 3. c — o detach do Contact (inbox)
 
-- [ ] 3.1 O interceptor de teste e o caso `FindOrCreateSessionAsync_ContactCreatedBetweenReadAndInsert_KeepsThisCallsDisplayName`
+- [x] 3.1 O interceptor de teste e o caso `FindOrCreateSessionAsync_ContactCreatedBetweenReadAndInsert_KeepsThisCallsDisplayName`
   (D3). O caso afirma:
   - um Contact só, com o nome desta chamada;
   - a Session aponta para ele;
@@ -79,36 +80,37 @@
 
 ## 4. d — o prazo do debounce (inbox)
 
-- [ ] 4.1 `ReceiveAsync` da `DebounceSessionSerializationTests` com o token de prazo de 10 s e a `TimeoutException`
+- [x] 4.1 `ReceiveAsync` da `DebounceSessionSerializationTests` com o token de prazo de 10 s e a `TimeoutException`
   nomeada (D4).
 
 ## 5. Guardas (repo)
 
-- [ ] 5.1 `rascunhos/guardas.json` com g-a a g-d (D5), as linhas conferidas contra a árvore do apply.
-- [ ] 5.2 g-a, g-b e g-c pelo `guarda.py` no worktree da change: 3/3 com o defeito e 3/3 revertido, CPU 100.
-- [ ] 5.3 g-d pelo `guarda.py` com o invólucro (`MEDICAO_RODADA`, `PRAZO_RODADA=240`). Vale com 3/3 reprovando pelo
+- [x] 5.1 `rascunhos/guardas.json` com g-a a g-d (D5), as linhas conferidas contra a árvore do apply.
+- [x] 5.2 g-a, g-b e g-c pelo `guarda.py` no worktree da change: 3/3 com o defeito e 3/3 revertido, CPU 100.
+- [x] 5.3 g-d pelo `guarda.py` com o invólucro (`MEDICAO_RODADA`, `PRAZO_RODADA=240`). Vale com 3/3 reprovando pelo
   caso, e com o `prazo.log` de toda rodada dizendo "dentro do prazo". Uma rodada morta pelo invólucro não conta.
-- [ ] 5.4 (repo) Medida dos prazos (D8):
+- [x] 5.4 (repo) Medida dos prazos (D8):
   - as linhas `[prazo]` de todas as rodadas do apply em que os casos a e d rodam, com a CPU de cada rodada;
   - o máximo medido, o valor escolhido e a folga no design;
   - se 10 s não tiver a folga, o valor ajustado e os guardas g-a e g-d repetidos com ele.
-- [ ] 5.5 Registrar no design, em "O que o apply mudou", o resultado de cada guarda, com a saída e o `defeito.diff`.
+- [x] 5.5 Registrar no design, em "O que o apply mudou", o resultado de cada guarda, com a saída e o `defeito.diff`.
 
 ## 6. Documentação (docs)
 
-- [ ] 6.1 `docs/inventario-testes.md`: as linhas das quatro classes, a exceção da linha da corrida do defeito 2 e a
+- [x] 6.1 `docs/inventario-testes.md`: as linhas das quatro classes, a exceção da linha da corrida do defeito 2 e a
   contagem do inbox (D6).
-- [ ] 6.2 `02-HISTORICO_E_STATUS.md`, antes do archive:
+- [x] 6.2 `02-HISTORICO_E_STATUS.md`, antes do archive:
   - a decisão de cada um dos quatro, com o motivo e o guarda;
   - os três itens em aberto (a corrida das varreduras, a `TaskJobConsumerConcurrencyTests` e o detach do Contact) e o
     do caso que trava, fechados com referência a esta change.
-- [ ] 6.3 `CHANGELOG.md`, antes do archive.
+- [x] 6.3 `CHANGELOG.md`, antes do archive.
 
 ## 7. Fechamento (repo)
 
-- [ ] 7.1 O seletor: `scripts/selecionar-testes.py --passos` sobre o diff, com a lista registrada.
-- [ ] 7.2 `scripts/medicao/suite.sh --ignorado-reprova <worktree> <saida>/fechamento` com `build-api api build-workers
+- [x] 7.1 O seletor: `scripts/selecionar-testes.py --passos` sobre o diff, com a lista registrada.
+- [x] 7.2 `scripts/medicao/suite.sh --ignorado-reprova <worktree> <saida>/fechamento` com `build-api api build-workers
   workers build-inbox inbox` e os passos do seletor. Pronto com código 0. Uma reprovação do `rt-inbox` segue a D7.
-- [ ] 7.3 Nomes: `compare-trx.py` da baseline contra o fechamento, por suíte, e os dois `nomes.txt`. A única diferença
+  - **Feito (18/12/2026):** código 0 em todos os passos. As tabelas estão no design, em "O que o apply mudou".
+- [x] 7.3 Nomes: `compare-trx.py` da baseline contra o fechamento, por suíte, e os dois `nomes.txt`. A única diferença
   é o caso novo do inbox (D6).
 - [ ] 7.4 Archive com sync da spec `test-infrastructure`, depois dos docs do grupo 6.

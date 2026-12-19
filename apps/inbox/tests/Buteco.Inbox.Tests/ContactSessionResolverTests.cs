@@ -4,6 +4,7 @@ using Buteco.Inbox.Contacts.Entities;
 using Buteco.Inbox.Infrastructure;
 using Buteco.Inbox.Tests.Support;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Buteco.Inbox.Tests;
@@ -151,6 +152,57 @@ public class ContactSessionResolverTests(InboxFactoryFixture factory) : IClassFi
         Assert.Single(distinctContactIds);
     }
 
+    /// <summary>
+    /// O Contact desta chamada perde a corrida para um rival gravado entre a leitura e o
+    /// INSERT, e o nome exibido desta chamada é o que fica.
+    /// </summary>
+    /// <remarks>
+    /// Guarda do detach do Contact no 23505 (<c>ContactSessionResolver.FindOrCreateContactAsync</c>,
+    /// change guardas-fracos-e-prazo-do-debounce, #387, D3). Sem o detach, o INSERT do
+    /// Contact perdedor se repete no <c>SaveChanges</c> da Session, cai no <c>catch</c> de
+    /// <c>FindOrCreateSessionAsync</c>, e ele desanexa Added <b>e Modified</b>: o
+    /// <c>UpdateDisplayName</c> no Contact vencedor se perde junto, e Contact e Session
+    /// continuam únicos. É o único efeito observável, e nenhum outro caso o afirma. A
+    /// corrida é forçada por um interceptor do caso, e não deixada ao acaso: na corrida
+    /// real, não se sabe qual chamada perde.
+    /// </remarks>
+    [Fact]
+    public async Task FindOrCreateSessionAsync_ContactCreatedBetweenReadAndInsert_KeepsThisCallsDisplayName()
+    {
+        var channelId = await CreateChannelAsync();
+        var externalId = UniqueExternalId();
+
+        string connectionString;
+        using (var scope = factory.Services.CreateScope())
+        {
+            connectionString = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.GetConnectionString()!;
+        }
+
+        var rival = new RivalContactInterceptor(factory.Services, channelId, externalId, "Rival");
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseNpgsql(connectionString)
+            .AddInterceptors(rival)
+            .Options;
+
+        Session session;
+        await using (var dbContext = new AppDbContext(options))
+        {
+            var resolver = new ContactSessionResolver(dbContext, Microsoft.Extensions.Options.Options.Create(new SessionOptions()));
+            session = await resolver.FindOrCreateSessionAsync(
+                channelId, externalId, new Dictionary<string, string>(), "Desta chamada", CancellationToken.None);
+        }
+
+        Assert.Equal(1, rival.Fired);
+
+        using var readScope = factory.Services.CreateScope();
+        var readContext = readScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var contact = Assert.Single(await readContext.Contacts.AsNoTracking()
+            .Where(c => c.ChannelId == channelId && c.ExternalId == externalId)
+            .ToListAsync());
+        Assert.Equal("Desta chamada", contact.DisplayName);
+        Assert.Equal(contact.Id, session.ContactId);
+    }
+
     [Fact]
     public async Task FindOrCreateSessionAsync_ConcurrentCallsNewPair_ResolveToSingleSession()
     {
@@ -284,5 +336,33 @@ public class ContactSessionResolverTests(InboxFactoryFixture factory) : IClassFi
         dbContext.Channels.Add(channel);
         await dbContext.SaveChangesAsync();
         return channel.Id;
+    }
+
+    /// <summary>
+    /// No primeiro <c>SaveChanges</c> com um Contact Added, grava por outro escopo da
+    /// fixture o Contact rival do mesmo canal e <c>ExternalId</c>, e o INSERT desta
+    /// chamada cai no 23505. Dispara uma vez só.
+    /// </summary>
+    private sealed class RivalContactInterceptor(
+        IServiceProvider services, Guid channelId, string externalId, string displayName) : SaveChangesInterceptor
+    {
+        private int _fired;
+
+        public int Fired => Volatile.Read(ref _fired);
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var addsContact = eventData.Context!.ChangeTracker.Entries<Contact>().Any(entry => entry.State == EntityState.Added);
+            if (addsContact && Interlocked.CompareExchange(ref _fired, 1, 0) == 0)
+            {
+                using var scope = services.CreateScope();
+                var other = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                other.Contacts.Add(new Contact(channelId, externalId, new Dictionary<string, string>(), displayName));
+                await other.SaveChangesAsync(cancellationToken);
+            }
+
+            return result;
+        }
     }
 }
