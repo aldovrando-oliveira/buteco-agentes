@@ -36,45 +36,64 @@
     F2, depois as que faltam na árvore da change.
 - [x] 0.6a (repo) A contagem das rodadas guardadas do `api` desde o merge da F2 (`e28abb9`), com a tabela no design (D6).
   - **Feito (19/12/2026):** 18 rodadas seguidas com os dois casos verdes, CPU mínima de 27 a 62. Faltam 12.
-- [ ] 0.7 (repo) Imediatamente antes do apply, conferir os PRs abertos, as branches e os worktrees. Se a `main` avançou:
+- [x] 0.7 (repo) Imediatamente antes do apply, conferir os PRs abertos, as branches e os worktrees. Se a `main` avançou:
   merge (não rebase), a baseline refeita se o diff tocar o binário do `api`, e o `--base` da série ajustado.
+  - **Feito (19/12/2026):** a `origin/main` continua em `83a8541`, sem PR aberto, e a VM estava vazia.
 
 ## 1. A captura (api)
 
-- [ ] 1.1 `Support/EmittedSqlCapture.cs` (D2):
+- [x] 1.1 `Support/EmittedSqlCapture.cs` (D2):
   - a marca `AsyncLocal` aberta no `CaptureAsync` em volta da ação;
   - o `SinkLogger` só enfileira com a marca presente ou com `HttpContext`;
   - o comentário com a regra, a #232 e o que fica de fora.
 
   A assinatura do `CaptureAsync` não muda. Conferir pela compilação que os 23 arquivos que o chamam não mudam.
-- [ ] 1.2 `EmittedSqlCaptureTests.cs` na raiz do projeto de teste (D3):
+  - **Feito:** com a marca da captura corrente (uma tarefa nascida numa captura anterior leva a marca antiga e não
+    entra). Os 23 arquivos compilaram sem mudança.
+- [x] 1.2 `EmittedSqlCaptureTests.cs` na raiz do projeto de teste (D3):
   - `BackgroundCommandInsideTheWindow_IsNotCounted`: o catálogo real com `SuppressFlow` e `Task.Run`, esperado dentro da
     janela, e depois o `GET /knowledge-bases/indexing-summary`. Afirma 2 comandos, nenhum com `openiddict` nem
     `pg_advisory_xact_lock`;
   - `DirectCallInsideTheWindow_IsCounted`: a varredura chamada direto, e o `SELECT … FOR UPDATE SKIP LOCKED` dela na
     captura.
-- [ ] 1.3 A classe da `SummaryQuery` e as classes que usam a captura, pelo `filt-api`: verde. O filtro cobre as classes
+- [x] 1.3 A classe da `SummaryQuery` e as classes que usam a captura, pelo `filt-api`: verde. O filtro cobre as classes
   dos 23 arquivos.
+  - **Feito (19/12/2026):** o filtro saiu vazio (o glob do zsh), e o passo rodou o `api` inteiro com a correção:
+    2646/2646, 0 ignorados, CPU 23/25, APROVADA (`apply/1.3-classes-da-captura`). Cobre as classes dos 23 arquivos e a
+    nova.
 
 ## 2. Guarda (repo)
 
-- [ ] 2.1 Antes do guarda: `build-api` no worktree da change, com os alvos tocados. O `bin/` tem o build do diagnóstico.
-- [ ] 2.2 `rascunhos/guardas.json` com o g-1 (D4), com a linha conferida contra a árvore do apply.
+- [x] 2.1 Antes do guarda: `build-api` no worktree da change, com os alvos tocados. O `bin/` tem o build do diagnóstico.
+  - **Feito:** o `build-api` do passo 1.3 recompilou o `bin/` sobre a árvore do apply, e o `guarda.py` recompila antes
+    de cada fase.
+- [x] 2.2 `rascunhos/guardas.json` com o g-1 (D4), com a linha conferida contra a árvore do apply.
+  - **Feito:** `_currentMarker is not null;` no lugar da condição (l. 98): todo comando do host com a janela aberta.
 - [ ] 2.3 g-1 pelo `guarda.py` no worktree da change: `BackgroundCommandInsideTheWindow_IsNotCounted` reprova 3/3 com
   a captura antiga e aprova 3/3 revertido, CPU 100.
+  - **Em aberto (19/12/2026):** duas execuções NÃO PROVADO por falta de rodada válida (limite térmico). Com o defeito,
+    20/20 reprovaram o caso; revertido, 20/20 verdes; válidas 4 e 2. Uma 3ª execução depois da série.
 - [ ] 2.4 Registrar no design, em "O que o apply mudou", o resultado do guarda, com a saída e o `defeito.diff`.
 
 ## 3. Documentação (docs)
 
-- [ ] 3.1 `docs/inventario-testes.md`: a linha da `EmittedSqlCaptureTests` e a contagem do `api` (2644 → 2646).
+- [x] 3.1 `docs/inventario-testes.md`: a linha da `EmittedSqlCaptureTests` e a contagem do `api` (2644 → 2646).
+  - **Feito:** a linha nova na tabela do `apps/api`, e a contagem das classes A (36 → 37) e do total com contêiner
+    (82 → 83). O inventário não registra o número de casos do `api`.
 
 ## 4. Fechamento da change (repo)
 
-- [ ] 4.1 O seletor: `scripts/selecionar-testes.py --passos` sobre o diff, com a lista registrada.
-- [ ] 4.2 `scripts/medicao/suite.sh --ignorado-reprova <worktree> <saida>/fechamento` com `build-api api` e os passos do
+- [x] 4.1 O seletor: `scripts/selecionar-testes.py --passos` sobre o diff, com a lista registrada.
+  - **Feito:** `check-docs`, `scripts-testes`, `Buteco.Api.Tests`, `ApiConnectorsRoundTrip.Tests`,
+    `CrossAppTaskStoreCompatibility.Tests` e `InboxOrchestratorRoundTrip.Tests`, o mesmo da simulação da proposta.
+- [x] 4.2 `scripts/medicao/suite.sh --ignorado-reprova <worktree> <saida>/fechamento` com `build-api api` e os passos do
   seletor. Pronto com código 0.
-- [ ] 4.3 Nomes: `compare-trx.py` da baseline contra o fechamento, e os dois `nomes.txt`. A única diferença são os 2
+- [x] 4.3 Nomes: `compare-trx.py` da baseline contra o fechamento, e os dois `nomes.txt`. A única diferença são os 2
   casos novos.
+  - **Feito (19/12/2026):** o `api` do `fechamento` saiu INCONCLUSIVA pela `FederatedProviderHangingTests` (13,07 s,
+    CPU 23), e o `fechamento-api-2` saiu com código 0, 2646/2646. `rt-connectors`, `rt-crossapp`, `rt-inbox` e
+    `scripts` aprovaram no `fechamento`. O `compare-trx.py` contra a baseline: nenhum caso de antes sem par, 2 novos
+    aprovados. Design, "O que o apply mudou".
 
 ## 5. As 12 rodadas que faltam da `TwoFactor` (repo)
 

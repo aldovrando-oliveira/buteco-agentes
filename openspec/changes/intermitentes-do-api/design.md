@@ -284,6 +284,48 @@ openspec/changes/intermitentes-do-api/ (esta change)
 
 Nenhum arquivo em `libs/`, nenhum de produção, nenhuma fixture.
 
+## O que o apply mudou
+
+### A captura e o guarda (tarefas 1 e 2)
+
+- **A captura (D2)** ganhou um ajuste: conta a marca da **captura corrente**, e não qualquer marca. Uma tarefa nascida
+  numa captura anterior leva a marca antiga no contexto de execução e ficaria contada para sempre. Os 23 arquivos
+  compilaram sem mudança.
+- **O caso novo** afirma primeiro a ausência de `openiddict` e de `pg_advisory_xact_lock`, e depois os 2 comandos. Com o
+  defeito, ele reprova na 1ª asserção, com os comandos do catálogo na mensagem.
+- **O `api` inteiro com a correção** (`apply/1.3-classes-da-captura`, o filtro saiu vazio pelo glob do zsh): 2646/2646,
+  CPU 23/25, APROVADA. Cobre as classes dos 23 arquivos.
+
+**O g-1 pelo `guarda.py`** (`rascunhos/guardas.json`, `defeito.diff` com a l. 98 trocada por `_currentMarker is not
+null;`, todo comando do host com a janela aberta). As duas execuções saíram NÃO PROVADO por falta de rodada válida, e
+não por discordância:
+
+| Execução | Com o defeito | Revertido | Saída |
+|---|---|---|---|
+| 1ª, 17:42–18:38 | 10/10 reprovaram o caso; 2 válidas (CPU 100), 8 descartadas (CPU mín. 72 a 97) | 10/10 verdes; 1 válida, 9 descartadas (74 a 97) | `guarda/g-1` |
+| 2ª, 18:43–19:15 | 10/10 reprovaram; 2 válidas, 8 descartadas (72 a 90) | 10/10 verdes; 1 válida, 9 descartadas (72 a 97) | `guarda/g-1-r2` |
+
+A CPU caiu por limite térmico do Mac (`CPU_Speed_Limit` de 53 a 65 entre as rodadas, com load abaixo de 4). Nas 20
+rodadas com o defeito, o caso reprovou sempre, e nas 20 revertidas aprovou sempre. Pela regra do `guarda.py`, o guarda
+ainda não está provado: falta uma execução com 3 válidas de cada lado.
+
+### O fechamento (tarefa 4)
+
+| Passo | Saída | Resultado | CPU mín./med. |
+|---|---|---|---|
+| `api` | `fechamento` | **INCONCLUSIVA**: 2645/2646, `FederatedProviderHangingTests.TheStart_WithTheProviderSilent_GivesUpAtTheExplicitTimeout` com 13,07 s (faixa 9 a 13 s) | 23 / 34 |
+| `rt-connectors`, `rt-crossapp`, `rt-inbox` | `fechamento` | 15/15, 27/27, 16/16, APROVADA | — |
+| `scripts` | `fechamento` | 79/79, APROVADA | — |
+| `api`, de novo | `fechamento-api-2` | **2646/2646, 0 ignorados, código 0**, 393 s | 27 / 62 |
+
+- **Nomes:** o `compare-trx.py` da baseline contra o `fechamento-api-2` não tem caso de antes sem par. Os novos são os 2
+  da `EmittedSqlCaptureTests`, aprovados. O `check-docs` está OK.
+- **Achado para a F4d (#389):** a `FederatedProviderHangingTests` reprovou por tempo com a CPU em 23. Ela não tem issue
+  aberta nem está na seção 4 da #381. O `02` registra uma ocorrência igual no fechamento 2 da #302 (13 s, 12 threads).
+  A desistência no prazo de 10 s tem 3 s de folga, e a CPU estrangulada a estourou.
+- **A `TwoFactor`** passou nas três rodadas completas do `api` sobre a árvore do apply. Elas não entram na contagem do
+  D6: as 12 que faltam são as da série.
+
 ## Risks / Trade-offs
 
 - **[Um teste futuro que meça trabalho de um serviço hospedado pela captura deixa de ver os comandos]** → O comentário do
