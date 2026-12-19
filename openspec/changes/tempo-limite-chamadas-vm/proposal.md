@@ -22,13 +22,12 @@ noite inteira de medição.
   (linhas 21, 22 e 36); o acerto do relógio, o `ssh date`, o `podman ps` e o encerramento do `podman events` do
   `suite.sh` (linhas 104, 109 e 142). O `podman machine inspect` (`suite.sh:70`) fica sem prazo, com o motivo no design.
 - **Código 11, "VM não respondeu"**, na tabela do `scripts/medicao/README.md`, da `docs/development.md` e da spec, e na
-  `PRECEDENCIA` do `contagem.py`. A ordem passa a ser **6, 7, 9, 10, 11, 8**, também no comentário do `suite.sh` e do
-  `rodada.sh`.
+  `PRECEDENCIA` do `contagem.py`, também no comentário do `suite.sh` e do `rodada.sh`.
 - **O passo com 11 nunca sai `APROVADA`**, nem quando só o retrato de depois falhou e a suíte terminou verde. O estado e o
   `runner.log` registram "VM não respondeu", com a chamada e o prazo. O `suite.sh` e o `rodada.sh` não seguem para o
   passo seguinte.
 - **O `podman ps -a` que falha deixa de ser lido como VM vazia** (`rodada.sh:36`): falha ou prazo estourado é 11.
-- **A série e o guarda param com 11**: o `serie.py` registra `PARADA <rodada>: VM não respondeu (<chamada>)` e sai com
+- **A série e o guarda param com 11 e com 12**: o `serie.py` registra `PARADA <rodada>: VM não respondeu (<chamada>)` e sai com
   11; o `guarda.py` restaura o arquivo (o `finally` de hoje), registra o motivo e sai com 11, e não com 1.
 - **Testes em `scripts/tests/test_medicao.py`** com um `podman` falso no `PATH` que não responde, `MEDICAO_PRAZO_VM=2`
   e prazo próprio em cada `subprocess.run`. Conferem a saída 11 dentro do prazo, o estado sem `APROVADA`, nenhum
@@ -36,20 +35,23 @@ noite inteira de medição.
 - **Guardas pelo `guarda.py`**, executor `unittest`: sem o prazo no auxiliar, o teste do executor que não responde
   **reprova dentro do prazo do próprio teste**, e não trava (D7 do design).
 
-**Três desvios do texto da issue, para decisão do dono** (o porquê está no design):
+- **Limite largo por suíte (D9, decisão do dono, 18/12/2026):** o `dotnet test`, o `npm test` e o `unittest` do
+  `suite.sh` rodam pelo `vm.py` com um limite por suíte, de 5 vezes o máximo medido nas saídas guardadas, com piso de
+  10 min. A tabela fica versionada em `scripts/medicao/limites-suite.txt`, com a origem de cada número, e é
+  registrada antes da F4d. A suíte morta pelo limite sai com **12, `LIMITE ESTOURADO`**, nunca `APROVADA`, e a rodada
+  não segue. A ordem de gravidade passa a ser **6, 7, 12, 9, 10, 11, 8**.
+- **O guarda sai com 3 quando a VM tem contêiner de outro dono**, como diz a tabela de códigos. Hoje o
+  `guarda.py:134` levanta `SystemExit` com texto e sai com 1.
 
-1. **Falha também é 11, não só prazo estourado** (D3). A issue trata assim só o `podman ps -a` de outro dono. O design
-   estende a toda chamada da tabela: um `free -m` que sai com erro na hora deixa o retrato tão inconferível quanto um que
-   não volta. Hoje o acerto do relógio (`suite.sh:104`) descarta a saída e o código.
-2. **No mesmo passo, o 11 não apaga 6, 7, 9 nem 10** (D4). O código do passo é o `pior` entre o veredito e o 11. Uma
-   reprovação válida com o retrato de depois parado continua saindo 6, como a issue já decide entre passos. `APROVADA`
-   e `INCONCLUSIVA` viram 11.
-3. **`MEDICAO_PRAZO_EVENTS` configurável** (10 s por padrão), além do `MEDICAO_PRAZO_VM`: só para o teste do `podman
-   events` que ignora o `TERM` não esperar 10 s. Os dois prazos ficam no mesmo ponto, o `vm.py`.
+**Decisões do dono na aprovação (18/12/2026):**
 
-**Fora do escopo:** o `dotnet test`, o `vitest` e o build que o `suite.sh` chama. O design traz, só como decisão do
-dono e sem implementação, um limite largo por suíte como rede de proteção para a F4d (D9), com o máximo medido de
-cada suíte nas saídas guardadas e a CPU.
+1. **Qualquer falha de chamada à VM sai com 11**, com o prazo estourado ou com a saída com erro. O rótulo diz a causa:
+   `prazo` ou `erro` (D3).
+2. **No mesmo passo, 6, 7, 9 e 10 prevalecem sobre o 11.** Só 0 e 8 viram 11 (D4).
+3. **`MEDICAO_PRAZO_EVENTS` configurável**, padrão 10 s, documentado como uso de teste.
+4. **O `kill -9` no `podman events` sai com 11**, porque a contagem de contêineres pode estar incompleta.
+5. **A D9 entra nesta change**, com teste de um executor que não termina e guarda pelo `guarda.py`.
+6. **O achado do `guarda.py:134` é corrigido junto**, com teste, e código e README seguem a tabela.
 
 ## Capabilities
 
@@ -59,15 +61,17 @@ Nenhuma.
 
 ### Modified Capabilities
 
-- `test-measurement-scripts`: toda chamada à VM tem prazo, com código 11 "VM não respondeu" na tabela e na precedência
-  6, 7, 9, 10, 11, 8; o passo com 11 nunca sai `APROVADA`; o `podman ps -a` que falha não é VM vazia; a série e o guarda
-  param com 11 e registram o motivo.
+- `test-measurement-scripts`: toda chamada à VM tem prazo, com código 11 "VM não respondeu"; cada suíte tem limite,
+  com código 12 `LIMITE ESTOURADO`; a precedência é 6, 7, 12, 9, 10, 11, 8; o passo com 11 ou 12 nunca sai `APROVADA`;
+  o `podman ps -a` que falha não é VM vazia; a série e o guarda param com 11 e 12 e registram o motivo; o guarda sai
+  com 3 quando a VM tem contêiner de outro dono.
 
 ## Impact
 
-- **`scripts/medicao/`:** `vm.py` (novo), `suite.sh`, `rodada.sh`, `contagem.py`, `serie.py`, `guarda.py` e o
+- **`scripts/medicao/`:** `vm.py` e `limites-suite.txt` (novos), `suite.sh`, `rodada.sh`, `contagem.py`, `serie.py`, `guarda.py` e o
   `README.md`.
-- **`scripts/tests/test_medicao.py`:** os casos do executor que não responde.
+- **`scripts/tests/test_medicao.py`:** os casos do executor que não responde, da suíte que não termina e do guarda
+  com contêiner de outro dono.
 - **`docs/development.md`:** a tabela de códigos e a precedência.
 - **Spec `test-measurement-scripts`:** o delta desta change.
 - **Nenhum app muda** (`apps/api`, `apps/workers`, `apps/inbox`, `apps/connectors`, `apps/frontend`, `libs/`,

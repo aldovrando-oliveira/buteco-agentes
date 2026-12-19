@@ -27,43 +27,51 @@
 - [x] 0.3 (repo) Levantamento das chamadas à VM e medida de cada uma, nas saídas guardadas e ao vivo (design, Context).
 - [x] 0.4 (repo) Baseline `build-inbox inbox scripts` pelo `rodada.sh`, na `main` `0eabc14`: código 0 (design,
   Context).
-- [ ] 0.5 (repo) Revisão da proposta pelo dono, com as cinco questões do design.
+- [x] 0.5 (repo) Revisão da proposta pelo dono: aprovada em `0735dc4` (18/12/2026), com as seis decisões do design
+  ("Decisões do dono"): a D9 e a D10 entram no escopo.
+- [x] 0.6 (repo) O texto da #393 com a D9 e a D10 no escopo: seção "Escopo ampliado na aprovação da proposta" (18/12/2026).
 
 ## 1. O auxiliar (scripts)
 
-- [ ] 1.1 `scripts/medicao/vm.py`, com `chamar` e `encerrar`, os dois prazos, o `killpg` no grupo e a saída 2 com
-  prazo inválido (D2).
+- [ ] 1.1 `scripts/medicao/vm.py`, com `chamar`, `encerrar` e `suite`, o `--motivo`, os dois prazos, o `killpg` no
+  grupo, o "vivo" pelo `ps` e a saída 2 com prazo inválido (D2).
+- [ ] 1.2 `scripts/medicao/limites-suite.txt`, com a linha de cada suíte e a origem do número (D9).
 
 ## 2. Os roteiros (scripts)
 
-- [ ] 2.1 `contagem.py`: o 11 no docstring e na `PRECEDENCIA`, na ordem 6, 7, 9, 10, 11, 8 (D5).
+- [ ] 2.1 `contagem.py`: o 11 e o 12 no docstring e na `PRECEDENCIA`, na ordem 6, 7, 12, 9, 10, 11, 8 (D5).
 - [ ] 2.2 `suite.sh`: as linhas 104, 109 e 142 pelo `vm.py`; o passo com 11 antes da suíte não roda a suíte; depois da
-  suíte, `pior(veredito, 11)` e a última linha do estado; não seguir para o passo seguinte; o comentário da precedência
-  (D4).
+  suíte, `pior(veredito, 11)` e a última linha do estado; a suíte pelo `vm.py suite` com o limite do arquivo, e o 12;
+  a suíte sem limite é passo inválido; não seguir para o passo seguinte com 11 ou 12; o comentário da precedência
+  (D4, D9).
 - [ ] 2.3 `rodada.sh`: as linhas 21, 22 e 36 pelo `vm.py`; o `ps -a` de outro dono que falha sai com 11; o retrato
-  depois em 11 muda o código do passo; não seguir; a linha no `runner.log`; o comentário da precedência (D4).
-- [ ] 2.4 `serie.py`: a `PARADA … VM não respondeu (<chamada>)` com 11, e o docstring (D4).
-- [ ] 2.5 `guarda.py`: a exceção do 11 no `passo`, a parada depois da restauração, a saída 11 e o docstring (D4).
+  depois em 11 muda o código do passo; não seguir com 11 ou 12; a linha no `runner.log`; o comentário da precedência
+  (D4, D9).
+- [ ] 2.4 `serie.py`: a `PARADA` com 11 e com 12, e o docstring (D4).
+- [ ] 2.5 `guarda.py`: a exceção do 3, do 11 e do 12 no `passo`, a parada depois da restauração, a saída com o código e
+  o docstring (D4, D10).
 
 ## 3. Testes (scripts)
 
-- [ ] 3.1 A classe da D6 em `scripts/tests/test_medicao.py`: o `podman` e o `pmset` falsos, o worktree temporário, o
-  prazo próprio com `killpg` em todo `subprocess.run`, e os casos da tabela.
+- [ ] 3.1 As classes da D6 em `scripts/tests/test_medicao.py`: o `podman` e o `pmset` falsos, o worktree temporário, o
+  prazo próprio com `killpg` em todo `subprocess.run`, e os casos da tabela, inclusive a suíte que não termina, o
+  `limites-suite.txt` e o guarda com 3.
 - [ ] 3.2 `python3 -B -m unittest discover -s scripts/tests` aprova.
 
 ## 4. Guardas (repo)
 
-- [ ] 4.1 `rascunhos/guardas.json` com g1 a g8 (D7), linha e trechos conferidos contra o código do apply.
-- [ ] 4.2 Os oito pelo `guarda.py`, executor `unittest`, um por vez: 3/3 com o defeito, todos dentro do prazo do teste
+- [ ] 4.1 `rascunhos/guardas.json` com g1 a g10 (D7), linha e trechos conferidos contra o código do apply.
+- [ ] 4.2 Os dez pelo `guarda.py`, executor `unittest`, um por vez: 3/3 com o defeito, todos dentro do prazo do teste
   e sem travar, e 3/3 revertidos. Registro no design, em "O que o apply mudou".
 
 ## 5. Documentação (docs)
 
-- [ ] 5.1 `scripts/medicao/README.md`: o 11 na tabela, quem sai com ele, a precedência, o `vm.py`, `MEDICAO_PRAZO_VM` e
-  `MEDICAO_PRAZO_EVENTS`.
-- [ ] 5.2 `docs/development.md`: o 11 na tabela e a precedência.
-- [ ] 5.3 `02-HISTORICO_E_STATUS.md`, antes do archive: o item da #393, a trava do g9 resolvida e a decisão do dono
-  sobre a D9.
+- [ ] 5.1 `scripts/medicao/README.md`: o 11 e o 12 na tabela, quem sai com eles, o 3 do guarda, a precedência, o
+  `vm.py`, o `limites-suite.txt`, `MEDICAO_PRAZO_VM`, e `MEDICAO_PRAZO_EVENTS` e `MEDICAO_LIMITE_SUITE` como uso de
+  teste.
+- [ ] 5.2 `docs/development.md`: o 11 e o 12 na tabela e a precedência.
+- [ ] 5.3 `02-HISTORICO_E_STATUS.md`, antes do archive: o item da #393, a trava do g9 resolvida, os limites da D9
+  registrados antes da F4d (o commit do `limites-suite.txt`) e o código 3 do guarda.
 - [ ] 5.4 `CHANGELOG.md`, antes do archive.
 
 ## 6. Fechamento (repo)

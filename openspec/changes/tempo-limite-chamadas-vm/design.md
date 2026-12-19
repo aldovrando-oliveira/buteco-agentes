@@ -43,9 +43,8 @@ caminho do socket, sem ssh e sem conexão ao socket da API. Levou 0,04 s nas 5 v
 do ssh, que ele não faz. Se ele falhar, o `DOCKER_HOST` fica vazio como hoje, e a primeira chamada à VM seguinte é que
 sai com 11.
 
-**Fora, com o motivo (da issue):** o `dotnet test`, o `vitest` e o build. A duração legítima de uma suíte vai de
-segundos a 45 min com a CPU baixa (D9). Com a VM parada, a chamada de retrato seguinte estoura o prazo e a rodada sai
-com 11.
+**Fora do prazo da VM:** o `dotnet test`, o `vitest` e o build. A duração legítima de uma suíte vai de segundos a
+45 min com a CPU baixa, e um prazo de 30 s não cabe. A suíte (não o build) ganha o limite largo da D9.
 
 ### Medida das chamadas
 
@@ -82,10 +81,12 @@ Nenhuma passa de 3 s, e o prazo da issue não precisa de revisão.
 - Quem para a rodada pela VM diz que parou e por quê, com o código 11, e nunca é lido como `APROVADA`, como VM vazia
   ou como "não provado".
 - O teste do executor que não responde nunca trava, nem com o prazo removido.
+- Uma suíte que trava na F4d é morta pelo limite dela, com o código 12, e a rodada para com o registro (D9).
+- O guarda sai com o código da tabela quando a VM tem contêiner de outro dono (D10).
 
 **Non-Goals:**
 
-- Prazo no `dotnet test`, no `vitest` ou no build. A D9 traz a proposta para decisão do dono, sem implementar.
+- Limite no build. A suíte tem o limite largo da D9, não o prazo da VM.
 - Reiniciar a VM ou tentar de novo. Com a VM parada, a rodada seguinte travaria de novo.
 - Mudar qualquer app, ou o binário de qualquer suíte.
 
@@ -96,20 +97,36 @@ Nenhuma passa de 3 s, e o prazo da issue não precisa de revisão.
 ```
 scripts/
 ├── medicao/
-│   ├── vm.py            novo: chamar <rótulo> -- <comando>... | encerrar <rótulo> <pid>
-│   ├── suite.sh         linhas 104, 109 e 142 pelo vm.py; passo com 11 para; comentário da precedência
+│   ├── vm.py            novo: chamar | encerrar | suite, com --motivo <arquivo>
+│   ├── limites-suite.txt   novo: o limite de cada suíte, com a origem do número (D9)
+│   ├── suite.sh         linhas 104, 109 e 142 pelo vm.py; a suíte pelo vm.py suite; passo com 11 ou 12 para
 │   ├── rodada.sh        linhas 21, 22 e 36 pelo vm.py; para com 11; comentário da precedência
-│   ├── contagem.py      11 na tabela do docstring e na PRECEDENCIA
-│   ├── serie.py         PARADA com 11
-│   ├── guarda.py        PARADA com 11, depois de restaurar
-│   └── README.md        11 na tabela, a precedência, o vm.py e as variáveis
+│   ├── contagem.py      11 e 12 na tabela do docstring e na PRECEDENCIA
+│   ├── serie.py         PARADA com 11 e 12
+│   ├── guarda.py        PARADA com 3, 11 e 12, depois de restaurar
+│   └── README.md        11 e 12 na tabela, a precedência, o vm.py, os limites e as variáveis
 └── tests/
-    └── test_medicao.py  classe VmNaoResponde (D6)
-docs/development.md       11 na tabela e a precedência
+    └── test_medicao.py  classes VmNaoResponde e LimiteDaSuite (D6)
+docs/development.md       11 e 12 na tabela e a precedência
 openspec/changes/tempo-limite-chamadas-vm/specs/test-measurement-scripts/spec.md   delta
 ```
 
 Nenhum arquivo em `apps/`, `libs/` ou `tests/`.
+
+### Decisões do dono (18/12/2026)
+
+A proposta (`0735dc4`) foi aprovada com estas respostas às questões que ela deixou abertas:
+
+1. Qualquer falha de chamada à VM, prazo estourado ou saída com erro, sai com 11. O rótulo diz a causa, `prazo` ou
+   `erro` (D3).
+2. No mesmo passo, 6, 7, 9 e 10 prevalecem sobre o 11. Só 0 e 8 viram 11 (D4).
+3. `MEDICAO_PRAZO_EVENTS` é configurável, com padrão de 10 s, e documentado como uso de teste (D2).
+4. O `kill -9` no `podman events` sai com 11, porque a contagem de contêineres pode estar incompleta (D1).
+5. A D9 entra nesta change: limite por suíte de 5 vezes o máximo medido, com piso de 10 min; código 12
+   `LIMITE ESTOURADO`, nunca `APROVADA`; ordem 6, 7, 12, 9, 10, 11, 8; a rodada não segue. A tabela fica num arquivo
+   versionado em `scripts/medicao/`, com a origem de cada número, registrada antes da F4d. Teste com um executor que
+   não termina, e guarda pelo `guarda.py`.
+6. O `guarda.py:134` passa a sair com 3, como diz a tabela de códigos, com teste (D10).
 
 ### D1 — Os prazos e o motivo de cada um
 
@@ -120,8 +137,8 @@ Nenhum arquivo em `apps/`, `libs/` ou `tests/`.
 | Encerramento do `podman events` | 10 s depois do `kill`, então `kill -9` (`MEDICAO_PRAZO_EVENTS`) | 9 s brutos (até 4 s sem a folga do amostrador), só na 182D; desde 15/12 dentro da folga; 0,00 s ao vivo | O `podman events` roda em segundo plano e não segura a rodada. Quem segura é o `wait`. 10 s fica acima do teto bruto guardado, que inclui a folga, e 2,5 vezes o teto sem ela |
 
 O 10 s fica abaixo dos 5 vezes que a regra de prazo de teste da F4c2 pede. Aquela regra vale para a espera dentro de
-um caso. Aqui, o `kill -9` sempre encerra o processo, e o custo de um falso é um 11 registrado com o motivo, não uma
-reprovação de caso. Ainda assim, isso entra nas questões para o dono.
+um caso. Aqui, o `kill -9` sempre encerra o processo. **O `kill -9` sai com 11** (decisão 4): o `podman events` morto à
+força pode não ter gravado os últimos eventos, e a linha de contêineres por imagem do estado pode estar incompleta.
 
 ### D2 — Um auxiliar, `vm.py`, em Python
 
@@ -130,13 +147,21 @@ reprovação de caso. Ainda assim, isso entra nas questões para o dono.
 - **`vm.py chamar <rótulo> -- <comando>...`**: `Popen(start_new_session=True)`, com a saída do comando passada adiante
   (o retrato continua indo para o `vm-antes`/`vm-depois`). Espera até `MEDICAO_PRAZO_VM` (30 s por padrão). Se o comando
   termina com 0, sai com 0. Se termina com outro código, ou se o prazo estoura, escreve no stderr uma linha só,
-  `VM não respondeu: <rótulo> (<motivo>)`, e sai com 11. O motivo é `prazo de 30 s estourado` ou `saiu com <código>`.
+  `VM não respondeu: <rótulo> (<causa>: <detalhe>)`, e sai com 11. A causa é `prazo` (`prazo: 30 s estourado`) ou
+  `erro` (`erro: saiu com <código>`). Com `--motivo <arquivo>`, a mesma linha vai também para o fim do arquivo, de
+  onde o roteiro a copia para o estado e o `runner.log`.
 - **No prazo estourado**, `os.killpg` do grupo com `SIGTERM`, 2 s, e então `SIGKILL` no grupo. O grupo é o que
   impede o órfão: o `podman machine ssh` roda o `ssh` como filho, e matar só o `podman` deixaria o `ssh` preso na
   negociação, como no g9.
-- **`vm.py encerrar <rótulo> <pid>`**: `SIGTERM` no pid, espera até `MEDICAO_PRAZO_EVENTS` (10 s por padrão) com
-  `os.kill(pid, 0)`, e então `SIGKILL`. Se precisou do `SIGKILL`, escreve `VM não respondeu: <rótulo> (não encerrou em
-  10 s com TERM; encerrado com KILL)` e sai com 11. O `wait` do `suite.sh` vem depois e volta na hora.
+- **`vm.py encerrar <rótulo> <pid>`**: `SIGTERM` no pid, espera até `MEDICAO_PRAZO_EVENTS` (10 s por padrão,
+  configurável só para o teste), e então `SIGKILL`. O pid é filho do `suite.sh`, não do `vm.py`: depois de morrer, ele
+  fica zumbi até o `wait` do roteiro. Por isso "vivo" é conferido pelo `ps -o stat=`, e não pelo `os.kill(pid, 0)`, que
+  aceitaria o zumbi. Se precisou do `SIGKILL`, escreve `VM não respondeu: <rótulo> (prazo: não encerrou em 10 s com
+  TERM; encerrado com KILL)` e sai com 11. O `wait` do `suite.sh` vem depois e volta na hora.
+- **`vm.py suite <limite> <rótulo> -- <comando>...`** (D9): o mesmo grupo de processos, com o limite da suíte em
+  segundos. Ao estourar, `SIGTERM` no grupo, 30 s, e `SIGKILL` no grupo (o testhost do `dotnet test` e os workers do
+  `vitest` estão no grupo). Escreve `LIMITE ESTOURADO: <rótulo> (<limite> s)` e sai com 12. Sem estouro, sai com o
+  código do comando, como se ele tivesse rodado direto.
 - **Valor inválido** em `MEDICAO_PRAZO_VM` ou `MEDICAO_PRAZO_EVENTS` (não numérico ou ≤ 0): sai com 2, sem rodar nada.
 
 **Por que Python e não zsh:** o grupo de processos com `start_new_session` e o `killpg` são diretos em Python. No zsh,
@@ -145,10 +170,10 @@ seria preciso `setopt monitor` para cada chamada ter grupo próprio, e o `$(…)
 macOS não tem (pedido da issue). **Alternativa descartada:** um prazo por chamada em cada roteiro, que seriam sete
 pontos de ajuste.
 
-### D3 — Falha também é 11, não só prazo (desvio 1 da issue)
+### D3 — Falha também é 11, não só prazo (decisão 1)
 
-Toda chamada da tabela que **sai com código diferente de 0** também sai com 11, com o motivo `saiu com <código>`. A
-issue pede isso só para o `podman ps -a` de outro dono. O design estende a toda chamada porque:
+Toda chamada da tabela que **sai com código diferente de 0** também sai com 11, com a causa `erro`. A issue pedia
+isso só para o `podman ps -a` de outro dono. Vale para toda chamada porque:
 
 - um `free -m` que falha na hora deixa o retrato tão inconferível quanto um que não volta;
 - o retrato vai para um arquivo que o `serie.py` lê (`vm_vazia`, `serie.py:89-91`). Um `ps -a` que falha escreve no
@@ -160,32 +185,35 @@ issue pede isso só para o `podman ps -a` de outro dono. O design estende a toda
 ### D4 — O que o passo, a rodada, a série e o guarda fazem com o 11
 
 - **`suite.sh`, antes da suíte** (linhas 104 e 109): se uma chamada sai com 11, a suíte **não roda**. O estado
-  registra a linha do `vm.py` e termina com `VM NÃO RESPONDEU (<rótulo>)`, que o `tail -1` do `rodada.sh` leva ao
+  registra a linha do `vm.py` e termina com `VM NÃO RESPONDEU (<causa>, <rótulo>)`, que o `tail -1` do `rodada.sh` leva ao
   `runner.log`. O passo sai com 11, e o `suite.sh` não segue para o passo seguinte.
-- **`suite.sh`, depois da suíte** (linha 142, o `podman events`): o veredito é calculado como hoje e fica no estado; a
-  linha `VM não respondeu` entra antes dele; o código do passo é `pior(veredito, 11)`, e a última linha do estado passa
-  a `VM NÃO RESPONDEU (<rótulo>); veredito <rótulo do veredito>`.
+- **`suite.sh`, depois da suíte** (linha 142, o `podman events`): o veredito é calculado como hoje; a linha
+  `VM não respondeu` entra no estado antes dele; o código do passo é `pior(veredito, 11)`. Quando o código fica 11
+  (veredito 0 ou 8), a última linha do estado passa a `VM NÃO RESPONDEU (<causa>, <rótulo>); a suíte deu exit <n>,
+  <aprovados>/<total>`, sem a palavra do veredito, para nada ler `APROVADA` no fim do estado. Com 6, 7, 9, 10 ou 12, a
+  última linha continua sendo o veredito.
 - **`rodada.sh`, retrato antes ou outro dono** (linhas 21, 22 e 36): sai com 11 sem rodar o passo, com a linha no
   `runner.log`. O `ps -a` de outro dono que falha **nunca** vira contagem 0.
 - **`rodada.sh`, retrato depois**: o código do passo vira `pior(código do suite.sh, 11)`, a linha vai ao `runner.log`, e
   a rodada não segue.
-- **Desvio 2 da issue, no mesmo passo:** a precedência vale também dentro do passo. Um 6, 7, 9 ou 10 continua saindo
+- **Decisão 2, no mesmo passo:** a precedência vale também dentro do passo. Um 6, 7, 9 ou 10 continua saindo
   com o próprio código, e o 11 fica registrado no estado e no `runner.log`. `APROVADA` (0) e `INCONCLUSIVA` (8) viram
   11. **Nunca sai `APROVADA`** com uma chamada da tabela em 11, que é o que a issue exige. Motivo: a reprovação válida
   é achado do código mesmo com o retrato parado, o mesmo argumento que a issue usa para pôr o 11 depois de 6 e 7.
-- **`serie.py`**: com `rc == 11` do `rodada.sh`, registra `PARADA <rodada>: VM não respondeu (<rótulo>)`, com o rótulo
-  tirado da última linha `VM não respondeu` do `runner.log` da rodada, e sai com 11. A rodada não entra no
-  `rodadas.jsonl` nem conta como comparável.
-- **`guarda.py`**: o `passo` levanta uma exceção própria com `rc == 11`. A fase "defeito" já roda dentro de
+- **`serie.py`**: com `rc == 11` do `rodada.sh`, registra `PARADA <rodada>: VM não respondeu (<causa>, <rótulo>)`, com
+  o texto tirado da última linha `VM não respondeu` do `runner.log` da rodada, e sai com 11. Com `rc == 12`, o mesmo
+  com `LIMITE ESTOURADO`, e sai com 12. A rodada não entra no `rodadas.jsonl` nem conta como comparável.
+- **`guarda.py`**: o `passo` levanta uma exceção própria com `rc` 3, 11 ou 12 (D10). A fase "defeito" já roda dentro de
   `try/finally`, e o arquivo é restaurado e conferido pelo sha256 antes de tudo. O `main` registra
-  `PARADA: VM não respondeu (<rótulo>) em <fase>-r<k>`, não roda a fase seguinte e sai com 11. Não é 1: é "sem
-  veredito", não "não provado".
+  `PARADA <fase>: <motivo>`, não roda a fase seguinte e sai com o código da rodada. Não é 1: é "sem veredito", não
+  "não provado".
 
-### D5 — Precedência 6, 7, 9, 10, 11, 8
+### D5 — Precedência 6, 7, 12, 9, 10, 11, 8
 
 A da issue, com o motivo dela: depois de 6 e 7, porque uma reprovação válida noutro passo continua sendo achado do
 código; depois de 9 e 10, porque a suíte vazia e o build quebrado são defeitos do passo e o 11 é do ambiente; antes do
-8, porque pede ação (reiniciar a VM) e a inconclusiva não pede. Entra na `PRECEDENCIA` do `contagem.py`, sem a qual
+8, porque pede ação (reiniciar a VM) e a inconclusiva não pede. O 12 vem logo depois de 6 e 7 (D9). Os dois entram na
+`PRECEDENCIA` do `contagem.py`, sem a qual
 cairia em "fora da tabela" e viria antes de todos. A mesma ordem vai para o docstring do `contagem.py`, os comentários
 do `suite.sh` e do `rodada.sh`, o README, a `development.md` e a spec.
 
@@ -215,7 +243,11 @@ Os casos:
 | `rodada.sh`, `ps -a` de outro dono falha | `ps -a` sai com 125 | sai com 11, não larga como VM vazia |
 | `rodada.sh`, retrato depois dorme com a suíte verde | `free -m` dorme só na segunda vez | sai com 11, e o `runner.log` registra a chamada |
 | `serie.py` e `guarda.py` com um `rodada.sh` falso que sai com 11 | `MEDICAO_RODADA` (guarda) e um `rodada.sh` falso ao lado (série, pelo mesmo mecanismo do teste atual) | saem com 11; `PARADA … VM não respondeu` no log; o guarda restaurou o arquivo (sha256) e não rodou a fase revertida |
-| `contagem.py pior` | — | `pior 11 8` = 11; `pior 10 11` = 10; `pior 6 11` = 6; ordem 6, 7, 9, 10, 11, 8 |
+| `contagem.py pior` | — | `pior 11 8` = 11; `pior 10 11` = 10; `pior 6 11` = 6; `pior 12 9` = 12; `pior 7 12` = 7; ordem 6, 7, 12, 9, 10, 11, 8 |
+| `suite.sh`, suíte que não termina (D9) | um caso do `scripts/tests/` temporário que dorme 300 s, `MEDICAO_LIMITE_SUITE=3` | sai com 12 em menos de 20 s; estado termina em `LIMITE ESTOURADO`; o processo do caso não existe mais |
+| `rodada.sh` com a suíte morta pelo limite | o mesmo, com dois passos | sai com 12, e o segundo passo não larga |
+| `limites-suite.txt` | — | toda suíte do `suite.sh` tem limite; cada limite é `max(600, 60 × ⌈5 × máximo / 60⌉)` do máximo registrado; toda linha tem a origem |
+| `guarda.py` com contêiner de outro dono (D10) | `rodada.sh` falso que sai com 3 | sai com 3, com o motivo no log e o arquivo restaurado |
 | `vm.py` com prazo inválido | — | sai com 2 sem rodar o comando |
 | caminho normal | `podman` falso que responde | `suite.sh` sai com 0 e `APROVADA`, como hoje |
 
@@ -234,6 +266,8 @@ com o defeito e 3/3 revertido.
 | g6 | o `serie.py` sem a parada no 11 | o da série |
 | g7 | o `guarda.py` sem a parada no 11 | o do guarda |
 | g8 | o 11 fora da `PRECEDENCIA` | o do `pior` |
+| g9 | o `vm.py suite` sem o limite | o da suíte que não termina, pelo `timeout=20` do próprio teste |
+| g10 | o `guarda.py` volta a sair com `SystemExit` de texto no 3 | o do guarda com contêiner de outro dono |
 
 O g1 é o guarda da issue. Na rodada com o defeito, o caso reprova por "travou" e o grupo é morto pelo próprio caso. O
 `guarda.py` com executor `unittest` não tem prazo próprio, e é o prazo do caso que garante que ele termina.
@@ -247,9 +281,9 @@ O g1 é o guarda da issue. Na rodada com o defeito, o caso reprova por "travou" 
   contagens (inbox 372/372; scripts 60 mais os casos novos), os retratos com o mesmo conteúdo, sem linha `VM não
   respondeu`, e a duração do `inbox` na faixa da baseline (37,4 s). É o caminho normal sem mudança.
 
-### D9 — Decisão para o dono, sem implementar: um limite largo por suíte na F4d
+### D9 — Limite largo por suíte (decisão 5)
 
-A F4d roda todas as suítes sem supervisão. O prazo desta change não cobre uma suíte que trava dentro do `dotnet test`
+A F4d roda todas as suítes sem supervisão. O prazo da VM não cobre uma suíte que trava dentro do `dotnet test`
 ou do `vitest`. Uma rede de proteção seria um limite por suíte, largo o bastante para nunca matar uma suíte só lenta.
 
 **Máximo medido de cada suíte nas saídas guardadas da trilha** (`rascunhos/suites.py`, só a suíte inteira, sem
@@ -273,20 +307,24 @@ ou do `vitest`. Uma rede de proteção seria um limite por suíte, largo o basta
 As três `libs/` não têm rodada com CPU baixa. O piso de 10 min cobre uma extrapolação de 100 vezes, e fica registrado
 como extrapolação, não como medida.
 
-**Proposta: 5 vezes o máximo medido na pior CPU, arredondado para cima em minutos, com piso de 10 min.** O máximo vem
+**Decisão: 5 vezes o máximo medido na pior CPU, arredondado para cima em minutos, com piso de 10 min.** O máximo vem
 de todas as rodadas, inclusive as de antes da F2 e da F3, quando as suítes eram mais pesadas, e as de CPU 23.
 
 - **Por que 5×:** é o mesmo múltiplo da regra de prazo de teste da F4c2. Na F4d, um limite que mata uma suíte só lenta
   é uma reprovação que conta e não se repete (regra 1). Um limite largo demais custa só horas de uma noite parada, e a
   trava do g9 durou 15 h. **Alternativa:** 3× daria 137 min no `api`, 95 no `frontend` e 78 no `rt-connectors`, mais
   perto da trava, com menos folga sobre um máximo medido com CPU 23 que pode não ser o pior.
-- **Onde ficaria:** no `suite.sh`, em volta do `dotnet test`, do `npm test` e do `unittest`, pelo mesmo `vm.py` (grupo
-  de processos, `SIGTERM`, 30 s, `SIGKILL`, que mata também o testhost e os workers do vitest). Valores numa tabela
-  por suíte no próprio `suite.sh`, sobrescrevível por `MEDICAO_LIMITE_<SUITE>`.
+- **Onde fica:** no `suite.sh`, em volta do `dotnet test`, do `npm test` e do `unittest`, pelo `vm.py suite` (D2).
+  Os valores ficam em `scripts/medicao/limites-suite.txt`, uma linha por suíte: nome, limite em segundos, máximo
+  medido em segundos e a origem (arquivo de estado em `~/.cache/buteco-agents/`, data e CPU mín./mediana). O `filt-`
+  usa o limite da suíte inteira. O build fica sem limite. Uma suíte do `suite.sh` sem linha no arquivo é passo
+  inválido (saída 2, antes do lock). `MEDICAO_LIMITE_SUITE` sobrescreve todos os limites, só para o teste.
+- **Registrado antes da F4d:** o arquivo entra no `main` com esta change, e a F4d registra o commit dele. Mudar um
+  número depois exige medida nova (regra 5 da F4d).
 
-**O que a rodada registraria quando o limite mata a suíte:**
+**O que a rodada registra quando o limite mata a suíte:**
 
-- **Código 12, "suíte estourou o limite"**, e veredito `LIMITE ESTOURADO (<n> s, CPU mín./med.)`. **Nunca `APROVADA`**,
+- **Código 12**, e veredito `LIMITE ESTOURADO (<n> s; CPU mín. <a>, mediana <b>)`. **Nunca `APROVADA`**,
   e também nunca `VAZIA` nem `INCONCLUSIVA`, que é o que a suíte morta sem `.trx` daria hoje.
 - **Precedência 6, 7, 12, 9, 10, 11, 8.** Uma suíte que trava é defeito até prova em contrário (regra 2 da F4d). Vem
   depois de 6 e 7, que são achados nomeados, e antes dos demais.
@@ -304,20 +342,25 @@ de todas as rodadas, inclusive as de antes da F2 e da F3, quando as suítes eram
   regra. Subir um limite depois de um 12 só com medida nova.
 - **Regra 4:** a rodada nova, depois da correção, roda com os mesmos limites.
 
-Se o dono aprovar, a implementação entra numa change própria antes da F4d, ou na própria F4d como passo de preparação.
+### D10 — O guarda sai com 3 com contêiner de outro dono (decisão 6)
+
+Hoje o `guarda.py:134` levanta `SystemExit("a VM tem contêiner de outro dono: …")`, e um `SystemExit` com texto sai com
+1, que no guarda quer dizer "não provado". A tabela de códigos do README diz 3 ("a série e o guarda que o chamam"). O
+`passo` passa a levantar a mesma exceção da D4, com o código 3 e o motivo, e o `main` sai com 3 depois de restaurar o
+arquivo. O README e o docstring do `guarda.py` listam 0, 1, 2, 3, 11 e 12.
 
 ## Risks / Trade-offs
 
 - [Um 11 falso numa VM só lenta pela carga] → 30 s é 30 vezes o máximo guardado, que inclui retratos depois de
   rodadas com CPU 23. O 11 registra a chamada e o prazo, e o dono decide se reinicia a VM.
 - [O `kill -9` do `podman events` vira 11 com 10 s] → teto bruto guardado de 9 s, só na 182D; na era do `suite.sh`,
-  dentro da folga do amostrador. Está nas questões para o dono.
+  dentro da folga do amostrador.
+- [O limite mata uma suíte só lenta, e na F4d isso conta] → 5 vezes o máximo medido com CPU 23, com piso de 10 min.
+  O limite mais apertado em relação à mediana é o do `workers` (30 min contra 261 s).
 - [O teste depende de processos e de tempo real] → prazo próprio em todo `subprocess.run`, `killpg` no estouro e
   `MEDICAO_PRAZO_VM=2`. A classe nova deve levar alguns segundos a mais na suíte `scripts`, dentro do piso da D9.
 - [O `podman` falso não reproduz o ssh de verdade] → ele reproduz o que importa para o roteiro: um processo que não
   volta, com um filho. A rodada real do fechamento confere o caminho normal com a VM de verdade.
-- [Achado fora do escopo] → o README diz que o guarda sai com 3 quando a VM tem contêiner de outro dono, mas o
-  `guarda.py:134` levanta `SystemExit` com texto, e o código é 1. Fica registrado aqui e não muda nesta change.
 
 ## Migration Plan
 
@@ -325,12 +368,4 @@ Nada a migrar. Quem chama os roteiros passa a ver o código 11 quando a VM não 
 
 ## Open Questions
 
-Decisões do dono:
-
-1. **Desvio 1:** falha de qualquer chamada da tabela também é 11 (D3), ou só o prazo estourado e o `ps -a` de outro
-   dono, como no texto da issue?
-2. **Desvio 2:** no mesmo passo, 6, 7, 9 e 10 vencem o 11, e só 0 e 8 viram 11 (D4), ou o 11 vence tudo no passo?
-3. **Desvio 3:** `MEDICAO_PRAZO_EVENTS` configurável, só para o teste, além do `MEDICAO_PRAZO_VM`?
-4. **O `podman events` que precisou de `kill -9`** sai com 11, como a issue pede, ou só registra a linha, já que o
-   `kill -9` sempre o encerra e ele não segura a rodada?
-5. **D9:** o limite por suíte na F4d, com 5× e piso de 10 min, o código 12 e a precedência 6, 7, 12, 9, 10, 11, 8?
+Nenhuma. As respostas do dono às questões da proposta estão em "Decisões do dono".
