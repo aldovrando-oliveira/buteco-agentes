@@ -17,7 +17,9 @@
 # Toda chamada à VM passa pelo vm.py, com prazo (MEDICAO_PRAZO_VM, 30 s; change tempo-limite-chamadas-vm, #393). Uma que
 # estoura o prazo ou sai com erro dá 11: antes da suíte, a suíte não roda; depois dela, 6, 7, 9, 10 e 12 prevalecem e só
 # 0 e 8 viram 11. O teste de cada passo roda pelo `vm.py suite` com o limite da suíte em limites-suite.txt
-# (MEDICAO_LIMITE_SUITE sobrescreve, só para teste); estourado, o passo sai com 12. Com 11 ou 12, não segue. O lock é ${XDG_CACHE_HOME:-$HOME/.cache}/buteco-agents/suites.lock, o mesmo dos roteiros antigos.
+# (MEDICAO_LIMITE_SUITE sobrescreve, só para teste); estourado, o passo sai com 12. Com 11 ou 12, não segue.
+# MEDICAO_ESPERA_EVENTS (3 s por padrão) é a espera antes de encerrar o `podman events`, para os últimos eventos
+# chegarem; sobrescrever é só para teste. O lock é ${XDG_CACHE_HOME:-$HOME/.cache}/buteco-agents/suites.lock, o mesmo dos roteiros antigos.
 # Fora do Mac (sem pmset), a CPU é "n/d", a espera por CPU é pulada e reprovação é INCONCLUSIVA.
 set -u
 zmodload zsh/system zsh/datetime
@@ -170,7 +172,7 @@ for s in "$@"; do
   kill $SAMPLER 2>/dev/null; wait $SAMPLER 2>/dev/null
   ERC=0
   if [[ -n $EVP ]]; then
-    sleep 3
+    sleep ${MEDICAO_ESPERA_EVENTS:-3}
     $VM --motivo $MOT encerrar "encerramento do podman events" $EVP 2>/dev/null; ERC=$?
     wait $EVP 2>/dev/null
   fi

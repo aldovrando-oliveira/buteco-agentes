@@ -21617,22 +21617,22 @@ conferido pelo sha256 nos dez):
 
 | Id | Defeito | Com o defeito, o caso nomeado |
 |---|---|---|
-| g1 | o `vm.py chamar` sem prazo | trava e é morto pelo prazo do próprio caso (20,1 s) |
-| g2 | o `vm.py` encerra só o filho direto, não o grupo | acha o `sleep` órfão (o "ssh") vivo |
-| g3 | o `vm.py encerrar` sem o `kill -9` | trava no `wait` do `suite.sh` e é morto pelo prazo do caso (20,1 s) |
+| g1 | o `vm.py chamar` sem prazo | trava e é morto pelo prazo do próprio caso (20,5 s) |
+| g2 | o `vm.py` encerra só o filho direto, não o grupo | o `sleep` órfão (o "ssh") segura o pipe, e o caso é morto pelo próprio prazo (20,5 s) |
+| g3 | o `vm.py encerrar` sem o `kill -9` | sai com 0 em vez de 11; de ponta a ponta, trava no `wait` do `suite.sh` e é morto pelo prazo do caso (21,5 s) |
 | g4 | o `rodada.sh` não confere o código do `ps -a` de outro dono | a rodada larga como VM vazia e sai com 0 |
 | g5 | o `rodada.sh` ignora o 11 do retrato depois | a rodada sai com 0 em vez de 11 |
 | g6 | o `serie.py` sem a parada no 11 | a série segue e sai com 5 |
 | g7 | o `guarda.py` sem a parada no 11 | o guarda sai com 1 em vez de 11 |
 | g8 | o 11 fora da `PRECEDENCIA` | a precedência difere |
-| g9 | o `vm.py suite` sem o limite | trava e é morto pelo prazo do próprio caso (20,1 s) |
+| g9 | o `vm.py suite` sem o limite | trava, direto e pela rodada, e é morto pelo prazo do próprio caso (20,6 s) |
 | g10 | o `guarda.py` volta a sair com `SystemExit` de texto no 3 | sai com 1 em vez de 3 |
 
 **Fechamento** (`0a1f9d8` com a árvore do apply):
 
 | Passo | Baseline | Fechamento |
 |---|---|---|
-| `scripts` pelo `suite.sh` | — | **79/79, 0 ignorados** (69,8 s, CPU 100), código 0 |
+| `scripts` pelo `suite.sh` | 60/60 (11,4 s) | **79/79, 0 ignorados** (26,5 s depois do ajuste; 69,8 s no apply), CPU 100, código 0 |
 | `build-inbox` pelo `rodada.sh` | exit 0, 12 s | exit 0, 12 s |
 | `inbox` pelo `rodada.sh` | 372/372 (37,4 s, CPU 100), 1 `postgres:18` | **372/372, 0 ignorados** (37,8 s, CPU 100), 1 `postgres:18` |
 | `scripts` pelo `rodada.sh` | 60/60 (11,4 s) | **79/79, 0 ignorados** (68,1 s, CPU 100) |
@@ -21641,8 +21641,16 @@ conferido pelo sha256 nos dez):
   - o `runner.log` é idêntico ao da baseline, fora a hora;
   - o estado tem as mesmas linhas, na mesma ordem;
   - nenhuma linha de VM sem resposta. O único arquivo novo é o `<passo>-vm.txt`, vazio.
-- **A suíte `scripts` passou de 60 para 79 casos** e de ~11 s para ~69 s. O limite dela (10 min, piso) continua com
-  folga de 8×.
+- **A suíte `scripts` passou de 60 para 79 casos.** O apply a levou de ~11 s para ~69 s, com prazos reais de 2 s e o
+  `sleep 3` do `suite.sh`. No ajuste pedido pelo dono, ela voltou a 26,5 s:
+  - **Variáveis de teste:** `MEDICAO_ESPERA_EVENTS` para o `sleep` e `AMOSTRA` curto. O padrão de produção não mudou.
+  - **O `podman` falso** passou a `sh`.
+  - **Os prazos:** curtos onde o falso nunca termina, e com folga medida (21× e 36×, sozinho e sob carga) onde ele
+    precisa responder.
+  - **Os casos de ponta a ponta** rodam em paralelo.
+  - **Os guardas dos casos que mudaram** foram refeitos: g1, g2, g3, g4, g5 e g9.
+  - **O que sobra é partida de processo.** Apertar mais as folgas foi recusado: uma chamada ao falso levou 2,9 s sob
+    carga.
 - **O `check-docs.py`** aprova.
 
 ### Para as próximas

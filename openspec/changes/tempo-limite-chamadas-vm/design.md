@@ -381,29 +381,32 @@ Implementado em 18/12/2026, sobre `0a1f9d8` (a proposta com as decisões do dono
   linhas do `vm.py`. No caminho normal ele fica vazio. O `rodada.sh` grava `vm-motivo.txt` só quando uma chamada falha.
 - **`limites-suite.txt`** gerado de `rascunhos/suites.py`, com a fórmula e a origem no cabeçalho. Os números são os da
   D9.
-- **Testes:** 19 casos novos em `scripts/tests/test_medicao.py`, de 60 para 79.
-  - `VmNaoResponde`: 9 casos.
-  - `LimiteDaSuite`: 4 casos.
+- **Testes:** 19 casos novos em `scripts/tests/test_medicao.py`, de 60 para 79 (organização final em "Duração da
+  suíte de `scripts/`").
+  - `VmPy`: 2 casos; `EmParalelo`: 9 casos.
+  - `LimiteDaSuite`: 2 casos.
   - `SerieParada`: 2 casos, com o `serie.py` copiado ao lado de um `rodada.sh` falso, porque ele usa sempre o vizinho.
   - No `Guarda`: 3 casos, os códigos 3, 11 e 12.
   - No `Veredito`: 1 caso, a precedência.
 
 ### Guardas
 
-Tabela em `rascunhos/guardas.json`, executor `unittest`, um por vez, 18/12/2026, das 23:33 às 23:39. Os dez saíram
+Tabela em `rascunhos/guardas.json`, executor `unittest`, um por vez. Os dez rodaram em 18/12/2026, das 23:33 às 23:39
+(saída em `guardas/`). Depois do ajuste da duração (19/12/2026), g1, g2, g3, g4, g5 e g9 foram refeitos com os casos novos
+(saída em `guardas-ajuste/`), e a tabela mostra esses. Os dez saíram
 PROVADO (3/3 com o defeito, 3/3 revertido), com o diff contra o HEAD igual ao de antes e o sha256 conferido.
 
 | Id | Arquivo:linha | Defeito | Caso | Com o defeito |
 |---|---|---|---|---|
-| g1 | `vm.py:107` | `chamar` com limite 10⁶ s | `test_ssh_do_relogio_nao_responde` | "travou", morto pelo prazo do caso (20,1 s nas 3) |
-| g2 | `vm.py:82-89` | `terminate`/`kill` no filho em vez do grupo | `test_ssh_do_relogio_nao_responde` | o `sleep` filho vivo (8,0 a 8,2 s) |
-| g3 | `vm.py:135-138` | `encerrar` sem o `SIGKILL` | `test_podman_events_ignora_o_term` | "travou" no `wait` (20,1 s nas 3) |
-| g4 | `rodada.sh:45-47` | o `ps -a` de outro dono sem conferir o código | `test_outro_dono_com_erro_nao_e_vm_vazia` | 0 em vez de 11 |
-| g5 | `rodada.sh:56` | o retrato depois em 11 ignorado | `test_retrato_depois_com_a_suite_verde` | 0 em vez de 11 |
+| g1 | `vm.py:107` | `chamar` com limite 10⁶ s | `test_chamar_ssh_que_nao_responde` | "travou", morto pelo prazo do caso (20,5 s nas 3) |
+| g2 | `vm.py:82-89` | `terminate`/`kill` no filho em vez do grupo | `test_chamar_ssh_que_nao_responde` | o `sleep` órfão segura o pipe: "travou" (20,5 s nas 3) |
+| g3 | `vm.py:135-138` | `encerrar` sem o `SIGKILL` | `test_encerrar_events_que_ignora_o_term` e `test_podman_events_ignora_o_term` | 0 em vez de 11 no `vm.py`; "travou" no `wait` do `suite.sh` (21,5 s nas 3) |
+| g4 | `rodada.sh:45-47` | o `ps -a` de outro dono sem conferir o código | `test_outro_dono_com_erro_nao_e_vm_vazia` | 0 em vez de 11 (8,0 a 8,3 s) |
+| g5 | `rodada.sh:56` | o retrato depois em 11 ignorado | `test_retrato_depois_com_a_suite_verde` | 0 em vez de 11 (7,9 a 8,0 s) |
 | g6 | `serie.py:202` | sem a parada no 11 | `test_serie_para_com_11` | 5 em vez de 11 |
 | g7 | `guarda.py:158` | sem a parada no 11 | `test_guarda_vm_nao_respondeu_sai_11` | 1 em vez de 11 |
 | g8 | `contagem.py:185` | o 11 fora da `PRECEDENCIA` | `test_pior_com_vm_e_limite` | a tupla difere |
-| g9 | `vm.py:144` | `suite` com limite 10⁶ s | `test_suite_que_nao_termina` | "travou", morto pelo prazo do caso (20,1 s nas 3) |
+| g9 | `vm.py:144` | `suite` com limite 10⁶ s | `test_suite_que_nao_termina` e `test_rodada_nao_segue_depois_do_limite` | "travou" nos dois, morto pelo prazo do caso (20,6 s nas 3) |
 | g10 | `guarda.py:157` | `SystemExit` de texto no 3 | `test_guarda_outro_dono_sai_3` | 1 em vez de 3 |
 
 Em g1, g3 e g9, o caso reprovou dentro do próprio prazo e não travou a suíte, que é o guarda da issue. Nenhum processo
@@ -424,7 +427,64 @@ do `podman` falso ou da suíte ficou vivo depois das rodadas.
   - o estado de cada passo tem as mesmas linhas, na mesma ordem, fora o commit;
   - os retratos têm o mesmo conteúdo, fora o `free -m`;
   - não houve `vm-motivo.txt`.
-- **A suíte `scripts`** passou de ~11 s para ~69 s, pelos casos que esperam o prazo de 2 s e o `sleep 3` do `suite.sh`.
+- **A suíte `scripts`** passou de ~11 s para ~69 s no apply, pelos casos que esperam o prazo de 2 s e o `sleep 3` do
+  `suite.sh`. Depois do ajuste do dono, 26,5 s (seção "Duração da suíte de `scripts/`").
   O limite dela é o piso de 10 min, 8× o tempo de agora. O máximo registrado no `limites-suite.txt` continua o de antes
   desta change (11,2 s), porque o arquivo é o registro anterior à F4d.
 - **`python3 -B scripts/check-docs.py`:** OK.
+
+### Duração da suíte de `scripts/` (ajuste do dono na aprovação do apply, 19/12/2026)
+
+O apply (`e42db62`) levou a suíte de `scripts/` de ~11 s para ~69 s. Quase tudo vinha de três esperas: o `sleep 3` do
+`suite.sh` antes de encerrar o `podman events`, os prazos reais de 2 s dos casos que travam e o limite de 3 s. A trilha
+existe para deixar testes mais leves, e o dono pediu a suíte de volta para perto do tempo anterior.
+
+**O que mudou:**
+
+- **Variáveis de teste, com o padrão de produção inalterado.** `MEDICAO_ESPERA_EVENTS` (3 s) é a espera antes do
+  `kill` do `podman events`, documentada como uso de teste, como o `MEDICAO_PRAZO_EVENTS`. Os testes também usam
+  `AMOSTRA=0.2`: o `sleep` do amostrador, morto no fim do passo, segurava o stdout do roteiro por até `AMOSTRA`
+  segundos.
+- **O `podman` falso em `sh`**, no lugar do Python: parte em menos de 10 ms, contra 50 ms do `python3`, e é chamado
+  umas cinco vezes por passo.
+- **Prazo curto só onde o falso nunca termina** (determinístico): o encerramento do `podman events` que ignora o `TERM`
+  e o limite de uma suíte que dorme 300 s, os dois em 0,5 s.
+- **Folga medida onde algo do falso precisa acontecer antes do prazo.** Medido 30 vezes, CPU 100, sozinho e sob a carga
+  dos cenários em paralelo:
+
+  | O que precisa acontecer | Sozinho (máx.) | Sob carga (máx.) | Valor | Folga |
+  |---|---|---|---|---|
+  | O filho do ssh travado existir (teste do órfão) | 96 ms | 143 ms | 3 s | 21× |
+  | O `podman events` falso ignorar o `TERM` antes do `kill` | 55 ms | 29 ms | 2 s | 36× |
+  | Uma chamada ao falso que responde voltar, pelo `vm.py` | 486 ms | **2,9 s** | 30 s (o de produção) | 10× |
+
+  O soluço de 2,9 s sob carga é a razão de nenhum caso depender de uma chamada que responde dentro de um prazo curto.
+  O caso do `ps -a` de outro dono que travava com prazo de 3 s saiu. O caminho dele no `rodada.sh` é o mesmo do 11 por
+  erro, que ficou, e o prazo é provado no `vm.py`.
+- **Prazos no `vm.py` direto.** O ssh travado e a suíte que não termina rodam o `vm.py` sem um passo em volta, porque é
+  o mesmo código que os roteiros chamam. O encerramento do `podman events` também roda assim, e espera o falso gravar o
+  PID, que ele grava só depois de ignorar o `TERM`: sem espera medida.
+- **Os casos de ponta a ponta rodam juntos**, no `setUpClass` da classe `EmParalelo`, cada um com o próprio lock e o
+  próprio `XDG_CACHE_HOME`. São nove cenários, ~8 s juntos contra ~19 s em sequência. Um cenário que trava reprova só o
+  próprio caso, com "travou", e o guarda acha o caso pelo nome. No estouro, os processos do falso são mortos antes do
+  `communicate`: numa sessão própria do `vm.py`, eles seguravam o pipe até o `sleep 300` acabar, e foi assim que a
+  primeira refeita do g1 levou 301 s por rodada (interrompida por `SIGINT`, arquivo restaurado e conferido, refeita).
+  Na primeira refeita do g2, o `killpg` de um grupo sem processo vivo levantou `PermissionError` dentro do
+  `setUpClass`, e nenhum caso rodou ("caso ausente", NÃO PROVADO). Agora o `killpg` tolera o grupo vazio, e um erro de
+  cenário reprova só o caso dele.
+- **Os casos são os mesmos 79.** Nenhum comportamento ficou sem caso: o que saiu de ponta a ponta continua provado no
+  `vm.py` ou pelo caminho do erro.
+
+**Duração** (CPU 100):
+
+| | Casos | `unittest discover` | Passo `scripts` pelo `suite.sh` |
+|---|---|---|---|
+| Antes da change (`0eabc14`) | 60 | 11,2 s | 11,4 s |
+| Apply (`e42db62`) | 79 | 67,6 s | 69,8 s |
+| Depois do ajuste | 79 | 21,4 a 25,8 s (3 vezes) | **26,5 s**, código 0 |
+
+- **Ainda 2,3× o tempo de antes.** O resto é estrutural: cada cenário de ponta a ponta custa 1 a 3 s de partida de
+  processo (`vm.py`, `contagem.py`, a suíte interna), e a janela paralela leva ~8 s. O que encurtaria mais é apertar as
+  folgas dos dois prazos da janela (3 s e 2 s), e isso não foi feito por causa do soluço de 2,9 s sob carga.
+- **Os guardas dos casos que mudaram foram refeitos** (g1, g2, g3, g4, g5 e g9; tabela em "Guardas", abaixo). Os
+  roteiros que eles alteram não mudaram, e os trechos conferem nas mesmas linhas.

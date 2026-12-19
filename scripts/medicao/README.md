@@ -87,6 +87,9 @@ que o macOS não tem:
   inteiro é encerrado (o `ssh` é filho do `podman machine ssh`), e nada fica órfão.
 - **O `podman events`** recebe `kill`, e `kill -9` se não terminar em `MEDICAO_PRAZO_EVENTS` segundos (10 por padrão).
   **`MEDICAO_PRAZO_EVENTS` é para uso de teste.** O `kill -9` também é 11: a contagem de contêineres pode estar incompleta.
+  Antes do `kill`, o `suite.sh` espera `MEDICAO_ESPERA_EVENTS` segundos (3 por padrão) para os últimos eventos chegarem.
+  **`MEDICAO_ESPERA_EVENTS` também é para uso de teste**, assim como um `AMOSTRA` curto: o `sleep` do amostrador, morto
+  no fim do passo, segura o stdout do roteiro até acabar.
 - **O `podman machine inspect`** do `suite.sh` fica sem prazo: só lê a configuração local da máquina.
 - **O 11** sai do prazo estourado e da saída com erro. O rótulo diz a causa: `VM NÃO RESPONDEU (prazo, <chamada>)` ou
   `(erro, <chamada>)`. A linha do `vm.py` vai para o estado e para o `runner.log`. Um `podman ps -a` que falha nunca é
