@@ -113,4 +113,4 @@
   - **Feito (18/12/2026):** código 0 em todos os passos. As tabelas estão no design, em "O que o apply mudou".
 - [x] 7.3 Nomes: `compare-trx.py` da baseline contra o fechamento, por suíte, e os dois `nomes.txt`. A única diferença
   é o caso novo do inbox (D6).
-- [ ] 7.4 Archive com sync da spec `test-infrastructure`, depois dos docs do grupo 6.
+- [x] 7.4 Archive com sync da spec `test-infrastructure`, depois dos docs do grupo 6.

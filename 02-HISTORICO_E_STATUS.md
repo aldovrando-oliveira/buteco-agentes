@@ -21539,6 +21539,9 @@ entraram todas as rodadas com o código correto:
 - **Nomes:** pelo `compare-trx` e pelo `nomes.txt`, a única diferença contra a baseline é o caso novo do inbox.
 - **O `rt-inbox` não reprovou** (#176).
 - **A duração não é ganho medido:** a change não mexe em infraestrutura.
+- **Arquivada** em `openspec/changes/archive/2026-12-18-guardas-fracos-e-prazo-do-debounce/`, com sync da spec
+  `test-infrastructure` (os requisitos "Guarda fraco sai com o defeito provado" e "Espera sobre caminho de produção
+  tem prazo").
 - **Comentário na #393:** o invólucro mostrou o valor de uma rede de proteção para travamentos. A proposta é avaliar
   lá um limite largo por suíte, múltiplo do máximo medido, para a F4d.
 
