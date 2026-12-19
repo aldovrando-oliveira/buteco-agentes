@@ -45,9 +45,13 @@ inventário e os registros.
   - **O par:** um comando no fluxo da própria ação, sem requisição, continua contado.
 - **Guarda pela convenção 15 (D4):** a captura antiga, a do host inteiro, reprova o caso novo 3/3, e a nova aprova 3/3.
   Prova pelo `guarda.py`, com CPU 100.
-- **`TwoFactorRequiredRenewalTests`:** nenhuma mudança de código. A classe fecha por 30 rodadas seguidas do `api` na
-  baseline, pelo `serie.py --so-baseline`, com qualquer CPU e a CPU de cada rodada registrada. Uma reprovação dela no
-  meio zera a contagem e reabre a busca da causa (D5 e D6).
+- **`TwoFactorRequiredRenewalTests`:** nenhuma mudança de código. A classe fecha por 30 rodadas completas seguidas do
+  `api` com os dois casos verdes, com qualquer CPU e a CPU de cada rodada registrada (D6):
+  - **as guardadas:** as 18 rodadas da trilha desde o merge da F2 (`e28abb9`);
+  - **as que faltam:** as 12 restantes, pelo `serie.py` sobre a árvore da change, depois do commit do apply.
+
+  Só uma reprovação da própria classe zera a contagem e reabre a busca da causa. A reprovação de outro caso vai para a
+  issue dele e vira achado para a F4d (#389).
 - **`docs/inventario-testes.md`:** a linha da classe nova.
 
 ## Capabilities
@@ -70,7 +74,7 @@ Nenhuma.
   e o `compare-trx.py` contra a baseline mostra exatamente essa adição.
 - **Docs:** `docs/inventario-testes.md`. Antes do archive, o `02-HISTORICO_E_STATUS.md` fecha o item "Duas falhas da
   baseline do `apps/api` da F2", com a causa de uma e as 30 rodadas da outra, e o `CHANGELOG.md` registra a mudança.
-- **Máquina:** as 30 rodadas do `api` levam de 4 a 7 h (D6), protegidas pelo limite de 13680 s por rodada.
+- **Máquina:** as 12 rodadas que faltam do `api` levam de 1,5 a 3 h (D6), protegidas pelo limite de 13680 s por rodada.
 - **Pronto quando:**
   - as duas fecharam: a `SummaryQuery` pela causa, com o guarda provado, e a `TwoFactor` pelas 30 rodadas registradas;
   - `scripts/medicao/suite.sh --ignorado-reprova` sai com código 0 no `api` e em toda suíte que o

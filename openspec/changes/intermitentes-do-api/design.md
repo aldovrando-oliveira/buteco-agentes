@@ -34,7 +34,8 @@ CPU mínima 58 e mediana 67, INCONCLUSIVA):
   primeira conexão ao Postgres próprio da classe. Antes da F2, cada classe tinha o seu.
 
 Nenhuma reapareceu na baseline nova da F2 (três rodadas) nem nas sete rodadas do fechamento da F2. Depois disso, o
-`02` e a #232 não registram ocorrência nova de nenhuma das duas.
+`02` e a #232 não registram ocorrência nova de nenhuma das duas. As 18 rodadas completas do `api` guardadas desde o merge
+da F2 estão no D6.
 
 ## Goals / Non-Goals
 
@@ -175,28 +176,83 @@ completa da F4d, e comentado na #368.
 O N vem da #381: 30, pela conta da #176. Pela decisão do dono de 14/12/2026, conta toda rodada aprovada da classe, com
 qualquer CPU, e a CPU de cada rodada fica registrada.
 
-**Onde.** No worktree `388-baseline` (`83a8541`), só a baseline. A change não toca nenhum caminho da classe:
-
-```
-python3 scripts/medicao/serie.py --so-baseline --baseline <wt 388-baseline> --base 83a8541 --suites api \
-  --saida ~/.cache/buteco-agents/intermitentes-do-api/serie-twofactor --cpu-min 0 --minimo 30 --max 30
-```
-
-**A contagem é da classe, não da suíte:**
-- **Conta** a rodada em que os dois casos da `TwoFactorRequiredRenewalTests` executaram e passaram, lidos do `nomes.txt`
-  da rodada (`nomes-trx.py`).
-- **Zera** uma reprovação de qualquer caso da classe, com qualquer CPU. A série é parada, e a busca da causa reabre
-  com a saída da rodada.
+**A regra de contagem** (decisão do dono de 19/12/2026) é da classe, não da suíte:
+- **Conta** a rodada completa do `api` em que os dois casos da `TwoFactorRequiredRenewalTests` estão no `.trx` e passaram.
+- **Zera** só uma reprovação da própria classe, com qualquer CPU. A série é parada, e a busca da causa reabre com a
+  saída da rodada.
+- **A reprovação de outro caso** com a classe verde não zera e conta para a classe. Ela vai para a issue do caso.
 - **Não conta nem zera** a rodada sem resultado da classe: o `serie.py` parou com 3, 4, 11 ou 12, ou a rodada saiu
-  `VAZIA`. A série é retomada com os mesmos argumentos, num diretório `-r<n>`, e a contagem segue.
-- **A reprovação de outro caso** com a classe verde conta para a classe. A reprovação vai para a issue do caso (seção 4
-  da #381) ou para uma issue nova. Uma `SummaryQuery` reprovada na baseline é mais uma ocorrência da causa do D1, e
-  entra no registro. Se a reprovação for válida (CPU 100), o `serie.py` para com 5, e a série é retomada como acima.
+  `VAZIA`. A série é retomada num diretório `-r<n>`, e a contagem segue.
+
+**De onde vêm as rodadas** (decisão do dono de 19/12/2026):
+1. Primeiro, as rodadas completas do `api` já guardadas na trilha desde o merge da F2.
+2. As que faltam correm na change, com a correção da `SummaryQuery`, pelo `serie.py` sobre a árvore da change.
+
+#### As rodadas guardadas desde a F2
+
+A F2 entrou na `main` em `e28abb9` (merge do PR #364, 08/12/2026 19:54). A tabela abaixo reúne os `.trx` do `api` em
+`~/.cache/buteco-agents/`, lidos um a um (`UnitTestResult` da classe pelo `className` da definição), com o commit e a CPU
+do `api-estado.txt` vizinho, em ordem de início. Entram só as rodadas completas (a suíte inteira) cujo commit contém
+`e28abb9` (`git merge-base --is-ancestor`). "+N" é o número de arquivos alterados sobre o commit, a árvore de trabalho
+da change.
+
+| # | Início | Saída (`~/.cache/buteco-agents/…/api.trx`) | Commit | Duração | CPU mín./med. | Suíte | `TwoFactor` | Contagem |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 08/12 23:30 | `execucao-de-ferramentas/rebase/baseline-e28` | `e28abb9` | 513 s | 39 / 55 | 2587 ✓, 1 ign. | 2/2 ✓ | 1 |
+| 2 | 08/12 23:41 | `execucao-de-ferramentas/rebase/fechamento` | `4adef5c` +3 | 450 s | 55 / 65 | 2600 ✓, 1 ign. | 2/2 ✓ | 2 |
+| 3 | 09/12 00:50 | `testar-operacao/baseline` | `07e2792` | 571 s | 34 / 51 | 2600 ✓, 1 ign. | 2/2 ✓ | 3 |
+| 4 | 09/12 03:02 | `testar-operacao/fechamento` | `2a6ed0d` +26 | 443 s | 62 / 67 | 2633 ✓, 1 ign. | 2/2 ✓ | 4 |
+| 5 | 10/12 21:46 | `telas-catalogo-de-ferramentas/baseline` | `57b8fb4` | 545 s | 46 / 53 | 2633 ✓, 1 ign. | 2/2 ✓ | 5 |
+| 6 | 11/12 00:26 | `telas-catalogo-de-ferramentas/fechamento` | `7542149` +83 | 418 s | 60 / 74 | 2639 ✓, 1 ign. | 2/2 ✓ | 6 |
+| 7 | 11/12 12:17 | `telas-da-operacao/baseline` | `a53465b` | 497 s | 44 / 58 | 2639 ✓, 1 ign. | 2/2 ✓ | 7 |
+| 8 | 11/12 15:16 | `telas-da-operacao/fechamento` | `fd5581c` +68 | 762 s | 27 / 41 | 2643 ✓, 1 ign. | 2/2 ✓ | 8 |
+| 9 | 11/12 18:14 | `aba-ferramentas-do-agente/baseline` | `1be6b2b` | 569 s | 37 / 46 | 2643 ✓, 1 ign. | 2/2 ✓ | 9 |
+| 10 | 11/12 21:04 | `aba-ferramentas-do-agente/fechamento` | `3758d3c` +24 | 374 s | 62 / 81 | 2643 ✓, 1 ign. | 2/2 ✓ | 10 |
+| 11 | 14/12 23:15 | `inbox-tests-postgres-compartilhado/apply/07-api-workers` | `6db79ff` +29 | 513 s | 39 / 58 | 2643 ✓, 1 ign. | 2/2 ✓ | 11 |
+| 12 | 16/12 11:54 | `ignorados-fora-do-skip/baseline` | `72e0e08` | 358 s | 60 / 88 | 2643 ✓, 1 ign. | 2/2 ✓ | 12 |
+| 13 | 16/12 12:13 | `ignorados-fora-do-skip/fechamento` | `0a4c911` +8 | 390 s | 58 / 67 | 2644 ✓ | 2/2 ✓ | 13 |
+| 14 | 16/12 22:42 | `api-logica-pura-fora-do-conteiner/baseline` | `bfca1ce` | 514 s | 41 / 60 | 2644 ✓ | 2/2 ✓ | 14 |
+| 15 | 17/12 14:32 | `api-logica-pura-fora-do-conteiner/fechamento` | `d409bc0` +12 | 327 s | 60 / 85 | 2644 ✓ | 2/2 ✓ | 15 |
+| 16 | 18/12 19:24 | `guardas-fracos-e-prazo-do-debounce/baseline` | `19bde81` | 392 s | 32 / 67 | 2644 ✓ | 2/2 ✓ | 16 |
+| 17 | 18/12 20:52 | `guardas-fracos-e-prazo-do-debounce/fechamento` | `4b2e413` +7 | 365 s | 60 / 80 | 2644 ✓ | 2/2 ✓ | 17 |
+| 18 | 19/12 00:56 | `intermitentes-do-api/baseline` | `83a8541` | 482 s | 39 / 54 | 2644 ✓ | 2/2 ✓ | 18 |
+
+Todas saíram com código 0 e veredito APROVADA. A CPU mínima foi de 27 a 62.
+
+**Ficaram de fora:**
+- as rodadas do mesmo período sobre commits sem a F2:
+  - a baseline da execucao-de-ferramentas (`a272713`, 08/12 20:00);
+  - o fechamento dela antes do rebase (`13a6751` +58, 08/12 21:59);
+- os `api.trx` parciais (`filt-api`, `trabalho/api*.trx`).
+
+Nenhum `api-estado.txt` do período ficou sem o `.trx`.
+
+**Resultado:** 18 rodadas seguidas, sem nenhuma reprovação da classe, a última sendo a baseline desta change. **Faltam
+12.**
+
+#### As 12 que faltam, na árvore da change
+
+Elas correm depois do commit do apply, com a correção da `SummaryQuery`, no worktree da change limpo:
+
+```
+python3 scripts/medicao/serie.py --so-baseline --baseline <wt intermitentes-do-api> --base 83a8541 --suites api \
+  --saida ~/.cache/buteco-agents/intermitentes-do-api/serie-twofactor --cpu-min 0 --minimo 12 --max 12
+```
+
+- **O lado `b` é a árvore da change.** O `--so-baseline` só diz ao `serie.py` que há um lado. O `--base` é o commit da
+  `main` sob a change, e o `serie.py` confere a cada rodada que a `main` não mudou o binário e que o worktree continua no
+  commit de partida, limpo.
+- **A contagem continua a da tabela,** de 18 para 30, pela regra acima, lida do `nomes.txt` de cada rodada
+  (`nomes-trx.py`).
+- **Achado para a F4d.** Qualquer reprovação de outro caso nessas rodadas é registrada como achado para a F4d (#389),
+  além da issue do caso.
+- **Retomada.** Uma parada do `serie.py` sem resultado da classe, ou com 5 por outro caso, é retomada com os mesmos
+  argumentos em `serie-twofactor-r<n>`, e a contagem segue.
 
 **O tempo.**
-- **Por rodada:** o `api` levou de 327 a 762 s nas últimas 10 rodadas guardadas, mediana ~390 s. O `suite.sh` ainda
-  espera CPU 100 e load < 8 antes de cada rodada.
-- **Estimativa:** 30 rodadas de 7 a 13 min, mais as esperas, dão **4 a 7 h** de máquina. A VM fica só para a série
+- **Por rodada:** de 327 a 762 s nas 18 da tabela, mediana ~480 s. O `suite.sh` ainda espera CPU 100 e load < 8 antes de
+  cada rodada.
+- **Estimativa:** 12 rodadas de 6 a 13 min, mais as esperas, dão **1,5 a 3 h** de máquina. A VM fica só para a série
   nesse tempo.
 
 **A proteção.**
@@ -235,8 +291,10 @@ Nenhum arquivo em `libs/`, nenhum de produção, nenhuma fixture.
   `RunSweepAsync`.
 - **[Uma tarefa disparada dentro de uma requisição, sem `await`, carrega o `HttpContext` e é contada]** → É trabalho da
   requisição, e contá-lo é o comportamento certo. O caso do despacho no fim da escrita já é assim.
-- **[As 30 rodadas ocupam a VM de 4 a 7 h]** → Correm depois do guarda e do fechamento da change, sem outra suíte na VM.
-  As retomadas não perdem a contagem.
+- **[As 12 rodadas que faltam ocupam a VM de 1,5 a 3 h]** → Correm depois do guarda, do fechamento e do commit do apply,
+  sem outra suíte na VM. As retomadas não perdem a contagem.
+- **[As 18 rodadas guardadas são de commits diferentes]** → Nenhum deles toca a classe nem o servidor compartilhado
+  depois da F2. A pergunta é se a classe reprova no `api` com o servidor compartilhado, e todas respondem a ela.
 - **[A `TwoFactor` reprova no meio]** → A contagem zera, a série para, e a busca da causa reabre com a saída da rodada. A
   change não fecha a #388 sem as 30.
 - **[A hipótese do D5 não está provada]** → Para a `TwoFactor` isso não muda a saída: a classe não tem mais porta
@@ -244,5 +302,4 @@ Nenhum arquivo em `libs/`, nenhum de produção, nenhuma fixture.
 
 ## Open Questions
 
-- **A regra de contagem do D6** é a leitura desta proposta do "zera a contagem" da #388: só a reprovação da própria
-  `TwoFactor` zera, e a reprovação de outro caso não zera. A confirmar pelo dono na revisão.
+Nenhuma. A regra de contagem e a origem das rodadas foram decididas pelo dono em 19/12/2026 (D6).

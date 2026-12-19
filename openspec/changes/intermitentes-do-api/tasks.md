@@ -1,7 +1,7 @@
 **Onde fica cada coisa:**
 
 - **Saídas:** `~/.cache/buteco-agents/intermitentes-do-api/`: a baseline, os diagnósticos, o guarda, o fechamento e a
-  série das 30 rodadas.
+  série das 12 rodadas que faltam.
 - **Rascunhos** (fora do git): `openspec/changes/intermitentes-do-api/rascunhos/`, com a `guardas.json` do D4. O
   diagnóstico da causa já está em `~/.cache/buteco-agents/intermitentes-do-api/rascunhos/diagnostico-captura.diff`.
   Antes de remover o worktree, os rascunhos vão para `~/.cache/buteco-agents/intermitentes-do-api/rascunhos/`.
@@ -31,7 +31,11 @@
 - [x] 0.5 (repo) A causa da `SummaryQuery`, pelo diagnóstico temporário fora do git (design, D1).
   - **Feito (19/12/2026):** `diag-d1-*`, `diag-d2-*` e `diag-d3-*`, com o `filt-api` da classe. O catálogo real dentro
     da 1ª ou da 2ª captura reprovou 6/6 com as formas registradas. O worktree foi devolvido ao `83a8541`.
-- [ ] 0.6 (repo) Revisão da proposta pelo dono, inclusive a regra de contagem do D6 (Open Questions).
+- [x] 0.6 (repo) Revisão da proposta pelo dono.
+  - **Feito (19/12/2026):** aprovada, com a regra de contagem do D6 e a origem das rodadas: primeiro as guardadas desde a
+    F2, depois as que faltam na árvore da change.
+- [x] 0.6a (repo) A contagem das rodadas guardadas do `api` desde o merge da F2 (`e28abb9`), com a tabela no design (D6).
+  - **Feito (19/12/2026):** 18 rodadas seguidas com os dois casos verdes, CPU mínima de 27 a 62. Faltam 12.
 - [ ] 0.7 (repo) Imediatamente antes do apply, conferir os PRs abertos, as branches e os worktrees. Se a `main` avançou:
   merge (não rebase), a baseline refeita se o diff tocar o binário do `api`, e o `--base` da série ajustado.
 
@@ -72,15 +76,15 @@
 - [ ] 4.3 Nomes: `compare-trx.py` da baseline contra o fechamento, e os dois `nomes.txt`. A única diferença são os 2
   casos novos.
 
-## 5. As 30 rodadas da `TwoFactor` (repo)
+## 5. As 12 rodadas que faltam da `TwoFactor` (repo)
 
-- [ ] 5.1 Antes da série: VM sem contêiner, a fila conferida e nenhuma outra suíte rodando. O `388-baseline` limpo, em
-  `83a8541`, ou no commit ajustado na 0.7.
-- [ ] 5.2 A série do D6: `serie.py --so-baseline … --suites api --cpu-min 0 --minimo 30 --max 30`, em segundo plano.
-  O critério vai para o `serie.log`.
-- [ ] 5.3 Depois de cada rodada: o `nomes-trx.py` e o resultado dos dois casos da classe numa tabela (rodada, duração,
-  CPU mín./mediana, veredito da suíte, resultado da classe, contagem). A regra do D6 decide se a rodada conta, zera ou
-  não conta.
+- [ ] 5.1 Antes da série: o commit do apply feito, o worktree da change limpo, a VM sem contêiner, a fila conferida e
+  nenhuma outra suíte rodando.
+- [ ] 5.2 A série do D6 em segundo plano: `serie.py --so-baseline --baseline <wt da change> --base 83a8541 --suites api
+  --cpu-min 0 --minimo 12 --max 12`. O critério vai para o `serie.log`.
+- [ ] 5.3 Depois de cada rodada: o `nomes-trx.py` e o resultado dos dois casos da classe na tabela do D6 (rodada,
+  duração, CPU mín./mediana, veredito da suíte, resultado da classe, contagem). A regra do D6 decide se a rodada conta,
+  zera ou não conta. A reprovação de outro caso vai para a issue dele e é registrada como achado para a F4d (#389).
 - [ ] 5.4 Uma parada do `serie.py` sem resultado da classe (3, 4, 11, 12, `VAZIA`), ou com 5 por outro caso: retomar com
   os mesmos argumentos em `serie-twofactor-r<n>`, a contagem seguindo. Uma reprovação da classe: parar, zerar e reabrir a
   busca da causa, com o registro no design.
