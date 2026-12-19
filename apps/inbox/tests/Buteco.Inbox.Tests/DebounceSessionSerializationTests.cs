@@ -1,5 +1,7 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using A2A;
 using Buteco.Inbox.Channels.Entities;
 using Buteco.Inbox.Contacts.Entities;
@@ -26,6 +28,13 @@ public class DebounceSessionSerializationTests(OrchestrationFactoryFixture facto
     // Janela + 2 varreduras, com folga para a contenção da VM: tempo bastante
     // para o sweep ter disparado uma Pending vencida, se fosse dispará-la.
     private static readonly TimeSpan BeyondWindow = TimeSpan.FromMilliseconds(900);
+
+    // Prazo de cada recepção (change guardas-fracos-e-prazo-do-debounce, #387, D4).
+    // Sem ele, um defeito que faça a recepção entrar em laço (o índice único de
+    // pending_dispatches sem o filtro Pending: a recursão do 23505 em
+    // InboundMessageOrchestrator) trava o caso em vez de reprovar. O valor vem de
+    // medida (D8): folga de pelo menos 5 vezes a maior recepção medida, na pior CPU.
+    private static readonly TimeSpan ReceiveDeadline = TimeSpan.FromSeconds(10);
 
     /// <summary>
     /// Guarda 1 da D5. Com a primeira linha em <c>Dispatching</c>, duas mensagens que
@@ -207,20 +216,32 @@ public class DebounceSessionSerializationTests(OrchestrationFactoryFixture facto
             .Select(r => r.Message.Parts[0].Text!)
             .ToList();
 
-    private async Task ReceiveAsync(Guid channelId, string externalId, string text)
+    private async Task ReceiveAsync(Guid channelId, string externalId, string text, [CallerMemberName] string caller = "")
     {
         using var scope = factory.Services.CreateScope();
         var orchestrator = scope.ServiceProvider.GetRequiredService<IInboundMessageOrchestrator>();
-        await orchestrator.ReceiveMessageAsync(
-            channelId,
-            externalId,
-            text,
-            MessageContentType.Text,
-            Guid.NewGuid().ToString(),
-            displayName: null,
-            DateTimeOffset.UtcNow,
-            new Dictionary<string, string>(),
-            CancellationToken.None);
+        using var deadline = new CancellationTokenSource(ReceiveDeadline);
+        var stopwatch = Stopwatch.StartNew();
+        try
+        {
+            await orchestrator.ReceiveMessageAsync(
+                channelId,
+                externalId,
+                text,
+                MessageContentType.Text,
+                Guid.NewGuid().ToString(),
+                displayName: null,
+                DateTimeOffset.UtcNow,
+                new Dictionary<string, string>(),
+                deadline.Token);
+        }
+        catch (OperationCanceledException) when (deadline.IsCancellationRequested)
+        {
+            throw new TimeoutException(
+                $"ReceiveMessageAsync(\"{text}\") não terminou em {ReceiveDeadline.TotalSeconds:F0} s.");
+        }
+
+        Console.WriteLine($"[prazo] Debounce.{caller} ReceiveAsync({text}): {stopwatch.Elapsed.TotalMilliseconds:F0} ms");
     }
 
     private async Task<List<PendingDispatch>> GetDispatchesAsync(Guid sessionId)

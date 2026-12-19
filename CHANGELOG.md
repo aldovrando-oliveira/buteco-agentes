@@ -42,6 +42,13 @@ o versionamento segue
   - **O card A2A sem o RabbitMQ:** a `AgentCardEndpointTests` sobe só o Postgres, e a URL esperada vem da url pública.
     A suíte do `apps/api` sobe um RabbitMQ a menos (2 → 1).
   - **Fica:** a `AgentCardSecuritySchemeTests`, por decisão do dono.
+- **Os três guardas fracos e o caso do debounce que travava** (#387, F4c2 da #357). Só testes, sem mudança de produção.
+  - A corrida das duas varreduras de indexação passa a ser forçada.
+  - O caso da parada com duas execuções em voo roda sem o reset de sessão do pool.
+  - Entra um caso para o detach do Contact no 23505.
+  - Cada recepção da `DebounceSessionSerializationTests` tem prazo, medido.
+
+  Cada um reprova 3/3 com o próprio defeito. O que antes travava vira falha nomeada.
 - **Classes de lógica pura do `apps/inbox` e o caso do espelho sem banco** (#386, F4a2 da #357). Só testes, sem
   mudança de produção.
   - **Sem banco:** a `IssuerTokenSchemeSelectionTests` e a `IssuerTokenStartupValidationTests` sobem o host real com

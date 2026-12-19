@@ -8844,6 +8844,8 @@ implementação (o custo de DI da causa 1 não era visível antes de injetar).
   - A F5 não enfraqueceu o guarda, e a classe fica no servidor compartilhado.
   - **Gatilho:** qualquer change que toque o `ConversationContextLock` ou essa classe. A contagem com o host ainda
     sem reusar o pool, ou com `No Reset On Close`, tornaria o caso discriminante.
+  - **Fechado pela F4c2** (`guardas-fracos-e-prazo-do-debounce`, #387, 18/12/2026). O host do caso roda com
+    `No Reset On Close=true`, e o caso reprova 3/3 sem o unlock, com os dois locks depois da parada (g-b).
 - **Duas falhas da baseline do `apps/api` da F2, sem conclusão de causa** (`api-postgres-compartilhado`, #354; baseline
   em `02077dc`, 07/12/2026, saída em `~/.cache/buteco-agents/354-baseline/`). As duas rodadas foram inconclusivas pela
   regra assimétrica, repetidas e aprovadas:
@@ -8882,6 +8884,9 @@ implementação (o custo de DI da causa 1 não era visível antes de injetar).
   - A F2 não enfraqueceu o guarda, e a classe fica no servidor compartilhado.
   - **Gatilho:** qualquer change que toque a varredura ou esse teste, ou que precise de prova de comportamento (e não
     só de SQL emitido) da varredura concorrente.
+  - **Fechado pela F4c2** (`guardas-fracos-e-prazo-do-debounce`, #387, 18/12/2026). A sobreposição passou a ser
+    forçada (a primeira varredura presa na primeira publicação, com os pedidos tomados), e o caso reprova 3/3 sem a
+    cláusula (g-a).
 - **`TaskJobMessage` api → workers: coberto só implicitamente pelo round-trip, sem teste de acordo (convenção 11)**
   (`workers-sem-rabbitmq-nao-usado`, #353). A forma que o `apps/api` publica (`Buteco.Api.Messaging.TaskJobMessage`,
   pelo `RabbitMqTaskJobPublisher` dele) e a que o `apps/workers` lê (`Buteco.Workers.Messaging.TaskJobMessage`, no
@@ -20576,10 +20581,15 @@ um banco por classe. As rodadas foram alternadas, sobre `49d3d66`, com 6 threads
   - **A F4a2 (#386, 18/12/2026) confirmou de novo** que o guarda já era fraco: o mesmo defeito (o c2 da F4a2) ficou 0/3
     na fixture nova da F4a2 (a `InboxFactoryFixture` com a opção `WithoutDatabase` desligada) e 0/3 na baseline
     (`b4d690e`, worktree `386-baseline`), com CPU 100 e 3/3 verde revertido nos dois lados.
+  - **Fechado pela F4c2** (`guardas-fracos-e-prazo-do-debounce`, #387, 18/12/2026), com o caso novo
+    `FindOrCreateSessionAsync_ContactCreatedBetweenReadAndInsert_KeepsThisCallsDisplayName`, que reprova 3/3 sem o
+    detach (g-c).
 - **Caso que trava em vez de reprovar:** com o índice único parcial de `PendingDispatch` sem o filtro (o defeito do
   template da F3), a `DebounceSessionSerializationTests.SecondAndThirdMessages_WhileFirstIsDispatching_LeaveAsOneBatchAfterPushResolvesFirst`
   entra em laço, e a suíte só termina pelo `--blame-hang-timeout`. A suíte fica vermelha (outro caso da classe reprova
   com 23505), mas o caso nomeado não tem prazo. Corrigir: um prazo no caso, para o defeito virar falha nomeada.
+  - **Fechado pela F4c2** (`guardas-fracos-e-prazo-do-debounce`, #387, 18/12/2026). Cada recepção da classe tem prazo
+    de 10 s, e o defeito vira `TimeoutException` nomeada em 10,8 s, 3/3 (g-d).
 - **O defeito 1 da D4 da F3** (sem a retentativa da Session) é visto pelo `SamePair` e pelo `AfterTimeout`, e não pelo
   `NewPair`, nos dois lados: não é guarda fraco, era o caso nomeado errado no design.
 
@@ -21466,3 +21476,79 @@ na branch `test/386-inbox-logica-pura-fora-do-conteiner`, sobre `b4d690e` (merge
 - **A opção `WithoutDatabase`** das três fixtures é só para a `FixtureIssuerKeysWaitTests`. Classe nova que a ligar
   deixa de ver o banco, e precisa de guarda.
 - **A próxima fatia da #357 é a F4c2 (#387)**, depois a #393 (tempo limite da VM), a F4c1 (#388) e a F4d (#389).
+
+## `guardas-fracos-e-prazo-do-debounce` — F4c2 da #357: os três guardas fracos e o caso do debounce que travava (#387)
+
+**Proposta em 18/12/2026, aprovada pelo dono na mesma data com um ajuste (os prazos vêm de medida), e implementada em
+18/12/2026**, na branch `test/387-guardas-fracos-e-prazo-do-debounce`, sobre `19bde81` (merge do PR #394, a F4a2).
+
+- **Escopo:** testes do `apps/api`, do `apps/workers` e do `apps/inbox`, o inventário e registros. Nenhum arquivo de
+  produção, nenhuma fixture.
+- **Baseline** (`19bde81`, worktree `387-baseline`, `suite.sh --ignorado-reprova`): código 0. `api` 2644/2644,
+  `workers` 584/584 e `inbox` 371/371, todos com 0 ignorados.
+- **A reprodução na `main` de hoje,** pelo `guarda.py`, antes da proposta:
+  - os três casos fracos passaram 3/3 com o defeito;
+  - o do debounce travou nas 4 rodadas com o defeito. O invólucro com prazo de 240 s, fora do git, matou o testhost, e
+    o caso ficou sem resultado.
+
+**A decisão de cada um** (o desenho completo está no design da change, D1 a D4 e D8):
+
+| | Caso | Saída | Motivo |
+|---|---|---|---|
+| a | `KnowledgeDocumentCatalogTests.TwoConcurrentSweeps_PublishEachRequestExactlyOnce` (api) | **sobreposição forçada**, mesmo nome: a primeira varredura fica presa na primeira publicação, com os pedidos tomados, até a segunda terminar; a segunda tem de publicar 0. O gancho é o `BeforePublish` do duplo | a segunda instância subia o host dentro do `WhenAll` e só consultava depois do commit da primeira. O par do SQL guarda o texto, não o comportamento |
+| b | `TaskJobConsumerTests.StopAsync_WithTwoExecutionsInFlight_…` (workers) | **`No Reset On Close=true`** na conexão do host do caso, mesmo nome | o `DISCARD ALL` do pool do host soltava o lock dentro da parada (sonda da F5). Não há ponto no teste para contar antes do reuso sem mudar produção |
+| c | o detach do Contact (`ContactSessionResolver.cs:121`, inbox) | **caso novo**, `FindOrCreateSessionAsync_ContactCreatedBetweenReadAndInsert_KeepsThisCallsDisplayName`, com o rival gravado por um interceptor entre a leitura e o INSERT | sem o detach, o `catch` externo desanexa Added e Modified, e o nome exibido desta chamada se perde. Nenhum caso afirmava isso, e não havia outro guarda para permitir remover |
+| d | `DebounceSessionSerializationTests.SecondAndThirdMessages_…` (inbox) | **prazo de 10 s em cada recepção** (`ReceiveDeadline`), com `TimeoutException` nomeada, mesmo nome | o laço é a recursão do 23505 no `InboundMessageOrchestrator`, e cada volta repassava o `CancellationToken.None` |
+
+Nenhum caso foi removido, e nenhum mudou de nome.
+
+**Guardas, pelo `guarda.py`** (3/3 com o defeito, 3/3 revertido, CPU 100, sem `--blame-hang-timeout`):
+
+| Id | Defeito | Resultado |
+|---|---|---|
+| g-a | sem o `FOR UPDATE SKIP LOCKED` da varredura (`KnowledgeIndexingRequestDispatcher.cs:159`) | PROVADO: a segunda varredura publica 6 em vez de 0 |
+| g-b | sem o `pg_advisory_unlock` (`ConversationContextLock.cs:135-136`) | PROVADO: 2 locks depois da parada |
+| g-c | sem o detach do Contact (`ContactSessionResolver.cs:121`) | PROVADO: o nome fica "Rival" |
+| g-d | o índice `IX_pending_dispatches_SessionId` sem o filtro Pending (`20260810165646_AddPendingDispatch.cs:43-44`) | PROVADO: `TimeoutException` em `msg2`, o caso reprova em 10,8 s. O invólucro de 240 s rodou só como rede, e nenhuma rodada chegou nele |
+
+**Os prazos vêm de medida** (decisão do dono, 18/12/2026). Cada trecho imprime a duração numa linha `[prazo]`, e
+entraram todas as rodadas com o código correto:
+
+- **a:** o maior trecho mediu 13 ms (CPU 100). Na rodada do `api` inteiro, com CPU 60/80, foram 4 e 3 ms. `SweepWait`
+  fica em 30 s, ~2300× o máximo medido. O caso inteiro levou no máximo 7,26 s.
+- **d:** a maior recepção mediu 446 ms, em 19 medidas, todas com CPU 100. `ReceiveDeadline` fica em 10 s, ~22× o
+  máximo medido.
+  - Na baseline, as três recepções somam no máximo 1,07 s.
+  - Nenhuma rodada do `inbox` teve CPU abaixo de 100. Escalar pela pior CPU observada no Mac (32) é extrapolação, e
+    ainda daria ~7×.
+
+**Suítes, pelo `suite.sh --ignorado-reprova`** (código 0):
+
+| Suíte | Baseline | Fechamento |
+|---|---|---|
+| `api` | 2644/2644, 0 ignorados (392,4 s) | **2644/2644, 0 ignorados** (364,8 s, CPU 60/80) |
+| `workers` | 584/584, 0 ignorados (194,3 s) | **584/584, 0 ignorados** (183,5 s, CPU 100) |
+| `inbox` | 371/371, 0 ignorados (35,6 s) | **372/372, 0 ignorados** (37,2 s, CPU 100) |
+| `rt-connectors` | — | **15/15, 0 ignorados** (36,2 s, CPU 100) |
+| `rt-crossapp` | — | **27/27, 0 ignorados** (20,5 s, CPU 100) |
+| `rt-inbox` | — | **16/16, 0 ignorados** (54,1 s, CPU 100) |
+| `scripts` | — | **60/60, 0 ignorados** |
+
+- **O seletor** escolheu `check-docs`, `scripts-testes`, `api`, `workers`, `inbox`, `rt-connectors`, `rt-crossapp` e
+  `rt-inbox`. Todos rodaram.
+- **Nomes:** pelo `compare-trx` e pelo `nomes.txt`, a única diferença contra a baseline é o caso novo do inbox.
+- **O `rt-inbox` não reprovou** (#176).
+- **A duração não é ganho medido:** a change não mexe em infraestrutura.
+- **Arquivada** em `openspec/changes/archive/2026-12-18-guardas-fracos-e-prazo-do-debounce/`, com sync da spec
+  `test-infrastructure` (os requisitos "Guarda fraco sai com o defeito provado" e "Espera sobre caminho de produção
+  tem prazo").
+- **Comentário na #393:** o invólucro mostrou o valor de uma rede de proteção para travamentos. A proposta é avaliar
+  lá um limite largo por suíte, múltiplo do máximo medido, para a F4d.
+
+### Para as próximas
+
+- **Um prazo novo em teste sai de medida:** linha `[prazo]` no trecho, todas as rodadas (inclusive as de CPU baixa) e
+  folga de pelo menos 5× o máximo medido.
+- **O gancho `BeforePublish`** do `FakeKnowledgeIndexingJobPublisher` é nulo por padrão. Quem o liga desliga no
+  `finally`.
+- **A próxima fatia da #357 é a #393** (tempo limite da VM), depois a F4c1 (#388) e a F4d (#389).

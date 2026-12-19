@@ -138,12 +138,28 @@ public partial class KnowledgeDocumentCatalogTests
     // --- Várias instâncias (R2) ----------------------------------------------
 
     /// <summary>
-    /// Dois despachos ao mesmo tempo — o da fixture e o de um host derivado, como duas
-    /// instâncias — sobre os mesmos pedidos, com publicação lenta para que os dois
-    /// estejam dentro da transação juntos. A corrida pode não acontecer numa execução
-    /// (convenção 15, quinta forma), e por isso o par determinístico vem no teste
-    /// seguinte, sobre o SQL emitido.
+    /// Prazo de cada espera da corrida forçada abaixo. Vem de medida (change
+    /// guardas-fracos-e-prazo-do-debounce, D8): folga de pelo menos 5 vezes o maior
+    /// trecho medido, na pior CPU observada.
     /// </summary>
+    private static readonly TimeSpan SweepWait = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Dois despachos sobre os mesmos pedidos — o da fixture e o de um host derivado,
+    /// como duas instâncias — com a sobreposição <b>forçada</b>: a primeira varredura
+    /// fica presa na primeira publicação, dentro da transação e com os pedidos tomados
+    /// pelo <c>FOR UPDATE SKIP LOCKED</c>, até a segunda terminar. Com o lock, a
+    /// segunda não vê nenhum pedido e publica 0. Sem ele, a segunda publica os mesmos
+    /// pedidos, e cada documento sai duas vezes.
+    /// </summary>
+    /// <remarks>
+    /// Antes da change guardas-fracos-e-prazo-do-debounce (#387, D1) a corrida era
+    /// deixada ao acaso: o host da segunda instância subia dentro do <c>WhenAll</c>, e
+    /// quando ela consultava a primeira já tinha feito commit. O caso passava sem o
+    /// lock. O par do SQL emitido continua no teste seguinte. Com <c>FOR UPDATE</c> sem
+    /// o <c>SKIP LOCKED</c>, a segunda ficaria bloqueada no lock e o caso reprovaria pelo
+    /// prazo.
+    /// </remarks>
     [Fact]
     public async Task TwoConcurrentSweeps_PublishEachRequestExactlyOnce()
     {
@@ -157,24 +173,62 @@ public partial class KnowledgeDocumentCatalogTests
             }
         }
 
+        // A primeira varredura toma até um lote (BatchSize 100 na fixture). Acima disso
+        // a segunda acharia pedidos livres, e "publicou 0" deixaria de valer.
+        var pendingBefore = await CountAllRequestsAsync();
+        Assert.True(pendingBefore <= 100, $"{pendingBefore} pedidos na tabela antes da corrida; o lote é 100.");
+
+        // Sobe o host da segunda instância antes da corrida, e não dentro dela.
         await using var secondInstance = factory.WithWebHostBuilder(_ => { });
-        factory.IndexingPublisher.Delay = TimeSpan.FromMilliseconds(150);
+        var secondDispatcher = secondInstance.Services.GetRequiredService<KnowledgeIndexingRequestDispatcher>();
+
+        var firstHeld = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var held = 0;
+        factory.IndexingPublisher.BeforePublish = async (_, cancellationToken) =>
+        {
+            if (Interlocked.Exchange(ref held, 1) == 0)
+            {
+                firstHeld.TrySetResult();
+                await release.Task.WaitAsync(cancellationToken);
+            }
+        };
+
+        Task<int>? firstSweep = null;
+        int secondPublished;
         try
         {
-            await Task.WhenAll(
-                RunSweepAsync(),
-                secondInstance.Services.GetRequiredService<KnowledgeIndexingRequestDispatcher>().SweepOnceAsync(CancellationToken.None));
+            var stopwatch = Stopwatch.StartNew();
+            firstSweep = RunSweepAsync();
+            await firstHeld.Task.WaitAsync(SweepWait);
+            Console.WriteLine($"[prazo] TwoConcurrentSweeps primeira-no-portao: {stopwatch.Elapsed.TotalMilliseconds:F0} ms");
+
+            stopwatch.Restart();
+            secondPublished = await secondDispatcher.SweepOnceAsync(CancellationToken.None).WaitAsync(SweepWait);
+            Console.WriteLine($"[prazo] TwoConcurrentSweeps segunda-varredura: {stopwatch.Elapsed.TotalMilliseconds:F0} ms");
         }
         finally
         {
-            factory.IndexingPublisher.Delay = TimeSpan.Zero;
+            release.TrySetResult();
+            factory.IndexingPublisher.BeforePublish = null;
         }
 
+        await firstSweep!;
+
+        Assert.Equal(0, secondPublished);
         foreach (var documentId in documentIds)
         {
             Assert.Single(factory.IndexingPublisher.PublishedFor(documentId));
             Assert.Equal(0, await CountRequestsAsync(documentId));
         }
+    }
+
+    private async Task<long> CountAllRequestsAsync()
+    {
+        await using var connection = new Npgsql.NpgsqlConnection(ConnectionStringWithPassword());
+        await connection.OpenAsync();
+        await using var command = new Npgsql.NpgsqlCommand($"select count(*) from {RequestsTable}", connection);
+        return (long)(await command.ExecuteScalarAsync())!;
     }
 
     [Fact]

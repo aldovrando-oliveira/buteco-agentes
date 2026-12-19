@@ -51,6 +51,15 @@ public sealed class FakeKnowledgeIndexingJobPublisher : IKnowledgeIndexingJobPub
     /// <summary>Atraso de cada publicação bem-sucedida, para alargar janelas de corrida.</summary>
     public TimeSpan Delay { get; set; } = TimeSpan.Zero;
 
+    /// <summary>
+    /// Chamado no início de cada publicação, antes do modo e do atraso. Nulo por padrão.
+    /// Serve para um caso segurar uma publicação num ponto conhecido, por exemplo a
+    /// primeira varredura dentro da transação, com os pedidos tomados (guarda da corrida
+    /// das duas varreduras, change guardas-fracos-e-prazo-do-debounce, D1). Quem liga
+    /// desliga no <c>finally</c>.
+    /// </summary>
+    public Func<KnowledgeIndexingJobMessage, CancellationToken, Task>? BeforePublish { get; set; }
+
     public PublisherMode Mode
     {
         get => _mode;
@@ -60,6 +69,11 @@ public sealed class FakeKnowledgeIndexingJobPublisher : IKnowledgeIndexingJobPub
     public async Task PublishAsync(KnowledgeIndexingJobMessage message, CancellationToken cancellationToken = default)
     {
         Interlocked.Increment(ref _attempts);
+
+        if (BeforePublish is { } beforePublish)
+        {
+            await beforePublish(message, cancellationToken);
+        }
 
         switch (_mode)
         {

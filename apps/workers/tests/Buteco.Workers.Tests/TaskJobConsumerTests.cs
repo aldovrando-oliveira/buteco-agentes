@@ -1179,11 +1179,14 @@ public partial class TaskJobConsumerTests(WorkerInfrastructureFixture fixture, I
         IChatClient chatClient,
         List<(LogLevel Level, IReadOnlyList<KeyValuePair<string, object?>> State)>? logs = null,
         IAgentDelegationToolSetResolver? delegationResolver = null,
-        int maxConcurrentExecutions = 1)
+        int maxConcurrentExecutions = 1,
+        string? connectionString = null)
     {
         var builder = Host.CreateApplicationBuilder();
 
-        builder.Configuration["ConnectionStrings:Postgres"] = fixture.Postgres.GetConnectionString();
+        // connectionString: só o StopAsync_WithTwoExecutionsInFlight_… passa uma, sem o
+        // reset de sessão do pool (change guardas-fracos-e-prazo-do-debounce, D2).
+        builder.Configuration["ConnectionStrings:Postgres"] = connectionString ?? fixture.Postgres.GetConnectionString();
         builder.Services.AddInfrastructure(builder.Configuration);
         ConfigureTaskConsumer(builder, maxConcurrentExecutions);
 
