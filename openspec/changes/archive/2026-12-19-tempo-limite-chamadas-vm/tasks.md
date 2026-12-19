@@ -1,7 +1,8 @@
 **Onde fica cada coisa:**
 
 - **Saídas:** `~/.cache/buteco-agents/tempo-limite-chamadas-vm/`, com a baseline, os guardas e o fechamento.
-- **Rascunhos** (fora do git): `openspec/changes/tempo-limite-chamadas-vm/rascunhos/`, com as medidas da proposta
+- **Rascunhos** (fora do git): `openspec/changes/archive/2026-12-19-tempo-limite-chamadas-vm/rascunhos/` (antes do archive,
+  `openspec/changes/tempo-limite-chamadas-vm/rascunhos/`), com as medidas da proposta
   (`medir.py`, `encerra.py`, `suites.py`, `medir-vm.zsh` e as saídas `.out`) e, no apply, o `guardas.json` da D7.
   Antes de remover o worktree, vão para `~/.cache/buteco-agents/tempo-limite-chamadas-vm/rascunhos/`.
 - **Máquina:** o Mac, com a VM do Podman. As rodadas passam pelo lock do `scripts/medicao/suite.sh`, uma de cada vez.
@@ -81,4 +82,6 @@
 - [x] 6.3 Rodada real `build-inbox inbox scripts` pelo `rodada.sh`, comparada com a baseline: código 0, as mesmas
   contagens (inbox 372/372; scripts 60 mais os casos novos), retratos sem `VM não respondeu`, duração do `inbox` na
   faixa da baseline (D8).
-- [ ] 6.4 Archive com sync da spec `test-measurement-scripts`, depois dos docs do grupo 5.
+- [x] 6.4 Archive com sync da spec `test-measurement-scripts`, depois dos docs do grupo 5.
+  - **Feito (19/12/2026):** sync do requisito do veredito (precedência 6, 7, 12, 9, 10, 11, 8) e dos três novos (prazo da
+    VM, limite da suíte, códigos do guarda); arquivada em `openspec/changes/archive/2026-12-19-tempo-limite-chamadas-vm/`.

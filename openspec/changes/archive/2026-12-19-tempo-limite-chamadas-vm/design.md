@@ -108,7 +108,7 @@ scripts/
 └── tests/
     └── test_medicao.py  classes VmNaoResponde e LimiteDaSuite (D6)
 docs/development.md       11 e 12 na tabela e a precedência
-openspec/changes/tempo-limite-chamadas-vm/specs/test-measurement-scripts/spec.md   delta
+openspec/changes/archive/2026-12-19-tempo-limite-chamadas-vm/specs/test-measurement-scripts/spec.md   delta
 ```
 
 Nenhum arquivo em `apps/`, `libs/` ou `tests/`.

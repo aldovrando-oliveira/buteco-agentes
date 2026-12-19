@@ -21652,6 +21652,9 @@ conferido pelo sha256 nos dez):
   - **O que sobra é partida de processo.** Apertar mais as folgas foi recusado: uma chamada ao falso levou 2,9 s sob
     carga.
 - **O `check-docs.py`** aprova.
+- **Arquivada** em `openspec/changes/archive/2026-12-19-tempo-limite-chamadas-vm/`, com sync da spec
+  `test-measurement-scripts`. O requisito do veredito ganhou o 11, o 12 e a precedência 6, 7, 12, 9, 10, 11, 8.
+  Entraram três requisitos: o prazo da VM, o limite da suíte e os códigos do guarda.
 
 ### Para as próximas
 
