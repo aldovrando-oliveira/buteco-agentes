@@ -10,14 +10,24 @@
 #      rt-crossapp rt-inbox rt-connectors frontend scripts
 #
 # Cada passo tem o código do veredito (0 APROVADA, 6 REPROVADA válida, 7 reprovada pelo --ignorado-reprova,
-# 8 INCONCLUSIVA, 9 VAZIA, 10 build falhou; tabela no contagem.py e no README). No mesmo passo, a reprovação vence o
-# ignorado: com caso reprovado, sai com 6 (CPU 100) ou 8, nunca com 7. O suite.sh sai com o mais grave dos
-# passos (precedência 6, 7, 9, 10, 8), com 75 com o lock ocupado e com 2 com argumento inválido. O lock é ${XDG_CACHE_HOME:-$HOME/.cache}/buteco-agents/suites.lock, o mesmo dos roteiros antigos.
+# 8 INCONCLUSIVA, 9 VAZIA, 10 build falhou, 11 VM não respondeu, 12 LIMITE ESTOURADO; tabela no contagem.py e no
+# README). No mesmo passo, a reprovação vence o ignorado: com caso reprovado, sai com 6 (CPU 100) ou 8, nunca com 7. O
+# suite.sh sai com o mais grave dos passos (precedência 6, 7, 12, 9, 10, 11, 8), com 75 com o lock ocupado e com 2 com
+# argumento inválido.
+# Toda chamada à VM passa pelo vm.py, com prazo (MEDICAO_PRAZO_VM, 30 s; change tempo-limite-chamadas-vm, #393). Uma que
+# estoura o prazo ou sai com erro dá 11: antes da suíte, a suíte não roda; depois dela, 6, 7, 9, 10 e 12 prevalecem e só
+# 0 e 8 viram 11. O teste de cada passo roda pelo `vm.py suite` com o limite da suíte em limites-suite.txt
+# (MEDICAO_LIMITE_SUITE sobrescreve, só para teste); estourado, o passo sai com 12. Com 11 ou 12, não segue.
+# MEDICAO_ESPERA_EVENTS (3 s por padrão) é a espera antes de encerrar o `podman events`, para os últimos eventos
+# chegarem; sobrescrever é só para teste. O lock é ${XDG_CACHE_HOME:-$HOME/.cache}/buteco-agents/suites.lock, o mesmo dos roteiros antigos.
 # Fora do Mac (sem pmset), a CPU é "n/d", a espera por CPU é pulada e reprovação é INCONCLUSIVA.
 set -u
 zmodload zsh/system zsh/datetime
 AQUI=${0:A:h}
 CONTAGEM=$AQUI/contagem.py
+VM=(python3 -B $AQUI/vm.py)
+LIMITES=$AQUI/limites-suite.txt
+limite() { awk -v s=$1 '!/^#/ && $1 == s {print $2; exit}' $LIMITES; }
 
 if [[ ${1:-} == veredito ]]; then
   shift
@@ -52,6 +62,9 @@ for s in "$@"; do
   else
     (( ${+P[$p]} )) || (( ${OUTROS[(Ie)$p]} )) || { echo "passo desconhecido: $s" >&2; exit 2; }
   fi
+  if [[ $s != build-* && -z $(limite $p) ]]; then
+    echo "a suíte $p não tem limite em $LIMITES" >&2; exit 2
+  fi
   if [[ $p == frontend && ! -d $WT/apps/frontend/node_modules ]]; then
     echo "o passo frontend exige o npm ci feito antes em $WT/apps/frontend" >&2; exit 2
   fi
@@ -81,6 +94,8 @@ load() {  # load de 1 e de 5 minutos
   if [[ -r /proc/loadavg ]]; then awk '{print $1, $2}' /proc/loadavg; else sysctl -n vm.loadavg | awk '{print $2, $3}'; fi
 }
 agora() { printf '%.1f' $EPOCHREALTIME; }
+# "VM NÃO RESPONDEU (<causa>, <chamada>)", da última linha do vm.py no $MOT: "VM não respondeu: <chamada> (<causa>: …)".
+rotulo_vm() { local l=$(tail -1 $MOT); echo "VM NÃO RESPONDEU (${${l##*\(}%%:*}, ${${l#VM não respondeu: }% \(*})"; }
 AMOSTRA=${AMOSTRA:-5}
 LOAD_MAX=${LOAD_MAX:-8}
 CODIGOS=()
@@ -101,13 +116,26 @@ for s in "$@"; do
     (( ${l[1]%.*} < LOAD_MAX )) && (( ${l[2]%.*} < LOAD_MAX )) && [[ $c == (n/d|100) ]] && break
     sleep 20
   done
-  (( TEM_PODMAN )) && podman machine ssh "sudo date -u -s @$EPOCHSECONDS" >/dev/null 2>&1
+  MOT=$OUT/$s-vm.txt; : > $MOT
   { echo "suite $s commit $COMMIT (árvore $(git -C $WT status --short | wc -l | tr -d ' ') arquivos alterados) inicio $(date '+%F %T %z')"
     echo "DOCKER_HOST=$DOCKER_HOST TESTCONTAINERS_RYUK_DISABLED=$TESTCONTAINERS_RYUK_DISABLED TZ=$TZ DOTNET_SYSTEM_NET_DISABLEIPV6=$DOTNET_SYSTEM_NET_DISABLEIPV6"
     [[ $s == filt-* ]] && echo "filtro: ${FILTRO:-}  args: ${XARGS:-}"
     uptime; therm
-    if (( TEM_PODMAN )); then echo "mac $(date -u +%T) vm $(podman machine ssh date -u +%T)"; echo "podman ps:"; podman ps --format '{{.Names}}'; fi
   } > $E
+  if (( TEM_PODMAN )); then
+    VMOK=0
+    if $VM --motivo $MOT chamar "acerto do relógio da VM" -- podman machine ssh "sudo date -u -s @$EPOCHSECONDS" >/dev/null 2>&1; then
+      MAC=$(date -u +%T)
+      if VMH=$($VM --motivo $MOT chamar "podman machine ssh date" -- podman machine ssh date -u +%T 2>/dev/null); then
+        PSV=$($VM --motivo $MOT chamar "podman ps" -- podman ps --format '{{.Names}}' 2>/dev/null) && VMOK=1
+      fi
+    fi
+    if (( ! VMOK )); then  # a suíte não roda: o estado termina com o motivo, e o suite.sh não segue
+      { tail -1 $MOT; echo "$(rotulo_vm)"; } >> $E
+      CODIGOS+=(11); break
+    fi
+    { echo "mac $MAC vm $VMH"; echo "podman ps:"; [[ -n $PSV ]] && print -r -- "$PSV"; } >> $E
+  fi
   A=$OUT/$s-cpu.txt; : > $A
   ( while :; do echo "$(date +%T) $(cpu) $(load | awk '{print $1}')" >> $A; sleep $AMOSTRA; done ) &
   SAMPLER=$!
@@ -123,23 +151,31 @@ for s in "$@"; do
     *) TIPO=trx; RES=$OUT/$s.trx ;;
   esac
   rm -f $RES  # um resultado de rodada anterior não pode contar por esta
+  LIM=${MEDICAO_LIMITE_SUITE:-$(limite $p)}
+  SUITE=($VM --motivo $MOT suite $LIM $s --)
   T0=$(agora)
   case $p in
     frontend)
-      ( cd $WT/apps/frontend && npm test -- --reporter=default --reporter=junit --outputFile.junit=$RES ) > $OUT/$s.log 2>&1 ;;
+      ( cd $WT/apps/frontend && $SUITE npm test -- --reporter=default --reporter=junit --outputFile.junit=$RES ) > $OUT/$s.log 2>&1 ;;
     scripts)
-      ( cd $WT && python3 -B -m unittest discover -s scripts/tests -v ) > $OUT/$s.log 2>&1 ;;
+      ( cd $WT && $SUITE python3 -B -m unittest discover -s scripts/tests -v ) > $OUT/$s.log 2>&1 ;;
     *)
       if [[ $s == filt-* ]]; then
-        dotnet test $WT/${P[$p]} --no-build --filter "${FILTRO:-}" --logger "trx;LogFileName=$RES" ${=XARGS:-} > $OUT/$s.log 2>&1
+        $SUITE dotnet test $WT/${P[$p]} --no-build --filter "${FILTRO:-}" --logger "trx;LogFileName=$RES" ${=XARGS:-} > $OUT/$s.log 2>&1
       else
-        dotnet test $WT/${P[$p]} --no-build --logger "trx;LogFileName=$RES" > $OUT/$s.log 2>&1
+        $SUITE dotnet test $WT/${P[$p]} --no-build --logger "trx;LogFileName=$RES" > $OUT/$s.log 2>&1
       fi ;;
   esac
   rc=$?
   T1=$(agora)
+  ESTOUROU=0; (( rc == 12 )) && grep -q '^LIMITE ESTOURADO' $MOT && ESTOUROU=1
   kill $SAMPLER 2>/dev/null; wait $SAMPLER 2>/dev/null
-  if [[ -n $EVP ]]; then sleep 3; kill $EVP 2>/dev/null; wait $EVP 2>/dev/null; fi
+  ERC=0
+  if [[ -n $EVP ]]; then
+    sleep ${MEDICAO_ESPERA_EVENTS:-3}
+    $VM --motivo $MOT encerrar "encerramento do podman events" $EVP 2>/dev/null; ERC=$?
+    wait $EVP 2>/dev/null
+  fi
   echo "$(date +%T) $(cpu)" >> $A
   MIN=$(awk '$2 ~ /^[0-9]+$/ {if (n==0||$2<m) m=$2; n++} $2 !~ /^[0-9]+$/ {nd=1} END{if (nd||n==0) print "n/d"; else print m}' $A)
   N=$(wc -l < $A | tr -d ' ')
@@ -147,7 +183,14 @@ for s in "$@"; do
   NSTART=$(awk '$2=="start" && $3 !~ /^buteco-agents_/' $EV | wc -l | tr -d ' ')
   NIMG=$(awk '$2=="start" && $3 !~ /^buteco-agents_/{n=split($4,a,"/"); print a[n]}' $EV | sort | uniq -c | tr '\n' ';')
   C=(${=$(python3 -B $CONTAGEM contar $TIPO $RES)})
-  V=$(python3 -B $CONTAGEM veredito $rc $A $TIPO $RES $IGN); CODIGOS+=($?)
+  V=$(python3 -B $CONTAGEM veredito $rc $A $TIPO $RES $IGN); VC=$?
+  (( ESTOUROU )) && { V="LIMITE ESTOURADO ($LIM s; CPU mín. $MIN, mediana $MED)"; VC=12; }
+  CP=$VC
+  if (( ERC )); then
+    CP=$(python3 -B $CONTAGEM pior $VC 11)
+    (( CP == 11 )) && V="$(rotulo_vm); a suíte deu exit $rc, ${C[2]}/${C[1]} aprovados"
+  fi
+  CODIGOS+=($CP)
   { echo "exit $rc dur $(printf '%.1f' $(( T1 - T0 )))s"; echo "fim $(date '+%F %T %z')"; uptime; therm
     grep -E "Aprovado!|Com falha!|Passed!|Failed!|^ +Tests +[0-9]|^Ran [0-9]+ tests?|^(OK|FAILED)( \(|$)" $OUT/$s.log
     echo "contêineres iniciados (podman events, fora o compose): $NSTART  por imagem: $NIMG"
@@ -157,7 +200,10 @@ for s in "$@"; do
       echo "threads efetivas (.trx): ${THR:-não registrado}"
     fi
     echo "contagem: total ${C[1]} aprovados ${C[2]} reprovados ${C[3]} ignorados ${C[4]} ($TIPO, ${RES:t})"
+    (( ESTOUROU )) && grep '^LIMITE ESTOURADO' $MOT | tail -1
+    (( ERC )) && tail -1 $MOT
     echo "$V"; } >> $E
+  (( CP == 11 || CP == 12 )) && break
 done
 echo done > $OUT/DONE-${(j:-:)@}
 exit $(python3 -B $CONTAGEM pior 0 $CODIGOS)

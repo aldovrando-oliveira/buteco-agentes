@@ -971,12 +971,17 @@ roteiros, está no README):
 | 8 | `INCONCLUSIVA` |
 | 9 | `VAZIA`: nenhum caso executado |
 | 10 | build que falhou |
+| 11 | VM não respondeu: uma chamada à VM estourou o prazo (`MEDICAO_PRAZO_VM`, 30 s) ou saiu com erro |
+| 12 | `LIMITE ESTOURADO`: a suíte foi morta pelo limite de `scripts/medicao/limites-suite.txt` |
 | 2 | argumento inválido |
 | 3 | VM com contêiner de outro dono (`rodada.sh`) |
 | 75 | lock ocupado (`suite.sh`; o `rodada.sh` espera) |
 
-A precedência entre passos é 6, 7, 9, 10, 8. Dentro do passo, a reprovação também vence o ignorado: com caso
-reprovado, o passo sai com 6 ou 8, e o 7 fica para o passo em que o ignorado é o único motivo.
+A precedência entre passos é 6, 7, 12, 9, 10, 11, 8. Dentro do passo, a reprovação também vence o ignorado: com caso
+reprovado, o passo sai com 6 ou 8, e o 7 fica para o passo em que o ignorado é o único motivo. Com uma chamada à VM em
+11 no passo, 6, 7, 9, 10 e 12 prevalecem, e só 0 e 8 viram 11. Com 11 ou 12, a rodada não segue para o passo
+seguinte, e a série e o guarda param com o mesmo código. O prazo, o limite e as variáveis de teste estão no README,
+em "Prazo da VM e limite da suíte".
 
 **O que é do Mac:**
 
