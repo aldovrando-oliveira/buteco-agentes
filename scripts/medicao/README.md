@@ -14,11 +14,13 @@ Pré-requisitos, onde rodar no Mac e o que muda fora dele: `docs/development.md`
 
 | Roteiro | O que faz |
 |---|---|
-| `suite.sh [--ignorado-reprova] <wt> <saida> <passo>...` | Um passo de uma das 12 suítes: `build-<s>`, `<s>` ou `filt-<s>` (`FILTRO`). Toma o lock (sai com 75 se ocupado), espera CPU 100 e load < 8, amostra a CPU, grava `podman events` e escreve `<passo>-estado.txt`, com a linha `contagem:` e o veredito |
+| `suite.sh [--ignorado-reprova] <wt> <saida> <passo>...` | Um passo de uma das 12 suítes: `build-<s>`, `<s>` ou `filt-<s>` (`FILTRO`). Toma o lock (sai com 75 se ocupado), espera CPU 100 e load < 8, amostra a CPU, grava `podman events` e escreve `<passo>-estado.txt`, com a linha `contagem:` e o veredito. A suíte roda com o limite dela (`limites-suite.txt`) |
 | `suite.sh veredito <exit> <cpu> <tipo> <resultado> [--ignorado-reprova]` | Só o veredito, a partir de arquivos já gravados |
-| `rodada.sh [--ignorado-reprova] <wt> <saida> <passo>...` | Os passos pelo `suite.sh`, com `podman ps -a` e `free -m` da VM antes e depois. Não larga com contêiner de outro dono (sai com 3). Espera o lock em vez de desistir |
-| `serie.py --baseline … --base … --suites … --saida … --cpu-min … --minimo …` | Série alternada `(c1 b1) (b2 c2) (c3 b3)`, ou só a baseline (`--so-baseline`). O critério vai para o log antes da primeira rodada. Para quando a `main` muda no binário (4), numa reprovação válida ou numa rodada `VAZIA` (5) |
-| `guarda.py <tabela.json> <id> <wt> <saida> [--discriminacao]` | Convenção 15, com a tabela de defeitos em JSON (o formato está no cabeçalho do roteiro). Restaura no `finally`, com sha256 e `os.utime`. Executores: `rodada` (o `rodada.sh`, ou `MEDICAO_RODADA`) e `unittest` |
+| `rodada.sh [--ignorado-reprova] <wt> <saida> <passo>...` | Os passos pelo `suite.sh`, com `podman ps -a` e `free -m` da VM antes e depois. Não larga com contêiner de outro dono (sai com 3), nem quando a conferência não responde ou falha (11). Espera o lock em vez de desistir. Com 11 ou 12, não segue para o passo seguinte |
+| `serie.py --baseline … --base … --suites … --saida … --cpu-min … --minimo …` | Série alternada `(c1 b1) (b2 c2) (c3 b3)`, ou só a baseline (`--so-baseline`). O critério vai para o log antes da primeira rodada. Para quando a `main` muda no binário (4), numa reprovação válida ou numa rodada `VAZIA` (5), e com a VM que não respondeu (11) ou a suíte que estourou o limite (12) |
+| `guarda.py <tabela.json> <id> <wt> <saida> [--discriminacao]` | Convenção 15, com a tabela de defeitos em JSON (o formato está no cabeçalho do roteiro). Restaura no `finally`, com sha256 e `os.utime`. Executores: `rodada` (o `rodada.sh`, ou `MEDICAO_RODADA`) e `unittest`. Para, sem veredito, com o código da rodada que não largou (3) ou parou (11, 12) |
+| `vm.py chamar\|encerrar\|suite …` | O prazo de toda chamada à VM e o limite da suíte (seção abaixo). Os outros roteiros o chamam; não é para uso direto |
+| `limites-suite.txt` | O limite de cada suíte, com a origem do número. Não é roteiro: o `suite.sh` lê as duas primeiras colunas |
 | `contagem.py contar\|resultados\|veredito …` | Contagem e resultados por caso de `.trx`, JUnit e `unittest`; a regra do veredito |
 | `compare-trx.py <a.trx> <b.trx>` | Comparação por nome, como multiconjunto, com o GUID trocado por `<guid>` |
 | `nomes-trx.py <dir>` | O `nomes.txt` de uma rodada (suíte, resultado e nome), com o GUID normalizado |
@@ -57,18 +59,44 @@ Cada veredito tem o seu código. O `suite.sh` e o `rodada.sh` saem com o mais gr
 | 8 | `INCONCLUSIVA` | idem |
 | 9 | `VAZIA`: nenhum caso executado | idem |
 | 10 | build que falhou | `suite.sh`, `rodada.sh` |
+| 11 | VM não respondeu: uma chamada à VM estourou o prazo (`prazo`) ou saiu com erro (`erro`) | `suite.sh`, `rodada.sh`, `serie.py`, `guarda.py` |
+| 12 | `LIMITE ESTOURADO`: a suíte foi morta pelo limite dela | `suite.sh`, `rodada.sh`, `serie.py`, `guarda.py` |
 | 2 | argumento inválido ou passo desconhecido; no `guarda.py`, tabela inválida ou trecho que não confere | todos |
 | 3 | VM com contêiner de outro dono | `rodada.sh`, e a série e o guarda que o chamam |
 | 75 | lock ocupado (o `rodada.sh` espera) | `suite.sh` |
 
-- **Precedência** entre passos: 6, 7, 9, 10, 8. Um código fora da tabela vem antes de todos.
+- **Precedência** entre passos: 6, 7, 12, 9, 10, 11, 8. Um código fora da tabela vem antes de todos.
+- **No mesmo passo**, a mesma ordem: com uma chamada à VM em 11, 6, 7, 9, 10 e 12 prevalecem, e só 0 e 8 viram 11. O
+  passo com 11 ou 12 **nunca sai `APROVADA`**.
 - O 7 é só para o passo em que o ignorado é o único motivo. Com caso reprovado também, sai com 6 (CPU 100) ou 8
   (sem ela), com ou sem `--ignorado-reprova`.
-- O `guarda.py` sai com 0 (provado), 1 (não provado, inclusive com caso nomeado ausente) ou 2. O `serie.py` sai com 0, 3, 4 (a `main` mudou no binário ou o
-  worktree não confere) ou 5 (rodada `VAZIA` ou reprovação com CPU 100). O `ignorados.sh` sai com 0, 1 (achou) ou 2.
+- O `guarda.py` sai com 0 (provado), 1 (não provado, inclusive com caso nomeado ausente), 2, ou, sem veredito, com o
+  código da rodada: 3, 11 ou 12. O `serie.py` sai com 0, 3, 4 (a `main` mudou no binário ou o worktree não confere), 5
+  (rodada `VAZIA` ou reprovação com CPU 100), 11 ou 12. O `ignorados.sh` sai com 0, 1 (achou) ou 2.
 
 O roteiro não decide o que uma inconclusiva significa. Quem decide é a regra da change que o usa. Na F4d, por exemplo,
 toda reprovação conta.
+
+## Prazo da VM e limite da suíte
+
+Change `tempo-limite-chamadas-vm` (#393). Toda chamada à VM do Podman passa pelo `vm.py`, sem o `timeout` do coreutils,
+que o macOS não tem:
+
+- **O prazo de cada chamada** é `MEDICAO_PRAZO_VM`, 30 s por padrão: o `podman machine ssh` (acerto do relógio, `date` e
+  `free -m`), o `podman ps` e o `podman ps -a`. A chamada roda num grupo de processos próprio. Ao estourar, o grupo
+  inteiro é encerrado (o `ssh` é filho do `podman machine ssh`), e nada fica órfão.
+- **O `podman events`** recebe `kill`, e `kill -9` se não terminar em `MEDICAO_PRAZO_EVENTS` segundos (10 por padrão).
+  **`MEDICAO_PRAZO_EVENTS` é para uso de teste.** O `kill -9` também é 11: a contagem de contêineres pode estar incompleta.
+- **O `podman machine inspect`** do `suite.sh` fica sem prazo: só lê a configuração local da máquina.
+- **O 11** sai do prazo estourado e da saída com erro. O rótulo diz a causa: `VM NÃO RESPONDEU (prazo, <chamada>)` ou
+  `(erro, <chamada>)`. A linha do `vm.py` vai para o estado e para o `runner.log`. Um `podman ps -a` que falha nunca é
+  lido como VM vazia.
+- **O limite da suíte** está em `limites-suite.txt`: 5 vezes o máximo medido nas saídas guardadas da trilha, arredondado
+  para cima em minutos, com piso de 10 min, com a origem de cada número. Vale para o `dotnet test`, o `npm test` e o
+  `unittest` (não para o build); o `filt-` usa o da suíte inteira. Uma suíte sem linha no arquivo é recusada (2).
+  Estourado, o grupo da suíte recebe `TERM`, e `KILL` 30 s depois, e o passo sai com 12, com o veredito
+  `LIMITE ESTOURADO (<n> s; CPU mín. <a>, mediana <b>)`. **`MEDICAO_LIMITE_SUITE` sobrescreve todos os limites, só para
+  teste.** Mudar um número do arquivo exige medida nova (regra 5 da F4d, no `02-HISTORICO_E_STATUS.md`).
 
 ## O levantamento de ignorados é indício, não prova
 

@@ -15,7 +15,8 @@ uso: serie.py --baseline <wt> --base <commit> --suites <s,...> --saida <dir> --c
 Antes de cada rodada: git fetch e git diff --name-only <base> origin/main, gravado; a série para (saída 4) se o diff toca
 o binário das suítes (apps/, libs/, tests/, Directory.*.props, global.json), ou se o worktree do lado saiu do commit de
 partida ou está sujo. Para com 5 numa reprovação válida (CPU 100) ou numa rodada VAZIA, e com 3 se a VM tinha
-contêiner de outro dono.
+contêiner de outro dono. Para com 11 quando a VM não respondeu e com 12 quando uma suíte estourou o limite (change
+tempo-limite-chamadas-vm, #393), com a linha do runner.log da rodada no motivo; a rodada não conta.
 """
 
 from __future__ import annotations
@@ -80,6 +81,20 @@ def decidir(estados: dict[str, dict], vm_vazia: bool, cpu_min: int, esperado: di
     if esperado is not None and imgs != esperado:
         motivos.append(f"contêineres {imgs} diferem dos esperados {esperado}")
     return {"comparavel": not motivos, "motivos": motivos, "parar": parar, "imgs": imgs}
+
+
+PARADAS = {11: ("VM não respondeu", re.compile(r"VM n(ão|ÃO) RESPONDEU", re.I)),
+           12: ("suíte estourou o limite", re.compile(r"LIMITE ESTOURADO"))}
+
+
+def motivo_da_parada(runner: Path, rc: int) -> str:
+    """A última linha do runner.log da rodada com o motivo do 11 ou do 12, sem a hora."""
+    rx = PARADAS[rc][1]
+    try:
+        linhas = [ln for ln in runner.read_text(encoding="utf-8").splitlines() if rx.search(ln)]
+    except OSError:
+        linhas = []
+    return linhas[-1].split(" ", 1)[1] if linhas and " " in linhas[-1] else "sem linha no runner.log"
 
 
 def vm_vazia(arquivo: Path) -> bool:
@@ -184,6 +199,9 @@ def main(argv: list[str]) -> int:
             if rc == 3:
                 log(f"PARADA {nome}: a VM tinha contêiner de outro dono")
                 return 3
+            if rc in PARADAS:
+                log(f"PARADA {nome}: {PARADAS[rc][0]} ({motivo_da_parada(d / 'runner.log', rc)})")
+                return rc
             estados = {s: ler_estado((d / f"{s}-estado.txt").read_text() if (d / f"{s}-estado.txt").exists() else "")
                        for s in suites}
             vazia = all(vm_vazia(d / f"{s}-vm-antes.txt") for s in suites)

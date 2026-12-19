@@ -369,3 +369,62 @@ Nada a migrar. Quem chama os roteiros passa a ver o código 11 quando a VM não 
 ## Open Questions
 
 Nenhuma. As respostas do dono às questões da proposta estão em "Decisões do dono".
+
+## O que o apply mudou
+
+Implementado em 18/12/2026, sobre `0a1f9d8` (a proposta com as decisões do dono). Saídas em
+`~/.cache/buteco-agents/tempo-limite-chamadas-vm/`: `baseline/`, `guardas/`, `fechamento-scripts/` e `fechamento/`.
+
+- **`vm.py`** como na D2. Na conferência manual, um `sleep 60 &` encerrado pelo `encerrar` voltou com 0 na hora: o
+  zumbi não foi confundido com processo vivo.
+- **Os roteiros** como na D4, D5, D9 e D10. O `suite.sh` grava um arquivo novo por passo, `<passo>-vm.txt`, com as
+  linhas do `vm.py`. No caminho normal ele fica vazio. O `rodada.sh` grava `vm-motivo.txt` só quando uma chamada falha.
+- **`limites-suite.txt`** gerado de `rascunhos/suites.py`, com a fórmula e a origem no cabeçalho. Os números são os da
+  D9.
+- **Testes:** 19 casos novos em `scripts/tests/test_medicao.py`, de 60 para 79.
+  - `VmNaoResponde`: 9 casos.
+  - `LimiteDaSuite`: 4 casos.
+  - `SerieParada`: 2 casos, com o `serie.py` copiado ao lado de um `rodada.sh` falso, porque ele usa sempre o vizinho.
+  - No `Guarda`: 3 casos, os códigos 3, 11 e 12.
+  - No `Veredito`: 1 caso, a precedência.
+
+### Guardas
+
+Tabela em `rascunhos/guardas.json`, executor `unittest`, um por vez, 18/12/2026, das 23:33 às 23:39. Os dez saíram
+PROVADO (3/3 com o defeito, 3/3 revertido), com o diff contra o HEAD igual ao de antes e o sha256 conferido.
+
+| Id | Arquivo:linha | Defeito | Caso | Com o defeito |
+|---|---|---|---|---|
+| g1 | `vm.py:107` | `chamar` com limite 10⁶ s | `test_ssh_do_relogio_nao_responde` | "travou", morto pelo prazo do caso (20,1 s nas 3) |
+| g2 | `vm.py:82-89` | `terminate`/`kill` no filho em vez do grupo | `test_ssh_do_relogio_nao_responde` | o `sleep` filho vivo (8,0 a 8,2 s) |
+| g3 | `vm.py:135-138` | `encerrar` sem o `SIGKILL` | `test_podman_events_ignora_o_term` | "travou" no `wait` (20,1 s nas 3) |
+| g4 | `rodada.sh:45-47` | o `ps -a` de outro dono sem conferir o código | `test_outro_dono_com_erro_nao_e_vm_vazia` | 0 em vez de 11 |
+| g5 | `rodada.sh:56` | o retrato depois em 11 ignorado | `test_retrato_depois_com_a_suite_verde` | 0 em vez de 11 |
+| g6 | `serie.py:202` | sem a parada no 11 | `test_serie_para_com_11` | 5 em vez de 11 |
+| g7 | `guarda.py:158` | sem a parada no 11 | `test_guarda_vm_nao_respondeu_sai_11` | 1 em vez de 11 |
+| g8 | `contagem.py:185` | o 11 fora da `PRECEDENCIA` | `test_pior_com_vm_e_limite` | a tupla difere |
+| g9 | `vm.py:144` | `suite` com limite 10⁶ s | `test_suite_que_nao_termina` | "travou", morto pelo prazo do caso (20,1 s nas 3) |
+| g10 | `guarda.py:157` | `SystemExit` de texto no 3 | `test_guarda_outro_dono_sai_3` | 1 em vez de 3 |
+
+Em g1, g3 e g9, o caso reprovou dentro do próprio prazo e não travou a suíte, que é o guarda da issue. Nenhum processo
+do `podman` falso ou da suíte ficou vivo depois das rodadas.
+
+### Fechamento
+
+| Passo | Baseline (`0eabc14`) | Fechamento (`0a1f9d8` + apply) |
+|---|---|---|
+| `scripts` pelo `suite.sh` | — | **79/79, 0 ignorados**, 69,8 s, CPU 100, código 0 |
+| `build-inbox` pelo `rodada.sh` | exit 0, 12 s | exit 0, 12 s |
+| `inbox` pelo `rodada.sh` | 372/372, 37,4 s, CPU 100, 1 `postgres:18` | **372/372, 0 ignorados**, 37,8 s, CPU 100, 1 `postgres:18` |
+| `scripts` pelo `rodada.sh` | 60/60, 11,4 s | **79/79, 0 ignorados**, 68,1 s, CPU 100 |
+| `rodada.sh` | código 0 | **código 0** |
+
+- **Caminho normal sem mudança:**
+  - o `runner.log` é idêntico ao da baseline, fora a hora;
+  - o estado de cada passo tem as mesmas linhas, na mesma ordem, fora o commit;
+  - os retratos têm o mesmo conteúdo, fora o `free -m`;
+  - não houve `vm-motivo.txt`.
+- **A suíte `scripts`** passou de ~11 s para ~69 s, pelos casos que esperam o prazo de 2 s e o `sleep 3` do `suite.sh`.
+  O limite dela é o piso de 10 min, 8× o tempo de agora. O máximo registrado no `limites-suite.txt` continua o de antes
+  desta change (11,2 s), porque o arquivo é o registro anterior à F4d.
+- **`python3 -B scripts/check-docs.py`:** OK.

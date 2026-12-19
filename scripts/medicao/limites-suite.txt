@@ -1,0 +1,22 @@
+# Limite largo de cada suíte do suite.sh (change tempo-limite-chamadas-vm, #393, design D9; decisão do dono, 18/12/2026).
+# Registrado antes da F4d (#389). Mudar um número exige medida nova (regra 5 da F4d, no 02-HISTORICO_E_STATUS.md).
+#
+# limite = max(600, 60 x teto(5 x máximo / 60)) segundos: 5 vezes o máximo medido na pior CPU, arredondado para cima em
+# minutos, com piso de 10 min. O máximo é o da suíte inteira (sem filt- nem partes), em todas as saídas guardadas da
+# trilha em ~/.cache/buteco-agents/ até 18/12/2026, com qualquer CPU e qualquer veredito. A origem é o arquivo de
+# estado do máximo, a data e a CPU mínima/mediana da rodada. As três de libs/ não têm rodada com CPU baixa: o piso é
+# extrapolação, não medida. O suite.sh lê as duas primeiras colunas; um passo sem linha aqui é recusado (saída 2).
+#
+# suíte                       limite_s  máximo_s  n    origem
+api                             13680      2730  138  220-fechamento-r1/api-estado.txt (2026-11-08, CPU 23/23)
+workers                          1800       351  60   catalogo-de-ferramentas/baseline/workers-estado.txt (2026-12-06, CPU 100/100)
+inbox                             900       174  68   182D-change/final-inbox-r2/inbox-estado.txt (2026-11-04, CPU 23/23)
+connectors                        600        83  50   182D-change/final/connectors-estado.txt (2026-11-04, CPU 23/23)
+libs-provider-catalog             600         5  2    v110/fechamento/lib-providercatalog-estado.txt (2026-12-01, CPU 100/100)
+libs-outbound-destinations        600         6  2    v110/fechamento/lib-outbound-estado.txt (2026-12-01, CPU 100/100)
+libs-http-tool-contract           600       2.8  1    roteiros-de-medicao/passos-novos/libs-http-tool-contract-estado.txt (2026-12-15, CPU 100/100)
+rt-crossapp                       600        74  68   telas-da-operacao/fechamento/rt-crossapp-estado.txt (2026-12-11, CPU 100/100)
+rt-inbox                         1500       295  124  220-fechamento-r1/rt-inbox-estado.txt (2026-11-08, CPU 23/23)
+rt-connectors                    7800      1556  83   182D-change/final/rt-connectors-estado.txt (2026-11-04, CPU 23/23)
+frontend                         9480      1892  104  220-fechamento-r1/frontend-estado.txt (2026-11-08, CPU 23/23)
+scripts                           600      11.2  8    api-logica-pura-fora-do-conteiner/fechamento-scripts/scripts-estado.txt (2026-12-18, CPU 100/100)

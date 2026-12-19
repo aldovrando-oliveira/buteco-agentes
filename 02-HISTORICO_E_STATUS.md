@@ -21552,3 +21552,102 @@ entraram todas as rodadas com o código correto:
 - **O gancho `BeforePublish`** do `FakeKnowledgeIndexingJobPublisher` é nulo por padrão. Quem o liga desliga no
   `finally`.
 - **A próxima fatia da #357 é a #393** (tempo limite da VM), depois a F4c1 (#388) e a F4d (#389).
+
+## `tempo-limite-chamadas-vm` — prazo em toda chamada à VM e limite largo por suíte (#393)
+
+**Proposta em 18/12/2026 (`0735dc4`), aprovada pelo dono na mesma data com seis decisões, e implementada em
+18/12/2026**, na branch `test/393-tempo-limite-chamadas-vm`, sobre `0eabc14` (merge do PR #395, a F4c2). Vem da trava de
+15 h do g9 na F4a1 (#385).
+
+- **Escopo:** só `scripts/medicao/`, `scripts/tests/`, a `docs/development.md` e a spec `test-measurement-scripts`.
+  Nenhum app muda.
+- **Baseline** (`0eabc14`, `rodada.sh --ignorado-reprova build-inbox inbox scripts`): código 0. `inbox` 372/372 em
+  37,4 s e `scripts` 60/60 em 11,4 s, CPU 100.
+
+**O levantamento** confirmou a lista da issue linha a linha. Todas as chamadas passam pelo auxiliar novo
+`scripts/medicao/vm.py`: `rodada.sh:21`, `:22` e `:36`, e `suite.sh:104`, `:109` e `:142`. O
+`podman machine inspect` (`suite.sh:70`) fica sem prazo: só lê a configuração local, em 0,04 s.
+
+**Os prazos vêm de medida nas saídas guardadas da trilha:**
+
+- **O retrato depois** (`ps -a` + `free -m`) mediu no máximo 1 s em 316 rodadas, com CPU 100 e abaixo. A exceção é a
+  do g9: 54 574 s.
+- **O `ssh date`** ficou entre −2 e 2 s, em 1296 rodadas.
+- **O encerramento do `podman events`** chegou a 9 s brutos, em 1261 rodadas (até 4 s sem a folga do amostrador).
+- **Ao vivo,** nada passou de 0,68 s.
+- **Os valores:** 30 s por chamada (`MEDICAO_PRAZO_VM`) e 10 s entre o `kill` e o `kill -9` do `podman events`
+  (`MEDICAO_PRAZO_EVENTS`, só para teste).
+
+**As decisões do dono (18/12/2026):**
+
+1. **Falha ou prazo estourado de qualquer chamada à VM sai com 11**, "VM não respondeu". O rótulo diz a causa,
+   `prazo` ou `erro`. Um `podman ps -a` que falha nunca é VM vazia.
+2. **No mesmo passo, 6, 7, 9 e 10 prevalecem sobre o 11.** Só 0 e 8 viram 11, e o passo com 11 nunca sai `APROVADA`.
+3. **`MEDICAO_PRAZO_EVENTS`** é configurável, com padrão de 10 s, documentado como uso de teste.
+4. **O `kill -9` no `podman events` sai com 11**, porque a contagem de contêineres pode estar incompleta.
+5. **Limite largo por suíte:** 5 vezes o máximo medido nas saídas guardadas, arredondado para cima em minutos, com piso
+   de 10 min, em `scripts/medicao/limites-suite.txt`, com a origem de cada número. A suíte morta sai com **12,
+   `LIMITE ESTOURADO`**, nunca `APROVADA`.
+   - A ordem de gravidade passa a ser **6, 7, 12, 9, 10, 11, 8**.
+   - Com 11 ou 12, a rodada não segue para o passo seguinte, e a série e o guarda param com o código.
+6. **O `guarda.py` sai com 3 quando a VM tem contêiner de outro dono**, como diz a tabela. Antes saía com 1.
+
+**Os limites registrados antes da F4d (#389)** (`scripts/medicao/limites-suite.txt`):
+
+| Suíte | Máximo medido (CPU mín./mediana) | Limite |
+|---|---|---|
+| `api` | 2730 s (23/23) | 228 min |
+| `frontend` | 1892 s (23/23) | 158 min |
+| `rt-connectors` | 1556 s (23/23) | 130 min |
+| `workers` | 351 s (100/100) | 30 min |
+| `rt-inbox` | 295 s (23/23) | 25 min |
+| `inbox` | 174 s (23/23) | 15 min |
+| `connectors`, `rt-crossapp`, as três de `libs/`, `scripts` | 83 s ou menos | 10 min (piso) |
+
+- **As três de `libs/`** não têm rodada com CPU baixa. O piso cobre uma extrapolação de 100×, registrada como
+  extrapolação.
+- **Na regra de falha da F4d:**
+  - o 12 conta como reprovação, com qualquer CPU (regra 1);
+  - sozinho, o 12 não é assinatura de infraestrutura. O 11 no retrato logo depois é, assim como o OOM no journal da
+    VM (regra 2);
+  - mudar um limite depois exige medida nova (regra 5).
+
+**Guardas, pelo `guarda.py` com executor `unittest`** (3/3 com o defeito, 3/3 revertido, arquivo restaurado e
+conferido pelo sha256 nos dez):
+
+| Id | Defeito | Com o defeito, o caso nomeado |
+|---|---|---|
+| g1 | o `vm.py chamar` sem prazo | trava e é morto pelo prazo do próprio caso (20,1 s) |
+| g2 | o `vm.py` encerra só o filho direto, não o grupo | acha o `sleep` órfão (o "ssh") vivo |
+| g3 | o `vm.py encerrar` sem o `kill -9` | trava no `wait` do `suite.sh` e é morto pelo prazo do caso (20,1 s) |
+| g4 | o `rodada.sh` não confere o código do `ps -a` de outro dono | a rodada larga como VM vazia e sai com 0 |
+| g5 | o `rodada.sh` ignora o 11 do retrato depois | a rodada sai com 0 em vez de 11 |
+| g6 | o `serie.py` sem a parada no 11 | a série segue e sai com 5 |
+| g7 | o `guarda.py` sem a parada no 11 | o guarda sai com 1 em vez de 11 |
+| g8 | o 11 fora da `PRECEDENCIA` | a precedência difere |
+| g9 | o `vm.py suite` sem o limite | trava e é morto pelo prazo do próprio caso (20,1 s) |
+| g10 | o `guarda.py` volta a sair com `SystemExit` de texto no 3 | sai com 1 em vez de 3 |
+
+**Fechamento** (`0a1f9d8` com a árvore do apply):
+
+| Passo | Baseline | Fechamento |
+|---|---|---|
+| `scripts` pelo `suite.sh` | — | **79/79, 0 ignorados** (69,8 s, CPU 100), código 0 |
+| `build-inbox` pelo `rodada.sh` | exit 0, 12 s | exit 0, 12 s |
+| `inbox` pelo `rodada.sh` | 372/372 (37,4 s, CPU 100), 1 `postgres:18` | **372/372, 0 ignorados** (37,8 s, CPU 100), 1 `postgres:18` |
+| `scripts` pelo `rodada.sh` | 60/60 (11,4 s) | **79/79, 0 ignorados** (68,1 s, CPU 100) |
+
+- **No caminho normal nada mudou:**
+  - o `runner.log` é idêntico ao da baseline, fora a hora;
+  - o estado tem as mesmas linhas, na mesma ordem;
+  - nenhuma linha de VM sem resposta. O único arquivo novo é o `<passo>-vm.txt`, vazio.
+- **A suíte `scripts` passou de 60 para 79 casos** e de ~11 s para ~69 s. O limite dela (10 min, piso) continua com
+  folga de 8×.
+- **O `check-docs.py`** aprova.
+
+### Para as próximas
+
+- **Uma rodada com 11 pede a VM conferida** (ou reiniciada) antes da seguinte. O motivo está no `runner.log` e no
+  estado.
+- **Os limites do `limites-suite.txt` ficam fixos para a F4d.** O commit dele é o registro.
+- **A próxima fatia da #357 é a F4c1 (#388)**, depois a F4d (#389).

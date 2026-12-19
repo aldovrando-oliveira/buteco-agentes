@@ -12,7 +12,11 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import importlib.util
+import math
 import os
+import re
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -254,6 +258,14 @@ class Veredito(unittest.TestCase):
         self.assertEqual(contagem.pior([0, 8]), 8)
         self.assertEqual(contagem.pior([6, 126]), 126)
 
+    def test_pior_com_vm_e_limite(self):
+        # 6, 7, 12, 9, 10, 11, 8 (change tempo-limite-chamadas-vm, #393): no passo, só 0 e 8 viram 11.
+        self.assertEqual(contagem.PRECEDENCIA, (6, 7, 12, 9, 10, 11, 8))
+        for codigos, esperado in (([11, 8], 11), ([0, 11], 11), ([10, 11], 10), ([9, 11], 9), ([6, 11], 6),
+                                  ([7, 11], 7), ([12, 9], 12), ([12, 11], 12), ([7, 12], 7), ([6, 12], 6)):
+            with self.subTest(codigos=codigos):
+                self.assertEqual(contagem.pior(codigos), esperado)
+
     def test_veredito_ignorado_reprova(self):
         c = contagem.Contagem(10, 9, 0, 1)
         self.assertEqual(contagem.veredito(0, ["70"], c, ignorado_reprova=True), "REPROVADA (válida; 1 ignorado)")
@@ -275,6 +287,13 @@ if cen == "interromper" and defeito:
     os.kill(os.getppid(), signal.SIGINT)
     time.sleep(5)
     sys.exit(1)
+if cen.startswith("sai") and defeito:  # a rodada não largou ou parou: sai3, sai11, sai12
+    codigo = int(cen[3:])
+    linha = {11: "NÃO LARGOU: VM não respondeu: podman ps -a (retrato antes) (prazo: 30 s estourado)",
+             12: "fim: LIMITE ESTOURADO (900 s; CPU mín. 100, mediana 100)"}.get(codigo, "NÃO LARGOU: outro dono")
+    with open(out / "runner.log", "a") as f:
+        f.write(f"10:00:00 {passo} {linha}\n")
+    sys.exit(codigo)
 nomeado, outro = "Ns.Classe.CasoNomeado", "Ns.Classe.Outro"
 if cen == "normal":
     rs = [(nomeado, "Failed" if defeito else "Passed"), (outro, "Passed")]
@@ -378,6 +397,25 @@ class Guarda(Temp):
         self.assertIn("revertido, 0/3 válidas verdes", self.log())
 
 
+    def assertParou(self, p, codigo: int, texto: str):
+        self.assertEqual(p.returncode, codigo, p.stdout + p.stderr)
+        self.assertIn(f"PARADA d1: {texto}", self.log())
+        self.assertIn(f"sem veredito, saída {codigo}", self.log())
+        self.assertRestaurado()
+        self.assertFalse((self.saida / "d1" / "revertido-r1").exists(), "a fase revertida não pode rodar")
+        self.assertNotIn("RESULTADO", self.log())
+
+    def test_guarda_outro_dono_sai_3(self):
+        self.assertParou(self.guarda("sai3"), 3, "a VM tem contêiner de outro dono")
+
+    def test_guarda_vm_nao_respondeu_sai_11(self):
+        self.assertParou(self.guarda("sai11"), 11, "VM não respondeu (filt-inbox NÃO LARGOU: VM não respondeu: "
+                                                   "podman ps -a (retrato antes) (prazo: 30 s estourado))")
+
+    def test_guarda_limite_sai_12(self):
+        self.assertParou(self.guarda("sai12"), 12, "suíte estourou o limite (filt-inbox fim: LIMITE ESTOURADO")
+
+
 class Compare(Temp):
     def comparar(self, a, b) -> str:
         (self.tmp / "a.trx").write_text(trx(a))
@@ -479,6 +517,315 @@ class Serie(unittest.TestCase):
     def test_serie_alternancia(self):
         self.assertEqual([serie.ordem(k, False) for k in (1, 2, 3)], ["cb", "bc", "cb"])
         self.assertEqual(serie.ordem(2, True), "b")
+
+
+# ---- Executor que não responde e suíte que não termina (change tempo-limite-chamadas-vm, #393, design D6) ----
+
+PODMAN_FALSO = r'''#!/usr/bin/env python3
+"""podman falso: grava o PID de cada processo que cria em $FALSO_DIR/pids. Regras em FALSO_TRAVA e FALSO_FALHA,
+"chave[:n],...": a chamada n (ou toda, sem n) daquela chave dorme 300 s ou sai com 125. Chaves: ssh-relogio, ssh-date,
+ssh-free, ps-a, ps, events (no events, travar é ignorar o TERM)."""
+import os, signal, subprocess, sys, time
+from pathlib import Path
+d = Path(os.environ["FALSO_DIR"]); a = sys.argv[1:]
+def pid(p):
+    with open(d / "pids", "a") as f:
+        f.write(f"{p}\n")
+if a[:2] == ["machine", "inspect"]:
+    print(d / "falso.sock"); sys.exit(0)
+if a[:2] == ["machine", "ssh"]:
+    cmd = " ".join(a[2:])
+    chave = "ssh-relogio" if "sudo date" in cmd else "ssh-date" if cmd.startswith("date") else "ssh-free"
+elif a[:1] == ["ps"]:
+    chave = "ps-a" if "-a" in a else "ps"
+elif a[:1] == ["events"]:
+    chave = "events"
+else:
+    sys.exit(0)
+cont = d / f"n-{chave}"
+n = int(cont.read_text()) + 1 if cont.exists() else 1
+cont.write_text(str(n))
+def casa(var):
+    for regra in filter(None, os.environ.get(var, "").split(",")):
+        k, _, m = regra.partition(":")
+        if k == chave and (not m or int(m) == n):
+            return True
+    return False
+pid(os.getpid())
+if casa("FALSO_FALHA"):
+    print(f"Error: falso {chave}", file=sys.stderr); sys.exit(125)
+if chave == "events":
+    if casa("FALSO_TRAVA"):
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    time.sleep(300); sys.exit(0)
+if casa("FALSO_TRAVA"):
+    if chave.startswith("ssh"):  # o ssh de verdade é filho do podman machine ssh
+        filho = subprocess.Popen(["sleep", "300"]); pid(filho.pid); filho.wait()
+    else:
+        time.sleep(300)
+    sys.exit(0)
+if chave == "ssh-free":
+    print("Mem: 5909 972 2276")
+elif chave == "ssh-date":
+    print(time.strftime("%H:%M:%S", time.gmtime()))
+sys.exit(0)
+'''
+
+PMSET_FALSO = '#!/bin/sh\nprintf "\\tCPU_Speed_Limit \\t= 100\\n"\n'
+
+CASO_FALSO = '''import os, time, unittest
+class Falso(unittest.TestCase):
+    def test_falso(self):
+        with open(os.path.join(os.environ["FALSO_DIR"], "pids"), "a") as f:
+            f.write(f"{os.getpid()}\\n")
+        if os.environ.get("FALSO_SUITE_DORME"):
+            time.sleep(300)
+        self.assertFalse(os.environ.get("FALSO_SUITE_FALHA"), "falha pedida")
+'''
+
+PRAZO_DO_TESTE = 20  # o prazo da VM (2 s) mais o fim do passo; o caso nunca espera mais que isto
+
+
+def vivo(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    st = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return bool(st) and not st.startswith("Z")
+
+
+class Falsos(Temp):
+    """Um podman e um pmset falsos no PATH, um worktree com um caso trivial, prazos curtos, e prazo próprio em toda
+    chamada a roteiro: o caso nunca trava, nem com o prazo removido do vm.py (o guarda g1 da D7)."""
+
+    def setUp(self):
+        super().setUp()
+        self.falso = self.tmp / "falso"
+        bin_ = self.tmp / "bin"
+        for d in (self.falso, bin_):
+            d.mkdir()
+        for nome, texto in (("podman", PODMAN_FALSO), ("pmset", PMSET_FALSO)):
+            (bin_ / nome).write_text(texto)
+            (bin_ / nome).chmod(0o755)
+        self.wt = self.tmp / "wt"
+        (self.wt / "scripts" / "tests").mkdir(parents=True)
+        (self.wt / "scripts" / "tests" / "test_falso.py").write_text(CASO_FALSO)
+        subprocess.run(["git", "init", "-q", str(self.wt)], check=True)
+        self.saida = self.tmp / "saida"
+        self.env.update(PATH=f"{bin_}{os.pathsep}{os.environ['PATH']}", FALSO_DIR=str(self.falso), LOAD_MAX="1000",
+                        AMOSTRA="1", MEDICAO_PRAZO_VM="2", MEDICAO_PRAZO_EVENTS="2")
+        for v in ("FALSO_TRAVA", "FALSO_FALHA", "FALSO_SUITE_DORME", "FALSO_SUITE_FALHA", "MEDICAO_LIMITE_SUITE"):
+            self.env.pop(v, None)
+
+    def tearDown(self):
+        for p in self.pids():
+            try:
+                os.kill(p, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+        super().tearDown()
+
+    def pids(self) -> list[int]:
+        f = self.falso / "pids"
+        return [int(x) for x in f.read_text().split()] if f.exists() else []
+
+    def roda(self, roteiro: str, *args: str, **env: str) -> subprocess.CompletedProcess:
+        cmd = [str(MED / roteiro), *args]
+        p = subprocess.Popen(cmd, env=dict(self.env, **env), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             text=True, start_new_session=True)
+        try:
+            out, err = p.communicate(timeout=PRAZO_DO_TESTE)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.communicate()
+            self.fail(f"travou: {roteiro} não terminou em {PRAZO_DO_TESTE} s")
+        return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+    def assertSemOrfao(self):
+        fim = time.monotonic() + 3
+        while time.monotonic() < fim and any(vivo(p) for p in self.pids()):
+            time.sleep(0.1)
+        self.assertEqual([p for p in self.pids() if vivo(p)], [], "processo do podman falso ou da suíte ficou vivo")
+
+    def estado(self, passo: str = "scripts") -> list[str]:
+        return (self.saida / f"{passo}-estado.txt").read_text().strip().splitlines()
+
+    def runner(self) -> str:
+        return (self.saida / "runner.log").read_text()
+
+
+class VmNaoResponde(Falsos):
+    def test_ssh_do_relogio_nao_responde(self):
+        p = self.roda("suite.sh", str(self.wt), str(self.saida), "scripts", FALSO_TRAVA="ssh-relogio")
+        self.assertEqual(p.returncode, 11, p.stderr)
+        e = self.estado()
+        self.assertIn("VM não respondeu: acerto do relógio da VM (prazo: 2 s estourado)", e)
+        self.assertEqual(e[-1], "VM NÃO RESPONDEU (prazo, acerto do relógio da VM)")
+        self.assertNotIn("APROVADA", "\n".join(e))
+        self.assertFalse((self.saida / "scripts.log").exists(), "a suíte não pode rodar com a VM parada")
+        self.assertGreaterEqual(len(self.pids()), 2, "o podman falso e o filho dele")
+        self.assertSemOrfao()
+
+    def test_ssh_com_erro(self):
+        p = self.roda("suite.sh", str(self.wt), str(self.saida), "scripts", FALSO_FALHA="ssh-date")
+        self.assertEqual(p.returncode, 11, p.stderr)
+        self.assertEqual(self.estado()[-1], "VM NÃO RESPONDEU (erro, podman machine ssh date)")
+        self.assertIn("VM não respondeu: podman machine ssh date (erro: saiu com 125)", self.estado())
+
+    def test_podman_events_ignora_o_term(self):
+        p = self.roda("suite.sh", str(self.wt), str(self.saida), "scripts", FALSO_TRAVA="events")
+        self.assertEqual(p.returncode, 11, p.stderr)
+        e = self.estado()
+        self.assertIn("VM não respondeu: encerramento do podman events (prazo: não encerrou em 2 s com TERM; "
+                      "encerrado com KILL)", e)
+        self.assertEqual(e[-1], "VM NÃO RESPONDEU (prazo, encerramento do podman events); a suíte deu exit 0, "
+                                "1/1 aprovados")
+        self.assertSemOrfao()
+
+    def test_caminho_normal(self):
+        p = self.roda("suite.sh", str(self.wt), str(self.saida), "scripts")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        e = self.estado()
+        self.assertEqual(e[-1], "APROVADA")
+        self.assertTrue(any(ln.startswith("mac ") for ln in e))
+        self.assertEqual((self.saida / "scripts-vm.txt").read_text(), "")
+        self.assertSemOrfao()
+
+    def test_outro_dono_nao_responde(self):
+        # a primeira chamada ao ps -a é o retrato antes; a segunda, a conferência de outro dono
+        p = self.roda("rodada.sh", str(self.wt), str(self.saida), "scripts", FALSO_TRAVA="ps-a:2")
+        self.assertEqual(p.returncode, 11, p.stderr)
+        self.assertIn("scripts NÃO LARGOU: VM não respondeu: podman ps -a (outro dono) (prazo: 2 s estourado)",
+                      self.runner())
+        self.assertFalse((self.saida / "scripts-estado.txt").exists(), "o passo não pode largar")
+        self.assertSemOrfao()
+
+    def test_outro_dono_com_erro_nao_e_vm_vazia(self):
+        p = self.roda("rodada.sh", str(self.wt), str(self.saida), "scripts", FALSO_FALHA="ps-a:2")
+        self.assertEqual(p.returncode, 11, p.stderr)
+        self.assertIn("NÃO LARGOU: VM não respondeu: podman ps -a (outro dono) (erro: saiu com 125)", self.runner())
+        self.assertFalse((self.saida / "scripts-estado.txt").exists(), "um ps -a que falha não é VM vazia")
+
+    def test_retrato_depois_com_a_suite_verde(self):
+        p = self.roda("rodada.sh", str(self.wt), str(self.saida), "scripts", "scripts", FALSO_TRAVA="ssh-free:2")
+        self.assertEqual(p.returncode, 11, p.stderr)
+        r = self.runner()
+        self.assertIn("scripts retrato depois: VM não respondeu: podman machine ssh free -m (retrato depois) "
+                      "(prazo: 2 s estourado)", r)
+        self.assertEqual(r.count("scripts fim:"), 1, "a rodada não pode seguir para o passo seguinte")
+        self.assertSemOrfao()
+
+    def test_reprovacao_valida_prevalece_sobre_o_11(self):
+        p = self.roda("rodada.sh", str(self.wt), str(self.saida), "scripts", FALSO_TRAVA="ssh-free:2",
+                      FALSO_SUITE_FALHA="1")
+        self.assertEqual(p.returncode, 6, p.stderr)
+        self.assertIn("retrato depois: VM não respondeu", self.runner())
+        self.assertEqual(self.estado()[-1], "REPROVADA (válida)")
+
+    def test_prazo_invalido(self):
+        alvo = self.tmp / "rodou"
+        p = subprocess.run([sys.executable, "-B", str(MED / "vm.py"), "chamar", "x", "--", "touch", str(alvo)],
+                           env=dict(self.env, MEDICAO_PRAZO_VM="abc"), capture_output=True, text=True, timeout=10)
+        self.assertEqual(p.returncode, 2)
+        self.assertFalse(alvo.exists())
+
+
+class LimiteDaSuite(Falsos):
+    def test_suite_que_nao_termina(self):
+        p = self.roda("suite.sh", str(self.wt), str(self.saida), "scripts", FALSO_SUITE_DORME="1",
+                      MEDICAO_LIMITE_SUITE="3")
+        self.assertEqual(p.returncode, 12, p.stderr)
+        e = self.estado()
+        self.assertTrue(e[-1].startswith("LIMITE ESTOURADO (3 s; CPU mín. 100, mediana 100"), e[-1])
+        self.assertIn("LIMITE ESTOURADO: scripts (3 s)", e)
+        self.assertNotIn("APROVADA", "\n".join(e))
+        self.assertSemOrfao()
+
+    def test_rodada_nao_segue_depois_do_limite(self):
+        p = self.roda("rodada.sh", str(self.wt), str(self.saida), "scripts", "scripts", FALSO_SUITE_DORME="1",
+                      MEDICAO_LIMITE_SUITE="3")
+        self.assertEqual(p.returncode, 12, p.stderr)
+        self.assertEqual(self.runner().count("scripts fim: LIMITE ESTOURADO"), 1)
+        self.assertEqual(self.runner().count("scripts fim:"), 1, "a rodada não pode seguir para o passo seguinte")
+        self.assertSemOrfao()
+
+    def test_suite_sem_limite_e_recusada(self):
+        med = self.tmp / "med"
+        med.mkdir()
+        for nome in ("suite.sh", "contagem.py", "vm.py"):
+            shutil.copy2(MED / nome, med / nome)
+        linhas = (MED / "limites-suite.txt").read_text().splitlines()
+        (med / "limites-suite.txt").write_text("\n".join(ln for ln in linhas if not ln.startswith("scripts ")) + "\n")
+        p = subprocess.run([str(med / "suite.sh"), str(self.wt), str(self.saida), "scripts"], env=self.env,
+                           capture_output=True, text=True, timeout=PRAZO_DO_TESTE)
+        self.assertEqual(p.returncode, 2, p.stderr)
+        self.assertIn("a suíte scripts não tem limite", p.stderr)
+        self.assertFalse(self.saida.exists())
+
+    def test_limites_cobrem_todas_as_suites_com_origem(self):
+        texto = (MED / "suite.sh").read_text()
+        mapa = re.search(r"^P=\((.*?)\)$", texto, re.M | re.S).group(1)
+        suites = re.findall(r"^\s*(?:P=\()?([\w-]+) \S+\.csproj", mapa, re.M)
+        suites += re.search(r"^OUTROS=\((.*)\)$", texto, re.M).group(1).split()
+        self.assertEqual(len(suites), 12, suites)
+        linhas = {ln.split()[0]: ln.split(None, 4) for ln in (MED / "limites-suite.txt").read_text().splitlines()
+                  if ln.strip() and not ln.startswith("#")}
+        self.assertEqual(sorted(linhas), sorted(suites))
+        for s, (_, limite, maximo, n, origem) in linhas.items():
+            with self.subTest(suite=s):
+                self.assertEqual(int(limite), max(600, 60 * math.ceil(5 * float(maximo) / 60)))
+                self.assertRegex(origem, r"-estado\.txt \(\d{4}-\d\d-\d\d, CPU \S+/\S+\)$")
+                self.assertGreater(int(n), 0)
+
+
+RODADA_FALSA = r'''#!/usr/bin/env python3
+import os, sys
+from pathlib import Path
+out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
+codigo = int(os.environ["FALSO_CODIGO"])
+linha = {11: "scripts NÃO LARGOU: VM não respondeu: podman ps -a (retrato antes) (prazo: 30 s estourado)",
+         12: "scripts fim: LIMITE ESTOURADO (600 s; CPU mín. 100, mediana 100)"}[codigo]
+(out / "runner.log").write_text(f"10:00:00 {linha}\n")
+sys.exit(codigo)
+'''
+
+
+class SerieParada(Temp):
+    """O serie.py copiado ao lado de um rodada.sh falso: ele usa sempre o rodada.sh vizinho."""
+
+    def serie(self, codigo: int) -> tuple[subprocess.CompletedProcess, str]:
+        med = self.tmp / "med"
+        med.mkdir()
+        shutil.copy2(MED / "serie.py", med / "serie.py")
+        (med / "rodada.sh").write_text(RODADA_FALSA)
+        (med / "rodada.sh").chmod(0o755)
+        wt = self.tmp / "wt"
+        wt.mkdir()
+        (wt / "a.txt").write_text("a\n")
+        for c in (["init", "-q"], ["add", "a.txt"], ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "commit",
+                                                      "-q", "-m", "a"]):
+            subprocess.run(["git", "-C", str(wt), *c], check=True)
+        saida = self.tmp / "saida"
+        p = subprocess.run([sys.executable, "-B", str(med / "serie.py"), "--baseline", str(wt), "--base", "HEAD",
+                            "--suites", "scripts", "--saida", str(saida), "--cpu-min", "100", "--minimo", "1",
+                            "--so-baseline"], env=dict(self.env, FALSO_CODIGO=str(codigo)), capture_output=True,
+                           text=True, timeout=PRAZO_DO_TESTE)
+        return p, (saida / "serie.log").read_text()
+
+    def test_serie_para_com_11(self):
+        p, log = self.serie(11)
+        self.assertEqual(p.returncode, 11, p.stderr)
+        self.assertIn("PARADA b1: VM não respondeu (scripts NÃO LARGOU: VM não respondeu: podman ps -a (retrato "
+                      "antes) (prazo: 30 s estourado))", log)
+        self.assertFalse((self.tmp / "saida" / "rodadas.jsonl").exists(), "a rodada não conta")
+
+    def test_serie_para_com_12(self):
+        p, log = self.serie(12)
+        self.assertEqual(p.returncode, 12, p.stderr)
+        self.assertIn("PARADA b1: suíte estourou o limite (scripts fim: LIMITE ESTOURADO", log)
 
 
 if __name__ == "__main__":

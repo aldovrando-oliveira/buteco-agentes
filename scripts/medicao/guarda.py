@@ -29,7 +29,9 @@ e todo resultado dos casos nomeados Passed. Caso nomeado ausente do resultado é
 Rodada VAZIA (nenhum caso executado) não conta como "pegou" nem como verde.
 
 Sai com 0 quando provado (3 de 3 válidas pegaram, 3 de 3 válidas revertidas verdes, sem erro), 1 quando não, 2 quando
-a tabela ou os trechos não conferem.
+a tabela ou os trechos não conferem. Sem veredito, sai com o código da rodada que não largou ou parou: 3 (a VM tem
+contêiner de outro dono), 11 (a VM não respondeu) ou 12 (a suíte estourou o limite) (change tempo-limite-chamadas-vm,
+#393). Nos três, o arquivo é restaurado antes, o motivo vai para o log com PARADA, e a fase seguinte não roda.
 """
 
 from __future__ import annotations
@@ -122,6 +124,26 @@ def verde(r: dict) -> bool:
             and all(set(os_) == {"Passed"} for os_ in r["por_caso"].values()))
 
 
+class Parada(Exception):
+    """A rodada não largou ou parou sem veredito: o guarda sai com o código dela (3, 11 ou 12)."""
+
+    def __init__(self, codigo: int, motivo: str):
+        super().__init__(motivo)
+        self.codigo, self.motivo = codigo, motivo
+
+
+PARADAS = {11: ("VM não respondeu", re.compile(r"VM n(ão|ÃO) RESPONDEU", re.I)),
+           12: ("suíte estourou o limite", re.compile(r"LIMITE ESTOURADO"))}
+
+
+def motivo_da_parada(out: Path, rc: int) -> str:
+    try:
+        linhas = [ln for ln in (out / "runner.log").read_text(encoding="utf-8").splitlines() if PARADAS[rc][1].search(ln)]
+    except OSError:
+        linhas = []
+    return linhas[-1].split(" ", 1)[1] if linhas and " " in linhas[-1] else "sem linha no runner.log"
+
+
 def executor_rodada() -> str:
     return os.environ.get("MEDICAO_RODADA") or str(AQUI / "rodada.sh")
 
@@ -132,7 +154,9 @@ def passo(wt: Path, out: Path, nome: str, filtro: str | None = None) -> None:
         env["FILTRO"] = filtro
     rc = subprocess.run([executor_rodada(), str(wt), str(out), nome], env=env).returncode
     if rc == 3:
-        raise SystemExit(f"a VM tem contêiner de outro dono: a rodada não largou ({out})")
+        raise Parada(3, f"a VM tem contêiner de outro dono: a rodada não largou ({out})")
+    if rc in PARADAS:
+        raise Parada(rc, f"{PARADAS[rc][0]} ({motivo_da_parada(out, rc)}) em {out}")
 
 
 def rodada(wt: Path, out: Path, d: dict) -> dict:
@@ -230,12 +254,16 @@ def main(argv: list[str]) -> int:
              f"({len(diff.splitlines())} linhas)")
 
     try:
-        com = fase(wt, out, d, "defeito")
-    finally:
-        restaurar(p, copia, original, out, rel)
-    depois = subprocess.run(["git", "-C", str(wt), "diff", "--", rel], capture_output=True, text=True).stdout
-    log(out, f"diff do arquivo contra o HEAD igual ao de antes do defeito: {'sim' if depois == antes else 'NÃO'}")
-    sem = fase(wt, out, d, "revertido")
+        try:
+            com = fase(wt, out, d, "defeito")
+        finally:
+            restaurar(p, copia, original, out, rel)
+        depois = subprocess.run(["git", "-C", str(wt), "diff", "--", rel], capture_output=True, text=True).stdout
+        log(out, f"diff do arquivo contra o HEAD igual ao de antes do defeito: {'sim' if depois == antes else 'NÃO'}")
+        sem = fase(wt, out, d, "revertido")
+    except Parada as e:
+        log(out, f"PARADA {gid}: {e.motivo}; sem veredito, saída {e.codigo}")
+        return e.codigo
 
     rep = sum(pegou(r) for r in com)
     ver = sum(verde(r) for r in sem)

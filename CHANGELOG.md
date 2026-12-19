@@ -42,6 +42,13 @@ o versionamento segue
   - **O card A2A sem o RabbitMQ:** a `AgentCardEndpointTests` sobe só o Postgres, e a URL esperada vem da url pública.
     A suíte do `apps/api` sobe um RabbitMQ a menos (2 → 1).
   - **Fica:** a `AgentCardSecuritySchemeTests`, por decisão do dono.
+- **Prazo em toda chamada à VM e limite largo por suíte nos roteiros de medição** (#393, parte da #357).
+  - Toda chamada à VM do Podman tem prazo de 30 s, pelo `scripts/medicao/vm.py`. Estourado ou com erro, o passo sai com
+    11, "VM não respondeu", nunca `APROVADA`, e a rodada, a série e o guarda param com o motivo.
+  - Cada suíte tem um limite largo (5× o máximo medido, piso de 10 min) em `scripts/medicao/limites-suite.txt`. Morta
+    por ele, sai com 12, `LIMITE ESTOURADO`.
+  - A precedência passa a 6, 7, 12, 9, 10, 11, 8. O `guarda.py` sai com 3 com contêiner de outro dono, como diz a
+    tabela.
 - **Os três guardas fracos e o caso do debounce que travava** (#387, F4c2 da #357). Só testes, sem mudança de produção.
   - A corrida das duas varreduras de indexação passa a ser forçada.
   - O caso da parada com duas execuções em voo roda sem o reset de sessão do pool.

@@ -21,7 +21,10 @@ Códigos de saída do veredito, um por resultado, para a F4d separar a suíte qu
   8  INCONCLUSIVA
   9  VAZIA: nenhum caso executado
   10 build falhou (só no suite.sh)
-Precedência no `pior` (o suite.sh e o rodada.sh saem com ela): 6, 7, 9, 10, 8; um código fora da tabela vem antes de todos.
+  11 VM não respondeu: uma chamada à VM estourou o prazo ou saiu com erro (vm.py; suite.sh, rodada.sh, serie.py, guarda.py)
+  12 LIMITE ESTOURADO: a suíte foi morta pelo limite de scripts/medicao/limites-suite.txt (vm.py suite; idem)
+Precedência no `pior` (o suite.sh e o rodada.sh saem com ela): 6, 7, 12, 9, 10, 11, 8; um código fora da tabela vem antes
+de todos. No mesmo passo vale a mesma ordem: 6, 7, 9, 10 e 12 prevalecem sobre o 11, e só 0 e 8 viram 11.
 
 Arquivo ausente ou ilegível conta como total 0, e o veredito é VAZIA: uma suíte que não deixou resultado nunca aprova.
 Só a biblioteca padrão.
@@ -37,7 +40,8 @@ from typing import NamedTuple
 
 NS_TRX = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
 TIPOS = ("trx", "junit", "unittest")
-SAIDAS = {"APROVADA": 0, "REPROVADA": 6, "IGNORADO": 7, "INCONCLUSIVA": 8, "VAZIA": 9, "BUILD": 10}
+SAIDAS = {"APROVADA": 0, "REPROVADA": 6, "IGNORADO": 7, "INCONCLUSIVA": 8, "VAZIA": 9, "BUILD": 10, "VM": 11,
+          "LIMITE": 12}
 
 
 class Contagem(NamedTuple):
@@ -178,7 +182,7 @@ def aprovada(rotulo: str) -> bool:
     return rotulo.split(" (")[0] == "APROVADA"
 
 
-PRECEDENCIA = (6, 7, 9, 10, 8)
+PRECEDENCIA = (6, 7, 12, 9, 10, 11, 8)
 
 
 def saida(rotulo: str, exit_code: int) -> int:
