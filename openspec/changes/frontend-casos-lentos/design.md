@@ -259,6 +259,157 @@ Hoje o Vitest usa o padrão de processos: núcleos menos 1, ou seja 11 numa máq
 - **Quando muda:** só se um valor reduzir a razão sem alongar a suíte. Nesse caso, a mudança é proposta ao dono com a
   medida, antes de fixar o `testTimeout`.
 
+### D10. O guarda no frontend pelo `guarda.py` (acrescentado no apply)
+
+O `guarda.py` só rodava suítes .NET: o `filt-` e o `build-` do `suite.sh` não existiam para o frontend. Os guardas
+desta change passam pelo `guarda.py`, por decisão do dono. Para isso, três mudanças:
+- **O `suite.sh`:** aceita o passo `filt-frontend`, que roda o Vitest só nos arquivos de teste do `FILTRO` (relativos a
+  `apps/frontend`). O `build-frontend` continua recusado.
+- **O `guarda.py`:** com a suíte `frontend`, não roda build e lê o JUnit (`filt-frontend.junit.xml`).
+- **O nome do caso no JUnit:** é `<arquivo> > <describe> > <caso>`. O caso da tabela casa com o começo do último
+  segmento, inclusive com parênteses no nome.
+
+Os testes ficam no `scripts/tests/test_medicao.py`:
+- o `filt-frontend` passa só os arquivos do filtro;
+- o `build-frontend` continua recusado;
+- o guarda do frontend não roda build e lê o JUnit;
+- o .NET continua com build;
+- o `casa()` com nomes do JUnit.
+
+## Medidas do apply
+
+### D6 reproduzido (tarefa 1.3)
+
+**O mecanismo** (Mantine 9, `@mantine/hooks`, `use-collapse.mjs`):
+- ao expandir, o `aria-hidden` cai na hora;
+- o `display: none` dos estilos de recolhido só sai no `requestAnimationFrame` seguinte;
+- a resposta do dublê chega antes desse quadro quando a CPU está estrangulada;
+- o `getByText` acha o texto, porque não filtra a acessibilidade, e o `getByRole` não acha o botão.
+
+**A reprodução:** o `requestAnimationFrame` atrasado em 500 ms, só nesse caso.
+
+| Com o atraso | Resultado |
+|---|---|
+| `getByRole` (o caso antigo) | reprovou 3/3 com a mensagem da baseline: `Unable to find an accessible element with the role "button" and name "Tentar novamente"`, em 395 a 411 ms |
+| `findByRole` | aprovou 3/3 |
+
+- **O que ficou guardado:** o diff da reprodução, em `~/.cache/buteco-agents/frontend-casos-lentos/repro-d6/`. O
+  arquivo foi restaurado, com o `shasum` conferido.
+- **A correção:** `await linhaA.findByRole(...)`, na linha 319.
+- **O guarda g-d6:** o botão sem o `onClick`, provado.
+
+### D8: as transições desligadas num lugar só (tarefa 1.2)
+
+- **Por que o reduced motion:** o `env="test"` do Mantine 9 só desliga a `Transition` e o portal, e não o `Collapse`.
+  Desligar as duas exige o `theme.respectReducedMotion` com a mídia `prefers-reduced-motion: reduce`.
+- **Onde ficou:** no `src/test/setup.ts`, num lugar só:
+  - um `vi.mock('../theme')` acrescenta `respectReducedMotion: true` ao tema, só na suíte;
+  - o `matchMedia` falso responde à mídia `prefers-reduced-motion: reduce`;
+  - o `src/theme.ts` não muda.
+- **A prova de que pega:** o D6 com o rAF atrasado e o `getByRole` antigo aprova 3/3.
+- **O efeito, isolado** (CPU 100): pequeno, só nas esperas. A do `KnowledgeBaseCreatePage.sync` cai de 12,4 para 8,1 s,
+  e a do `HttpToolOperationEditPage` de 8,0 para 6,8 s.
+- **O efeito na suíte** (`d8-suite`, a mesma CPU mínima 32 da baseline):
+  - 3500/3500, 0 ignorados, APROVADA;
+  - a soma dos casos cai de 2.040 para 1.745 s;
+  - os casos acima de 7,5 s caem de 23 para 16, e os acima de 10 s de 13 para 7;
+  - o maior caso cai de 15,15 s (estourou) para 13,01 s.
+- **Nenhuma asserção mudou,** então a L3 por arquivo saiu das correções.
+
+### As alavancas por arquivo (tarefas 3.1 a 3.14)
+
+**L1: colar em vez de digitar**, pelo `rascunhos/cola.py`, com o auxiliar `typeIn` (clique e colagem) em cada arquivo:
+
+| Arquivo | Trocas |
+|---|---|
+| `McpServerForm` | 88 |
+| `KnowledgeBaseForm` | 15 |
+| `McpServerEditPage` | 10 |
+| `HttpToolCreatePage` | 9 |
+| `ChannelForm` | 8 |
+| `HttpToolEditPage` | 6 |
+| `ChannelCreatePage` | 5 |
+| `AgentForm` | 4 |
+| `InviteLinkPanel` | 3 |
+| `AgentCreatePage` | 3 |
+| `KnowledgeBaseCreatePage.sync` | 2 |
+
+**Ficaram com `type`:**
+- o `McpServerForm › a prévia acompanha o nome do header digitado, e sem nome mostra o marcador`, que afirma o
+  acompanhamento entre partes digitadas;
+- os 5 casos do `KnowledgeBaseForm` que leem o contador (`description-char-count`), por decisão do dono:
+  - `avisa sobre descrição curta sem bloquear o salvamento`;
+  - `não avisa quando a descrição passa do limite curto`;
+  - `o sinal de descrição curta não afirma nada…`;
+  - `descrição acima do piso não recebe selo de aprovação`;
+  - `não emite veredito de generalidade…`.
+
+**L2 (#226):**
+- **O que mudou:** a `QueryClient` de teste ficou com `retryDelay: 0`, e os prazos próprios de 12 s e de 20 s saíram.
+- **As tentativas continuam:** uma asserção temporária contou 4 `GET /knowledge-bases` (a original e as três novas
+  tentativas). O arquivo foi restaurado.
+
+**L4 (`delay: null`), medida e descartada:** sem ganho no `HttpToolOperationCreatePage` (12,5 → 11,9 s), no
+`HttpToolOperationEditPage` (10,7 → 11,9 s) nem no `curationReachesAgentForm` (1,4 → 1,4 s).
+
+**Antes e depois, isolado** (CPU 100; o total do arquivo e o maior caso; `perfil` → `perfil-l12`):
+
+| Arquivo | Total (s) | Maior caso (s) |
+|---|---|---|
+| `McpServerForm` | 53,4 → 15,7 | 2,22 → 0,51 |
+| `KnowledgeBaseCreatePage.sync` (#226) | 38,9 → 13,2 | 7,25 → 0,69 |
+| `HttpToolOperationCreatePage` | 15,1 → 12,5 | 1,79 → 1,46 |
+| `HttpToolOperationEditPage` | 15,0 → 10,7 | 0,94 → 0,60 |
+| `KnowledgeBaseForm` | 10,3 → 4,4 | 1,38 → 1,03 |
+| `McpServerEditPage` | 8,8 → 3,3 | 0,98 → 0,40 |
+| `HttpToolCreatePage` | 7,1 → 2,3 | 2,24 → 0,57 |
+| `HttpToolEditPage` | 6,0 → 2,4 | 0,84 → 0,38 |
+| `ChannelCreatePage` | 5,8 → 2,8 | 1,59 → 0,87 |
+| `InviteLinkPanel` | 5,6 → 2,9 | 1,15 → 0,83 |
+| `AgentCreatePage` | 3,7 → 1,9 | 1,47 → 0,80 |
+| `AgentForm` | 3,4 → 2,2 | 1,45 → 0,63 |
+| `ChannelForm` | 3,1 → 1,8 | 1,54 → 0,65 |
+| `curationReachesAgentForm` | 1,6 → 1,4 | 1,64 → 1,38 |
+| `AgentToolsTab.httpTools` | — → 3,9 | — → 0,28 |
+
+### O `HttpToolOperationCreatePage`: o custo restante está em produção (parado, decisão do dono)
+
+Depois do D8, o arquivo segue com 12,5 s isolado e o maior caso com 1,46 s. As medidas:
+- **O perfil:** `click` 47% (166 cliques, 42 a 45 ms cada) e `paste` 18% (85 colagens, 31 ms cada). Uma colagem é um
+  evento só, e mesmo assim custa 31 ms.
+- **O `pointerEventsCheck: 0`,** como diagnóstico e sem ser adotado: não muda nada (42 ms por clique, 14,9 s no total).
+  O custo não é do `user-event`.
+- **O `Profiler` do React** em volta da página, numa cópia temporária do `renderAt`, restaurada depois:
+  - 512 commits nos 26 casos, com 5,8 s de renderização da própria página;
+  - até 65 ms por commit;
+  - o pior caso (`a ordem da árvore no corpo da prévia…`) tem 45 commits e 759 ms de render.
+
+O resto do tempo é trabalho de DOM disparado por essas renderizações. Pelo D2, a change parou neste arquivo e levou a
+medida ao dono.
+
+### D9: os processos paralelos (tarefa 4.0)
+
+A suíte inteira foi rodada pelo `suite.sh`, com `MEDICAO_FRONTEND_ARGS=--maxWorkers=N`, sobre a árvore com D8, L1, L2,
+D6 e o reporter. Foram duas séries, em ordens opostas: 11, 8, 6, 4 e depois 4, 6, 8, 11. Todas deram 3506/3506, 0
+ignorados, APROVADA. A razão suíte/sozinho é medida contra o `perfil-l12`, em 147 casos.
+
+| `maxWorkers` | Duração da suíte | CPU mín. / mediana | Maior caso | Soma dos casos | Casos > 3 s | Razão (mediana / p90 / máx.) |
+|---|---|---|---|---|---|---|
+| 11 (padrão, núcleos − 1) | 303 / 207 s | 39 / 51 e 53 / 100 | 9,65 s (`passwordChangeLogout`) / 4,90 s | 1.292 / 892 s | 37 / 6 | 4,4 / 7,6 / 14,3 e 3,1 / 3,8 / 5,0 |
+| 8 | 247 / 210 s | 41 / 67 e 51 / 100 | 3,68 / 3,69 s | 711 / 666 s | 3 / 3 | 2,4 / 3,0 / 4,0 e 2,3 / 3,0 / 4,4 |
+| 6 | 221 / 226 s | 44 / 65 e 44 / 58 | 3,38 / 3,67 s | 510 / 523 s | 1 / 1 | 1,7 / 2,1 / 2,6 e 1,6 / 2,1 / 2,7 |
+| 4 | 219 / 225 s | 53 / 100 e 53 / 100 | 2,10 / 1,93 s | 351 / 353 s | 0 / 0 | 1,2 / 1,5 / 2,1 e 1,2 / 1,5 / 2,3 |
+
+**O que a tabela mostra:**
+- **Com 11,** o resultado depende de quanto a CPU cai:
+  - com mínima 39, foram 303 s e um caso de 9,65 s;
+  - com mínima 53, foram 207 s e um caso de 4,90 s.
+- **Com 4,** as duas rodadas ficam iguais (219 e 225 s, maior caso de cerca de 2 s), e a CPU não passou de 53 para
+  baixo. Menos processos aquecem menos a máquina.
+- **A duração com 4** fica entre as duas de 11: mais curta que a de 303 s, e 9% mais longa que a de 207 s.
+
+A mudança do `maxWorkers` vai ao dono com esta medida antes de fixar o `testTimeout`, como ele decidiu.
+
 ### D7. Nomes e fechamento
 
 - **Nomes:** os casos da baseline continuam com o mesmo nome e o mesmo resultado. A comparação é por nome, sobre o

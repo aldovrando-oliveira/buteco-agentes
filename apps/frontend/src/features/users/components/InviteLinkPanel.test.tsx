@@ -11,6 +11,18 @@ import { formatLinkExpiry } from '../../auth/linkExpiry';
 // na memória da tela"; design.md D5). O token vai no fragmento do link, e nenhum pedaço dele
 // pode ficar em storage, endereço, `history.state` ou nos caches do TanStack Query.
 
+// Colar em vez de digitar (design.md da change frontend-casos-lentos, D2, L1): cada tecla renderiza o formulário
+// inteiro, e com a CPU estrangulada o caso passava do prazo. O caso que afirma o comportamento tecla a tecla
+// continua com `user.type`.
+async function typeIn(
+  user: ReturnType<typeof userEvent.setup>,
+  element: HTMLElement,
+  text: string,
+) {
+  await user.click(element);
+  await user.paste(text);
+}
+
 const TOKEN = LINK.split('#')[1];
 const CRIADO = {
   usuario: { ...CONVIDADA, id: 'u-marcos', nome: 'Marcos Lima', email: 'marcos@exemplo.test' },
@@ -37,11 +49,11 @@ async function criarConvite() {
   });
   const rendered = renderUsers();
   await user.click(await screen.findByRole('button', { name: 'Convidar usuário' }));
-  await user.type(screen.getByLabelText('Nome'), 'Marcos Lima');
-  await user.type(screen.getByLabelText('E-mail'), 'marcos@exemplo.test');
+  await typeIn(user, screen.getByLabelText('Nome'), 'Marcos Lima');
+  await typeIn(user, screen.getByLabelText('E-mail'), 'marcos@exemplo.test');
   // O papel é obrigatório desde a #184 (change papeis-no-painel): mudança de arranjo.
   await user.selectOptions(screen.getByLabelText('Papel'), 'operador');
-  await user.type(screen.getByLabelText('Sua senha'), 'minha-senha-certa');
+  await typeIn(user, screen.getByLabelText('Sua senha'), 'minha-senha-certa');
   await user.click(screen.getByRole('button', { name: 'Gerar convite' }));
   await screen.findByText(LINK);
   return { user, ...rendered };
@@ -49,8 +61,14 @@ async function criarConvite() {
 
 /** Tudo o que os dois caches guardam, serializado. */
 function caches(queryClient: ReturnType<typeof renderUsers>['queryClient']): string {
-  const queries = queryClient.getQueryCache().getAll().map((q) => q.state);
-  const mutations = queryClient.getMutationCache().getAll().map((m) => m.state);
+  const queries = queryClient
+    .getQueryCache()
+    .getAll()
+    .map((q) => q.state);
+  const mutations = queryClient
+    .getMutationCache()
+    .getAll()
+    .map((m) => m.state);
   return JSON.stringify({ queries, mutations });
 }
 
@@ -60,7 +78,9 @@ describe('Link do convite', () => {
 
     expect(screen.getByText('Link do convite')).toBeInTheDocument();
     const validade = screen.getByText(/Envie para a pessoa por e-mail/);
-    expect(validade).toHaveTextContent(`Vale até ${formatLinkExpiry(CRIADO.expiraEm)} e funciona uma única vez.`);
+    expect(validade).toHaveTextContent(
+      `Vale até ${formatLinkExpiry(CRIADO.expiraEm)} e funciona uma única vez.`,
+    );
     expect(screen.getByText(/O Buteco não mostra este link de novo/)).toBeInTheDocument();
   });
 
@@ -124,7 +144,9 @@ describe('Link do convite', () => {
 
     await user.click(screen.getByRole('button', { name: 'Gerar novo link para Joana Prado' }));
 
-    expect(screen.getByRole('form', { name: 'Gerar novo link para Joana Prado' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('form', { name: 'Gerar novo link para Joana Prado' }),
+    ).toBeInTheDocument();
     expect(container.innerHTML).not.toContain(TOKEN);
   });
 });

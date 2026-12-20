@@ -21,6 +21,18 @@ vi.mock('../api/providersApi', async (importOriginal) => {
   return { ...actual, listProviders: vi.fn() };
 });
 
+// Colar em vez de digitar (design.md da change frontend-casos-lentos, D2, L1): cada tecla renderiza o formulário
+// inteiro, e com a CPU estrangulada o caso passava do prazo. O caso que afirma o comportamento tecla a tecla
+// continua com `user.type`.
+async function typeIn(
+  user: ReturnType<typeof userEvent.setup>,
+  element: HTMLElement,
+  text: string,
+) {
+  await user.click(element);
+  await user.paste(text);
+}
+
 const navigateMock = vi.fn();
 vi.mock('react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router')>();
@@ -77,8 +89,8 @@ async function selectOption(
 
 async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByLabelText(/nome/i);
-  await user.type(screen.getByLabelText(/nome/i), createdAgent.name);
-  await user.type(screen.getByLabelText(/instruções/i), createdAgent.instructions);
+  await typeIn(user, screen.getByLabelText(/nome/i), createdAgent.name);
+  await typeIn(user, screen.getByLabelText(/instruções/i), createdAgent.instructions);
   await selectOption(user, /provedor/i, 'openai');
   await selectOption(user, /modelo/i, 'gpt-5.6-sol');
   await user.click(screen.getByRole('button', { name: /criar agente/i }));
@@ -150,7 +162,7 @@ describe('AgentCreatePage', () => {
     renderPage();
 
     await screen.findByLabelText(/nome/i);
-    await user.type(screen.getByLabelText(/nome/i), createdAgent.name);
+    await typeIn(user, screen.getByLabelText(/nome/i), createdAgent.name);
     await user.click(screen.getByRole('button', { name: /cancelar/i }));
 
     expect(navigateMock).toHaveBeenCalledWith('/agents');

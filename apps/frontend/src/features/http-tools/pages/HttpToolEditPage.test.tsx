@@ -31,6 +31,18 @@ vi.mock('../api/httpToolOperationsApi', async (importOriginal) => {
   return { ...actual, listHttpToolOperations: vi.fn() };
 });
 
+// Colar em vez de digitar (design.md da change frontend-casos-lentos, D2, L1): cada tecla renderiza o formulário
+// inteiro, e com a CPU estrangulada o caso passava do prazo. O caso que afirma o comportamento tecla a tecla
+// continua com `user.type`.
+async function typeIn(
+  user: ReturnType<typeof userEvent.setup>,
+  element: HTMLElement,
+  text: string,
+) {
+  await user.click(element);
+  await user.paste(text);
+}
+
 const navigateMock = vi.fn();
 vi.mock('react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router')>();
@@ -113,7 +125,7 @@ describe('HttpToolEditPage, Operador', () => {
     ).toBeInTheDocument();
     expect(updateHttpTool).not.toHaveBeenCalled();
 
-    await user.type(screen.getByLabelText(/Credencial/), 'token-novo');
+    await typeIn(user, screen.getByLabelText(/Credencial/), 'token-novo');
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 
     await waitFor(() =>
@@ -135,7 +147,7 @@ describe('HttpToolEditPage, Operador', () => {
 
     const clientId = await screen.findByLabelText(/Client ID/);
     await user.clear(clientId);
-    await user.type(clientId, 'cliente-2');
+    await typeIn(user, clientId, 'cliente-2');
 
     expect(screen.getByTestId('url-change-warning')).toHaveTextContent(
       'Mudou o client id. Informe o client secret de novo: o secret salvo não é reaproveitado com outra URL base, outra URL de token ou outro cliente. Sem o secret, um Admin pode fazer esta troca mantendo o salvo.',
@@ -165,9 +177,11 @@ describe('HttpToolEditPage, Operador', () => {
     const user = userEvent.setup();
     renderEdit(OAUTH_TOOL);
 
-    await user.type(await screen.findByLabelText(/Client secret/), 'secret-digitado');
+    await typeIn(user, await screen.findByLabelText(/Client secret/), 'secret-digitado');
     expect(
-      screen.getByText('O teste usa a configuração salva. Salve as alterações para testar com elas.'),
+      screen.getByText(
+        'O teste usa a configuração salva. Salve as alterações para testar com elas.',
+      ),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Testar conexão' }));
 
@@ -184,7 +198,7 @@ describe('HttpToolEditPage, Admin', () => {
     const user = userEvent.setup();
     const baseUrl = await screen.findByLabelText(/URL base/);
     await user.clear(baseUrl);
-    await user.type(baseUrl, value);
+    await typeIn(user, baseUrl, value);
     return user;
   }
 
@@ -217,7 +231,7 @@ describe('HttpToolEditPage, Admin', () => {
     vi.mocked(listHttpToolOperations).mockResolvedValue([op('o1', [true])]);
     renderEdit(BEARER_TOOL);
     const user = userEvent.setup();
-    await user.type(await screen.findByLabelText(/URL base/), ' ');
+    await typeIn(user, await screen.findByLabelText(/URL base/), ' ');
     await waitFor(() => expect(listHttpToolOperations).toHaveBeenCalled());
 
     expect(screen.queryByTestId('secret-operations-warning')).not.toBeInTheDocument();
@@ -278,7 +292,7 @@ describe('HttpToolEditPage, Admin', () => {
     renderEdit(OAUTH_TOOL);
     const tokenUrl = await screen.findByLabelText(/URL de token/);
     await user.clear(tokenUrl);
-    await user.type(tokenUrl, 'https://auth2.exemplo.test/token');
+    await typeIn(user, tokenUrl, 'https://auth2.exemplo.test/token');
 
     expect(screen.getByRole('button', { name: 'Testar conexão' })).toBeDisabled();
     expect(

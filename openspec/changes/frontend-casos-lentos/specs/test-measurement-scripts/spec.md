@@ -14,3 +14,16 @@ SHALL rodar como antes, e a linha SHALL dizer que o reporter não existe ali.
 - **WHEN** o passo `frontend` roda num worktree sem o reporter
 - **THEN** a suíte roda com os reporters de antes, o veredito não muda, e a linha diz `lentos: sem o reporter neste
   worktree`
+
+### Requirement: O guarda roda no frontend
+O `suite.sh` SHALL aceitar o passo `filt-frontend`, que roda o Vitest só nos arquivos de teste do `FILTRO`. O
+`guarda.py` SHALL rodar um defeito com a suíte `frontend` sem build, lendo o JUnit. Um caso da tabela SHALL casar com o
+começo do último segmento do nome do JUnit (`<arquivo> > <describe> > <caso>`).
+
+#### Scenario: Guarda do frontend
+- **WHEN** a tabela do guarda tem um defeito com a suíte `frontend` e o arquivo de teste no `filtro`
+- **THEN** cada rodada roda só aquele arquivo, nenhum build é chamado, e o veredito sai dos casos nomeados no JUnit
+
+#### Scenario: Build do frontend
+- **WHEN** o `suite.sh` recebe o passo `build-frontend`
+- **THEN** sai com 2, nomeando o passo

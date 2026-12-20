@@ -48,5 +48,8 @@ export default defineConfig({
     // Precisa ser maior que o asyncUtilTimeout do setup: um teste que espera
     // 5s por um dropdown não pode ser cortado pelo prazo do próprio teste.
     testTimeout: 15000,
+    // O relatório dos casos mais lentos de cada rodada, ao lado do padrão (#226; design.md da change
+    // frontend-casos-lentos, D4).
+    reporters: ['default', './src/test/slowestCasesReporter.ts'],
   },
 });

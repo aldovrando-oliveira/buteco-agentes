@@ -23,6 +23,18 @@ import type { ConnectorFolder } from '../types/connectors';
 
 // O cliente do apps/api cai no default de dev quando VITE_API_BASE_URL não existe,
 // que é o caso da suíte (knowledgeBasesApi.ts).
+// Colar em vez de digitar (design.md da change frontend-casos-lentos, D2, L1): cada tecla renderiza o formulário
+// inteiro, e com a CPU estrangulada o caso passava do prazo. O caso que afirma o comportamento tecla a tecla
+// continua com `user.type`.
+async function typeIn(
+  user: ReturnType<typeof userEvent.setup>,
+  element: HTMLElement,
+  text: string,
+) {
+  await user.click(element);
+  await user.paste(text);
+}
+
 const API = 'http://localhost:5017';
 const CONNECTORS = 'http://conectores.test';
 const EMAIL = 'buteco-sync@projeto.iam.gserviceaccount.com';
@@ -167,7 +179,9 @@ function apiCalls(calls: Call[]) {
 }
 
 function renderPage() {
-  const queryClient = new QueryClient();
+  // As novas tentativas padrão do React Query continuam (três), sem a espera crescente entre elas (1 + 2 + 4 s em
+  // relógio real, a causa da #226; design.md da change frontend-casos-lentos, D2, L2).
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
   const router = createMemoryRouter(
     [
       { path: '/knowledge-bases/new', element: <KnowledgeBaseCreatePage /> },
@@ -188,8 +202,8 @@ function renderPage() {
 }
 
 async function fill(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText(/Nome/), NAME);
-  await user.type(screen.getByLabelText(/Descrição/), DESCRIPTION);
+  await typeIn(user, screen.getByLabelText(/Nome/), NAME);
+  await typeIn(user, screen.getByLabelText(/Descrição/), DESCRIPTION);
 }
 
 function originCard() {
@@ -367,21 +381,15 @@ describe('com VITE_CONNECTORS_BASE_URL', () => {
     await user.click(await within(dialog).findByRole('button', { name: 'Abrir Suporte' }));
 
     // A listagem de bases usa o hook da tela de listagem, com as novas tentativas
-    // padrão do React Query (três, com espera crescente): o aviso chega depois
-    // delas, e até lá o seletor não marca nem avisa nada (design.md, D4).
+    // padrão do React Query (três; no teste, sem a espera entre elas): o aviso chega
+    // depois delas, e até lá o seletor não marca nem avisa nada (design.md, D4).
     expect(
-      await within(dialog).findByText(
-        /Não foi possível conferir quais pastas já são usadas/,
-        {},
-        {
-          timeout: 12000,
-        },
-      ),
+      await within(dialog).findByText(/Não foi possível conferir quais pastas já são usadas/),
     ).toBeInTheDocument();
     expect(
       within(within(dialog).getByTestId('folder-row-Políticas RH')).getByRole('radio'),
     ).toBeEnabled();
-  }, 20000);
+  });
 });
 
 describe('carregamento sem texto de erro', () => {

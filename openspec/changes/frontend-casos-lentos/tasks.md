@@ -10,19 +10,19 @@
 
 - [x] 1.1 O dono decidiu em 20/12/2026: o achado do D6 (`AgentToolsTab.httpTools`) entra nesta change, com as tarefas
   3.15 e 6.3 (frontend)
-- [ ] 1.2 As transições do Mantine desligadas num lugar só (D8): medir os 14 arquivos e o `AgentToolsTab.httpTools`
+- [x] 1.2 As transições do Mantine desligadas num lugar só (D8): medir os 14 arquivos e o `AgentToolsTab.httpTools`
   isolados, e a suíte inteira, com e sem elas. Se não mudar asserção, fica nesse lugar (frontend)
-- [ ] 1.3 Reproduzir a causa do D6 antes de corrigir (frontend)
+- [x] 1.3 Reproduzir a causa do D6 antes de corrigir (frontend)
 
 ## 2. O reporter dos lentos (frontend)
 
-- [ ] 2.1 Criar o `apps/frontend/src/test/slowestCasesReporter.ts`.
+- [x] 2.1 Criar o `apps/frontend/src/test/slowestCasesReporter.ts`.
   - A função pura de escolha: ordenar, os 10 do topo, os acima de 1/5 do `testTimeout`.
   - O reporter imprime o bloco no fim da rodada, com a linha `AVISO` (D4).
   (frontend)
-- [ ] 2.2 Criar o `apps/frontend/src/test/slowestCasesReporter.test.ts`, que cobre a ordem, o empate, nenhum caso
+- [x] 2.2 Criar o `apps/frontend/src/test/slowestCasesReporter.test.ts`, que cobre a ordem, o empate, nenhum caso
   acima do limite e o caso reprovado na lista (frontend)
-- [ ] 2.3 Registrar o reporter no `vite.config.ts`, ao lado do `default`. Conferir que o `npm test` local imprime o
+- [x] 2.3 Registrar o reporter no `vite.config.ts`, ao lado do `default`. Conferir que o `npm test` local imprime o
   bloco (frontend)
 
 ## 3. A aceleração, arquivo por arquivo (frontend)
@@ -35,31 +35,32 @@ Para cada arquivo, nesta ordem:
 - conferir que nenhuma asserção nem nome mudou (`git diff` só nos passos);
 - se o custo restante for renderização de produção, parar e levar ao dono (D2).
 
-- [ ] 3.1 `McpServerForm.test.tsx`: L1
-- [ ] 3.2 `KnowledgeBaseCreatePage.sync.test.tsx` (#226): L2, L1 e L3. Tirar os prazos próprios de 12 s e 20 s se a
+- [x] 3.1 `McpServerForm.test.tsx`: L1
+- [x] 3.2 `KnowledgeBaseCreatePage.sync.test.tsx` (#226): L2, L1 e L3. Tirar os prazos próprios de 12 s e 20 s se a
   medida permitir (D3)
-- [ ] 3.3 `HttpToolOperationCreatePage.test.tsx`: L3 e L4
-- [ ] 3.4 `HttpToolCreatePage.test.tsx`: L1
-- [ ] 3.5 `HttpToolOperationEditPage.test.tsx`: L3 e L4
-- [ ] 3.6 `InviteLinkPanel.test.tsx`: L1
-- [ ] 3.7 `ChannelCreatePage.test.tsx`: L1
-- [ ] 3.8 `HttpToolEditPage.test.tsx`: L1 e L3
-- [ ] 3.9 `curationReachesAgentForm.test.tsx`: L3 e L4
-- [ ] 3.10 `McpServerEditPage.test.tsx`: L1
-- [ ] 3.11 `AgentCreatePage.test.tsx`: L1
-- [ ] 3.12 `KnowledgeBaseForm.test.tsx`: L1
-- [ ] 3.13 `ChannelForm.test.tsx`: L1
-- [ ] 3.14 `AgentForm.test.tsx`: L1
-- [ ] 3.15 `AgentToolsTab.httpTools.test.tsx`:
+- [ ] 3.3 `HttpToolOperationCreatePage.test.tsx`: L3 e L4 — **parado:** o D8 entrou, a L4 não teve ganho, e o custo
+  restante está na renderização da página (produção). Medida no design, decisão do dono pendente
+- [x] 3.4 `HttpToolCreatePage.test.tsx`: L1
+- [x] 3.5 `HttpToolOperationEditPage.test.tsx`: L3 e L4
+- [x] 3.6 `InviteLinkPanel.test.tsx`: L1
+- [x] 3.7 `ChannelCreatePage.test.tsx`: L1
+- [x] 3.8 `HttpToolEditPage.test.tsx`: L1 e L3
+- [x] 3.9 `curationReachesAgentForm.test.tsx`: L3 e L4
+- [x] 3.10 `McpServerEditPage.test.tsx`: L1
+- [x] 3.11 `AgentCreatePage.test.tsx`: L1
+- [x] 3.12 `KnowledgeBaseForm.test.tsx`: L1
+- [x] 3.13 `ChannelForm.test.tsx`: L1
+- [x] 3.14 `AgentForm.test.tsx`: L1
+- [x] 3.15 `AgentToolsTab.httpTools.test.tsx`:
   - reproduzir a causa com o `Collapse` segurado em transição;
   - trocar o `getByRole` por `findByRole`.
 - [ ] 3.16 A tabela antes e depois por arquivo e por caso: o tempo isolado e o tempo na suíte (frontend)
 
 ## 4. Os prazos pela medida (frontend)
 
-- [ ] 4.0 Os processos paralelos (D9): a suíte inteira com alguns valores de `maxWorkers`, com a CPU de cada rodada. A
+- [x] 4.0 Os processos paralelos (D9): a suíte inteira com alguns valores de `maxWorkers`, com a CPU de cada rodada. A
   comparação é a duração da suíte, o maior caso e a razão suíte/sozinho. Se um valor reduzir a razão sem alongar a
-  suíte, propor ao dono antes do 4.3 (frontend)
+  suíte, propor ao dono antes do 4.3 (frontend) — medido em duas séries (design, D9); a proposta está com o dono
 
 - [ ] 4.1 Pelo menos 5 rodadas do `apps/frontend` pelo `suite.sh --ignorado-reprova` sobre a árvore acelerada, com a
   CPU mínima de cada uma, e o maior caso de cada rodada pelo relatório dos lentos (frontend)
@@ -73,25 +74,29 @@ Para cada arquivo, nesta ordem:
 
 ## 5. O relatório no roteiro (scripts)
 
-- [ ] 5.1 No passo `frontend` do `scripts/medicao/suite.sh`:
+- [x] 5.4 O guarda no frontend (D10): o `filt-frontend` no `suite.sh`, o `guarda.py` sem build e pelo JUnit, o `casa()`
+  com nomes do JUnit, e os testes no `test_medicao.py` (scripts)
+
+- [x] 5.1 No passo `frontend` do `scripts/medicao/suite.sh`:
   - usar o reporter quando o arquivo existe no worktree;
   - gravar o `frontend-lentos.txt`;
   - escrever a linha `lentos:` no estado, ou `lentos: sem o reporter neste worktree`.
   (scripts)
-- [ ] 5.2 Um caso no `scripts/tests/test_medicao.py`: o recorte do bloco e a linha do estado, com e sem o reporter
+- [x] 5.2 Um caso no `scripts/tests/test_medicao.py`: o recorte do bloco e a linha do estado, com e sem o reporter
   (scripts)
-- [ ] 5.3 O `scripts/medicao/README.md`: o passo `frontend`, o `frontend-lentos.txt` e a linha `lentos:` (scripts)
+- [x] 5.3 O `scripts/medicao/README.md`: o passo `frontend`, o `frontend-lentos.txt` e a linha `lentos:` (scripts)
 
 ## 6. Os guardas (frontend)
 
-- [ ] 6.1 Um defeito por arquivo acelerado (D5), em `rascunhos/guardas.json`, com o trecho fixado sobre o caso já
+- [ ] 6.1 (14 de 15 provados, com 3/3 e 3/3; falta o `g-opcreate`, que espera a decisão sobre o
+  `HttpToolOperationCreatePage`) Um defeito por arquivo acelerado (D5), em `rascunhos/guardas.json`, com o trecho fixado sobre o caso já
   acelerado. Onde a L1 entrou, o campo é um dos colados. Cada guarda pelo `guarda.py`, com 3/3 com o defeito e 3/3
   revertido (frontend)
 - [ ] 6.2 O g-trava e o g-espera (D5), no `src/test/fakeLocks.test.ts`, só durante a rodada do guarda:
   - o g-trava reprova pelo `testTimeout` novo, com o nome, e os outros casos aprovam;
   - o g-espera reprova com `Unable to find` antes do `testTimeout`.
   (frontend)
-- [ ] 6.3 O guarda do `AgentToolsTab.httpTools`: o botão "Tentar novamente" sem o `onClick`
+- [x] 6.3 O guarda do `AgentToolsTab.httpTools`: o botão "Tentar novamente" sem o `onClick`
   (frontend)
 
 ## 7. Fechamento

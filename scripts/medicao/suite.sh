@@ -5,7 +5,8 @@
 #
 # uso: suite.sh [--ignorado-reprova] <worktree> <saida> <passo>...
 #      suite.sh veredito <exit> <arquivo-cpu> <tipo> <arquivo-resultado> [--ignorado-reprova]
-#   passo: build-<s> | <s> | filt-<s>   (build- e filt- só nas .NET; filt- lê o filtro de $FILTRO e args de $XARGS)
+#   passo: build-<s> | <s> | filt-<s>   (build- só nas .NET; filt- nas .NET, com o filtro de $FILTRO e args de $XARGS,
+#          e no frontend, com os arquivos de teste de $FILTRO)
 #   s: api workers inbox connectors libs-provider-catalog libs-outbound-destinations libs-http-tool-contract
 #      rt-crossapp rt-inbox rt-connectors frontend scripts
 #
@@ -57,8 +58,8 @@ WT=$1; OUT=$2; shift 2
 # Todo passo é conferido antes do lock: um passo desconhecido não toca VM, lock nem saída.
 for s in "$@"; do
   p=${${s#build-}#filt-}
-  if [[ $s == (build-|filt-)* ]]; then
-    (( ${+P[$p]} )) || { echo "passo desconhecido: $s (build- e filt- só nas suítes .NET)" >&2; exit 2; }
+  if [[ $s == build-* || ( $s == filt-* && $p != frontend ) ]]; then
+    (( ${+P[$p]} )) || { echo "passo desconhecido: $s (build- só nas suítes .NET; filt- nas .NET e no frontend)" >&2; exit 2; }
   else
     (( ${+P[$p]} )) || (( ${OUTROS[(Ie)$p]} )) || { echo "passo desconhecido: $s" >&2; exit 2; }
   fi
@@ -156,7 +157,14 @@ for s in "$@"; do
   T0=$(agora)
   case $p in
     frontend)
-      ( cd $WT/apps/frontend && $SUITE npm test -- --reporter=default --reporter=junit --outputFile.junit=$RES ) > $OUT/$s.log 2>&1 ;;
+      # O reporter dos lentos (#226, change frontend-casos-lentos) só existe a partir dela: um worktree de baseline mais
+      # antigo roda com os reporters de antes. MEDICAO_FRONTEND_ARGS acrescenta argumentos ao Vitest, para medida
+      # (por exemplo --maxWorkers=6, design D9 da mesma change).
+      # O filt-frontend roda só os arquivos de teste do FILTRO (caminhos relativos a apps/frontend, separados por
+      # espaço): é o passo do guarda.py no frontend (change frontend-casos-lentos, D5).
+      LENTOS=(); [[ -f $WT/apps/frontend/src/test/slowestCasesReporter.ts ]] && LENTOS=(--reporter=./src/test/slowestCasesReporter.ts)
+      ARQS=(); [[ $s == filt-* ]] && ARQS=(${=FILTRO:-})
+      ( cd $WT/apps/frontend && $SUITE npm test -- --reporter=default --reporter=junit $LENTOS --outputFile.junit=$RES ${=MEDICAO_FRONTEND_ARGS:-} $ARQS ) > $OUT/$s.log 2>&1 ;;
     scripts)
       ( cd $WT && $SUITE python3 -B -m unittest discover -s scripts/tests -v ) > $OUT/$s.log 2>&1 ;;
     *)
@@ -198,6 +206,18 @@ for s in "$@"; do
     if [[ $TIPO == trx ]]; then
       THR=$(grep -o 'parallel test collections = [^,]*' $RES 2>/dev/null | head -1)
       echo "threads efetivas (.trx): ${THR:-não registrado}"
+    fi
+    if [[ $p == frontend ]]; then
+      [[ -n ${MEDICAO_FRONTEND_ARGS:-} ]] && echo "argumentos do Vitest (MEDICAO_FRONTEND_ARGS): $MEDICAO_FRONTEND_ARGS"
+      grep '^\[lentos\]' $OUT/$s.log > $OUT/$s-lentos.txt
+      if [[ -s $OUT/$s-lentos.txt ]]; then
+        echo "lentos: ${$(grep '^\[lentos\] resumo: ' $OUT/$s-lentos.txt | tail -1)#\[lentos\] resumo: } (em $s-lentos.txt)"
+      elif (( ${#LENTOS} )); then
+        echo "lentos: o reporter não imprimiu o relatório"
+      else
+        echo "lentos: sem o reporter neste worktree"
+      fi
+      [[ -s $OUT/$s-lentos.txt ]] || rm -f $OUT/$s-lentos.txt
     fi
     echo "contagem: total ${C[1]} aprovados ${C[2]} reprovados ${C[3]} ignorados ${C[4]} ($TIPO, ${RES:t})"
     (( ESTOUROU )) && grep '^LIMITE ESTOURADO' $MOT | tail -1

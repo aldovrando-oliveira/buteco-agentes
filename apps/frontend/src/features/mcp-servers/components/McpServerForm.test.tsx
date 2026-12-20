@@ -26,6 +26,18 @@ vi.mock('@mantine/notifications', async (importOriginal) => {
   return { ...actual, notifications: { ...actual.notifications, show: vi.fn() } };
 });
 
+// Colar em vez de digitar (design.md da change frontend-casos-lentos, D2, L1): cada tecla renderiza o formulário
+// inteiro, e com a CPU estrangulada o caso passava do prazo. O caso que afirma o comportamento tecla a tecla
+// continua com `user.type`.
+async function typeIn(
+  user: ReturnType<typeof userEvent.setup>,
+  element: HTMLElement,
+  text: string,
+) {
+  await user.click(element);
+  await user.paste(text);
+}
+
 function renderForm(overrides?: {
   errors?: Record<string, string>;
   submitting?: boolean;
@@ -70,8 +82,8 @@ describe('McpServerForm', () => {
     const user = userEvent.setup();
     const { onSubmit } = renderForm();
 
-    await user.type(screen.getByLabelText(/nome/i), 'Zendesk MCP');
-    await user.type(screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
+    await typeIn(user, screen.getByLabelText(/nome/i), 'Zendesk MCP');
+    await typeIn(user, screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
     await user.click(screen.getByRole('button', { name: /cadastrar servidor/i }));
 
     expect(onSubmit).toHaveBeenCalledWith({
@@ -87,10 +99,10 @@ describe('McpServerForm', () => {
     const user = userEvent.setup();
     const { onSubmit } = renderForm();
 
-    await user.type(screen.getByLabelText(/nome/i), 'Zendesk MCP');
-    await user.type(screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
+    await typeIn(user, screen.getByLabelText(/nome/i), 'Zendesk MCP');
+    await typeIn(user, screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
     await selectAuthType(user, 'Bearer Token');
-    await user.type(screen.getByLabelText(/credencial/i), 'token-secreto');
+    await typeIn(user, screen.getByLabelText(/credencial/i), 'token-secreto');
     await user.click(screen.getByRole('button', { name: /cadastrar servidor/i }));
 
     expect(onSubmit).toHaveBeenCalledWith({
@@ -123,8 +135,8 @@ describe('McpServerForm', () => {
     const user = userEvent.setup();
     const { onSubmit } = renderForm();
 
-    await user.type(screen.getByLabelText(/nome/i), 'Zendesk MCP');
-    await user.type(screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
+    await typeIn(user, screen.getByLabelText(/nome/i), 'Zendesk MCP');
+    await typeIn(user, screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
     await selectAuthType(user, 'Bearer Token');
 
     expect(screen.getByLabelText(/credencial/i)).toBeInTheDocument();
@@ -171,7 +183,7 @@ describe('McpServerForm', () => {
     const user = userEvent.setup();
     const { onSubmit, onCancel } = renderForm();
 
-    await user.type(screen.getByLabelText(/nome/i), 'Zendesk MCP');
+    await typeIn(user, screen.getByLabelText(/nome/i), 'Zendesk MCP');
     await user.click(screen.getByRole('button', { name: /cancelar/i }));
 
     expect(onCancel).toHaveBeenCalledTimes(1);
@@ -187,7 +199,7 @@ describe('McpServerForm', () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.type(screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
+    await typeIn(user, screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
     expect(await screen.findByText('Conexão bem-sucedida')).toBeInTheDocument();
@@ -202,7 +214,7 @@ describe('McpServerForm', () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.type(screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
+    await typeIn(user, screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
     expect(await screen.findByText('Falha na conexão')).toBeInTheDocument();
@@ -224,7 +236,7 @@ describe('McpServerForm', () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.type(screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
+    await typeIn(user, screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
     expect(await screen.findByTestId('connection-test-invalid')).toBeInTheDocument();
@@ -254,7 +266,7 @@ describe('McpServerForm', () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.type(screen.getByLabelText(/url/i), 'ftp://mcp.exemplo.com/mcp');
+    await typeIn(user, screen.getByLabelText(/url/i), 'ftp://mcp.exemplo.com/mcp');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
     expect(await screen.findByTestId('connection-test-invalid')).toBeInTheDocument();
@@ -273,11 +285,11 @@ describe('McpServerForm', () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.type(screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
+    await typeIn(user, screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
     expect(await screen.findByText('Conexão bem-sucedida')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/url/i), '/novo-caminho');
+    await typeIn(user, screen.getByLabelText(/url/i), '/novo-caminho');
 
     expect(screen.queryByText('Conexão bem-sucedida')).not.toBeInTheDocument();
   });
@@ -291,7 +303,7 @@ describe('McpServerForm', () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.type(screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
+    await typeIn(user, screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
     expect(await screen.findByText('Falha na conexão')).toBeInTheDocument();
@@ -355,7 +367,7 @@ describe('McpServerForm', () => {
       },
     });
 
-    await user.type(screen.getByLabelText(/credencial/i), 'novo-token');
+    await typeIn(user, screen.getByLabelText(/credencial/i), 'novo-token');
     expect(screen.queryByTestId('saved-credential-test-note')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
@@ -378,7 +390,7 @@ describe('McpServerForm', () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.type(screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
+    await typeIn(user, screen.getByLabelText(/url/i), 'https://mcp.zendesk.example/sse');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
     await screen.findByText('Conexão bem-sucedida');
@@ -443,8 +455,8 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
   }
 
   async function fillCreate(user: ReturnType<typeof userEvent.setup>) {
-    await user.type(screen.getByRole('textbox', { name: 'Nome' }), 'Ferramentas internas');
-    await user.type(screen.getByLabelText(/url/i), 'https://mcp.exemplo.internal/mcp');
+    await typeIn(user, screen.getByRole('textbox', { name: 'Nome' }), 'Ferramentas internas');
+    await typeIn(user, screen.getByLabelText(/url/i), 'https://mcp.exemplo.internal/mcp');
   }
 
   it('oferece os três tipos como cartões com radio, sem lista suspensa', () => {
@@ -493,8 +505,8 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
 
     await fillCreate(user);
     await selectAuthType(user, 'Token em header customizado');
-    await user.type(screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
-    await user.type(screen.getByLabelText(/^token/i), 'segredo-123');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
+    await typeIn(user, screen.getByLabelText(/^token/i), 'segredo-123');
     await user.click(screen.getByRole('button', { name: /cadastrar servidor/i }));
 
     expect(onSubmit).toHaveBeenCalledWith({
@@ -513,9 +525,9 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
 
     await fillCreate(user);
     await selectAuthType(user, 'Token em header customizado');
-    await user.type(screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
     await selectAuthType(user, 'Bearer Token');
-    await user.type(screen.getByLabelText(/credencial/i), 'segredo-123');
+    await typeIn(user, screen.getByLabelText(/credencial/i), 'segredo-123');
     await user.click(screen.getByRole('button', { name: /cadastrar servidor/i }));
 
     expect(onSubmit).toHaveBeenCalledTimes(1);
@@ -527,7 +539,7 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
     renderForm();
 
     await selectAuthType(user, 'Token em header customizado');
-    await user.type(screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
     await selectAuthType(user, 'Nenhuma');
     await selectAuthType(user, 'Token em header customizado');
 
@@ -540,7 +552,7 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
 
     await fillCreate(user);
     await selectAuthType(user, 'Token em header customizado');
-    await user.type(screen.getByLabelText(/^token/i), 'segredo-123');
+    await typeIn(user, screen.getByLabelText(/^token/i), 'segredo-123');
     await user.click(screen.getByRole('button', { name: /cadastrar servidor/i }));
 
     expect(
@@ -555,8 +567,8 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
 
     await fillCreate(user);
     await selectAuthType(user, 'Token em header customizado');
-    await user.type(screen.getByLabelText(/nome do header/i), '   ');
-    await user.type(screen.getByLabelText(/^token/i), 'segredo-123');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), '   ');
+    await typeIn(user, screen.getByLabelText(/^token/i), 'segredo-123');
     await user.click(screen.getByRole('button', { name: /cadastrar servidor/i }));
 
     expect(
@@ -571,7 +583,7 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
 
     await fillCreate(user);
     await selectAuthType(user, 'Token em header customizado');
-    await user.type(screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
     await user.click(screen.getByRole('button', { name: /cadastrar servidor/i }));
 
     expect(
@@ -585,7 +597,7 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
     const { onSubmit } = renderEdit('BearerToken');
 
     await selectAuthType(user, 'Token em header customizado');
-    await user.type(screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
     await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
 
     expect(
@@ -600,8 +612,8 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
 
     await fillCreate(user);
     await selectAuthType(user, 'Token em header customizado');
-    await user.type(screen.getByLabelText(/nome do header/i), 'Content Type');
-    await user.type(screen.getByLabelText(/^token/i), 'segredo-123');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), 'Content Type');
+    await typeIn(user, screen.getByLabelText(/^token/i), 'segredo-123');
     await user.click(screen.getByRole('button', { name: /cadastrar servidor/i }));
 
     expect(onSubmit).toHaveBeenCalledWith(
@@ -654,8 +666,8 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
     renderForm();
 
     await selectAuthType(user, 'Token em header customizado');
-    await user.type(screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
-    await user.type(screen.getByLabelText(/^token/i), 'segredo-123');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
+    await typeIn(user, screen.getByLabelText(/^token/i), 'segredo-123');
 
     expect(screen.getByTestId('credential-preview')).not.toHaveTextContent('segredo-123');
   });
@@ -721,8 +733,8 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
 
     await fillCreate(user);
     await selectAuthType(user, 'Token em header customizado');
-    await user.type(screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
-    await user.type(screen.getByLabelText(/^token/i), 'segredo-123');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
+    await typeIn(user, screen.getByLabelText(/^token/i), 'segredo-123');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
     await screen.findByText('Conexão bem-sucedida');
@@ -740,7 +752,7 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
 
     await fillCreate(user);
     await selectAuthType(user, 'Token em header customizado');
-    await user.type(screen.getByLabelText(/^token/i), 'segredo-123');
+    await typeIn(user, screen.getByLabelText(/^token/i), 'segredo-123');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
     expect(
@@ -755,7 +767,7 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
 
     await fillCreate(user);
     await selectAuthType(user, 'Token em header customizado');
-    await user.type(screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
     expect(await screen.findByText('Informe o token antes de testar.')).toBeInTheDocument();
@@ -780,8 +792,8 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
 
     await fillCreate(user);
     await selectAuthType(user, 'Token em header customizado');
-    await user.type(screen.getByLabelText(/nome do header/i), 'Content-Type');
-    await user.type(screen.getByLabelText(/^token/i), ' segredo');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), 'Content-Type');
+    await typeIn(user, screen.getByLabelText(/^token/i), ' segredo');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
     expect(await screen.findByTestId('connection-test-invalid')).toHaveTextContent(
@@ -814,8 +826,8 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
 
     await fillCreate(user);
     await selectAuthType(user, 'Token em header customizado');
-    await user.type(screen.getByLabelText(/nome do header/i), 'Mcp-Token');
-    await user.type(screen.getByLabelText(/^token/i), 'segredo-123');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), 'Mcp-Token');
+    await typeIn(user, screen.getByLabelText(/^token/i), 'segredo-123');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
     await screen.findByTestId('connection-test-invalid');
@@ -857,7 +869,7 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
     renderEdit('None');
 
     await user.clear(screen.getByLabelText(/url/i));
-    await user.type(screen.getByLabelText(/url/i), 'https://mcp.exemplo.internal/novo');
+    await typeIn(user, screen.getByLabelText(/url/i), 'https://mcp.exemplo.internal/novo');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
     await screen.findByText('Conexão bem-sucedida');
@@ -882,7 +894,7 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
 
     expect(screen.getByText('Mensagem do envio anterior.')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/nome do header/i), '-NOVO');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), '-NOVO');
 
     expect(screen.queryByText('Mensagem do envio anterior.')).not.toBeInTheDocument();
   });
@@ -898,8 +910,8 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
     const user = userEvent.setup();
     renderEdit('CustomHeader', { authHeaderName: 'Mensagem do envio anterior.' });
 
-    await user.type(screen.getByLabelText(/nome do header/i), '-NOVO');
-    await user.type(screen.getByLabelText(/^token/i), 'segredo-123');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), '-NOVO');
+    await typeIn(user, screen.getByLabelText(/^token/i), 'segredo-123');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
     expect(await screen.findByText('Mensagem do teste.')).toBeInTheDocument();
@@ -915,12 +927,12 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
 
     await fillCreate(user);
     await selectAuthType(user, 'Token em header customizado');
-    await user.type(screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
-    await user.type(screen.getByLabelText(/^token/i), 'segredo-123');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
+    await typeIn(user, screen.getByLabelText(/^token/i), 'segredo-123');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
     expect(await screen.findByText('Conexão bem-sucedida')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/nome do header/i), 'S');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), 'S');
 
     expect(screen.queryByText('Conexão bem-sucedida')).not.toBeInTheDocument();
   });
@@ -932,7 +944,7 @@ describe('McpServerForm — token em header customizado e troca de tipo', () => 
     renderEdit('BearerToken');
 
     await selectAuthType(user, 'Token em header customizado');
-    await user.type(screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
+    await typeIn(user, screen.getByLabelText(/nome do header/i), 'X-API-TOKEN');
 
     const testButton = screen.getByRole('button', { name: /testar conexão/i });
     expect(testButton).toBeDisabled();
@@ -981,7 +993,7 @@ describe('McpServerForm — mudança da Url na edição', () => {
   async function changeUrl(user: ReturnType<typeof userEvent.setup>, url: string) {
     const input = screen.getByLabelText(/url/i);
     await user.clear(input);
-    await user.type(input, url);
+    await typeIn(user, input, url);
   }
 
   function credentialLabel(text: string) {
@@ -1012,7 +1024,7 @@ describe('McpServerForm — mudança da Url na edição', () => {
     renderEdit('BearerToken');
 
     await changeUrl(user, 'https://outro.exemplo.com/mcp');
-    await user.type(screen.getByLabelText(/credencial/i), 'segredo-novo');
+    await typeIn(user, screen.getByLabelText(/credencial/i), 'segredo-novo');
 
     expect(screen.getByTestId('url-change-warning')).toHaveTextContent(BEARER_WARNING);
     expect(credentialLabel('Credencial')).toHaveTextContent('*');
@@ -1035,7 +1047,7 @@ describe('McpServerForm — mudança da Url na edição', () => {
     const user = userEvent.setup();
     renderEdit('BearerToken');
 
-    await user.type(screen.getByLabelText(/url/i), ' ');
+    await typeIn(user, screen.getByLabelText(/url/i), ' ');
 
     expect(screen.queryByTestId('url-change-warning')).not.toBeInTheDocument();
     expect(screen.getByLabelText(/credencial/i)).toHaveAttribute(
@@ -1142,7 +1154,7 @@ describe('McpServerForm — troca da Url por papel', () => {
   async function changeUrl(user: ReturnType<typeof userEvent.setup>, url: string) {
     const input = screen.getByLabelText(/url/i);
     await user.clear(input);
-    await user.type(input, url);
+    await typeIn(user, input, url);
   }
 
   function credentialLabel(text: string) {
@@ -1178,7 +1190,7 @@ describe('McpServerForm — troca da Url por papel', () => {
     renderEdit('BearerToken', true);
 
     await changeUrl(user, 'https://outro.exemplo.com/mcp');
-    await user.type(screen.getByLabelText(/credencial/i), 'segredo-novo');
+    await typeIn(user, screen.getByLabelText(/credencial/i), 'segredo-novo');
 
     expect(screen.queryByTestId('url-change-kept-warning')).not.toBeInTheDocument();
     expect(screen.queryByTestId('url-change-warning')).not.toBeInTheDocument();
@@ -1243,7 +1255,7 @@ describe('McpServerForm — troca da Url por papel', () => {
       screen.getByText('Informe a credencial de novo para salvar esta alteração.'),
     ).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/credencial/i), 'segredo-novo');
+    await typeIn(user, screen.getByLabelText(/credencial/i), 'segredo-novo');
     expect(screen.getByTestId('url-change-warning').textContent).toBe(OPERATOR_BEARER);
   });
 
@@ -1274,15 +1286,19 @@ describe('McpServerForm — OAuth client credentials, cadastro', () => {
   }
 
   async function fillBasics(user: ReturnType<typeof userEvent.setup>) {
-    await user.type(screen.getByRole('textbox', { name: /^Nome/ }), 'Ferramentas internas');
-    await user.type(urlInput(), 'https://mcp.exemplo.com/mcp');
+    await typeIn(user, screen.getByRole('textbox', { name: /^Nome/ }), 'Ferramentas internas');
+    await typeIn(user, urlInput(), 'https://mcp.exemplo.com/mcp');
     await selectAuthType(user, OAUTH);
   }
 
   async function fillOAuth(user: ReturnType<typeof userEvent.setup>) {
-    await user.type(screen.getByLabelText(/URL de token/), 'https://auth.exemplo.com/oauth/token');
-    await user.type(screen.getByLabelText(/Client ID/), 'buteco-agentes');
-    await user.type(screen.getByLabelText(/Client secret/), 's3cr3t');
+    await typeIn(
+      user,
+      screen.getByLabelText(/URL de token/),
+      'https://auth.exemplo.com/oauth/token',
+    );
+    await typeIn(user, screen.getByLabelText(/Client ID/), 'buteco-agentes');
+    await typeIn(user, screen.getByLabelText(/Client secret/), 's3cr3t');
   }
 
   it('oferece os quatro tipos como cartões com radio, com a descrição do OAuth', () => {
@@ -1350,7 +1366,7 @@ describe('McpServerForm — OAuth client credentials, cadastro', () => {
     const { onSubmit } = renderForm();
     await fillBasics(user);
     await fillOAuth(user);
-    await user.type(screen.getByLabelText(/Escopo/), 'mcp:tools');
+    await typeIn(user, screen.getByLabelText(/Escopo/), 'mcp:tools');
     await user.click(screen.getByRole('button', { name: /cadastrar servidor/i }));
 
     expect(onSubmit).toHaveBeenCalledTimes(1);
@@ -1373,7 +1389,7 @@ describe('McpServerForm — OAuth client credentials, cadastro', () => {
     const { onSubmit } = renderForm();
     await fillBasics(user);
     await fillOAuth(user);
-    await user.type(screen.getByLabelText(/Escopo/), '   ');
+    await typeIn(user, screen.getByLabelText(/Escopo/), '   ');
     await user.click(screen.getByRole('button', { name: /cadastrar servidor/i }));
 
     const sent = onSubmit.mock.calls[0][0] as Record<string, unknown>;
@@ -1386,7 +1402,7 @@ describe('McpServerForm — OAuth client credentials, cadastro', () => {
     const { onSubmit } = renderForm();
     await fillBasics(user);
     await fillOAuth(user);
-    await user.type(screen.getByLabelText(/Audiência/), 'https://api.exemplo.com');
+    await typeIn(user, screen.getByLabelText(/Audiência/), 'https://api.exemplo.com');
     await user.click(screen.getByRole('radio', { name: /^Corpo do pedido/ }));
     await user.click(
       screen.getByRole('checkbox', { name: 'Enviar o parâmetro resource no pedido de token' }),
@@ -1424,12 +1440,13 @@ describe('McpServerForm — OAuth client credentials, cadastro', () => {
     const user = userEvent.setup();
     const { onSubmit } = renderForm();
     await fillBasics(user);
-    await user.type(
+    await typeIn(
+      user,
       screen.getByLabelText(/URL de token/),
       'http://auth.interno.exemplo/oauth/token',
     );
-    await user.type(screen.getByLabelText(/Client ID/), 'buteco-agentes');
-    await user.type(screen.getByLabelText(/Client secret/), 's3cr3t');
+    await typeIn(user, screen.getByLabelText(/Client ID/), 'buteco-agentes');
+    await typeIn(user, screen.getByLabelText(/Client secret/), 's3cr3t');
     await user.click(screen.getByRole('button', { name: /cadastrar servidor/i }));
 
     expect(onSubmit).toHaveBeenCalledTimes(1);
@@ -1467,10 +1484,14 @@ describe('McpServerForm — OAuth client credentials, cadastro', () => {
     const user = userEvent.setup();
     const { onSubmit } = renderForm();
     await fillBasics(user);
-    await user.type(screen.getByLabelText(/URL de token/), 'https://auth.exemplo.com/oauth/token');
-    await user.type(screen.getByLabelText(/Client ID/), 'buteco-agentes');
+    await typeIn(
+      user,
+      screen.getByLabelText(/URL de token/),
+      'https://auth.exemplo.com/oauth/token',
+    );
+    await typeIn(user, screen.getByLabelText(/Client ID/), 'buteco-agentes');
     await selectAuthType(user, 'Bearer Token');
-    await user.type(screen.getByLabelText(/credencial/i), 'token');
+    await typeIn(user, screen.getByLabelText(/credencial/i), 'token');
     await user.click(screen.getByRole('button', { name: /cadastrar servidor/i }));
 
     const sent = onSubmit.mock.calls[0][0] as Record<string, unknown>;
@@ -1553,7 +1574,7 @@ describe('McpServerForm — OAuth client credentials, edição por papel', () =>
     value: string,
   ) {
     await user.clear(input);
-    await user.type(input, value);
+    await typeIn(user, input, value);
   }
 
   function secretLabel() {
@@ -1633,7 +1654,7 @@ describe('McpServerForm — OAuth client credentials, edição por papel', () =>
     const user = userEvent.setup();
     renderEdit(false);
     await replace(user, screen.getByLabelText(/Client ID/), 'outro-cliente');
-    await user.type(screen.getByLabelText(/Client secret/), 's3cr3t');
+    await typeIn(user, screen.getByLabelText(/Client secret/), 's3cr3t');
 
     expect(screen.getByTestId('url-change-warning').textContent).toBe(
       'Mudou o client id.' + OPERATOR_TAIL,
@@ -1690,7 +1711,7 @@ describe('McpServerForm — OAuth client credentials, edição por papel', () =>
     await replace(user, screen.getByLabelText(/Client ID/), 'outro-cliente');
     expect(screen.getByTestId('url-change-kept-warning')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/Client secret/), 's3cr3t');
+    await typeIn(user, screen.getByLabelText(/Client secret/), 's3cr3t');
 
     expect(screen.queryByTestId('url-change-kept-warning')).not.toBeInTheDocument();
     expect(screen.queryByTestId('url-change-warning')).not.toBeInTheDocument();
@@ -1700,7 +1721,7 @@ describe('McpServerForm — OAuth client credentials, edição por papel', () =>
     const user = userEvent.setup();
     renderEdit(false);
     const clientId = screen.getByLabelText(/Client ID/);
-    await user.type(clientId, ' ');
+    await typeIn(user, clientId, ' ');
     expect(screen.queryByTestId('url-change-warning')).not.toBeInTheDocument();
     fireEvent.change(clientId, { target: { value: 'buteco-agentes ' } });
     expect(screen.queryByTestId('url-change-warning')).not.toBeInTheDocument();
@@ -1724,8 +1745,12 @@ describe('McpServerForm — OAuth client credentials, edição por papel', () =>
       screen.getByRole('checkbox', { name: 'Enviar o parâmetro resource no pedido de token' }),
     ).toBeChecked();
     expect(secretLabel()).toHaveTextContent('*');
-    await user.type(screen.getByLabelText(/URL de token/), 'https://auth.exemplo.com/oauth/token');
-    await user.type(screen.getByLabelText(/Client ID/), 'buteco-agentes');
+    await typeIn(
+      user,
+      screen.getByLabelText(/URL de token/),
+      'https://auth.exemplo.com/oauth/token',
+    );
+    await typeIn(user, screen.getByLabelText(/Client ID/), 'buteco-agentes');
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
     expect(onSubmit).not.toHaveBeenCalled();
@@ -1744,7 +1769,7 @@ describe('McpServerForm — OAuth client credentials, edição por papel', () =>
     expect(screen.getByTestId('type-change-warning').textContent).toBe(
       'O tipo mudou de OAuth (client credentials) para Bearer Token. Informe a credencial nova: a credencial salva era do tipo anterior e não é reaproveitada.',
     );
-    await user.type(screen.getByLabelText(/credencial/i), 'token');
+    await typeIn(user, screen.getByLabelText(/credencial/i), 'token');
     await user.click(screen.getByRole('button', { name: 'Salvar alterações' }));
 
     const sent = onSubmit.mock.calls[0][0] as Record<string, unknown>;
@@ -1800,15 +1825,23 @@ describe('McpServerForm — OAuth client credentials, teste de conexão', () => 
     value: string,
   ) {
     await user.clear(input);
-    await user.type(input, value);
+    await typeIn(user, input, value);
   }
 
   async function fillCreate(user: ReturnType<typeof userEvent.setup>) {
-    await user.type(screen.getByRole('textbox', { name: /^Url/ }), 'https://mcp.exemplo.com/mcp');
+    await typeIn(
+      user,
+      screen.getByRole('textbox', { name: /^Url/ }),
+      'https://mcp.exemplo.com/mcp',
+    );
     await selectAuthType(user, OAUTH);
-    await user.type(screen.getByLabelText(/URL de token/), 'https://auth.exemplo.com/oauth/token');
-    await user.type(screen.getByLabelText(/Client ID/), 'buteco-agentes');
-    await user.type(screen.getByLabelText(/Client secret/), 's3cr3t');
+    await typeIn(
+      user,
+      screen.getByLabelText(/URL de token/),
+      'https://auth.exemplo.com/oauth/token',
+    );
+    await typeIn(user, screen.getByLabelText(/Client ID/), 'buteco-agentes');
+    await typeIn(user, screen.getByLabelText(/Client secret/), 's3cr3t');
   }
 
   it('edição sem mudança e secret em branco: testa a configuração salva, com a nota', async () => {
@@ -1889,9 +1922,13 @@ describe('McpServerForm — OAuth client credentials, teste de conexão', () => 
   it('testar sem URL de token é barrado: mensagem no campo e o aviso do protótipo, sem requisição', async () => {
     const user = userEvent.setup();
     renderForm();
-    await user.type(screen.getByRole('textbox', { name: /^Url/ }), 'https://mcp.exemplo.com/mcp');
+    await typeIn(
+      user,
+      screen.getByRole('textbox', { name: /^Url/ }),
+      'https://mcp.exemplo.com/mcp',
+    );
     await selectAuthType(user, OAUTH);
-    await user.type(screen.getByLabelText(/Client ID/), 'buteco-agentes');
+    await typeIn(user, screen.getByLabelText(/Client ID/), 'buteco-agentes');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
     expect(
@@ -1918,14 +1955,19 @@ describe('McpServerForm — OAuth client credentials, teste de conexão', () => 
     );
     const user = userEvent.setup();
     renderForm();
-    await user.type(screen.getByRole('textbox', { name: /^Url/ }), 'https://mcp.exemplo.com/mcp');
+    await typeIn(
+      user,
+      screen.getByRole('textbox', { name: /^Url/ }),
+      'https://mcp.exemplo.com/mcp',
+    );
     await selectAuthType(user, OAUTH);
-    await user.type(
+    await typeIn(
+      user,
       screen.getByLabelText(/URL de token/),
       'http://auth.interno.exemplo/oauth/token',
     );
-    await user.type(screen.getByLabelText(/Client ID/), 'buteco-agentes');
-    await user.type(screen.getByLabelText(/Client secret/), 's3cr3t');
+    await typeIn(user, screen.getByLabelText(/Client ID/), 'buteco-agentes');
+    await typeIn(user, screen.getByLabelText(/Client secret/), 's3cr3t');
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
 
     expect(await screen.findByTestId('connection-test-invalid')).toHaveTextContent(
@@ -1954,7 +1996,7 @@ describe('McpServerForm — OAuth client credentials, teste de conexão', () => 
     await user.click(screen.getByRole('button', { name: /testar conexão/i }));
     expect(await screen.findByTestId('connection-test-result')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText(/Escopo/), 'mcp:read');
+    await typeIn(user, screen.getByLabelText(/Escopo/), 'mcp:read');
 
     expect(screen.queryByTestId('connection-test-result')).not.toBeInTheDocument();
   });

@@ -8,6 +8,18 @@ import { KnowledgeBaseForm } from './KnowledgeBaseForm';
 const longDescription =
   'Regras de negociação, prazos de pagamento, faixas de desconto por perfil e os casos que precisam de aprovação humana.';
 
+// Colar em vez de digitar (design.md da change frontend-casos-lentos, D2, L1): cada tecla renderiza o formulário
+// inteiro, e com a CPU estrangulada o caso passava do prazo. O caso que afirma o comportamento tecla a tecla
+// continua com `user.type`.
+async function typeIn(
+  user: ReturnType<typeof userEvent.setup>,
+  element: HTMLElement,
+  text: string,
+) {
+  await user.click(element);
+  await user.paste(text);
+}
+
 function renderForm(props: Partial<Parameters<typeof KnowledgeBaseForm>[0]> = {}) {
   const onSubmit = vi.fn();
   const onCancel = vi.fn();
@@ -24,8 +36,8 @@ describe('KnowledgeBaseForm', () => {
     const user = userEvent.setup();
     const { onSubmit } = renderForm();
 
-    await user.type(screen.getByLabelText(/Nome/), 'Políticas de Cobrança');
-    await user.type(screen.getByLabelText(/Descrição/), longDescription);
+    await typeIn(user, screen.getByLabelText(/Nome/), 'Políticas de Cobrança');
+    await typeIn(user, screen.getByLabelText(/Descrição/), longDescription);
     await user.click(screen.getByRole('button', { name: 'Criar base' }));
 
     expect(onSubmit).toHaveBeenCalledWith({
@@ -38,7 +50,7 @@ describe('KnowledgeBaseForm', () => {
     const user = userEvent.setup();
     const { onSubmit } = renderForm();
 
-    await user.type(screen.getByLabelText(/Descrição/), longDescription);
+    await typeIn(user, screen.getByLabelText(/Descrição/), longDescription);
     await user.click(screen.getByRole('button', { name: 'Criar base' }));
 
     expect(
@@ -51,8 +63,8 @@ describe('KnowledgeBaseForm', () => {
     const user = userEvent.setup();
     const { onSubmit } = renderForm();
 
-    await user.type(screen.getByLabelText(/Nome/), '   ');
-    await user.type(screen.getByLabelText(/Descrição/), longDescription);
+    await typeIn(user, screen.getByLabelText(/Nome/), '   ');
+    await typeIn(user, screen.getByLabelText(/Descrição/), longDescription);
     await user.click(screen.getByRole('button', { name: 'Criar base' }));
 
     expect(
@@ -67,7 +79,7 @@ describe('KnowledgeBaseForm', () => {
     const user = userEvent.setup();
     const { onSubmit } = renderForm();
 
-    await user.type(screen.getByLabelText(/Nome/), 'Políticas de Cobrança');
+    await typeIn(user, screen.getByLabelText(/Nome/), 'Políticas de Cobrança');
     await user.click(screen.getByRole('button', { name: 'Criar base' }));
 
     expect(
@@ -80,8 +92,8 @@ describe('KnowledgeBaseForm', () => {
     const user = userEvent.setup();
     const { onSubmit } = renderForm();
 
-    await user.type(screen.getByLabelText(/Nome/), 'Políticas de Cobrança');
-    await user.type(screen.getByLabelText(/Descrição/), '    ');
+    await typeIn(user, screen.getByLabelText(/Nome/), 'Políticas de Cobrança');
+    await typeIn(user, screen.getByLabelText(/Descrição/), '    ');
     await user.click(screen.getByRole('button', { name: 'Criar base' }));
 
     expect(
@@ -275,7 +287,7 @@ describe('KnowledgeBaseForm', () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.type(screen.getByLabelText(/Descrição/), longDescription);
+    await typeIn(user, screen.getByLabelText(/Descrição/), longDescription);
 
     const bloco = screen.getByTestId('description-block');
     expect(bloco).not.toHaveTextContent(/não filtra por relevância/i);
@@ -333,8 +345,8 @@ describe('KnowledgeBaseForm', () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.type(screen.getByLabelText(/Nome/), 'Cardápio');
-    await user.type(screen.getByLabelText(/Descrição/), longDescription);
+    await typeIn(user, screen.getByLabelText(/Nome/), 'Cardápio');
+    await typeIn(user, screen.getByLabelText(/Descrição/), longDescription);
 
     expect(screen.getByTestId('preview-name')).toHaveTextContent('Cardápio');
     expect(screen.getByTestId('preview-description')).toHaveTextContent(longDescription);
@@ -406,8 +418,8 @@ describe('KnowledgeBaseForm — origem e nota de rodapé', () => {
     const validateExtra = vi.fn().mockReturnValue(false);
     const { onSubmit } = renderForm({ validateExtra });
 
-    await user.type(screen.getByLabelText(/Nome/), 'Base');
-    await user.type(screen.getByLabelText(/Descrição/), longDescription);
+    await typeIn(user, screen.getByLabelText(/Nome/), 'Base');
+    await typeIn(user, screen.getByLabelText(/Descrição/), longDescription);
     await user.click(screen.getByRole('button', { name: 'Criar base' }));
 
     expect(validateExtra).toHaveBeenCalled();
@@ -429,8 +441,8 @@ describe('KnowledgeBaseForm — origem e nota de rodapé', () => {
     const user = userEvent.setup();
     const { onSubmit } = renderForm({ validateExtra: () => true });
 
-    await user.type(screen.getByLabelText(/Nome/), 'Base');
-    await user.type(screen.getByLabelText(/Descrição/), longDescription);
+    await typeIn(user, screen.getByLabelText(/Nome/), 'Base');
+    await typeIn(user, screen.getByLabelText(/Descrição/), longDescription);
     await user.click(screen.getByRole('button', { name: 'Criar base' }));
 
     expect(onSubmit).toHaveBeenCalledWith({ name: 'Base', description: longDescription });

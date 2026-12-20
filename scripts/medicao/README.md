@@ -31,6 +31,20 @@ Passos (`<s>`): `api`, `workers`, `inbox`, `connectors`, `libs-provider-catalog`
 `libs-http-tool-contract`, `rt-crossapp`, `rt-inbox`, `rt-connectors`, `frontend` e `scripts`. O `build-` e o `filt-` só
 valem nas dez .NET.
 
+### O passo `frontend` e o relatório dos lentos
+
+Change `frontend-casos-lentos` (#399, #226).
+
+- **O reporter:** quando o worktree tem `apps/frontend/src/test/slowestCasesReporter.ts`, o passo roda o Vitest com ele,
+  ao lado do `default` e do `junit`. O reporter lista os 10 casos mais lentos e avisa, numa linha `AVISO`, todo caso
+  acima de 1/5 do `testTimeout`. O aviso não muda o veredito.
+- **A saída:** o bloco (as linhas `[lentos]` do `frontend.log`) vai para `frontend-lentos.txt`. O estado ganha a linha
+  `lentos: maior <s> (<arquivo> › <caso>); <n> acima de 1/5 do testTimeout (<limite>)`.
+- **Num worktree sem o reporter** (uma baseline anterior a ele), a suíte roda com os reporters de antes, e a linha diz
+  `lentos: sem o reporter neste worktree`.
+- **`MEDICAO_FRONTEND_ARGS`** acrescenta argumentos ao Vitest, só para medida (por exemplo `--maxWorkers=6`). O valor
+  vai para o estado.
+
 ## O veredito
 
 Em ordem:
