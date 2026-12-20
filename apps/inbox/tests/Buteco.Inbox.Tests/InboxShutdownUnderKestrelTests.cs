@@ -189,6 +189,7 @@ public class InboxShutdownUnderKestrelTests(PostgresOnlyFixture fixture, ITestOu
         var stopwatch = Stopwatch.StartNew();
         await factory.DisposeAsync();
         log.Mark($"=== parada concluída em {stopwatch.ElapsedMilliseconds} ms");
+        Buteco.Inbox.Tests.Support.PrazoLine.Write("InboxShutdownUnderKestrel parada", stopwatch.Elapsed);
         return stopwatch.Elapsed;
     }
 
@@ -270,8 +271,9 @@ public class InboxShutdownUnderKestrelTests(PostgresOnlyFixture fixture, ITestOu
         Artifacts = [new Artifact { ArtifactId = Guid.NewGuid().ToString("N"), Parts = [Part.FromText(text)] }],
     };
 
-    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
+    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout, [System.Runtime.CompilerServices.CallerFilePath] string callerFile = "", [System.Runtime.CompilerServices.CallerLineNumber] int callerLine = 0)
     {
+        var prazoWatch = System.Diagnostics.Stopwatch.StartNew();
         var deadline = DateTime.UtcNow + timeout;
         while (!condition())
         {
@@ -282,6 +284,8 @@ public class InboxShutdownUnderKestrelTests(PostgresOnlyFixture fixture, ITestOu
 
             await Task.Delay(50);
         }
+
+        Buteco.Inbox.Tests.Support.PrazoLine.Write(callerFile, callerLine, prazoWatch.Elapsed);
     }
 
     private sealed class Timeline

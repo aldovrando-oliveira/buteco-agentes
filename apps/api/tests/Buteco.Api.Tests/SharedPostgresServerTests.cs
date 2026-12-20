@@ -133,7 +133,9 @@ public class SharedPostgresServerTests
         try
         {
             // O InitializeAsync pede o banco B ao servidor, migra e carrega o anel sob o lock da chave.
+            var initialize = System.Diagnostics.Stopwatch.StartNew();
             await ((IAsyncLifetime)host).InitializeAsync().WaitAsync(TimeSpan.FromSeconds(60));
+            PrazoLine.Write("TheRingKeyHeldInOneDatabase InitializeAsync", initialize.Elapsed);
         }
         finally
         {

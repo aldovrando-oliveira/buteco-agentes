@@ -77,6 +77,7 @@ public class PasswordResetLinkCommandTests(PasswordResetLinkCommandTests.Fixture
         var startedAt = DateTimeOffset.UtcNow;
 
         var result = await RunAsync(PasswordResetLinkCommand.Name, "--email", admin.User.Email);
+        PrazoLine.Write("PasswordResetLinkCommand comando", DateTimeOffset.UtcNow - startedAt);
 
         Assert.Equal(PasswordResetLinkCommand.Issued, result.ExitCode);
         var link = LinkOf(result);

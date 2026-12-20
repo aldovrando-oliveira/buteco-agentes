@@ -252,3 +252,102 @@ Grupos (design, D1): **A** entra com correção e guarda; **B** é medido no app
 | `tests/InboxOrchestratorRoundTrip.Tests/Support/AgentTasks.cs` | 72 | espera | WaitUntilAsync(fixture, agentId, rows => rows.Any(row => row.IsTermina | — | — | — | — | B6 | prazo de fixture ou auxiliar, sem duração própria no .trx: medir no apply |
 
 Totais das linhas .NET: A 5, B 44, C 40, D 99.
+
+## Medidas do apply (linhas `[prazo]`, 19/12/2026)
+
+Todas as rodadas do apply com a árvore da change (`apply/r1` a `r3`, as revertidas dos guardas e o `fechamento`), fora as rodadas com defeito. A CPU é o mínimo das amostras na janela do caso que imprime a linha; "—" quando a linha sai de uma fixture ou de um auxiliar sem caso único. O número depois do arquivo é a linha da chamada na árvore da change.
+
+| Trecho | Medidas | Maior tempo | CPU do maior | Menor CPU medida | Maior tempo com CPU < 100 |
+|---|---|---|---|---|---|
+| `AfterAFailedDispatch escrita-seguinte` | 8 | 83 ms | 46 | 46 | 83 ms (CPU 46) |
+| `ConnectorsFactory.cs:152` | 202 | 1121 ms | — | — | nenhuma: medida só com CPU 100 |
+| `Debounce.OtherSessionDispatching_DoesNotHoldExpiredPendingOfThisSession ReceiveAsync(sessão A)` | 2 | 142 ms | — | — | nenhuma: medida só com CPU 100 |
+| `Debounce.OtherSessionDispatching_DoesNotHoldExpiredPendingOfThisSession ReceiveAsync(sessão B)` | 2 | 37 ms | — | — | nenhuma: medida só com CPU 100 |
+| `Debounce.SecondAndThirdMessages_WhileFirstIsDispatching_LeaveAsOneBatchAfterPushResolvesFirst ReceiveAsync(msg1)` | 2 | 122 ms | — | — | nenhuma: medida só com CPU 100 |
+| `Debounce.SecondAndThirdMessages_WhileFirstIsDispatching_LeaveAsOneBatchAfterPushResolvesFirst ReceiveAsync(msg2)` | 2 | 27 ms | — | — | nenhuma: medida só com CPU 100 |
+| `Debounce.SecondAndThirdMessages_WhileFirstIsDispatching_LeaveAsOneBatchAfterPushResolvesFirst ReceiveAsync(msg3)` | 2 | 34 ms | — | — | nenhuma: medida só com CPU 100 |
+| `DebounceMessageInstantTests.cs:47` | 2 | 222 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DebounceMessageInstantTests.cs:76` | 2 | 579 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DebounceRestartAndConcurrencyTests.cs:45` | 2 | 249 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DebounceRestartAndConcurrencyTests.cs:92` | 2 | 267 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DebounceSessionSerializationTests.cs:112` | 2 | 206 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DebounceSessionSerializationTests.cs:64` | 2 | 562 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DebounceSweepServiceTests.cs:119` | 3 | 416 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DebounceSweepServiceTests.cs:153` | 3 | 545 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DebounceSweepServiceTests.cs:234` | 3 | 693 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DebounceSweepServiceTests.cs:349` | 3 | 391 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DebounceSweepServiceTests.cs:443` | 12 | 1063 ms | — | — | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:105` | 2 | 507 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:123` | 2 | 57 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:124` | 2 | 102 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:146` | 2 | 203 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:150` | 2 | 2916 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:172` | 2 | 80 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:212` | 2 | 57 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:232` | 2 | 360 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:287` | 2 | 659 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:324` | 2 | 3446 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:337` | 2 | 4108 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:353` | 2 | 362 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:364` | 2 | 353 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:375` | 2 | 1260 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:389` | 2 | 793 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:402` | 2 | 598 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:415` | 6 | 104 ms | — | — | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:56` | 2 | 109 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:72` | 2 | 200 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:88` | 2 | 251 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchReconciliationTests.cs:94` | 2 | 2926 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `DispatchShutdown entrada` | 4 | 280 ms | — | — | nenhuma: medida só com CPU 100 |
+| `DispatchShutdown parada` | 4 | 7998 ms | — | — | nenhuma: medida só com CPU 100 |
+| `FakeConnectorsHttpMessageHandler barreira` | 40 | 2 ms | — | — | nenhuma: medida só com CPU 100 |
+| `FakeTokenEndpoint pedido` | 2 | 0 ms | — | — | nenhuma: medida só com CPU 100 |
+| `FederatedHanging inicio` | 5 | 11575 ms | 58 | 58 | 11575 ms (CPU 58) |
+| `FixtureIssuerKeysWait InitializeAsync` | 6 | 3046 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IdentityClientCatalogSyncTests.cs:78` | 1 | 7 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IdentityWarmupTests.cs:104` | 1 | 3 ms | 60 | 60 | 3 ms (CPU 60) |
+| `IdentityWarmupTests.cs:80` | 1 | 0 ms | 60 | 60 | 0 ms (CPU 60) |
+| `IdentityWarmupTests.cs:83` | 1 | 26 ms | 60 | 60 | 26 ms (CPU 60) |
+| `IdentityWarmupTests.cs:97` | 1 | 1 ms | 60 | 60 | 1 ms (CPU 60) |
+| `InboxShutdownUnderKestrel parada` | 8 | 8003 ms | — | — | nenhuma: medida só com CPU 100 |
+| `InboxShutdownUnderKestrelTests.cs:153` | 2 | 499 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `InboxShutdownUnderKestrelTests.cs:155` | 2 | 1237 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysLifecycleTests.cs:113` | 2 | 203 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysLifecycleTests.cs:115` | 2 | 12 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysLifecycleTests.cs:128` | 2 | 1 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysLifecycleTests.cs:130` | 2 | 0 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysLifecycleTests.cs:154` | 2 | 81 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysLifecycleTests.cs:156` | 2 | 38 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysLifecycleTests.cs:161` | 2 | 26 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysLifecycleTests.cs:162` | 2 | 1 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysLifecycleTests.cs:163` | 2 | 26 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysLifecycleTests.cs:164` | 2 | 2 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysLifecycleTests.cs:174` | 2 | 0 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysLifecycleTests.cs:176` | 2 | 0 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysLifecycleTests.cs:44` | 4 | 0 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysLifecycleTests.cs:78` | 4 | 28 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysLifecycleTests.cs:91` | 2 | 0 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysLifecycleTests.cs:93` | 2 | 0 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysRetrieverTests.cs:135` | 6 | 28 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysRetrieverTests.cs:141` | 6 | 27 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysRetrieverTests.cs:142` | 5 | 103 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysRetrieverTests.cs:148` | 5 | 103 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `IssuerKeysRetrieverTests.cs:152` | 3 | 204 ms | — | — | nenhuma: medida só com CPU 100 |
+| `IssuerKeysRetrieverTests.cs:154` | 25 | 388 ms | — | — | nenhuma: medida só com CPU 100 |
+| `IssuerKeysRetrieverTests.cs:157` | 3 | 151 ms | — | — | nenhuma: medida só com CPU 100 |
+| `IssuerKeysRetrieverTests.cs:159` | 25 | 152 ms | — | — | nenhuma: medida só com CPU 100 |
+| `IssuerTokenFactory.cs:87` | 52 | 659 ms | — | — | nenhuma: medida só com CPU 100 |
+| `PasswordResetLinkCommand comando` | 2 | 3968 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `RoleRoundTrip PollAsync` | 1 | 63 ms | — | — | nenhuma: medida só com CPU 100 |
+| `SecretLeakTests.cs:106` | 2 | 1 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `ServiceClientTokens.cs:17` | 16 | 24 ms | — | — | nenhuma: medida só com CPU 100 |
+| `SweepService_SurvivesAFailedCycle espera-da-publicacao` | 2 | 101 ms | 100 | 53 | 0 ms (CPU 53) |
+| `TestAuthentication.cs:47` | 33 | 646 ms | — | — | nenhuma: medida só com CPU 100 |
+| `TestIssuerTokens espera-do-anel` | 1 | 345 ms | — | — | nenhuma: medida só com CPU 100 |
+| `TheRingKeyHeldInOneDatabase InitializeAsync` | 2 | 7286 ms | 60 | 60 | 7286 ms (CPU 60) |
+| `Tracked_TerminalWithinGrace desde-o-terminal` | 2 | 252 ms | 100 | 100 | nenhuma: medida só com CPU 100 |
+| `TwoConcurrentSweeps primeira-no-portao` | 2 | 11 ms | 62 | 62 | 11 ms (CPU 62) |
+| `TwoConcurrentSweeps segunda-varredura` | 2 | 3 ms | 100 | 62 | 3 ms (CPU 62) |
+| `UserBootstrapTests.cs:119` | 1 | 2 ms | 46 | 46 | 2 ms (CPU 46) |
+| `UserBootstrapTests.cs:27` | 3 | 34 ms | — | — | nenhuma: medida só com CPU 100 |
+| `WriteWithBlockingPublication escrita` | 2 | 1018 ms | 69 | 69 | 1018 ms (CPU 69) |

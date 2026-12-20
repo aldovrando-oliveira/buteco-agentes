@@ -155,8 +155,9 @@ public sealed class ConnectorsFactory(
 
 public static class Poll
 {
-    public static async Task UntilAsync(Func<bool> condition, string because, TimeSpan? timeout = null)
+    public static async Task UntilAsync(Func<bool> condition, string because, TimeSpan? timeout = null, [System.Runtime.CompilerServices.CallerFilePath] string callerFile = "", [System.Runtime.CompilerServices.CallerLineNumber] int callerLine = 0)
     {
+        var prazoWatch = System.Diagnostics.Stopwatch.StartNew();
         var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(15));
         while (!condition())
         {
@@ -167,10 +168,13 @@ public static class Poll
 
             await Task.Delay(25);
         }
+
+        Buteco.Connectors.Tests.Support.PrazoLine.Write(callerFile, callerLine, prazoWatch.Elapsed);
     }
 
-    public static async Task UntilAsync(Func<Task<bool>> condition, string because, TimeSpan? timeout = null)
+    public static async Task UntilAsync(Func<Task<bool>> condition, string because, TimeSpan? timeout = null, [System.Runtime.CompilerServices.CallerFilePath] string callerFile = "", [System.Runtime.CompilerServices.CallerLineNumber] int callerLine = 0)
     {
+        var prazoWatch = System.Diagnostics.Stopwatch.StartNew();
         var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(15));
         while (!await condition())
         {
@@ -181,5 +185,7 @@ public static class Poll
 
             await Task.Delay(25);
         }
+
+        Buteco.Connectors.Tests.Support.PrazoLine.Write(callerFile, callerLine, prazoWatch.Elapsed);
     }
 }

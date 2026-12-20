@@ -112,13 +112,27 @@ public class IssuerKeysRetrieverTests
 /// <summary>
 /// Unidade do <see cref="IssuerKeysRefreshService"/> (D4): tentativa a cada 10 s até
 /// obter, depois o tique de 10 min, e a falha de cada iteração capturada (convenção 4).
+///
+/// <para>
+/// <b>O relógio só avança depois do timer armado</b> (change testes-com-relogio-real, #371,
+/// design D3). O serviço é um <c>BackgroundService</c>, e no .NET 10 o <c>ExecuteAsync</c>
+/// inteiro roda em segundo plano: depois de cada chamada, ele ainda passa pelo
+/// <c>catch</c> antes de armar o <c>Delay</c> seguinte. Um <c>Advance</c> que chegasse antes
+/// armava o timer já com o relógio adiantado, e ele vencia 10 s depois do esperado:
+/// "esperava 2 chamadas, houve 1". O falso segura a volta de cada chamada em tempo real,
+/// para essa janela existir sempre, e o teste espera o timer antes de cada avanço.
+/// </para>
 /// </summary>
 public class IssuerKeysRefreshServiceTests
 {
+    // A volta de cada chamada ao emissor demora em tempo real: abre, sempre, a janela entre a
+    // chamada contada e o timer seguinte armado. Sem a espera do timer, o caso reprova.
+    private static readonly TimeSpan CallReturnDelay = TimeSpan.FromMilliseconds(150);
+
     [Fact]
     public async Task RetriesEveryTenSecondsUntilObtained_ThenTicksEveryTenMinutes_SurvivingFailures()
     {
-        var time = new FakeTimeProvider();
+        var time = new TimerCountingTimeProvider();
         var state = new IssuerKeysState();
         var manager = new ScriptedConfigurationManager(state, failuresBeforeSuccess: 2);
         using var service = new IssuerKeysRefreshService(manager, state, new IssuerKeysSchedule(), time, NullLogger<IssuerKeysRefreshService>.Instance);
@@ -129,7 +143,9 @@ public class IssuerKeysRefreshServiceTests
         await AdvanceAndExpectAsync(time, manager, TimeSpan.FromSeconds(9.9), expectedCalls: 1);
         await AdvanceAndExpectAsync(time, manager, TimeSpan.FromSeconds(0.1), expectedCalls: 2);
         await AdvanceAndExpectAsync(time, manager, TimeSpan.FromSeconds(10), expectedCalls: 3);
-        Assert.True(state.Obtained);
+
+        // A 3ª chamada é contada ao começar, e a volta dela, a que marca as chaves obtidas, demora.
+        await Poll.UntilAsync(() => state.Obtained, "a terceira chamada não marcou as chaves obtidas");
 
         await AdvanceAndExpectAsync(time, manager, TimeSpan.FromSeconds(10), expectedCalls: 3);
         await AdvanceAndExpectAsync(time, manager, TimeSpan.FromMinutes(10) - TimeSpan.FromSeconds(10), expectedCalls: 4);
@@ -137,8 +153,12 @@ public class IssuerKeysRefreshServiceTests
         await service.StopAsync(CancellationToken.None);
     }
 
-    private static async Task AdvanceAndExpectAsync(FakeTimeProvider time, ScriptedConfigurationManager manager, TimeSpan by, int expectedCalls)
+    private static async Task AdvanceAndExpectAsync(TimerCountingTimeProvider time, ScriptedConfigurationManager manager, TimeSpan by, int expectedCalls)
     {
+        // Cada chamada termina armando um timer: avança só depois de ele existir.
+        await Poll.UntilAsync(
+            () => time.TimersCreated >= manager.Calls,
+            $"o serviço não armou o timer seguinte depois de {manager.Calls} chamadas (timers: {time.TimersCreated})");
         time.Advance(by);
         if (manager.Calls != expectedCalls)
         {
@@ -157,19 +177,36 @@ public class IssuerKeysRefreshServiceTests
 
         public int Calls => Volatile.Read(ref _calls);
 
-        public Task<OpenIdConnectConfiguration> GetConfigurationAsync(CancellationToken cancel)
+        public async Task<OpenIdConnectConfiguration> GetConfigurationAsync(CancellationToken cancel)
         {
-            if (Interlocked.Increment(ref _calls) <= failuresBeforeSuccess)
+            var call = Interlocked.Increment(ref _calls);
+            await Task.Delay(CallReturnDelay, cancel);
+            if (call <= failuresBeforeSuccess)
             {
                 throw new InvalidOperationException("emissor fora (teste)");
             }
 
             state.MarkObtained();
-            return Task.FromResult(new OpenIdConnectConfiguration());
+            return new OpenIdConnectConfiguration();
         }
 
         public void RequestRefresh()
         {
+        }
+    }
+
+    /// <summary>O relógio falso, contando os timers armados (o <c>Task.Delay</c> do serviço arma um).</summary>
+    private sealed class TimerCountingTimeProvider : FakeTimeProvider
+    {
+        private int _timersCreated;
+
+        public int TimersCreated => Volatile.Read(ref _timersCreated);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            Interlocked.Increment(ref _timersCreated);
+            return timer;
         }
     }
 }

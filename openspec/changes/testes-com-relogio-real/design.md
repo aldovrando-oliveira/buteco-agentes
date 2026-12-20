@@ -178,6 +178,130 @@ openspec/changes/testes-com-relogio-real/
 
 Nenhum arquivo de produção, nenhum de `libs/`.
 
+## O que o apply mudou
+
+### Baseline (0.6)
+
+`b737321`, `398-baseline`, `suite.sh --ignorado-reprova`. Código 0 nas três suítes, com `nomes.txt` de 3359 resultados.
+
+| Suíte | Resultado | CPU mínima |
+|---|---|---|
+| `api` | 2646/2646, 0 ignorados (501 s) | 34 |
+| `inbox` | 372/372, 0 ignorados | 100 |
+| `connectors` | 341/341, 0 ignorados | 100 |
+
+### A1: o teto da `FederatedProviderHangingTests`
+
+- **O teto** passa a `ProviderTimeout + 20 s` = 30 s. A espera do início (`WaitAsync`) tem o mesmo teto e uma
+  `TimeoutException` com nome: sem o prazo explícito, o caso reprova em 30 s, sem esperar os 100 s do padrão.
+- **O excesso sobre o piso de 10 s:**
+
+  | Origem | Maior tempo | Excesso | CPU |
+  |---|---|---|---|
+  | saídas guardadas (o caso inteiro) | 13,08 s | 3,08 s | 32 |
+  | linha `[prazo]`, maior medida com CPU baixa | 11,58 s | 1,58 s | 58 |
+  | linha `[prazo]`, CPU 100 | 11,48 s | 1,48 s | 100 |
+
+  A margem de 20 s dá **6,5×** o maior excesso medido, com CPU 32.
+- **O guarda g-1** (`FederatedChallenge.cs:55`, o `CancelAfter` removido) saiu **PROVADO**. Com o defeito, 3/3 válidas
+  reprovaram em 30,2 s com `o início não desistiu em 30 s: o prazo explícito de 10 s não cortou a busca do provedor`.
+  Revertido, 3/3 verdes.
+
+### A2: a #371 pela causa
+
+- **A causa:** o `IssuerKeysRefreshService` é um `BackgroundService`, e no .NET 10 o `ExecuteAsync` inteiro roda em
+  segundo plano.
+  - Depois de cada chamada, o serviço passa pelo `catch` antes de armar o `Delay` seguinte.
+  - O teste via `Calls == 1` e fazia `Advance(9,9 s)` antes de o timer existir. O timer nascia já com o relógio
+    adiantado e vencia em 19,9 s, e o `Advance(0,1 s)` não o disparava.
+- **A reprodução:** o falso passou a segurar a volta de cada chamada por 150 ms em tempo real, o que abre a janela
+  sempre. O teste sem a espera do timer reprovou **3/3 com `esperava 2 chamadas, houve 1`**, a mensagem exata da #371,
+  no `inbox` e no `connectors` (as rodadas com defeito do g-2 e do g-2c).
+- **A correção:**
+  - o relógio de teste conta os timers armados: no inbox, um `FakeTimeProvider` derivado; no connectors, o
+    `ManualTimeProvider` ganhou `TimersCreated`;
+  - cada `Advance` espera `TimersCreated >= Calls`;
+  - a asserção de que nenhuma chamada sai antes da hora não mudou;
+  - o `Assert.True(state.Obtained)` virou a espera do estado, porque com a volta segurada a 3ª chamada é contada antes
+    de marcar as chaves obtidas.
+- **A cópia no connectors** tinha uma espera de 50 ms em tempo real no lugar da do timer, que só encurtava a janela.
+  Ela saiu e deu lugar à mesma correção.
+- **Os guardas g-2 (inbox) e g-2c (connectors)** (a espera do timer removida) saíram **PROVADO**: 3/3 com o defeito em
+  15,1 s, e 3/3 verdes revertidos.
+
+### O grupo B: medida, não suposição
+
+- **A instrumentação:** os auxiliares de espera imprimem `[prazo] <arquivo>:<linha>: <ms> ms` pelo
+  `[CallerFilePath]`/`[CallerLineNumber]`:
+  - o `Poll.UntilAsync` do inbox e do connectors;
+  - os `PollUntilAsync` do debounce;
+  - os `WaitUntilAsync` da reconciliação e da parada sob o Kestrel;
+  - o `UserBootstrapFixture.WaitForAsync`.
+
+  Os trechos diretos imprimem um rótulo. A saída do console do xUnit v3 vai para a saída da rodada, sem horário; a CPU
+  de cada linha vem da janela do caso que a imprime.
+- **As medidas** estão no `levantamento.md`, em "Medidas do apply": 92 trechos. O `inbox` e o `connectors` só rodaram
+  com CPU 100 no apply, como em dezembro. O `api` caiu até 46 no fechamento.
+
+| Grupo | Trecho | Limite | Maior medido | CPU | Folga | Decisão |
+|---|---|---|---|---|---|---|
+| B1 | `SweepService_SurvivesAFailedCycle`, espera da publicação | 20 s | 101 ms | 53 | 198× | segura para a F4d, medida com CPU baixa |
+| B1 | `WriteWithBlockingPublication`, escrita (piso: o limite do despacho, 1 s) | 5 s | 1018 ms | 69 | 4 s ÷ 18 ms, > 100× | segura, medida com CPU baixa |
+| B1 | `AfterAFailedDispatch`, escritas seguintes | 2 s | 83 ms | 46 | 24× | segura, medida com CPU baixa |
+| B2 | `Tracked_TerminalWithinGrace`, desde o terminal | 3 s | 252 ms | 100 | 11,9× | **medida só com CPU 100**; folga com CPU baixa desconhecida |
+| B3 | `PasswordResetLinkCommand`, o comando | 60 s | 3968 ms | 100 | 15× | **medida só com CPU 100**; nas saídas guardadas, o caso inteiro levou 26,3 s com CPU 23 (limite superior: 2,3×) |
+| B4 | `DispatchShutdown`, parada (piso: `InFlightWorkDeadline`, 8 s) | 10 s | 7998 ms | 100 | excesso ~0 | **medida só com CPU 100**; margem de produção de 2 s |
+| B5 | `InboxShutdownUnderKestrel`, parada (piso 8 s; teto = carência do compose) | 10 s | 8003 ms; 8,25 s nas saídas guardadas | 100 | 2 s ÷ 0,25 s = 7,9× | **medida só com CPU 100**; não é folga curta medida, então a change não parou (ver abaixo) |
+| B6 | esperas de fixture: chaves do emissor (inbox, connectors), anel, bootstrap, barreira e token falsos | 10 a 20 s | 1121 ms (chaves no connectors) | 100 | ≥ 13× | **medida só com CPU 100** |
+| B7 | `TheRingKeyHeldInOneDatabase`, `InitializeAsync` | 60 s | 7286 ms | 60 | 8,2× | segura, com CPU 60 |
+| B7 | esperas da reconciliação (piso: a carência de 3 s ou a idade máxima de 4 s) | 10 a 15 s | 4108 ms | 100 | > 5× sobre o piso | **medida só com CPU 100** |
+| B7 | esperas do debounce | 3 a 5 s | 693 ms | 100 | 4,3× a 20× | **medida só com CPU 100**; a menor é `DebounceSweepServiceTests:153`, 545 ms contra 3 s, 5,5× |
+| B7 | `FixtureIssuerKeysWait`, `RoleRoundTrip` | 60 s, 30 s | 3046 ms, 63 ms | 100 | ≥ 20× | **medida só com CPU 100** |
+| B7 | `McpSavedCredentialRawSocketTests:95` | 5 s | 1,01 s (o caso inteiro, nas saídas guardadas) | 48 | ≥ 4,95× | sem linha própria; registrada com a duração do caso |
+
+**Nenhuma linha do B teve folga curta medida com CPU baixa,** e nenhuma passou para A.
+
+**O teto da parada do inbox (B4 e B5)** é a carência de 10 s do compose sobre o `InFlightWorkDeadline` de 8 s da
+produção (`DebounceSweepService.cs:57`). A margem que a produção deixa é de 2 s.
+- **Medido:** o excesso sobre os 8 s foi de ~0 a 0,25 s, só com CPU 100, porque o `inbox` não rodou com CPU baixa.
+- **Pela regra,** isso não é folga curta medida, e a change não parou.
+- **Fica registrado:** com CPU baixa, a folga é desconhecida, e a margem de 2 s é de produção, não do teste.
+
+### Achado do apply: um prazo de relógio real fora do levantamento
+
+O `inbox` da rodada r1 reprovou `DebounceSweepServiceTests.MessagesWithinWindow_TriggerSingleSendMessage_WithAgentIdFromChannelAndContextIdFromSession`,
+com CPU 100: `"Primeira"` sem `"Segunda"`.
+- **O mecanismo:** o caso manda a 2ª mensagem 80 ms depois da 1ª e espera que as duas caiam na mesma janela de
+  debounce. A janela é de 300 ms em tempo real, configurada na fixture (`OrchestrationFactoryFixture`,
+  `Debounce:Window`). Se o `ReceiveAsync` da 2ª passa de ~220 ms, a 1ª sai sozinha.
+- **O histórico:** já tinha reprovado em 11/12, com CPU 58 (`telas-da-operacao/fechamento`). Na repetição (r2) e no
+  fechamento, passou.
+- **Por que a varredura não o achou:** o prazo não está numa linha do teste, e sim na configuração da fixture. As
+  outras janelas configuradas nas fixtures são a do debounce (300 ms, também no `ReconciliationFactoryFixture` e no
+  `RoundTripFixture`), a varredura de 50 ms e a carência da reconciliação (1 s no `InboxShutdownUnderKestrelTests` e
+  no `RoundTripFixture`).
+- **Pela regra do D4,** ele seria A, porque reprovou por relógio. A correção, porém, não está no escopo aprovado. É
+  decisão do dono: corrigir nesta change, com guarda, ou abrir uma issue.
+
+### Fechamento
+
+- **O seletor** escolheu `check-docs`, `scripts-testes`, `api`, `connectors`, `inbox`, `rt-connectors`, `rt-crossapp` e
+  `rt-inbox`.
+- **`suite.sh --ignorado-reprova`** no worktree da change, código 0:
+
+  | Suíte | Resultado | CPU mínima |
+  |---|---|---|
+  | `api` | 2646/2646 | 46 |
+  | `inbox` | 372/372 | 100 |
+  | `connectors` | 341/341 | 100 |
+  | `rt-connectors` | 15/15 | 72 |
+  | `rt-crossapp` | 27/27 | 100 |
+  | `rt-inbox` | 16/16 | 34 |
+  | `scripts` | 79/79 | 100 |
+
+- **Nomes:** pelo `compare-trx.py` e pelo `nomes.txt` da baseline contra o fechamento (`api`, `inbox`, `connectors`),
+  os 3359 nomes são iguais, sem caso novo nem caso que saiu.
+
 ## Risks / Trade-offs
 
 - **[A duração do caso superestima a espera]** → É limite superior, e por isso o B mede o trecho antes de decidir.
