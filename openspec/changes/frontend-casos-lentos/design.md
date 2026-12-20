@@ -1,0 +1,283 @@
+## Context
+
+F4c4 da #357 (#399), opção (b) por decisão do dono (19/12/2026), fechando também a #226. Parte de `f556b52` (merge do
+PR #401, a F4c3).
+
+**Os prazos de hoje** (`apps/frontend`):
+
+| Prazo | Onde | Valor |
+|---|---|---|
+| `testTimeout` | `vite.config.ts:50` | 15 s |
+| `hookTimeout` | não fixado (padrão do Vitest) | 10 s |
+| `asyncUtilTimeout` | `src/test/setup.ts:16` | 5 s |
+| prazos próprios | `KnowledgeBaseCreatePage.sync.test.tsx:375` (`findByText`, 12 s) e `:384` (caso, 20 s); `useConnectors.test.ts:70` (`waitFor`, 2 s) | — |
+
+**A baseline desta change** (`f556b52`, worktree `399-baseline`, `suite.sh --ignorado-reprova`, 20/12/2026, 12:09):
+
+- **Resultado:** 3498/3500, 0 ignorados, 375 s, **INCONCLUSIVA**.
+- **A CPU:** largou com load 4,7 e CPU 100, sem contêiner. O `CPU_Speed_Limit` caiu a 32 em 75 s e ficou entre 32 e
+  62 (mediana 48).
+- **As duas reprovações:**
+  - o `McpServerForm › OAuth client credentials, cadastro › corpo do pedido e resource desligado`: `Test timed out in
+    15000ms` (15,15 s), um dos 7 de dezembro;
+  - o `AgentToolsTab.httpTools › falha ao buscar as funções: …` (0,57 s, D6).
+- **Os lentos:** 154 casos acima de 3 s, 74 acima de 5 s, 23 acima de 7,5 s e 13 acima de 10 s. O relatório, gerado
+  sobre o JUnit pelo `rascunhos/lentos.py` (o rascunho do D4), está em
+  `~/.cache/buteco-agents/frontend-casos-lentos/baseline/frontend-lentos.md`.
+
+**A lista dos 14 arquivos** vem das saídas de dezembro (`levantamento.md` da F4c3 arquivada): todo arquivo com caso
+acima de 7,5 s, com a CPU baixa. São 70 casos. Na baseline, com CPU 32, só 6 desses arquivos passaram de 7,5 s. A
+lista não muda: o critério é a pior CPU observada, e a de dezembro foi 27.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- encurtar os 14 arquivos pela causa medida, sem mudar o que cada caso afirma nem o nome dele;
+- fixar o `testTimeout`, o `hookTimeout` e o `asyncUtilTimeout` por medida, com a origem registrada;
+- listar os lentos em toda rodada do frontend, com aviso quando a folga de 5× acaba;
+- provar que cada arquivo acelerado continua pegando o defeito que protege, e que um caso que trava reprova no prazo
+  com o nome dele.
+
+**Non-Goals:**
+
+- **Mudança de produção.** Se a causa estiver num componente, a change para e leva o achado ao dono.
+- Os arquivos fora da lista (de 3 a 7,5 s): ficam no relatório dos lentos.
+- O paralelismo do Vitest (`maxWorkers`). Ele muda a contenção de todos os arquivos, e não é a causa de nenhum caso.
+- As suítes .NET.
+
+## Decisions
+
+### D1. A causa medida, por arquivo
+
+**Como foi medido** (na proposta, 20/12/2026, 12:20-12:27):
+
+- cada arquivo rodou sozinho, sob o lock das suítes, com load < 6 e CPU 100 do início ao fim;
+- um instrumento fora do git (`rascunhos/perfil/`) mediu cada caso: um `setupFiles` extra com uma config de perfil;
+- ele divide o custo do caso em:
+  - `render`: o `render` do Testing Library;
+  - cada método do `user-event`: `type`, `click`, `paste`, `clear`, com os caracteres digitados;
+  - espera: o `waitFor` e o `findBy` fora do `user-event`, pelo `asyncWrapper`. Toda espera acima de 150 ms fica com
+    a linha do teste;
+  - o resto.
+- **As saídas:** `~/.cache/buteco-agents/frontend-casos-lentos/perfil/` (`resumo.txt`, `resumo-categorias.md`, um
+  `.jsonl` e um `.junit.xml` por arquivo).
+
+**A razão entre a suíte e o caso isolado.** Nos 215 casos pareados acima de 200 ms, o tempo na suíte da baseline (CPU
+32) dividido pelo tempo isolado (CPU 100) teve mediana de 5,5×, p90 de 8,0× e máximo de 11,7×. Um caso de 2 s isolado
+chega a 15 s na suíte. Isso define o alvo: o custo que importa é o que se repete por caso (tecla, clique, espera de
+transição), multiplicado pela contenção.
+
+| Arquivo | Isolado: total / maior caso | Suíte (base, CPU 32) / dez (CPU 27) | Onde está o custo, isolado | Correção |
+|---|---|---|---|---|
+| `http-tools/pages/HttpToolOperationCreatePage` | 15,1 s / 1,79 s | 8,23 / 15,31 s | `click` 50% (166 cliques, 45 ms cada), `paste` 16%, espera 20% (Select e prévia) | L3 e L4. O texto já é colado. Se sobrar o custo do clique, ele é a renderização da página (produção): parar e levar ao dono |
+| `knowledge-bases/pages/KnowledgeBaseCreatePage.sync` (#226) | 38,9 s / 7,25 s | 14,14 / 15,24 s | espera 32%: **6,9 s num caso só** (`:373`, as 3 novas tentativas do React Query, 1 + 2 + 4 s em relógio real) e 15 × 234 ms no fechamento do modal (`:210`). `type` 39% (2.106 caracteres, 7,2 ms cada) | L2, L1 e L3. Os prazos próprios de 12 s e de 20 s saem, porque a espera das tentativas some |
+| `mcp-servers/components/McpServerForm` | 53,4 s / 2,22 s | 15,15 (estourou) / 15,15 s | `type` 82% (164 digitações, 3.245 caracteres, 13,4 ms cada) | L1 |
+| `http-tools/pages/HttpToolCreatePage` | 7,1 s / 2,24 s | 13,02 / 15,10 s | `type` 81% (290 caracteres, 19,9 ms cada) | L1 |
+| `http-tools/pages/HttpToolOperationEditPage` | 15,0 s / 0,94 s | 7,32 / 13,59 s | espera 53%: `:82` 6 × 244 ms (carga da página), `:257` e `:269` 3 × 240 ms (abrir e fechar o modal), `click` 30% (91 ms cada) | L3 e L4 |
+| `users/components/InviteLinkPanel` | 5,6 s / 1,15 s | 4,84 / 13,38 s | `type` 63% (329 caracteres, 10,8 ms cada) | L1 |
+| `channels/pages/ChannelCreatePage` | 5,8 s / 1,59 s | 6,79 / 12,40 s | `type` 68% (245 caracteres, 16,3 ms cada), espera 15% | L1 |
+| `http-tools/pages/HttpToolEditPage` | 6,0 s / 0,84 s | 6,05 / 10,69 s | `type` 65% (212 caracteres, 18,4 ms cada), espera 19% | L1 e L3 |
+| `models/pages/curationReachesAgentForm` | 1,6 s / 1,64 s | 10,06 / 10,36 s | `click` 35% (13, em dropdown), espera 34%, resto 22% | L3 e L4 |
+| `mcp-servers/pages/McpServerEditPage` | 8,8 s / 0,98 s | 7,40 / 9,28 s | `type` 65% (345 caracteres, 16,7 ms cada), espera 13% | L1 |
+| `agents/pages/AgentCreatePage` | 3,7 s / 1,47 s | 6,10 / 9,17 s | `type` 58% (126 caracteres, 17,0 ms cada), espera 18% | L1 |
+| `knowledge-bases/components/KnowledgeBaseForm` | 10,3 s / 1,38 s | 9,75 / 9,14 s | `type` 91% (1.372 caracteres, 6,8 ms cada) | L1 |
+| `channels/components/ChannelForm` | 3,1 s / 1,54 s | 6,28 / 8,36 s | `type` 51% (94 caracteres, 17,0 ms cada), `render` 24% | L1 |
+| `agents/components/AgentForm` | 3,4 s / 1,45 s | 6,44 / 7,57 s | `type` 33% (51 caracteres, 22,2 ms cada), `render` 29% (primeiro caso do arquivo) | L1 |
+
+**O MSW não entra:** nenhum dos 14 usa. As chamadas são `vi.mock` do módulo da API ou `fetch` instalado pelo caso.
+
+### D2. As alavancas, todas só no teste
+
+Cada alavanca entra num arquivo só depois de medida nele, isolado, antes e depois.
+
+- **L1. Colar em vez de digitar** (`user.click(campo)` e `user.paste(texto)`), como já fazem os auxiliares
+  `typeIn` do `HttpToolOperationCreatePage` e do `HttpToolOperationEditPage`.
+  - **Não se aplica** quando o caso afirma o comportamento tecla a tecla: máscara, contador, validação a cada
+    caractere, ou o estado entre duas teclas. Esses casos ficam com `type`, e o design registra quais são, por arquivo,
+    no apply.
+  - **Texto curto que não pesa** fica como está. O critério é medido: o caso sai do topo do arquivo.
+- **L2. As novas tentativas sem espera.** Na #226, a `QueryClient` de teste mantém as três tentativas padrão e troca só
+  o `retryDelay` por 0.
+  - **O que o caso afirma continua:** o aviso só chega depois das tentativas, e até lá o seletor não marca nem avisa.
+  - **Se o caso contar as tentativas,** a contagem continua igual.
+  - A `QueryClient` de produção (`app/queryClient.ts`) não muda.
+- **L3. O Mantine sem transição no teste.** O `renderAt` dos testes de `http-tools` já aceita `mantineEnv`. O
+  `env="test"` do `MantineProvider` desliga as transições (modal, `Collapse`, dropdown).
+  - **Ele também muda o portal.** Os casos que procuram dentro do diálogo (`within(dialog)`) são conferidos um a um.
+  - **Se o `env="test"` quebrar uma consulta,** a alternativa é `transitionProps={{ duration: 0 }}` no tema de teste,
+    pelo `theme` passado ao provider do teste.
+- **L4. O `user-event` com `delay: null`.** Sem o `setTimeout` entre as ações, cada clique deixa de esperar um ciclo do
+  relógio. Entra só onde a medida mostrar ganho.
+  - **O `pointerEventsCheck` fica como está.** Desligá-lo deixaria de conferir que o elemento aceita o clique, e isso
+    reduziria o que o caso verifica.
+
+**Se uma alavanca exigir mudar uma asserção** (um texto, uma ordem, um nome), ela não entra naquele caso.
+
+**O critério de parada pela produção:** se, depois das quatro alavancas, o maior custo de um arquivo for a renderização
+do componente (o clique de 45 ms do editor de corpo, por exemplo), a change para e leva ao dono a medida e o componente.
+
+### D3. Os prazos novos, pela medida
+
+- **O `testTimeout`:**
+  - **as rodadas:** pelo menos 5 do `apps/frontend` pelo `suite.sh --ignorado-reprova` sobre a árvore acelerada, mais
+    a baseline;
+  - **a medida:** o maior caso dessas rodadas, com a CPU mínima de cada uma;
+  - **a conta:** 5× esse máximo, arredondado para cima em múltiplos de 5 s;
+  - **a pior CPU:** é a mais baixa das rodadas. Se ela ficar acima de 27, a mínima de dezembro, o design registra a
+    diferença como extrapolação, e não como medida.
+  - **O valor de partida, uma estimativa, não uma decisão:** o maior caso isolado, depois da L1, deve cair abaixo de
+    1 s. Com a razão máxima de 11,7×, isso dá menos de 12 s na suíte, e um prazo da ordem de 60 s. Se o máximo medido
+    pedir mais de 60 s, o design registra o número e o dono decide antes de fixar.
+- **O `hookTimeout`:** fixado com o mesmo valor do `testTimeout`. Os ganchos dos 14 arquivos só reiniciam dublês, e o
+  JUnit não separa a duração do gancho. Um gancho que trava reprova pelo nome do gancho, e não pelo do caso.
+- **O `asyncUtilTimeout`:**
+  - **a medida:** o instrumento do D1 roda a suíte inteira em pelo menos 2 rodadas com a config de perfil, com a CPU
+    registrada, e dá a maior espera única medida;
+  - **a conta:** o maior entre os 5 s de hoje e 5× essa espera;
+  - **o limite:** fica sempre menor que o `testTimeout`, para a espera que não acha o elemento reprovar com a mensagem
+    dela ("Unable to find …") antes do prazo do caso.
+- **Os prazos próprios:**
+  - os 12 s e os 20 s da #226 saem com a L2. Se a medida mostrar que algum continua necessário, ele fica com a origem;
+  - os 2 s do `useConnectors.test.ts` ficam de fora: o caso não está entre os 14, e ele espera uma falha sem nova
+    tentativa.
+- **Onde fica a origem:** um comentário curto junto de cada valor, aqui no design e no `02`. Ele traz o máximo medido,
+  a CPU da rodada e a folga.
+
+### D4. O relatório dos casos mais lentos
+
+- **Onde fica:** `apps/frontend/src/test/slowestCasesReporter.ts`, um reporter do Vitest registrado no `vite.config.ts`
+  ao lado do `default`.
+  - **Quem o usa:** o `npm test` local e o `suite.sh`.
+  - **Por que no Vitest:** a #226 pede que a suíte não engorde sem ninguém ver, e quem roda a suíte vê o relatório sem
+    precisar do roteiro.
+- **O que mostra**, no fim de toda rodada:
+  - os 10 casos mais lentos, com a duração, o arquivo e o nome;
+  - todo caso acima de 1/5 do `testTimeout`, com a linha `AVISO: <n> caso(s) acima de 1/5 do testTimeout (<x> s): a
+    folga de 5× do prazo acabou para eles`.
+- **O limite que avisa:** 1/5 do `testTimeout`. Ele é lido da config resolvida, e não de uma constante, e é a mesma
+  regra de folga que fixou o prazo.
+  - **O aviso não reprova a rodada.** Quem decide o que fazer é a regra da trilha. Na F4d, o caso passa a candidato a
+    aceleração.
+- **A lógica de escolha** (ordenar, cortar os 10 do topo, filtrar pelo limite) fica numa função pura exportada. O
+  `slowestCasesReporter.test.ts` a testa: ordem, empate, nenhum caso acima do limite, caso reprovado na lista.
+- **No `suite.sh`:**
+  - a linha de comando do passo `frontend` troca os `--reporter` explícitos por `default`, `junit` e o reporter novo.
+    Isso só acontece quando o arquivo existe no worktree, para o roteiro continuar medindo baselines antigas;
+  - o bloco do relatório vai do `frontend.log` para `frontend-lentos.txt`;
+  - o estado ganha a linha `lentos: maior <s> s (<arquivo> › <caso>); <n> acima de 1/5 do testTimeout`. Sem o
+    reporter, a linha diz `lentos: sem o reporter neste worktree`.
+- **O teste do roteiro:** `scripts/tests/test_medicao.py`, um caso do recorte do bloco e da linha do estado, com um log
+  de exemplo.
+
+### D5. Os guardas
+
+Todos são provados pelo `guarda.py`, com 3/3 com o defeito e 3/3 revertido. A tabela fica em `rascunhos/guardas.json`,
+fora do git, e vai para o cache antes do worktree ser removido. O trecho exato de cada defeito é fixado no apply,
+depois da aceleração, sobre o caso já acelerado.
+
+**Um defeito por arquivo acelerado.** O defeito fica no código de produção que o caso protege, e o caso acelerado tem
+de reprovar:
+
+| Arquivo | Caso | Defeito |
+|---|---|---|
+| `HttpToolOperationCreatePage` | a ordem da árvore no corpo da prévia, e o JSON mostrado na ordem da resposta | o corpo da prévia sai com as chaves em ordem alfabética |
+| `KnowledgeBaseCreatePage.sync` (#226) | listagem de bases indisponível: o seletor avisa e não desabilita nenhuma pasta | o seletor ignora a falha da listagem de bases e não avisa |
+| `McpServerForm` | corpo do pedido e resource desligado | o `resource` vai ligado por padrão |
+| `HttpToolCreatePage` | OAuth: o resource vai desligado por padrão | o mesmo, no formulário da Ferramenta |
+| `HttpToolOperationEditPage` | trocar para Modelo abre o aviso antes do PUT, e Voltar não envia | o salvar não pergunta antes de descartar o segredo gravado |
+| `InviteLinkPanel` | mostra o link, a validade e o aviso de que não aparece de novo | a validade mostra a data de criação no lugar da de expiração |
+| `ChannelCreatePage` | em sucesso, navega para o detalhe do canal criado e notifica sucesso | o sucesso navega para a lista no lugar do detalhe |
+| `HttpToolEditPage` | com a URL de token mudada e o secret em branco, o teste fica desabilitado com a nota do Admin | o botão de teste ignora a troca da URL de token |
+| `curationReachesAgentForm` | habilitar aparece, e retirar some, nas opções do formulário de novo agente | a curadoria não invalida a consulta dos provedores |
+| `McpServerEditPage` | Operador muda a URL de token e informa o secret: o PUT sai com o secret | o PUT sai sem o secret informado |
+| `AgentCreatePage` | em sucesso, navega para o detalhe do agente criado e notifica sucesso | o pedido de criação perde um campo digitado |
+| `KnowledgeBaseForm` | envia nome e descrição preenchidos | a descrição não vai no envio |
+| `ChannelForm` | cadastro de canal WAHA com sucesso envia credential serializado em JSON | a credencial vai como objeto, e não serializada |
+| `AgentForm` | chama onSubmit com os valores quando o formulário é válido | o envio perde um campo digitado |
+
+**Onde a L1 trocou `type` por `paste`,** o defeito do arquivo é escolhido num campo que passou a ser colado, para
+provar que o caso colado ainda pega o envio errado.
+
+**O prazo** (no `src/test/fakeLocks.test.ts`, só durante a rodada do guarda):
+
+- **g-trava:** o caso `guarda do prazo: um caso que trava reprova pelo testTimeout`, cuja promessa nunca se resolve.
+  - **O esperado:** ele reprova com `Test timed out in <testTimeout>ms` e com o nome dele na saída. Os outros 3.500
+    casos aprovam, e a rodada termina dentro do limite do `limites-suite.txt`.
+  - **A rodada:** o `guarda.py` aceita a reprovação só daquele nome.
+- **g-espera:** o caso `guarda da espera: um findBy que nunca acha reprova pelo asyncUtilTimeout`.
+  - **O esperado:** ele reprova com `Unable to find`, numa duração menor que o `testTimeout`.
+  - **O que prova:** o `asyncUtilTimeout` ficou menor que o prazo do caso.
+
+### D6. O achado da baseline: `AgentToolsTab.httpTools` (decisão do dono)
+
+- **O caso:** `falha ao buscar as funções: a falha na linha, e "Tentar novamente" repete só a dela` (linha 305).
+- **O que reprovou:** em 0,57 s, com CPU 32, o `getByRole('button', { name: 'Tentar novamente' })` síncrono, da linha
+  319. O `findByText` da linha 316 já tinha achado o texto da falha.
+- **O componente:** os dois ficam no mesmo `Alert`, dentro do `Collapse` do `AgentHttpToolRow.tsx:134-151`.
+- **A hipótese:** o `Collapse` ainda em transição deixa o conteúdo inacessível para a consulta por papel. O
+  `getByText` não filtra a acessibilidade.
+- **Nas saídas guardadas:** a reprovação só aparece nas rodadas de defeito da `aba-ferramentas-do-agente`. Fora delas,
+  esta é a primeira.
+- **Recomendação:** incluir nesta change.
+  - **Antes de corrigir:** reproduzir a causa com o `Collapse` segurado em transição.
+  - **A correção:** `findByRole` para o botão.
+  - **O guarda:** o botão sem o `onClick`, que tem de reprovar.
+- **Se o dono preferir,** abrir uma issue própria antes da F4d.
+
+### D7. Nomes e fechamento
+
+- **Nomes:** os casos da baseline continuam com o mesmo nome e o mesmo resultado. A comparação é por nome, sobre o
+  JUnit, contra os 3.500 casos da baseline.
+- **Os novos:** entram só os casos do `slowestCasesReporter.test.ts` e, em `scripts`, o do `suite.sh`.
+- **Os guardas do D5:** os casos deles só existem na rodada do guarda.
+- **Pronto quando:**
+  - o `apps/frontend`, e o que o seletor escolher, passam pelo `suite.sh --ignorado-reprova` com código 0;
+  - o PR leva `Closes #399` e `Closes #226`.
+
+### Árvore de pastas
+
+```
+apps/frontend/
+  vite.config.ts                         testTimeout, hookTimeout, reporter
+  src/test/
+    setup.ts                             asyncUtilTimeout
+    slowestCasesReporter.ts              novo
+    slowestCasesReporter.test.ts         novo
+  src/features/
+    agents/components/AgentForm.test.tsx
+    agents/pages/AgentCreatePage.test.tsx
+    channels/components/ChannelForm.test.tsx
+    channels/pages/ChannelCreatePage.test.tsx
+    http-tools/pages/HttpToolCreatePage.test.tsx
+    http-tools/pages/HttpToolEditPage.test.tsx
+    http-tools/pages/HttpToolOperationCreatePage.test.tsx
+    http-tools/pages/HttpToolOperationEditPage.test.tsx
+    knowledge-bases/components/KnowledgeBaseForm.test.tsx
+    knowledge-bases/pages/KnowledgeBaseCreatePage.sync.test.tsx
+    mcp-servers/components/McpServerForm.test.tsx
+    mcp-servers/pages/McpServerEditPage.test.tsx
+    models/pages/curationReachesAgentForm.test.tsx
+    users/components/InviteLinkPanel.test.tsx
+    (agents/components/AgentToolsTab.httpTools.test.tsx, se o dono aprovar o D6)
+scripts/medicao/
+  suite.sh                               passo frontend: reporter e frontend-lentos.txt
+  README.md
+scripts/tests/test_medicao.py
+openspec/changes/frontend-casos-lentos/rascunhos/   fora do git: perfil/, lentos.py, guardas.json
+```
+
+Nada em `libs/`. Nenhuma versão de biblioteca muda: o Vitest 4, o Testing Library e o `user-event` 14 já estão no
+`package.json`.
+
+## Risks / Trade-offs
+
+- **A L1 pode esconder um defeito que só aparece tecla a tecla.** A mitigação é dupla: os casos que afirmam esse
+  comportamento ficam com `type`, e o guarda do arquivo usa um campo colado.
+- **A L3 muda o portal do Mantine.** A mitigação: os casos são conferidos um a um, e a alternativa é a duração zero no
+  tema de teste.
+- **O prazo maior** pode deixar um caso realmente travado ocupar o worker por mais tempo. O g-trava mostra quanto, e a
+  suíte continua dentro do limite do `limites-suite.txt`.
+- **A pior CPU pode não aparecer nas rodadas do apply.** A CPU 27 de dezembro pode não se repetir. O design registra a
+  CPU de cada rodada, e o que vier abaixo dela é extrapolação, como manda a regra da F4c2.
+- **O reporter acrescenta saída a todo `npm test`:** cerca de 12 linhas.

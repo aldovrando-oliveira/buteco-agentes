@@ -1,0 +1,100 @@
+## 0. Baseline e medida da proposta (feitas em 20/12/2026)
+
+- [x] 0.1 Baseline do `apps/frontend` sobre `f556b52` (worktree `399-baseline`) pelo `suite.sh --ignorado-reprova`. O
+  resultado foi 3498/3500, INCONCLUSIVA, CPU mínima 32. A saída, com a duração de cada caso no JUnit e o
+  `frontend-lentos.md`, está em `~/.cache/buteco-agents/frontend-casos-lentos/baseline/` (frontend)
+- [x] 0.2 O perfil dos 14 arquivos, cada um sozinho, com CPU 100, pelo `rascunhos/perfil/`. A saída está em
+  `~/.cache/buteco-agents/frontend-casos-lentos/perfil/` (frontend)
+
+## 1. Decisão pendente
+
+- [ ] 1.1 O dono decide se o achado do D6 (`AgentToolsTab.httpTools`) entra nesta change ou vira issue própria. Se
+  entrar, ganha as tarefas 3.15 e 6.3 (frontend)
+
+## 2. O reporter dos lentos (frontend)
+
+- [ ] 2.1 Criar o `apps/frontend/src/test/slowestCasesReporter.ts`.
+  - A função pura de escolha: ordenar, os 10 do topo, os acima de 1/5 do `testTimeout`.
+  - O reporter imprime o bloco no fim da rodada, com a linha `AVISO` (D4).
+  (frontend)
+- [ ] 2.2 Criar o `apps/frontend/src/test/slowestCasesReporter.test.ts`, que cobre a ordem, o empate, nenhum caso
+  acima do limite e o caso reprovado na lista (frontend)
+- [ ] 2.3 Registrar o reporter no `vite.config.ts`, ao lado do `default`. Conferir que o `npm test` local imprime o
+  bloco (frontend)
+
+## 3. A aceleração, arquivo por arquivo (frontend)
+
+Para cada arquivo, nesta ordem:
+
+- medir antes e depois, isolado, pelo `rascunhos/perfil/perfil.sh`;
+- aplicar só as alavancas do D2 que a medida indicar;
+- registrar no design os casos que ficaram com `type`, e por quê;
+- conferir que nenhuma asserção nem nome mudou (`git diff` só nos passos);
+- se o custo restante for renderização de produção, parar e levar ao dono (D2).
+
+- [ ] 3.1 `McpServerForm.test.tsx`: L1
+- [ ] 3.2 `KnowledgeBaseCreatePage.sync.test.tsx` (#226): L2, L1 e L3. Tirar os prazos próprios de 12 s e 20 s se a
+  medida permitir (D3)
+- [ ] 3.3 `HttpToolOperationCreatePage.test.tsx`: L3 e L4
+- [ ] 3.4 `HttpToolCreatePage.test.tsx`: L1
+- [ ] 3.5 `HttpToolOperationEditPage.test.tsx`: L3 e L4
+- [ ] 3.6 `InviteLinkPanel.test.tsx`: L1
+- [ ] 3.7 `ChannelCreatePage.test.tsx`: L1
+- [ ] 3.8 `HttpToolEditPage.test.tsx`: L1 e L3
+- [ ] 3.9 `curationReachesAgentForm.test.tsx`: L3 e L4
+- [ ] 3.10 `McpServerEditPage.test.tsx`: L1
+- [ ] 3.11 `AgentCreatePage.test.tsx`: L1
+- [ ] 3.12 `KnowledgeBaseForm.test.tsx`: L1
+- [ ] 3.13 `ChannelForm.test.tsx`: L1
+- [ ] 3.14 `AgentForm.test.tsx`: L1
+- [ ] 3.15 (se aprovado o D6) `AgentToolsTab.httpTools.test.tsx`:
+  - reproduzir a causa com o `Collapse` segurado em transição;
+  - trocar o `getByRole` por `findByRole`.
+- [ ] 3.16 A tabela antes e depois por arquivo e por caso: o tempo isolado e o tempo na suíte (frontend)
+
+## 4. Os prazos pela medida (frontend)
+
+- [ ] 4.1 Pelo menos 5 rodadas do `apps/frontend` pelo `suite.sh --ignorado-reprova` sobre a árvore acelerada, com a
+  CPU mínima de cada uma, e o maior caso de cada rodada pelo relatório dos lentos (frontend)
+- [ ] 4.2 Pelo menos 2 rodadas da suíte inteira com a config de perfil, para a maior espera única com a CPU registrada
+  (frontend)
+- [ ] 4.3 Fixar os prazos (D3), cada um com o comentário da origem:
+  - o `testTimeout`: 5× o máximo, para cima em múltiplos de 5 s. Se passar de 60 s, levar ao dono antes de fixar;
+  - o `hookTimeout`: igual ao `testTimeout`;
+  - o `asyncUtilTimeout`: o maior entre 5 s e 5× a maior espera, e menor que o `testTimeout`.
+  (frontend)
+
+## 5. O relatório no roteiro (scripts)
+
+- [ ] 5.1 No passo `frontend` do `scripts/medicao/suite.sh`:
+  - usar o reporter quando o arquivo existe no worktree;
+  - gravar o `frontend-lentos.txt`;
+  - escrever a linha `lentos:` no estado, ou `lentos: sem o reporter neste worktree`.
+  (scripts)
+- [ ] 5.2 Um caso no `scripts/tests/test_medicao.py`: o recorte do bloco e a linha do estado, com e sem o reporter
+  (scripts)
+- [ ] 5.3 O `scripts/medicao/README.md`: o passo `frontend`, o `frontend-lentos.txt` e a linha `lentos:` (scripts)
+
+## 6. Os guardas (frontend)
+
+- [ ] 6.1 Um defeito por arquivo acelerado (D5), em `rascunhos/guardas.json`, com o trecho fixado sobre o caso já
+  acelerado. Onde a L1 entrou, o campo é um dos colados. Cada guarda pelo `guarda.py`, com 3/3 com o defeito e 3/3
+  revertido (frontend)
+- [ ] 6.2 O g-trava e o g-espera (D5), no `src/test/fakeLocks.test.ts`, só durante a rodada do guarda:
+  - o g-trava reprova pelo `testTimeout` novo, com o nome, e os outros casos aprovam;
+  - o g-espera reprova com `Unable to find` antes do `testTimeout`.
+  (frontend)
+- [ ] 6.3 (se aprovado o D6) O guarda do `AgentToolsTab.httpTools`: o botão "Tentar novamente" sem o `onClick`
+  (frontend)
+
+## 7. Fechamento
+
+- [ ] 7.1 O `apps/frontend` pelo `suite.sh --ignorado-reprova` com código 0, com o relatório dos lentos sem `AVISO`. Os
+  nomes são comparados com os 3.500 da baseline: os mesmos, mais os do reporter (frontend)
+- [ ] 7.2 O seletor de testes, com cada suíte escolhida pelo `suite.sh --ignorado-reprova` com código 0 (scripts e as
+  que ele escolher)
+- [ ] 7.3 O `02-HISTORICO_E_STATUS.md`, com a medida, os prazos e a origem, os guardas e o achado do D6, e o
+  `CHANGELOG.md`, antes do archive (registros)
+- [ ] 7.4 O archive com sync das specs `test-infrastructure` e `test-measurement-scripts`, e os rascunhos para o cache
+  (registros)
+- [ ] 7.5 O PR com `Closes #399` e `Closes #226` (registros)
