@@ -305,9 +305,13 @@ não por discordância:
 | 1ª, 17:42–18:38 | 10/10 reprovaram o caso; 2 válidas (CPU 100), 8 descartadas (CPU mín. 72 a 97) | 10/10 verdes; 1 válida, 9 descartadas (74 a 97) | `guarda/g-1` |
 | 2ª, 18:43–19:15 | 10/10 reprovaram; 2 válidas, 8 descartadas (72 a 90) | 10/10 verdes; 1 válida, 9 descartadas (72 a 97) | `guarda/g-1-r2` |
 
-A CPU caiu por limite térmico do Mac (`CPU_Speed_Limit` de 53 a 65 entre as rodadas, com load abaixo de 4). Nas 20
-rodadas com o defeito, o caso reprovou sempre, e nas 20 revertidas aprovou sempre. Pela regra do `guarda.py`, o guarda
-ainda não está provado: falta uma execução com 3 válidas de cada lado.
+| 3ª, 21:59–22:02, depois da série | **3/3 válidas reprovaram o caso** | **3/3 válidas verdes** | `guarda/g-1-r3`, **PROVADO** |
+
+Nas duas primeiras, a CPU caiu por limite térmico do Mac (`CPU_Speed_Limit` de 53 a 65 entre as rodadas, com load
+abaixo de 4). Mesmo assim, o caso reprovou nas 20 rodadas com o defeito e aprovou nas 20 revertidas. A 3ª execução, com
+a CPU em 100, provou o guarda: `RESULTADO g-1: com o defeito, 3/3 válidas com todos os casos nomeados reprovando;
+revertido, 3/3 válidas verdes; 0 erro(s) de caso ausente; PROVADO`. Em todas, o arquivo foi restaurado com o sha256
+conferido.
 
 ### O fechamento (tarefa 4)
 
@@ -325,6 +329,35 @@ ainda não está provado: falta uma execução com 3 válidas de cada lado.
   A desistência no prazo de 10 s tem 3 s de folga, e a CPU estrangulada a estourou.
 - **A `TwoFactor`** passou nas três rodadas completas do `api` sobre a árvore do apply. Elas não entram na contagem do
   D6: as 12 que faltam são as da série.
+
+### As 12 rodadas da `TwoFactor` (tarefa 5)
+
+Pelo `serie.py --so-baseline --baseline <wt da change> --base 83a8541 --suites api --cpu-min 0 --minimo 12 --max 12`,
+sobre `6b13dc0` (o commit do apply), em `~/.cache/buteco-agents/intermitentes-do-api/serie-twofactor/`. A `main` ficou
+em `83a8541` a série inteira, e o `serie.py` terminou com `FIM: comparáveis {'b': 12} de {'b': 12}`. A contagem continua
+a da tabela do D6.
+
+| # | Rodada | Início (19/12) | Duração | CPU mín./med. | Suíte | `TwoFactor` | Contagem |
+|---|---|---|---|---|---|---|---|
+| 19 | b1 | 19:57 | 355 s | 58 / 66 | 2646 ✓ | 2/2 ✓ | 19 |
+| 20 | b2 | 20:04 | 365 s | 46 / 62 | 2646 ✓ | 2/2 ✓ | 20 |
+| 21 | b3 | 20:12 | 418 s | 37 / 65 | 2646 ✓ | 2/2 ✓ | 21 |
+| 22 | b4 | 20:21 | 462 s | 39 / 53 | 2646 ✓ | 2/2 ✓ | 22 |
+| 23 | b5 | 20:30 | 557 s | 30 / 46 | 2646 ✓ | 2/2 ✓ | 23 |
+| 24 | b6 | 20:41 | 495 s | 39 / 53 | 2646 ✓ | 2/2 ✓ | 24 |
+| 25 | b7 | 20:52 | 463 s | 39 / 53 | 2646 ✓ | 2/2 ✓ | 25 |
+| 26 | b8 | 21:01 | 522 s | 39 / 48 | 2646 ✓ | 2/2 ✓ | 26 |
+| 27 | b9 | 21:14 | 525 s | 37 / 44 | 2646 ✓ | 2/2 ✓ | 27 |
+| 28 | b10 | 21:26 | 582 s | 37 / 44 | 2646 ✓ | 2/2 ✓ | 28 |
+| 29 | b11 | 21:36 | 621 s | 23 / 39 | 2646 ✓ | 2/2 ✓ | 29 |
+| 30 | b12 | 21:49 | 382 s | 48 / 65 | 2646 ✓ | 2/2 ✓ | **30** |
+
+- **As 12 saíram com código 0, APROVADA, 2646/2646 e 0 ignorados.** Cada uma subiu 25 `pgvector` e 1 RabbitMQ, e
+  nenhuma parou com 3, 4, 11 ou 12.
+- **Nenhuma reprovação de outro caso:** não há achado da série para a F4d. O único achado do apply é a
+  `FederatedProviderHangingTests`, do fechamento.
+- **A `TwoFactorRequiredRenewalTests` fecha** por 30 rodadas completas seguidas do `api` com os dois casos verdes: 18
+  guardadas desde a F2 e 12 da série. A CPU mínima foi de 23 a 62.
 
 ## Risks / Trade-offs
 

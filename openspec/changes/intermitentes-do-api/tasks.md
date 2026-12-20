@@ -69,11 +69,12 @@
     de cada fase.
 - [x] 2.2 `rascunhos/guardas.json` com o g-1 (D4), com a linha conferida contra a árvore do apply.
   - **Feito:** `_currentMarker is not null;` no lugar da condição (l. 98): todo comando do host com a janela aberta.
-- [ ] 2.3 g-1 pelo `guarda.py` no worktree da change: `BackgroundCommandInsideTheWindow_IsNotCounted` reprova 3/3 com
+- [x] 2.3 g-1 pelo `guarda.py` no worktree da change: `BackgroundCommandInsideTheWindow_IsNotCounted` reprova 3/3 com
   a captura antiga e aprova 3/3 revertido, CPU 100.
-  - **Em aberto (19/12/2026):** duas execuções NÃO PROVADO por falta de rodada válida (limite térmico). Com o defeito,
-    20/20 reprovaram o caso; revertido, 20/20 verdes; válidas 4 e 2. Uma 3ª execução depois da série.
-- [ ] 2.4 Registrar no design, em "O que o apply mudou", o resultado do guarda, com a saída e o `defeito.diff`.
+  - **Feito (19/12/2026):** as duas primeiras execuções saíram NÃO PROVADO por falta de rodada válida (limite térmico),
+    com o caso reprovando 20/20 com o defeito e verde 20/20 revertido. A 3ª, depois da série, saiu PROVADO: 3/3 e 3/3
+    válidas (`guarda/g-1-r3`).
+- [x] 2.4 Registrar no design, em "O que o apply mudou", o resultado do guarda, com a saída e o `defeito.diff`.
 
 ## 3. Documentação (docs)
 
@@ -97,17 +98,19 @@
 
 ## 5. As 12 rodadas que faltam da `TwoFactor` (repo)
 
-- [ ] 5.1 Antes da série: o commit do apply feito, o worktree da change limpo, a VM sem contêiner, a fila conferida e
+- [x] 5.1 Antes da série: o commit do apply feito, o worktree da change limpo, a VM sem contêiner, a fila conferida e
   nenhuma outra suíte rodando.
-- [ ] 5.2 A série do D6 em segundo plano: `serie.py --so-baseline --baseline <wt da change> --base 83a8541 --suites api
+- [x] 5.2 A série do D6 em segundo plano: `serie.py --so-baseline --baseline <wt da change> --base 83a8541 --suites api
   --cpu-min 0 --minimo 12 --max 12`. O critério vai para o `serie.log`.
-- [ ] 5.3 Depois de cada rodada: o `nomes-trx.py` e o resultado dos dois casos da classe na tabela do D6 (rodada,
+- [x] 5.3 Depois de cada rodada: o `nomes-trx.py` e o resultado dos dois casos da classe na tabela do D6 (rodada,
   duração, CPU mín./mediana, veredito da suíte, resultado da classe, contagem). A regra do D6 decide se a rodada conta,
   zera ou não conta. A reprovação de outro caso vai para a issue dele e é registrada como achado para a F4d (#389).
-- [ ] 5.4 Uma parada do `serie.py` sem resultado da classe (3, 4, 11, 12, `VAZIA`), ou com 5 por outro caso: retomar com
+- [x] 5.4 Uma parada do `serie.py` sem resultado da classe (3, 4, 11, 12, `VAZIA`), ou com 5 por outro caso: retomar com
   os mesmos argumentos em `serie-twofactor-r<n>`, a contagem seguindo. Uma reprovação da classe: parar, zerar e reabrir a
   busca da causa, com o registro no design.
-- [ ] 5.5 30 seguidas: a tabela completa no design, em "O que o apply mudou".
+- [x] 5.5 30 seguidas: a tabela completa no design, em "O que o apply mudou".
+  - **Feito (19/12/2026):** b1 a b12 sobre `6b13dc0`, todas com código 0 e a classe 2/2 verde, CPU mínima de 23 a 58.
+    Nenhuma parada, nenhuma retomada e nenhuma reprovação de outro caso. Contagem 18 → 30.
 
 ## 6. Registros e archive (docs, repo)
 
@@ -115,5 +118,6 @@
   - fechar o item "Duas falhas da baseline do `apps/api` da F2", com a causa, a correção e o guarda da `SummaryQuery`, e
     o D5 e a tabela das 30 rodadas da `TwoFactor`;
   - o risco das classes com contêiner próprio e do RabbitMQ do A2A (D5), com o comentário na #368.
+    - **O comentário na #368 está feito (19/12/2026):** issuecomment-7876234584.
 - [ ] 6.2 `CHANGELOG.md`, antes do archive.
 - [ ] 6.3 Archive com sync da spec `test-infrastructure`, depois dos registros. O PR leva `Closes #388` e `Closes #232`.
