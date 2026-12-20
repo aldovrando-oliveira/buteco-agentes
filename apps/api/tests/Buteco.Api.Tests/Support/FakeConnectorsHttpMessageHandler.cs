@@ -135,7 +135,9 @@ public sealed class FakeConnectorsHttpMessageHandler : HttpMessageHandler
                     barrier.TrySetResult();
                 }
 
+                var barrierWatch = System.Diagnostics.Stopwatch.StartNew();
                 await barrier.Task.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
+                PrazoLine.Write("FakeConnectorsHttpMessageHandler barreira", barrierWatch.Elapsed);
             }
 
             return await Respond(request, cancellationToken);

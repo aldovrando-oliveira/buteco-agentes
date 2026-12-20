@@ -46,13 +46,16 @@ public class DispatchShutdownTests(PostgresOnlyFixture fixture) : IClassFixture<
         {
             await host.StartAsync();
             sessionId = await SeedAndReceiveAsync(host.Services, agentId);
+            var enteredWatch = System.Diagnostics.Stopwatch.StartNew();
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Buteco.Inbox.Tests.Support.PrazoLine.Write("DispatchShutdown entrada", enteredWatch.Elapsed);
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             await host.StopAsync();
             stopDuration = stopwatch.Elapsed;
         }
 
         Console.WriteLine($"MEDIDA parada={stopDuration.TotalMilliseconds:F0} ms");
+        Buteco.Inbox.Tests.Support.PrazoLine.Write("DispatchShutdown parada", stopDuration);
         Assert.True(stopDuration < TimeSpan.FromSeconds(10), $"parada levou {stopDuration}");
         var dispatch = await FindDispatchAsync(sessionId);
         Assert.NotNull(dispatch);
@@ -81,13 +84,16 @@ public class DispatchShutdownTests(PostgresOnlyFixture fixture) : IClassFixture<
         {
             await host.StartAsync();
             sessionId = await SeedAndReceiveAsync(host.Services, agentId);
+            var enteredWatch = System.Diagnostics.Stopwatch.StartNew();
             await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Buteco.Inbox.Tests.Support.PrazoLine.Write("DispatchShutdown entrada", enteredWatch.Elapsed);
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             await host.StopAsync();
             stopDuration = stopwatch.Elapsed;
         }
 
         Console.WriteLine($"MEDIDA parada={stopDuration.TotalMilliseconds:F0} ms");
+        Buteco.Inbox.Tests.Support.PrazoLine.Write("DispatchShutdown parada", stopDuration);
         var dispatch = await FindDispatchAsync(sessionId);
         Assert.NotNull(dispatch);
         Assert.Equal(PendingDispatchStatus.Dispatching, dispatch.Status);

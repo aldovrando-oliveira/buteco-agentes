@@ -37,7 +37,9 @@ public class FixtureIssuerKeysWaitTests
             issuer.HoldKeys();
             setWait(TimeSpan.FromSeconds(2));
 
+            var initialize = System.Diagnostics.Stopwatch.StartNew();
             var failure = await Record.ExceptionAsync(() => lifetime.InitializeAsync().WaitAsync(TimeSpan.FromSeconds(60)));
+            Buteco.Inbox.Tests.Support.PrazoLine.Write("FixtureIssuerKeysWait InitializeAsync", initialize.Elapsed);
 
             if (failure is null)
             {

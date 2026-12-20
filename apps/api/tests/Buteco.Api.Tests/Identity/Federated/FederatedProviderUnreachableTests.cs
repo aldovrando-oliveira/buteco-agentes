@@ -58,18 +58,42 @@ public class FederatedProviderUnreachableTests(UnreachableGoogleFixture fixture)
     }
 }
 
-/// <summary>O provedor que não responde: o início desiste no prazo explícito (10 s), e não no das tentativas do cliente.</summary>
+/// <summary>
+/// O provedor que não responde: o início desiste no prazo explícito (10 s), e não no das tentativas do cliente.
+///
+/// <para>
+/// <b>O teto sai de medida</b> (change testes-com-relogio-real, #398, design D2). O defeito que o caso guarda é o
+/// início sem o prazo explícito: o <c>HttpClient</c> cai no padrão de 100 s. O teto antigo, de 3 s acima dos 10 s,
+/// estourou com a CPU estrangulada (13,08 s, CPU 32, fechamento da F4c1). A margem é de pelo menos 5× o maior excesso
+/// medido sobre os 10 s, e o teto fica abaixo da metade dos 100 s, para o defeito reprovar. A espera do início tem o
+/// mesmo teto: sem o prazo explícito, o caso reprova nele com nome, em vez de esperar os 100 s.
+/// </para>
+/// </summary>
 public class FederatedProviderHangingTests(HangingGoogleFixture fixture) : IClassFixture<HangingGoogleFixture>
 {
+    // Maior excesso medido sobre o ProviderTimeout: 3,08 s, com CPU 32 (design D2). 20 s de margem = 6,5×.
+    private static readonly TimeSpan Ceiling = FederatedLogin.ProviderTimeout + TimeSpan.FromSeconds(20);
+
     [Fact]
     public async Task TheStart_WithTheProviderSilent_GivesUpAtTheExplicitTimeout()
     {
         var watch = Stopwatch.StartNew();
-        var started = await GoogleFlow.StartAsync(GoogleFlow.Client(fixture));
+        var start = GoogleFlow.StartAsync(GoogleFlow.Client(fixture));
+        GoogleFlow.Started started;
+        try
+        {
+            started = await start.WaitAsync(Ceiling);
+        }
+        catch (TimeoutException)
+        {
+            throw new TimeoutException($"o início não desistiu em {Ceiling.TotalSeconds:F0} s: o prazo explícito de {FederatedLogin.ProviderTimeout.TotalSeconds:F0} s não cortou a busca do provedor");
+        }
+
         watch.Stop();
+        Console.WriteLine($"[prazo] FederatedHanging inicio: {watch.Elapsed.TotalMilliseconds:F0} ms");
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, started.Response.StatusCode);
-        Assert.InRange(watch.Elapsed, FederatedLogin.ProviderTimeout - TimeSpan.FromSeconds(1), FederatedLogin.ProviderTimeout + TimeSpan.FromSeconds(3));
+        Assert.InRange(watch.Elapsed, FederatedLogin.ProviderTimeout - TimeSpan.FromSeconds(1), Ceiling);
     }
 }
 

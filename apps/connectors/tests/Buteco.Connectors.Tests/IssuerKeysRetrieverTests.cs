@@ -109,9 +109,20 @@ public class IssuerKeysRetrieverTests
 /// <summary>
 /// Unidade do <see cref="IssuerKeysRefreshService"/> (D4): tentativa a cada 10 s até
 /// obter, depois o tique de 10 min, e a falha de cada iteração capturada (convenção 4).
+///
+/// <para>
+/// <b>O relógio só avança depois do timer armado</b> (change testes-com-relogio-real, #371,
+/// design D3): a mesma corrida do caso gêmeo do inbox. A espera de 50 ms em tempo real que
+/// havia aqui só encurtava a janela; com a CPU estrangulada, ela não bastava. O falso segura
+/// a volta de cada chamada, para a janela existir sempre, e o teste espera o timer.
+/// </para>
 /// </summary>
 public class IssuerKeysRefreshServiceTests
 {
+    // A volta de cada chamada ao emissor demora em tempo real: abre, sempre, a janela entre a
+    // chamada contada e o timer seguinte armado. Sem a espera do timer, o caso reprova.
+    private static readonly TimeSpan CallReturnDelay = TimeSpan.FromMilliseconds(150);
+
     [Fact]
     public async Task RetriesEveryTenSecondsUntilObtained_ThenTicksEveryTenMinutes_SurvivingFailures()
     {
@@ -126,7 +137,9 @@ public class IssuerKeysRefreshServiceTests
         await AdvanceAndExpectAsync(time, manager, TimeSpan.FromSeconds(9.9), expectedCalls: 1);
         await AdvanceAndExpectAsync(time, manager, TimeSpan.FromSeconds(0.1), expectedCalls: 2);
         await AdvanceAndExpectAsync(time, manager, TimeSpan.FromSeconds(10), expectedCalls: 3);
-        Assert.True(state.Obtained);
+
+        // A 3ª chamada é contada ao começar, e a volta dela, a que marca as chaves obtidas, demora.
+        await Poll.UntilAsync(() => state.Obtained, "a terceira chamada não marcou as chaves obtidas");
 
         await AdvanceAndExpectAsync(time, manager, TimeSpan.FromSeconds(10), expectedCalls: 3);
         await AdvanceAndExpectAsync(time, manager, TimeSpan.FromMinutes(10) - TimeSpan.FromSeconds(10), expectedCalls: 4);
@@ -135,10 +148,12 @@ public class IssuerKeysRefreshServiceTests
     }
 
     // O serviço só arma o timer seguinte depois de terminar a iteração; o Advance dispara
-    // timers já armados. Espera o timer existir antes de avançar.
+    // timers já armados. Cada chamada termina armando um timer: avança só depois de ele existir.
     private static async Task AdvanceAndExpectAsync(ManualTimeProvider time, ScriptedConfigurationManager manager, TimeSpan by, int expectedCalls)
     {
-        await Task.Delay(50);
+        await Poll.UntilAsync(
+            () => time.TimersCreated >= manager.Calls,
+            $"o serviço não armou o timer seguinte depois de {manager.Calls} chamadas (timers: {time.TimersCreated})");
         time.Advance(by);
         if (manager.Calls != expectedCalls)
         {
@@ -156,15 +171,17 @@ public class IssuerKeysRefreshServiceTests
 
         public int Calls => Volatile.Read(ref _calls);
 
-        public Task<OpenIdConnectConfiguration> GetConfigurationAsync(CancellationToken cancel)
+        public async Task<OpenIdConnectConfiguration> GetConfigurationAsync(CancellationToken cancel)
         {
-            if (Interlocked.Increment(ref _calls) <= failuresBeforeSuccess)
+            var call = Interlocked.Increment(ref _calls);
+            await Task.Delay(CallReturnDelay, cancel);
+            if (call <= failuresBeforeSuccess)
             {
                 throw new InvalidOperationException("emissor fora (teste)");
             }
 
             state.MarkObtained();
-            return Task.FromResult(new OpenIdConnectConfiguration());
+            return new OpenIdConnectConfiguration();
         }
 
         public void RequestRefresh()

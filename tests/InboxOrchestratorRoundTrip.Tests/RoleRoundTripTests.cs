@@ -108,12 +108,15 @@ public class RoleRoundTripTests(RoundTripFixture fixture) : IClassFixture<RoundT
 
     private static async Task<HttpResponseMessage> PollAsync(Func<Task<HttpResponseMessage>> send, Func<HttpResponseMessage, bool> done)
     {
+        var prazoWatch = System.Diagnostics.Stopwatch.StartNew();
         var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
         while (true)
         {
             var response = await send();
             if (done(response) || DateTime.UtcNow > deadline)
             {
+                // A linha [prazo] (change testes-com-relogio-real, #398, design D4).
+                Console.WriteLine($"[prazo] RoleRoundTrip PollAsync: {prazoWatch.Elapsed.TotalMilliseconds:F0} ms");
                 return response;
             }
 

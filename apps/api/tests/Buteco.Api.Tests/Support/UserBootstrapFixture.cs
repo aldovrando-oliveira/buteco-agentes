@@ -36,8 +36,9 @@ public class UserBootstrapFixture : ApiFactoryFixture
     }
 
     /// <summary>Espera uma condição do aquecimento, com prazo.</summary>
-    public static async Task WaitForAsync(Func<Task<bool>> condition, TimeSpan? timeout = null)
+    public static async Task WaitForAsync(Func<Task<bool>> condition, TimeSpan? timeout = null, [System.Runtime.CompilerServices.CallerFilePath] string callerFile = "", [System.Runtime.CompilerServices.CallerLineNumber] int callerLine = 0)
     {
+        var prazoWatch = System.Diagnostics.Stopwatch.StartNew();
         var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(20));
         while (!await condition())
         {
@@ -48,6 +49,8 @@ public class UserBootstrapFixture : ApiFactoryFixture
 
             await Task.Delay(100);
         }
+
+        PrazoLine.Write(callerFile, callerLine, prazoWatch.Elapsed);
     }
 }
 

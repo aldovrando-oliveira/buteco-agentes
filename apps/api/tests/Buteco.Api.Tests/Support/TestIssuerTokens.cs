@@ -93,6 +93,7 @@ public static class TestIssuerTokens
     {
         var ring = services.GetRequiredService<IdentityKeyRing>();
         var deadline = DateTime.UtcNow + RingLoadTimeout;
+        var ringWatch = ring.IsLoaded ? null : System.Diagnostics.Stopwatch.StartNew();
         while (!ring.IsLoaded)
         {
             if (DateTime.UtcNow > deadline)
@@ -101,6 +102,11 @@ public static class TestIssuerTokens
             }
 
             Thread.Sleep(25);
+        }
+
+        if (ringWatch is not null)
+        {
+            PrazoLine.Write("TestIssuerTokens espera-do-anel", ringWatch.Elapsed);
         }
 
         var entries = Cache.GetValue(services, _ => []);

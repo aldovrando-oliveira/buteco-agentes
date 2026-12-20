@@ -299,6 +299,8 @@ public partial class KnowledgeDocumentCatalogTests
             await Task.Delay(100);
         }
 
+        PrazoLine.Write("SweepService_SurvivesAFailedCycle espera-da-publicacao", deadline.Elapsed);
+
         Assert.Equal(1, interceptor.Fired);
         Assert.Equal(1, failedCycles.Count);
         Assert.Single(factory.IndexingPublisher.PublishedFor(documentId));
@@ -359,6 +361,7 @@ public partial class KnowledgeDocumentCatalogTests
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var documentId = (await response.Content.ReadFromJsonAsync<KnowledgeDocumentResponse>())!.Id;
+        PrazoLine.Write("WriteWithBlockingPublication escrita", elapsed.Elapsed);
         Assert.True(elapsed.Elapsed < limit + TimeSpan.FromSeconds(4), $"a escrita levou {elapsed.Elapsed}");
         Assert.Equal(1, await CountRequestsAsync(documentId));
 
@@ -430,6 +433,11 @@ public partial class KnowledgeDocumentCatalogTests
             requestAttempts == 1,
             $"tentativas de despacho vindas da requisição em 5 escritas com a publicação bloqueando: {requestAttempts} (esperado 1)");
         Assert.Equal(4, window.Skipped);
+        foreach (var following in followingWrites)
+        {
+            PrazoLine.Write("AfterAFailedDispatch escrita-seguinte", following);
+        }
+
         Assert.All(followingWrites, elapsed => Assert.True(elapsed < limit, $"escrita seguinte levou {elapsed}, limite {limit}"));
         foreach (var documentId in documentIds)
         {

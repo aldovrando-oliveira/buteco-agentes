@@ -86,6 +86,7 @@ public class DispatchReconciliationTests : IClassFixture<ReconciliationFactoryFi
 
         // Âncora: a reconciliação JÁ consultou a task, e mais de uma vez.
         await WaitUntilAsync(() => Task.FromResult(GetTaskCalls(row.TaskId!) >= 3), TimeSpan.FromSeconds(10));
+        Buteco.Inbox.Tests.Support.PrazoLine.Write("Tracked_TerminalWithinGrace desde-o-terminal", DateTimeOffset.UtcNow - terminalAt);
         Assert.True(DateTimeOffset.UtcNow - terminalAt < ReconciliationFactoryFixture.TerminalGrace);
         Assert.NotNull(await FindDispatchAsync(row.SessionId));
         Assert.Empty(DeliveredTo(row.ExternalId));
@@ -520,8 +521,9 @@ public class DispatchReconciliationTests : IClassFixture<ReconciliationFactoryFi
 
     private static string NewId() => Guid.NewGuid().ToString("N");
 
-    private static async Task WaitUntilAsync(Func<Task<bool>> condition, TimeSpan timeout)
+    private static async Task WaitUntilAsync(Func<Task<bool>> condition, TimeSpan timeout, [System.Runtime.CompilerServices.CallerFilePath] string callerFile = "", [System.Runtime.CompilerServices.CallerLineNumber] int callerLine = 0)
     {
+        var prazoWatch = System.Diagnostics.Stopwatch.StartNew();
         var deadline = DateTime.UtcNow + timeout;
         while (!await condition())
         {
@@ -532,5 +534,7 @@ public class DispatchReconciliationTests : IClassFixture<ReconciliationFactoryFi
 
             await Task.Delay(50);
         }
+
+        Buteco.Inbox.Tests.Support.PrazoLine.Write(callerFile, callerLine, prazoWatch.Elapsed);
     }
 }

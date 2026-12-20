@@ -21758,3 +21758,90 @@ implementada em 19/12/2026**, na branch `test/388-intermitentes-do-api`, sobre `
 - **Guarda com o Mac em limite térmico:** as rodadas descartadas não contam, e o guarda é repetido até ter 3 válidas
   de cada lado. A reprovação com o defeito em todas as tentativas não substitui a regra.
 - **A próxima fatia da #357** é a change dos testes com relógio real (sub-issue da #357), depois a F4d (#389).
+
+## `testes-com-relogio-real` — F4c3 da #357: as asserções de relógio real com folga medida (#398)
+
+**Proposta em 19/12/2026 (`68a0f90`), com as decisões do dono na mesma data e em 20/12/2026, e implementada em
+19-20/12/2026**, na branch `test/398-testes-com-relogio-real`, sobre `b737321` (merge do PR #397, a F4c1). O frontend
+(o `testTimeout`, o `asyncUtilTimeout`, os arquivos mais lentos e a #226) saiu para a F4c4 (#399), por decisão do dono.
+
+- **Escopo:** testes do `apps/api`, do `apps/inbox`, do `apps/connectors` e do `rt-inbox`, e registros. Nenhum arquivo
+  de produção, nenhum de `libs/`.
+- **Baseline** (`b737321`, `398-baseline`, `suite.sh --ignorado-reprova`): código 0. `api` 2646/2646, `inbox` 372/372
+  e `connectors` 341/341, todos com 0 ignorados.
+
+### O levantamento
+
+- **O que foi varrido:** toda asserção e todo prazo de relógio real das suítes .NET. São 188 linhas, mais os prazos de
+  configuração das fixtures do inbox e do rt-inbox.
+- **A medida de partida:** o maior tempo nas saídas guardadas de dezembro, com a CPU.
+- **A medida do apply:** uma linha `[prazo]` em cada trecho, nos auxiliares de espera pelo `[CallerFilePath]`, com 92
+  trechos medidos.
+- **A regra** (decisão do dono, 19/12/2026):
+  - a folga é de pelo menos 5× o maior tempo medido com CPU baixa;
+  - a linha medida só com CPU 100 fica registrada assim, sem ser dada como segura para a F4d;
+  - a folga curta com CPU baixa entra no grupo A.
+- **A tabela linha a linha** está no `levantamento.md` da change arquivada.
+
+| Grupo | Quantas | O que ficou |
+|---|---|---|
+| A | 5 casos | corrigidos pela causa, com guarda |
+| B | 44 linhas | medidas no apply; nenhuma com folga curta com CPU baixa |
+| C | 40 | máximo só com CPU 100, registradas |
+| D | 101 | fora, cada uma com o motivo |
+
+### As correções (grupo A)
+
+| Caso | Causa | Correção | Guarda |
+|---|---|---|---|
+| `FederatedProviderHangingTests.TheStart_WithTheProviderSilent_…` (api) | o teto de 3 s acima dos 10 s do prazo explícito estourou com a CPU em 32 (13,08 s) | o teto passou a 30 s, com margem de 6,5× o maior excesso medido, e a espera do início ganhou o mesmo teto, com nome | g-1: sem o `CancelAfter` do início, reprova em 30,2 s, 3/3 |
+| `IssuerKeysRefreshServiceTests.RetriesEveryTenSeconds…` (inbox, #371) | o relógio falso avançava antes de o `BackgroundService` armar o timer seguinte (no .NET 10, o `ExecuteAsync` inteiro roda em segundo plano) | o teste espera o timer antes de cada `Advance`; com a volta segurada em 150 ms, o caso antigo reprovou 3/3 com a mensagem da #371 | g-2: 3/3 |
+| a mesma, a cópia no connectors | a mesma; uma espera de 50 ms em tempo real só encurtava a janela | a mesma | g-2c: 3/3 |
+| `DebounceSweepServiceTests.InfrastructureFailure_ProcessingOneCandidate_…` (inbox, #61) | o arranjo antes de armar a falha de A tinha de caber na janela de debounce de 300 ms em tempo real; reprovou com CPU 100 numa rodada de medida, e reproduziu 3/3 com o arranjo em 400 ms | a falha de A é armada antes de A chegar, pelo texto da mensagem | g-61: sem o `catch` por candidato, 3/3 |
+| `DebounceSweepServiceTests.MessagesWithinWindow_…` (inbox, #61) | o intervalo entre as duas mensagens (até 211 ms, com CPU 100) contra a janela de 300 ms: folga de 1,4×; reprovou em 11/12 (CPU 58) e no apply (CPU 100) | só no teste (opção b do dono): um host próprio (`WideDebounceWindowFactoryFixture`) com a janela de 1,2 s, 5,7×, medida só com CPU 100. A raiz, o `TimeProvider` no caminho do agrupamento, é a #400 | g-3: a varredura sem a janela, 3/3 com `"Primeira"` sem `"Segunda"` |
+
+Os guardas passaram pelo `guarda.py`, com 3/3 com o defeito e 3/3 revertido, todos com CPU 100.
+
+### O grupo B, medido
+
+- **Seguras com CPU baixa:**
+  - o B1 (as esperas do despacho de indexação, de 24× a 198×, com CPU de 46 a 69);
+  - o `InitializeAsync` da `TheRingKeyHeldInOneDatabase` (8,2×, CPU 60);
+  - o B3, o comando do link de redefinição (5,67 s contra 60 s, 10,6×, CPU 51). Não há medida com CPU 23.
+- **Medidas só com CPU 100:** o B2, o B4, o B5, o B6 e o resto do B7. O `inbox` e o `connectors` não rodam com CPU baixa
+  pelo `suite.sh`, que larga cada suíte com CPU 100.
+- **A parada do inbox (B4 e B5):** o teto de 10 s é a carência do compose sobre o `InFlightWorkDeadline` de 8 s da
+  produção, uma margem de 2 s. Medido: de 8,00 a 8,25 s, só com CPU 100. Não foi folga curta medida, mas a folga com CPU
+  baixa é desconhecida.
+
+### Fechamento
+
+| Suíte | Resultado | CPU mínima |
+|---|---|---|
+| `api` | 2646/2646, 0 ignorados | 34 |
+| `inbox` | 372/372, 0 ignorados | 100 |
+| `connectors` | 341/341, 0 ignorados | 100 |
+| `rt-connectors` | 15/15 | 100 |
+| `rt-crossapp` | 27/27 | 100 |
+| `rt-inbox` | 16/16 | 100 |
+| `scripts` | 79/79 | 100 |
+
+- **O seletor** escolheu `check-docs`, `scripts-testes`, `api`, `connectors`, `inbox`, `rt-connectors`, `rt-crossapp` e
+  `rt-inbox`. Todos rodaram, com código 0.
+- **Nomes:** pelo `compare-trx.py`, os nomes do `api`, do `inbox` e do `connectors` são iguais aos da baseline.
+- **Na #61:** dois dos três casos registrados foram corrigidos. O `DuringCandidateQuery` não depende da janela e não foi
+  corrigido; a espera dele mediu 7,4×, só com CPU 100. A #61 fica aberta.
+- **Arquivada** em `openspec/changes/archive/2026-12-20-testes-com-relogio-real/`, com sync da spec `test-infrastructure`
+  (requisito "Asserção de relógio real tem folga medida").
+
+### Para as próximas
+
+- **Um prazo novo em teste** segue a regra da F4c2 e desta change:
+  - a linha `[prazo]`;
+  - a folga de pelo menos 5× o máximo medido com CPU baixa;
+  - a linha medida só com CPU 100 registrada como tal.
+- **O `PrazoLine`** está no `Support/` do api, do inbox e do connectors.
+- **Um prazo de configuração de fixture** (janela, carência, intervalo) também é relógio real. Ele entra no
+  levantamento pelo caso que depende dele.
+- **A próxima fatia da #357** é a F4c4 (#399), o frontend, e depois a F4d (#389).
+

@@ -25,6 +25,24 @@ public sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
     /// <summary>Quantas vezes algum timer deste relógio disparou.</summary>
     public int TimerFirings { get; private set; }
 
+    /// <summary>
+    /// Quantos timers foram armados neste relógio. Um teste que avança o relógio depois de um
+    /// serviço em segundo plano armar o timer seguinte espera esta contagem antes do
+    /// <see cref="Advance"/> (change testes-com-relogio-real, #371).
+    /// </summary>
+    public int TimersCreated
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _timersCreated;
+            }
+        }
+    }
+
+    private int _timersCreated;
+
     public void Advance(TimeSpan by)
     {
         DateTimeOffset target;
@@ -64,6 +82,7 @@ public sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
         lock (_gate)
         {
             _timers.Add(timer);
+            _timersCreated++;
         }
 
         return timer;

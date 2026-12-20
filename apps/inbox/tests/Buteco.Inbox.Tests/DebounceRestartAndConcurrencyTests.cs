@@ -152,14 +152,16 @@ public class DebounceRestartAndConcurrencyTests(PostgresOnlyFixture fixture) : I
             CancellationToken.None);
     }
 
-    private static async Task<T> PollUntilAsync<T>(Func<Task<T>> probeAsync, Func<T, bool> isDone, TimeSpan timeout)
+    private static async Task<T> PollUntilAsync<T>(Func<Task<T>> probeAsync, Func<T, bool> isDone, TimeSpan timeout, [System.Runtime.CompilerServices.CallerFilePath] string callerFile = "", [System.Runtime.CompilerServices.CallerLineNumber] int callerLine = 0)
     {
+        var prazoWatch = System.Diagnostics.Stopwatch.StartNew();
         var deadline = DateTime.UtcNow + timeout;
         while (true)
         {
             var value = await probeAsync();
             if (isDone(value))
             {
+                Buteco.Inbox.Tests.Support.PrazoLine.Write(callerFile, callerLine, prazoWatch.Elapsed);
                 return value;
             }
 

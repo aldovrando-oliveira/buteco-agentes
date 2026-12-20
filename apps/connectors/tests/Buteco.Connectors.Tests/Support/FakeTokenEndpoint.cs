@@ -60,7 +60,10 @@ public sealed class FakeTokenEndpoint : HttpMessageHandler
     {
         for (var i = 0; i < count; i++)
         {
-            if (!await _arrived.WaitAsync(TimeSpan.FromSeconds(10)))
+            var arrivedWatch = System.Diagnostics.Stopwatch.StartNew();
+            var arrived = await _arrived.WaitAsync(TimeSpan.FromSeconds(10));
+            PrazoLine.Write("FakeTokenEndpoint pedido", arrivedWatch.Elapsed);
+            if (!arrived)
             {
                 throw new TimeoutException($"O /connect/token falso recebeu {Requests} pedido(s), esperava {count}.");
             }

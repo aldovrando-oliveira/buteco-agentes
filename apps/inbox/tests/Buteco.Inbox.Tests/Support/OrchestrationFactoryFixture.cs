@@ -19,8 +19,14 @@ namespace Buteco.Inbox.Tests.Support;
 /// testes rodarem rápido sem abstração de relógio (nenhuma existe no
 /// projeto — mesmo padrão de <c>ContactSessionResolverTests</c>).
 /// </summary>
-public sealed class OrchestrationFactoryFixture : WebApplicationFactory<Program>, IAsyncLifetime
+public class OrchestrationFactoryFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    /// <summary>
+    /// A janela de debounce em tempo real. 300 ms para a classe inteira, que precisa rodar rápido; a
+    /// <see cref="WideDebounceWindowFactoryFixture"/> a alarga só para o caso que afirma o agrupamento.
+    /// </summary>
+    protected virtual string DebounceWindow => "00:00:00.300";
+
     // O banco da classe no servidor compartilhado do processo (#356, D9).
     private SharedDatabase? _database;
 
@@ -64,7 +70,7 @@ public sealed class OrchestrationFactoryFixture : WebApplicationFactory<Program>
                 ["Inbox:CredentialEncryptionKey"] = "NtxqjqnKG3sqy52PFRh/SGk573bsE9TrDtKOsDiR8uc=",
                 ["Api:BaseUrl"] = "http://apps-api.test",
                 ["PublicUrl:BaseUrl"] = "http://apps-inbox.test",
-                ["Debounce:Window"] = "00:00:00.300",
+                ["Debounce:Window"] = DebounceWindow,
                 ["Debounce:SweepInterval"] = "00:00:00.050",
                 ["Debounce:MaxDispatchAttempts"] = "3",
             });
@@ -150,4 +156,17 @@ public sealed class OrchestrationFactoryFixture : WebApplicationFactory<Program>
             await _database.DisposeAsync();
         }
     }
+}
+
+/// <summary>
+/// A <see cref="OrchestrationFactoryFixture"/> com a janela de debounce alargada, só para o caso que afirma que duas
+/// mensagens próximas saem num envio só (change testes-com-relogio-real, #398, decisão do dono de 20/12/2026). O
+/// <c>DebounceSweepService</c> lê o relógio real, sem <c>TimeProvider</c>, e com a janela de 300 ms o intervalo entre as
+/// duas mensagens (medido de 94 a 211 ms, só com CPU 100) deixava folga de 1,4×. A janela de 1,2 s é 5,7× o maior
+/// intervalo medido. O <c>TimeProvider</c> no caminho do agrupamento é a #400. Host e banco próprios: o host da classe,
+/// com a janela de 300 ms, não varre o banco deste.
+/// </summary>
+public sealed class WideDebounceWindowFactoryFixture : OrchestrationFactoryFixture
+{
+    protected override string DebounceWindow => "00:00:01.200";
 }
