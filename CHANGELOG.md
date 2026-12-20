@@ -42,6 +42,13 @@ o versionamento segue
   - **O card A2A sem o RabbitMQ:** a `AgentCardEndpointTests` sobe só o Postgres, e a URL esperada vem da url pública.
     A suíte do `apps/api` sobe um RabbitMQ a menos (2 → 1).
   - **Fica:** a `AgentCardSecuritySchemeTests`, por decisão do dono.
+- **As duas intermitentes do `apps/api` da seção 2 da #381** (#388 e #232, F4c1 da #357). Só testes, sem mudança de
+  produção.
+  - **A captura do SQL emitido conta só a ação medida:** o fluxo da própria ação ou uma requisição HTTP. O
+    aquecimento do emissor, em segundo plano, inflava a contagem da `SummaryQuery_CostDoesNotGrowWithNumberOfBases`
+    com a CPU baixa. O guarda é a `EmittedSqlCaptureTests`.
+  - **A `TwoFactorRequiredRenewalTests`** fecha por 30 rodadas completas seguidas do `api` sem reprovação. Depois da
+    F2, ela não tem mais porta própria.
 - **Prazo em toda chamada à VM e limite largo por suíte nos roteiros de medição** (#393, parte da #357).
   - Toda chamada à VM do Podman tem prazo de 30 s, pelo `scripts/medicao/vm.py`. Estourado ou com erro, o passo sai com
     11, "VM não respondeu", nunca `APROVADA`, e a rodada, a série e o guarda param com o motivo.

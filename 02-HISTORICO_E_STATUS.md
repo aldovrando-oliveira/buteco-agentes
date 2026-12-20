@@ -8864,6 +8864,16 @@ implementação (o custo de DI da causa 1 não era visível antes de injetar).
 
   Se reaparecerem do lado da F2, compara-se com a baseline antes de concluir. Se sumirem, a F2 não conta como correção
   sem prova (design da F2, D10). **Gatilho:** uma terceira ocorrência de qualquer uma, de qualquer lado.
+
+  **Fechado pela F4c1** (`intermitentes-do-api`, #388, 19/12/2026):
+  - **A `SummaryQuery`, pela causa.** O aquecimento do emissor (o catálogo de clientes do OpenIddict e o bootstrap do
+    primeiro Admin), um serviço hospedado do mesmo host, emitia comandos dentro da janela da `EmittedSqlCapture` com a
+    CPU estrangulada. Disparado dentro da janela, ele reprovou 6/6, com as duas formas registradas. A captura passou a
+    contar só a ação medida, e o guarda g-1 da `EmittedSqlCaptureTests` está provado. Produção não tinha defeito.
+  - **A `TwoFactorRequiredRenewalTests`, pelas 30 rodadas.** Depois da F2, a classe usa o servidor compartilhado e não
+    tem mais porta própria, e a hipótese da porta mapeada deixou de se aplicar a ela. Ela passou em 30 rodadas completas
+    seguidas do `api`, com qualquer CPU: 18 guardadas desde a F2 e 12 da série da change.
+  - O risco da porta para as classes com contêiner próprio ficou registrado na #368.
 - **Compose de outro projeto na VM do Podman invalida rodada de medição** (`api-postgres-compartilhado`, #354, série do
   fechamento de 08/12/2026, `~/.cache/buteco-agents/api-postgres-compartilhado/fechamento/b1/api-events.txt`).
   - **O que aconteceu:** na b1 da baseline, o `buteco-portal_web_1`, compose de outro projeto, foi criado e removido 6
@@ -20506,7 +20516,7 @@ um banco por classe. As rodadas foram alternadas, sobre `49d3d66`, com 6 threads
   - os dois ignorados, `IdentityTokenPruneQueryPlanTests` (sem `BUTECO_MEDICAO=1`) e `ManualGoogleDriveTests` (sem
     credenciais);
   - as duas intermitentes do item "Duas falhas da baseline do `apps/api` da F2", `SummaryQuery_CostDoesNotGrowWithNumberOfBases`
-    e `TwoFactorRequiredRenewalTests`;
+    e `TwoFactorRequiredRenewalTests`, **fechadas pela F4c1 (#388)**;
   - os dois guardas fracos pré-existentes, o defeito 2 da F2 e o d1 da F5.
 - **O "Pronto quando" da F4** ganhou uma rodada completa de todas as suítes (.NET, `apps/frontend`, `scripts/`), com
   zero falhas e zero ignorados, e a saída integral guardada (comentário na #357).
@@ -21662,3 +21672,89 @@ conferido pelo sha256 nos dez):
   estado.
 - **Os limites do `limites-suite.txt` ficam fixos para a F4d.** O commit dele é o registro.
 - **A próxima fatia da #357 é a F4c1 (#388)**, depois a F4d (#389).
+
+## `intermitentes-do-api` — F4c1 da #357: as duas intermitentes da seção 2 da #381 (#388)
+
+**Proposta em 19/12/2026 (`815caab`), aprovada pelo dono na mesma data com a regra de contagem e a origem das rodadas, e
+implementada em 19/12/2026**, na branch `test/388-intermitentes-do-api`, sobre `83a8541` (merge do PR #396, a #393).
+
+- **Escopo:** testes do `apps/api` (`Support/EmittedSqlCapture.cs` e o arquivo novo `EmittedSqlCaptureTests.cs`), o
+  inventário e registros. Nenhum arquivo de produção, nenhuma fixture.
+- **Baseline** (`83a8541`, worktree `388-baseline`, `suite.sh --ignorado-reprova`): código 0, `api` 2644/2644, 0
+  ignorados, 482 s, CPU 39/54.
+
+### `SummaryQuery_CostDoesNotGrowWithNumberOfBases` (#232): pela causa
+
+- **O histórico:** sete ocorrências de 02/11 a 07/12, todas com CPU abaixo de 100, com a 1ª ou a 2ª captura inflada
+  (tabela no design da change, Context).
+- **A causa:** a `EmittedSqlCapture` é um `ILoggerProvider` do host inteiro e contava todo comando EF entre o `Clear()`
+  e o fim da ação. O aquecimento do emissor (`IdentityKeyRotationService`) roda em segundo plano logo depois da subida
+  do host: o catálogo de clientes do OpenIddict e o bootstrap do primeiro Admin, ~25 comandos sem requisição. Com a CPU
+  cheia, ele termina 0,9 s antes da captura. Com a CPU estrangulada, os comandos caem dentro da janela.
+- **A prova, por diagnóstico fora do git** (`~/.cache/buteco-agents/intermitentes-do-api/rascunhos/diagnostico-captura.diff`):
+  o catálogo real disparado na abertura da 1ª captura reprovou 3/3 (`Expected: 6/7, Actual: 2`). Na abertura da 2ª,
+  reprovou 3/3 (`Expected: 2, Actual: 3`, idêntico à b1 da #354). Produção não tinha defeito.
+- **A correção:** a captura conta só o comando emitido no fluxo da ação, pela marca `AsyncLocal` da captura corrente,
+  ou dentro de uma requisição HTTP (`HttpContext`). Um serviço hospedado não tem nem uma nem outra. Os 23 arquivos que
+  chamam a captura (30 chamadas) não mudaram.
+- **O guarda g-1** (`EmittedSqlCaptureTests.BackgroundCommandInsideTheWindow_IsNotCounted`, com o par
+  `DirectCallInsideTheWindow_IsCounted`). O catálogo real roda dentro da janela num fluxo sem a marca e sem
+  `HttpContext`, e o teste afirma os 2 comandos da requisição. O defeito é a condição trocada por "todo comando com a
+  janela aberta":
+
+  | Execução | Com o defeito | Revertido | Resultado |
+  |---|---|---|---|
+  | 1ª e 2ª | 20/20 reprovaram, 4 válidas | 20/20 verdes, 2 válidas | NÃO PROVADO (limite térmico, CPU 72 a 97) |
+  | 3ª | 3/3 válidas reprovaram | 3/3 válidas verdes | **PROVADO** |
+
+### `TwoFactorRequiredRenewalTests`: pelas 30 rodadas
+
+- **A hipótese da porta mapeada depois da F2.** Na b3 da #354, a resposta `H` ao `SSLRequest` veio de um servidor
+  HTTP, com dois `rabbitmq:4.3-management` vivos e um `pgvector` criado 26 ms antes do primeiro. Depois da F2, a classe
+  usa o servidor compartilhado, criado uma vez no processo. Um desvio dessa porta derrubaria todas as classes, e não
+  dois casos. Não há causa corrigível na classe.
+- **O risco que fica:** as classes com `OwnContainerApiFactoryFixture` e o RabbitMQ do A2A. Cada rodada do `api` sobe
+  25 `pgvector` e 1 RabbitMQ. Está registrado na #368, com o que discrimina se reaparecer (`podman port` dos contêineres
+  vivos no instante da falha).
+- **A regra** (decisão do dono, 19/12/2026):
+  - só a reprovação da própria classe zera;
+  - a reprovação de outro caso vai para a issue dele;
+  - a rodada sem resultado da classe não conta nem zera.
+- **As 30 rodadas,** com qualquer CPU:
+  - **18 guardadas desde o merge da F2** (`e28abb9`, 08/12 a 19/12), lidas do `.trx` com o commit e a CPU, de 27 a 62;
+  - **12 da série** sobre a árvore do apply (`6b13dc0`), pelo `serie.py --so-baseline`, em `serie-twofactor/`.
+
+  Todas saíram com código 0 e a classe 2/2 verde. A tabela completa está no design da change (D6 e "O que o apply
+  mudou").
+
+  | Rodadas | Commit | CPU mín. | Resultado da classe | Contagem |
+  |---|---|---|---|---|
+  | 1 a 18 (guardadas) | `e28abb9` a `83a8541` | 27 a 62 | 2/2 em todas | 18 |
+  | b1 a b12 (série) | `6b13dc0` | 23 a 58 | 2/2 em todas | **30** |
+
+### Fechamento
+
+| Suíte | Baseline | Fechamento |
+|---|---|---|
+| `api` | 2644/2644, 0 ignorados (482 s) | **2646/2646, 0 ignorados** (393 s, CPU 27/62), na 2ª rodada |
+| `rt-connectors` | — | **15/15, 0 ignorados** |
+| `rt-crossapp` | — | **27/27, 0 ignorados** |
+| `rt-inbox` | — | **16/16, 0 ignorados** |
+| `scripts` | — | **79/79, 0 ignorados** |
+
+- **O seletor** escolheu `check-docs`, `scripts-testes`, `api`, `rt-connectors`, `rt-crossapp` e `rt-inbox`. Todos rodaram.
+- **Nomes:** pelo `compare-trx`, nenhum caso da baseline ficou sem par. Entram os 2 da `EmittedSqlCaptureTests`.
+- **O achado do 1º `api`:** a `FederatedProviderHangingTests.TheStart_WithTheProviderSilent_GivesUpAtTheExplicitTimeout`
+  saiu INCONCLUSIVA, com 13,07 s contra o máximo de 13 s e CPU 23. É a segunda ocorrência registrada; a primeira foi no
+  fechamento 2 da #302. Sem issue aberta, ela entra na change dos testes com relógio real, antes da F4d (decisão do
+  dono, 19/12/2026).
+- **Arquivada** em `openspec/changes/archive/2026-12-19-intermitentes-do-api/`, com sync da spec `test-infrastructure`
+  (requisito "Captura do SQL emitido conta só a ação medida").
+
+### Para as próximas
+
+- **Medir o trabalho de um serviço hospedado pela captura:** chamar o serviço direto, dentro da ação. Um serviço de
+  fundo não entra.
+- **Guarda com o Mac em limite térmico:** as rodadas descartadas não contam, e o guarda é repetido até ter 3 válidas
+  de cada lado. A reprovação com o defeito em todas as tentativas não substitui a regra.
+- **A próxima fatia da #357** é a change dos testes com relógio real (sub-issue da #357), depois a F4d (#389).

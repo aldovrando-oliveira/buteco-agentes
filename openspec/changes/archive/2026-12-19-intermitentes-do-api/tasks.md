@@ -2,7 +2,8 @@
 
 - **Saídas:** `~/.cache/buteco-agents/intermitentes-do-api/`: a baseline, os diagnósticos, o guarda, o fechamento e a
   série das 12 rodadas que faltam.
-- **Rascunhos** (fora do git): `openspec/changes/intermitentes-do-api/rascunhos/`, com a `guardas.json` do D4. O
+- **Rascunhos** (fora do git): `openspec/changes/archive/2026-12-19-intermitentes-do-api/rascunhos/` (antes do archive,
+  `openspec/changes/intermitentes-do-api/rascunhos/`), com a `guardas.json` do D4, já copiada para o cache. O
   diagnóstico da causa já está em `~/.cache/buteco-agents/intermitentes-do-api/rascunhos/diagnostico-captura.diff`.
   Antes de remover o worktree, os rascunhos vão para `~/.cache/buteco-agents/intermitentes-do-api/rascunhos/`.
 - **Máquina:** o Mac, com a VM do Podman. As rodadas passam pelo lock do `scripts/medicao/suite.sh`, uma de cada vez,
@@ -114,10 +115,12 @@
 
 ## 6. Registros e archive (docs, repo)
 
-- [ ] 6.1 `02-HISTORICO_E_STATUS.md`, antes do archive (D7):
+- [x] 6.1 `02-HISTORICO_E_STATUS.md`, antes do archive (D7):
   - fechar o item "Duas falhas da baseline do `apps/api` da F2", com a causa, a correção e o guarda da `SummaryQuery`, e
     o D5 e a tabela das 30 rodadas da `TwoFactor`;
   - o risco das classes com contêiner próprio e do RabbitMQ do A2A (D5), com o comentário na #368.
     - **O comentário na #368 está feito (19/12/2026):** issuecomment-7876234584.
-- [ ] 6.2 `CHANGELOG.md`, antes do archive.
-- [ ] 6.3 Archive com sync da spec `test-infrastructure`, depois dos registros. O PR leva `Closes #388` e `Closes #232`.
+- [x] 6.2 `CHANGELOG.md`, antes do archive.
+- [x] 6.3 Archive com sync da spec `test-infrastructure`, depois dos registros. O PR leva `Closes #388` e `Closes #232`.
+  - **Feito (19/12/2026):** sync do requisito "Captura do SQL emitido conta só a ação medida" e arquivada em
+    `openspec/changes/archive/2026-12-19-intermitentes-do-api/`.

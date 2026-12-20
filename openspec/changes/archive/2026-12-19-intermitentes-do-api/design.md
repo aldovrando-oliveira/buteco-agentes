@@ -278,7 +278,7 @@ apps/api/tests/Buteco.Api.Tests/
 └── Support/
     └── EmittedSqlCapture.cs           (a marca AsyncLocal, o filtro e o comentário, D2)
 docs/inventario-testes.md              (a linha da classe nova)
-openspec/changes/intermitentes-do-api/ (esta change)
+openspec/changes/archive/2026-12-19-intermitentes-do-api/ (esta change, arquivada)
 02-HISTORICO_E_STATUS.md, CHANGELOG.md (antes do archive)
 ```
 
