@@ -297,6 +297,7 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 | Classe | Arquivo(s) | Fixture / contêiner | Cat. | Asserção que decide (teste, file:line) | Dublê proposto (B/C) ou destino | Exige produção? |
 |---|---|---|---|---|---|---|
 | A2ATaskLifecycleTests | A2ATaskLifecycleTests.cs, A2ATaskLifecycleTests.IndexingConfirm.cs | A2AF (PG+Rabbit) | A | `DocumentCreated_ReachesTheIndexingQueue_ThroughTheConfirmedPublisher_AndTheRequestIsRemoved` (IndexingConfirm.cs:24): pedido só sai da tabela após ack do broker (publisher confirm real) + BasicGet na fila | mantém; o .cs principal (4 testes, só BasicGet do job) é C se separado — ver Obs. | não |
+| EmittedSqlCaptureTests | EmittedSqlCaptureTests.cs | AF | A | `BackgroundCommandInsideTheWindow_IsNotCounted`: o catálogo real do OpenIddict rodado dentro da janela num fluxo de serviço hospedado (sem a marca da captura e sem `HttpContext`) fica fora do SQL capturado, só os 2 comandos do `GET /knowledge-bases/indexing-summary`; `DirectCallInsideTheWindow_IsCounted`: a varredura chamada direto entra | mantém; entrou com a #388 (o guarda da #232) | não |
 | AgentDelegationEndpointsTests | AgentDelegationEndpointsTests.cs | AF | A | `DelegatesToQuery_EmitsTieBreakAsLastOrderByTerm` (:418) SqlCapture do ORDER BY; `DelegatesTo_OrderedByDatabaseCollation_MatchesAcrossBothSurfaces` (:436) collation PG | mantém | não |
 | AgentDescriptionAndSkillsMigrationTests [vazio] | AgentDescriptionAndSkillsMigrationTests.cs | PG próprio via IAsyncLifetime **na classe** (1 por teste) | A | `ExistingAgent_MigratesToNullDescriptionAndEmptySkills` (:37) migration | mantém; mover para MPC | não |
 | AgentEndpointsTests | AgentEndpointsTests.cs | AF | A | `AgentListQuery_EmitsTieBreakAsLastOrderByTerm` (:45) SqlCapture; `AgentsWithEqualCreatedAt_AreTieBrokenById` (:24) empate forçado por UPDATE SQL | mantém | não |
@@ -450,11 +451,11 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 
 ### Contagem (classes com contêiner, 1 linha = 1 classe)
 
-- **A: 36** (34 na leitura; +1 `HttpToolCatalogTests`, da #342; +1 `AgentHttpToolBindingTests`, da #344)
+- **A: 37** (34 na leitura; +1 `HttpToolCatalogTests`, da #342; +1 `AgentHttpToolBindingTests`, da #344; +1 `EmittedSqlCaptureTests`, da #388)
 - **B: 33** (30 na leitura; +1 `McpServerSavedCredentialRecheckTests`, conferência contra `41c0d09`; +1 `HttpToolOperationTestTests`, da #346; +1 `HttpToolOperationSecretKeptWireAgreementTests`, da #348)
 - **C: 0** (A2ATaskLifecycleTests.cs principal viraria C se a classe for separada)
 - **D: 13** (12 na leitura; +1 `HttpToolTokenDestinationTests`, da #342)
-- Total com contêiner: 82
+- Total com contêiner: 83
 - U (sem contêiner): 49 (32 na leitura; +5 da #167 e da #341; +5 da #342; +2 da #343; +1 da #344; +1 da #345; +2 da #346; +1 da #348)
 - Marcadas [MCP] com contêiner: 27 (A 7, B 15, D 5; +1 da #344; +1 da #346; +1 da #348); unitárias [MCP]: 21 (+2 da #343; +1 da #344; +1 da #345; +2 da #346; +1 da #348)
 

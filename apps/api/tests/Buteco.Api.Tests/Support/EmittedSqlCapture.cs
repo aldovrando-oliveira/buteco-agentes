@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
 namespace Buteco.Api.Tests.Support;
@@ -23,6 +24,30 @@ namespace Buteco.Api.Tests.Support;
 /// da requisição — nunca uma consulta remontada no teste com os mesmos
 /// operadores, que passaria igual com o comportamento certo e com o errado
 /// (convenção 11).
+///
+/// <para>
+/// <b>O que entra na captura</b> (change intermitentes-do-api, #388, #232,
+/// design D2). O provedor é do host inteiro, e os serviços hospedados logam na
+/// mesma categoria. O aquecimento do emissor (<c>IdentityKeyRotationService</c>:
+/// o catálogo de clientes do OpenIddict e o bootstrap do primeiro Admin) roda em
+/// segundo plano logo depois da subida do host, e com a CPU estrangulada os
+/// comandos dele caíam dentro da janela: era a intermitência da
+/// <c>SummaryQuery_CostDoesNotGrowWithNumberOfBases</c> (reproduzida 6/6 com o
+/// catálogo disparado dentro da janela). Por isso, com a janela aberta, o
+/// comando só entra se for da ação medida:
+/// </para>
+/// <list type="number">
+/// <item>emitido no fluxo da própria ação: a marca <see cref="AsyncLocal{T}"/>
+/// aberta pelo <see cref="CaptureAsync"/> chega ao logger pelo contexto de
+/// execução (chamadas diretas a serviço, como a limpeza de tokens e a
+/// varredura de indexação); ou</item>
+/// <item>emitido dentro de uma requisição HTTP: há <c>HttpContext</c>.</item>
+/// </list>
+/// <para>
+/// Um serviço hospedado não tem nem uma nem outra, e fica de fora. O teste que
+/// quiser medir o trabalho de um serviço hospedado chama o serviço direto,
+/// dentro da ação. O guarda é a <c>EmittedSqlCaptureTests</c>.
+/// </para>
 /// </summary>
 public sealed class EmittedSqlCapture : ILoggerProvider
 {
@@ -30,19 +55,47 @@ public sealed class EmittedSqlCapture : ILoggerProvider
 
     private readonly ConcurrentQueue<string> _commands = new();
 
+    // A marca da ação medida: aberta só no fluxo de execução do CaptureAsync, e
+    // levada pelo contexto de execução às continuações e às tarefas que a ação
+    // dispara. O serviço hospedado começou antes, sem ela. Conta só a marca da
+    // captura corrente: uma tarefa nascida numa captura anterior leva a marca
+    // antiga, e não entra.
+    private readonly AsyncLocal<object?> _measuredAction = new();
+    private volatile object? _currentMarker;
+
+    // Sem IHttpContextAccessor registrado no host: o acessor lê um AsyncLocal
+    // estático, que o host preenche em toda requisição.
+    private static readonly HttpContextAccessor HttpContexts = new();
+
     /// <summary>
-    /// Roda <paramref name="action"/> e devolve o SQL de todos os comandos que o
-    /// EF Core executou durante ela. Os testes desta suíte rodam em sequência
+    /// Roda <paramref name="action"/> e devolve o SQL dos comandos que o EF Core
+    /// executou durante ela no fluxo da própria ação ou dentro de uma requisição
+    /// HTTP (ver o resumo da classe). Os testes desta suíte rodam em sequência
     /// dentro de cada classe (xUnit), e cada classe tem a sua própria
     /// <see cref="ApiFactoryFixture"/> — logo o seu próprio host e o seu próprio
-    /// sink —, então limpar antes de capturar é seguro.
+    /// sink —, então limpar antes de capturar é seguro. Os serviços hospedados do
+    /// mesmo host não são da classe, e ficam de fora pela regra acima.
     /// </summary>
     public async Task<IReadOnlyList<string>> CaptureAsync(Func<Task> action)
     {
+        var marker = new object();
+        _currentMarker = marker;
         _commands.Clear();
-        await action();
+        _measuredAction.Value = marker;
+        try
+        {
+            await action();
+        }
+        finally
+        {
+            _currentMarker = null;
+        }
+
         return [.. _commands];
     }
+
+    private bool BelongsToTheMeasuredAction() =>
+        _currentMarker is { } marker && (ReferenceEquals(_measuredAction.Value, marker) || HttpContexts.HttpContext is not null);
 
     /// <summary>
     /// O único comando capturado que contém todos os fragmentos informados.
@@ -95,13 +148,13 @@ public sealed class EmittedSqlCapture : ILoggerProvider
     }
 
     ILogger ILoggerProvider.CreateLogger(string categoryName) =>
-        categoryName == EfCommandCategory ? new SinkLogger(_commands) : NullLogger.Instance;
+        categoryName == EfCommandCategory ? new SinkLogger(this) : NullLogger.Instance;
 
     void IDisposable.Dispose()
     {
     }
 
-    private sealed class SinkLogger(ConcurrentQueue<string> commands) : ILogger
+    private sealed class SinkLogger(EmittedSqlCapture capture) : ILogger
     {
         public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
 
@@ -114,9 +167,9 @@ public sealed class EmittedSqlCapture : ILoggerProvider
             Exception? exception,
             Func<TState, Exception?, string> formatter)
         {
-            if (IsEnabled(logLevel))
+            if (IsEnabled(logLevel) && capture.BelongsToTheMeasuredAction())
             {
-                commands.Enqueue(formatter(state, exception));
+                capture._commands.Enqueue(formatter(state, exception));
             }
         }
     }
