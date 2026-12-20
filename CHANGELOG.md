@@ -42,6 +42,14 @@ o versionamento segue
   - **O card A2A sem o RabbitMQ:** a `AgentCardEndpointTests` sobe só o Postgres, e a URL esperada vem da url pública.
     A suíte do `apps/api` sobe um RabbitMQ a menos (2 → 1).
   - **Fica:** a `AgentCardSecuritySchemeTests`, por decisão do dono.
+- **Os prazos de relógio real dos testes .NET com folga medida** (#398, F4c3 da #357; fecha a #371). Só testes, sem
+  mudança de produção.
+  - **O início do login federado com o provedor mudo:** o teto passou a sair da medida, e a espera ganhou nome.
+  - **A #371:** o teste do serviço de chaves do emissor espera o timer seguinte antes de avançar o relógio falso, no
+    inbox e no connectors.
+  - **Os dois casos do debounce da #61** deixaram de depender da janela de 300 ms em tempo real.
+  - **Os auxiliares de espera** imprimem a linha `[prazo]`.
+  - **O levantamento** de toda asserção e todo prazo de relógio real das suítes .NET está na change arquivada.
 - **As duas intermitentes do `apps/api` da seção 2 da #381** (#388 e #232, F4c1 da #357). Só testes, sem mudança de
   produção.
   - **A captura do SQL emitido conta só a ação medida:** o fluxo da própria ação ou uma requisição HTTP. O

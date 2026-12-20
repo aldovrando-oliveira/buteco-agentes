@@ -14,39 +14,48 @@ using MessageEntity = Buteco.Inbox.Messages.Entities.Message;
 
 namespace Buteco.Inbox.Tests;
 
-// OrchestrationFactoryFixture roda com janela de debounce curta (300ms) e
+// OrchestrationFactoryFixture roda com janela de debounce curta (300ms; o caso do agrupamento usa a
+// WideDebounceWindowFactoryFixture, com 1,2 s) e
 // IA2AClientFactory substituído por FakeA2AClientFactory (tasks.md 6.2-6.4.1)
 // — DebounceSweepService real disparando de verdade, sem rede real.
-public class DebounceSweepServiceTests(OrchestrationFactoryFixture factory) : IClassFixture<OrchestrationFactoryFixture>
+public class DebounceSweepServiceTests(OrchestrationFactoryFixture factory, WideDebounceWindowFactoryFixture wideWindow)
+    : IClassFixture<OrchestrationFactoryFixture>, IClassFixture<WideDebounceWindowFactoryFixture>
 {
+    /// <summary>
+    /// Roda no host da <see cref="WideDebounceWindowFactoryFixture"/>, com a janela de 1,2 s (5,7× o maior intervalo
+    /// medido entre as duas mensagens; change testes-com-relogio-real, #398). Com a de 300 ms, ele reprovou em 11/12 (CPU
+    /// 58) e no apply da F4c3 (CPU 100): a 1ª mensagem saía sozinha. O guarda é a varredura sem a janela.
+    /// </summary>
     [Fact]
     public async Task MessagesWithinWindow_TriggerSingleSendMessage_WithAgentIdFromChannelAndContextIdFromSession()
     {
-        factory.A2AClientFactory.Handler = FakeA2AClientFactory.DefaultHandler;
+        var host = wideWindow;
+        host.A2AClientFactory.Handler = FakeA2AClientFactory.DefaultHandler;
 
         var agentId = Guid.NewGuid();
-        var channelId = await CreateChannelAsync(agentId);
+        var channelId = await CreateChannelAsync(agentId, host);
         var externalId = UniqueExternalId();
 
-        await ReceiveAsync(channelId, externalId, "Primeira");
+        await ReceiveAsync(channelId, externalId, "Primeira", host);
         var gap = System.Diagnostics.Stopwatch.StartNew();
         await Task.Delay(TimeSpan.FromMilliseconds(80));
-        await ReceiveAsync(channelId, externalId, "Segunda");
+        await ReceiveAsync(channelId, externalId, "Segunda", host);
         Buteco.Inbox.Tests.Support.PrazoLine.Write("MessagesWithinWindow intervalo-entre-as-mensagens", gap.Elapsed);
 
-        var expectedContextId = await ResolveContextIdAsync(channelId, externalId);
+        var expectedContextId = await ResolveContextIdAsync(channelId, externalId, host);
 
+        // A janela de 1,2 s mais a varredura: o prazo de 10 s fica em ~7× o despacho esperado.
         await PollUntil(
-            () => factory.A2AClientFactory.Requests.Count(r => r.Message.ContextId == expectedContextId),
+            () => host.A2AClientFactory.Requests.Count(r => r.Message.ContextId == expectedContextId),
             count => count >= 1,
-            TimeSpan.FromSeconds(3));
+            TimeSpan.FromSeconds(10));
 
         // Espera mais um pouco para confirmar que não vem um segundo
         // disparo espúrio para a mesma sessão — as duas mensagens tinham
         // que ter sido agrupadas num único SendMessage.
         await Task.Delay(TimeSpan.FromMilliseconds(500));
 
-        var requestsForSession = factory.A2AClientFactory.Requests
+        var requestsForSession = host.A2AClientFactory.Requests
             .Where(r => r.Message.ContextId == expectedContextId)
             .ToList();
 
@@ -57,7 +66,7 @@ public class DebounceSweepServiceTests(OrchestrationFactoryFixture factory) : IC
         // Isolado da prova de round-trip ponta a ponta (7.2, mais cara):
         // se a correspondência AgentId/ContextId quebrar, este teste
         // aponta a causa diretamente.
-        Assert.Contains(agentId, factory.A2AClientFactory.RequestedAgentIds);
+        Assert.Contains(agentId, host.A2AClientFactory.RequestedAgentIds);
         Assert.Equal(expectedContextId, request.Message.ContextId);
     }
 
@@ -381,9 +390,9 @@ public class DebounceSweepServiceTests(OrchestrationFactoryFixture factory) : IC
             TimeSpan.FromSeconds(3));
     }
 
-    private async Task ReceiveAsync(Guid channelId, string externalId, string text)
+    private async Task ReceiveAsync(Guid channelId, string externalId, string text, OrchestrationFactoryFixture? host = null)
     {
-        using var scope = factory.Services.CreateScope();
+        using var scope = (host ?? factory).Services.CreateScope();
         var orchestrator = scope.ServiceProvider.GetRequiredService<IInboundMessageOrchestrator>();
         await orchestrator.ReceiveMessageAsync(
             channelId,
@@ -421,9 +430,9 @@ public class DebounceSweepServiceTests(OrchestrationFactoryFixture factory) : IC
         return await dbContext.Messages.AsNoTracking().Where(m => m.SessionId == sessionId).ToListAsync();
     }
 
-    private async Task<string> ResolveContextIdAsync(Guid channelId, string externalId)
+    private async Task<string> ResolveContextIdAsync(Guid channelId, string externalId, OrchestrationFactoryFixture? host = null)
     {
-        using var scope = factory.Services.CreateScope();
+        using var scope = (host ?? factory).Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var contact = await dbContext.Contacts.AsNoTracking().SingleAsync(c => c.ChannelId == channelId && c.ExternalId == externalId);
         var session = await dbContext.Sessions.AsNoTracking().SingleAsync(s => s.ContactId == contact.Id);
@@ -498,9 +507,9 @@ public class DebounceSweepServiceTests(OrchestrationFactoryFixture factory) : IC
 
     private static string UniqueExternalId() => $"+5511{Guid.NewGuid():N}"[..15];
 
-    private async Task<Guid> CreateChannelAsync(Guid agentId)
+    private async Task<Guid> CreateChannelAsync(Guid agentId, OrchestrationFactoryFixture? host = null)
     {
-        using var scope = factory.Services.CreateScope();
+        using var scope = (host ?? factory).Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var channel = new Channel("test-channel", $"Canal {Guid.NewGuid()}", "irrelevante-nesta-fatia", agentId);
         dbContext.Channels.Add(channel);

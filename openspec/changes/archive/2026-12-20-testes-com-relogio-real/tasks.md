@@ -1,7 +1,7 @@
 **Onde fica cada coisa:**
 
 - **Saídas:** `~/.cache/buteco-agents/testes-com-relogio-real/`: a baseline, as medidas, os guardas e o fechamento.
-- **Rascunhos** (fora do git): `openspec/changes/testes-com-relogio-real/rascunhos/`, com os roteiros do levantamento,
+- **Rascunhos** (fora do git): `openspec/changes/archive/2026-12-20-testes-com-relogio-real/rascunhos/` (antes do archive, `openspec/changes/testes-com-relogio-real/rascunhos/`), com os roteiros do levantamento,
   já copiados para `~/.cache/buteco-agents/testes-com-relogio-real/rascunhos/`, e a `guardas.json`. Antes de remover o
   worktree, os rascunhos vão para o cache.
 - **Máquina:** o Mac, com a VM do Podman. As rodadas passam pelo lock do `scripts/medicao/suite.sh`, uma de cada vez,
@@ -79,9 +79,9 @@
 - [x] 3.4 (inbox) Os prazos de configuração das fixtures (decisão do dono, 19/12/2026): a tabela no design, item 2.
   - **Feito:** a janela de 300 ms tem dois dependentes. O caso da #61 foi corrigido (só teste), com o guarda g-61
     provado.
-- [ ] 3.5 (inbox) `MessagesWithinWindow`: a correção sem relógio real e o guarda.
-  - **Parado:** exige `TimeProvider` no `DebounceSweepService`, que é produção. Aguarda a decisão do dono. Medida:
-    211 ms contra 300 ms, folga de 1,4×, com CPU 100.
+- [x] 3.5 (inbox) `MessagesWithinWindow`: a correção e o guarda.
+  - **Feito (20/12/2026), pela opção (b) do dono:** o host do caso tem a janela de 1,2 s (5,7× os 211 ms medidos, só com
+    CPU 100), e o guarda g-3 está provado. A raiz, o `TimeProvider`, ficou na #400.
 - [x] 3.6 (api) B3: o trecho que o teto limita, com CPU baixa.
   - **Feito:** o maior foi 5,67 s com CPU 51 (10,6×); fica no B. Não houve medida com CPU 23.
 
@@ -113,7 +113,7 @@
 
 ## 7. Registros e archive (docs, repo)
 
-- [ ] 7.1 `02-HISTORICO_E_STATUS.md`, antes do archive: o levantamento, as correções, os guardas e os registrados (C e
+- [x] 7.1 `02-HISTORICO_E_STATUS.md`, antes do archive: o levantamento, as correções, os guardas e os registrados (C e
   D) com o motivo.
-- [ ] 7.2 `CHANGELOG.md`, antes do archive.
-- [ ] 7.3 Archive com sync da spec `test-infrastructure`. O PR leva `Closes #398` e `Closes #371`.
+- [x] 7.2 `CHANGELOG.md`, antes do archive.
+- [x] 7.3 Archive com sync da spec `test-infrastructure`. O PR leva `Closes #398` e `Closes #371`.

@@ -351,3 +351,12 @@ Todas as rodadas do apply com a árvore da change (`apply/r1` a `r3`, as reverti
 | `UserBootstrapTests.cs:119` | 1 | 2 ms | 46 | 46 | 2 ms (CPU 46) |
 | `UserBootstrapTests.cs:27` | 3 | 34 ms | — | — | nenhuma: medida só com CPU 100 |
 | `WriteWithBlockingPublication escrita` | 2 | 1018 ms | 69 | 69 | 1018 ms (CPU 69) |
+
+## Prazos de configuração das fixtures (inbox e rt-inbox, decisão do dono de 19/12/2026)
+
+A tabela com o dependente de cada prazo está no design ("Decisões do dono sobre o apply", item 2). As de folga curta
+foram corrigidas:
+- **A janela de 300 ms do `MessagesWithinWindow`:** 211 ms medidos contra 300 ms, folga de 1,4×. O host do caso passou
+  a ter a janela de 1,2 s (5,7×; medida só com CPU 100). Guarda g-3. A raiz é a #400.
+- **A janela de 300 ms do `InfrastructureFailure_ProcessingOneCandidate` (#61):** reprovou com CPU 100. A falha de A
+  passou a ser armada antes de A chegar, e o caso não depende mais da janela. Guarda g-61.

@@ -168,7 +168,7 @@ apps/inbox/tests/Buteco.Inbox.Tests/
 apps/connectors/tests/Buteco.Connectors.Tests/
 ├── IssuerKeysRetrieverTests.cs                               (A2: a cópia)
 └── <arquivos do B6 no connectors>                            (linha [prazo])
-openspec/changes/testes-com-relogio-real/
+openspec/changes/archive/2026-12-20-testes-com-relogio-real/
 ├── levantamento.md                                           (a tabela linha a linha)
 └── rascunhos/                                                (fora do git: varre.py, indice.py, extrai.py,
                                                                tabela.py, classifica.py, gera_md.py, dono.py,
@@ -311,16 +311,33 @@ reprovou por relógio duas vezes: em 11/12, com CPU 58, e no apply, com CPU 100.
   num `PeriodicTimer` real; nenhum dos dois passa por `TimeProvider`.
 - **A medida:** o intervalo entre as mensagens (linha `[prazo]`) foi de 94 a 211 ms, em 6 rodadas, todas com CPU 100.
   Contra os 300 ms da janela, a folga é de **1,4×**.
-- **A correção sem relógio real exige mudar produção.** O serviço precisa receber um `TimeProvider` (no `cutoff` e no
-  `PeriodicTimer`) para o teste controlar a janela.
-  - Pela decisão do dono, **a change parou aqui**: a correção e o guarda deste caso esperam a decisão.
-  - O caso tem só a linha `[prazo]` do intervalo.
+- **A correção sem relógio real exige mudar produção** (o `TimeProvider` no caminho do agrupamento). A change parou e
+  levou a decisão ao dono.
+- **Decisão do dono (20/12/2026): a opção (b) nesta change, e a (a) numa issue própria, a #400** (fora da trilha, sem
+  prazo; o `TimeProvider` nos dois webhooks, nas três leituras de relógio do `DebounceSweepService` e no
+  `PeriodicTimer`).
+- **A correção (b), só no teste:**
+  - **O host:** o caso roda num host próprio, a `WideDebounceWindowFactoryFixture`, uma subclasse da
+    `OrchestrationFactoryFixture` com a janela de 1,2 s, segundo fixture da classe.
+  - **A janela de 1,2 s** é **5,7×** o maior intervalo medido entre as duas mensagens (211 ms, com CPU 100). **Não há
+    medida com CPU baixa no inbox,** porque o `suite.sh` larga cada suíte com CPU 100 e o inbox termina antes de ela
+    cair.
+  - **O banco é próprio:** o host da classe, com a janela de 300 ms, não varre o banco deste host, e os outros casos da
+    classe continuam com a janela de 300 ms.
+  - **O prazo do despacho** do caso subiu de 3 s para 10 s, cerca de 7× a janela mais a varredura.
+  - **Na rodada `apply/r4`,** o intervalo foi de 107 ms, e a classe aprovou 10/10.
+- **O guarda g-3** (`DebounceSweepService.cs:76` com `cutoff = UtcNow`: a varredura ignora a janela) saiu **PROVADO**.
+  Com o defeito, 3/3 válidas reprovaram com `"Primeira"` sem `"Segunda"`, a assinatura da reprovação real. Revertido,
+  3/3 verdes.
+- **Na #61:** este caso e o `ProcessingOneCandidate` ficaram corrigidos. O `DuringCandidateQuery` não depende da janela,
+  e não foi corrigido: a espera dele mediu 403 ms contra 3 s (7,4×), só com CPU 100. Por isso o PR só cita a #61, sem
+  fechá-la.
 
 **2. Os prazos de configuração das fixtures** (inbox e rt-inbox):
 
 | Prazo | Onde | Quem depende, na direção em que a lentidão reprova | Maior medido | CPU | Folga | Grupo |
 |---|---|---|---|---|---|---|
-| `Debounce:Window` 300 ms | `OrchestrationFactoryFixture` | `MessagesWithinWindow`: o intervalo entre as duas mensagens | 211 ms | 100 | 1,4× | **A**, parado na decisão de produção |
+| `Debounce:Window` 300 ms → **1,2 s** (`WideDebounceWindowFactoryFixture`) | `OrchestrationFactoryFixture` | `MessagesWithinWindow`: o intervalo entre as duas mensagens | 211 ms | 100 | 1,4× → **5,7×** | **A, corrigido** (b), guarda g-3; a raiz na #400 |
 | `Debounce:Window` 300 ms | `OrchestrationFactoryFixture` | `InfrastructureFailure_ProcessingOneCandidate` (#61): o arranjo entre receber A e armar a falha de A | reprovou com CPU 100 (rodada m3); 400 ms reproduzem 3/3 | 100 | < 1× | **A, corrigido** |
 | `Debounce:Window` 300 ms | `ReconciliationFactoryFixture`, `RoundTripFixture` | nenhum: os casos esperam o despacho, sem afirmar agrupamento | — | — | — | D |
 | `Debounce:Window` 50 ms, 200 ms, 1 s e 3 s | derivados de `DebounceMessageInstantTests`, `DebounceRestartAndConcurrencyTests` e `DispatchShutdownTests` | nenhum: linhas semeadas ou espera do despacho | — | — | — | D |
@@ -376,6 +393,23 @@ instante em que o comando calcula a validade (`PasswordResetLink.cs:33`). Isso �
   no `connectors`.
 - **As rodadas de medida** m1 a m3 (`api`, `inbox` e `rt-inbox`) aprovaram, fora a m3 do `inbox`, que é a ocorrência da
   #61 acima.
+
+### Fechamento final (20/12/2026, depois da decisão sobre o debounce)
+
+`suite.sh --ignorado-reprova` no worktree da change (`fechamento3`), com as suítes do seletor. Código 0:
+
+| Suíte | Resultado | CPU mínima |
+|---|---|---|
+| `api` | 2646/2646 | 34 |
+| `inbox` | 372/372 | 100 |
+| `connectors` | 341/341 | 100 |
+| `rt-connectors` | 15/15 | 100 |
+| `rt-crossapp` | 27/27 | 100 |
+| `rt-inbox` | 16/16 | 100 |
+| `scripts` | 79/79 | 100 |
+
+Pelo `compare-trx.py`, os nomes do `api`, do `inbox` e do `connectors` são iguais aos da baseline, sem caso novo nem caso
+que saiu.
 
 ## Risks / Trade-offs
 
