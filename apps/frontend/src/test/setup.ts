@@ -13,6 +13,10 @@ import { FakeLockManager } from './fakeLocks';
 // falhas em testes de formulário que somem quando rodados isolados. Não é
 // lógica de teste errada — os helpers já usam consulta assíncrona —, é prazo
 // padrão apertado.
+//
+// O valor foi conferido por medida na change frontend-casos-lentos (D3, 20/12/2026): a maior espera única com
+// maxWorkers 4 foi 998 ms, com CPU mínima 27, e 5 × 998 ms cabe nos 5 s. Fica menor que o testTimeout (25 s) do
+// vite.config.ts: a espera que não acha reprova com "Unable to find …" antes do prazo do caso.
 configure({ asyncUtilTimeout: 5000 });
 
 // As transições do Mantine desligadas num lugar só (design.md da change frontend-casos-lentos, D8). O `respectReducedMotion`

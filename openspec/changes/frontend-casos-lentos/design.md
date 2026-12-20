@@ -215,7 +215,8 @@ de reprovar:
 **Onde a L1 trocou `type` por `paste`,** o defeito do arquivo é escolhido num campo que passou a ser colado, para
 provar que o caso colado ainda pega o envio errado.
 
-**O prazo** (no `src/test/fakeLocks.test.ts`, só durante a rodada do guarda):
+**O prazo** (no apply, os dois passaram a um arquivo próprio, `src/test/prazos.test.tsx`; veja "Os guardas do prazo"
+em "Fechamento"). A forma proposta, abaixo, punha o caso no `src/test/fakeLocks.test.ts` só durante a rodada do guarda:
 
 - **g-trava:** o caso `guarda do prazo: um caso que trava reprova pelo testTimeout`, cuja promessa nunca se resolve.
   - **O esperado:** ele reprova com `Test timed out in <testTimeout>ms` e com o nome dele na saída. Os outros 3.500
@@ -410,11 +411,111 @@ ignorados, APROVADA. A razão suíte/sozinho é medida contra o `perfil-l12`, em
 
 A mudança do `maxWorkers` vai ao dono com esta medida antes de fixar o `testTimeout`, como ele decidiu.
 
+
+## Decisões do dono sobre o apply (`60eb491`, 20/12/2026) e o fechamento
+
+**As decisões:**
+- **O `HttpToolOperationCreatePage`:** o custo atual fica aceito nesta change. A renderização da página inteira a cada
+  evento foi para a **#402** (débito técnico, `apps/frontend`, fora da trilha e sem prazo), com a medida do `Profiler`.
+  O guarda do arquivo continua obrigatório: o `g-opcreate`, provado.
+- **O `maxWorkers: 4`** no `vite.config.ts`, com a medida do D9 no comentário, e a nota de que o valor é desta máquina
+  e deve ser medido de novo em outra.
+- **Os prazos:**
+  - o `testTimeout` é o maior entre os 15 s de antes e 5× o maior caso das rodadas com `maxWorkers: 4` e a pior CPU;
+  - o `hookTimeout` é igual a ele;
+  - o `asyncUtilTimeout` fica menor que ele.
+
+### Os prazos fixados
+
+**As rodadas com `maxWorkers: 4`:**
+
+| Rodada | CPU mín. | Maior caso | Maior espera única |
+|---|---|---|---|
+| `d9-w4` (`suite.sh`) | 53 | 2,10 s | — |
+| `d9b-w4` (`suite.sh`) | 53 | 1,93 s | — |
+| `perfil-espera-1` (suíte inteira, com o instrumento) | **27** | **4,76 s** (`HttpToolOperationCreatePage`) | **998 ms** (`KnowledgeBaseDetailPage.delete.test.tsx:151`) |
+| `perfil-espera-2` (suíte inteira, com o instrumento) | 44 | 2,38 s (`curationReachesAgentForm`) | 609 ms |
+| fechamento (`suite.sh`) | 51 | 2,04 s (`curationReachesAgentForm`) | — |
+
+| Prazo | Antes | Agora | Origem |
+|---|---|---|---|
+| `testTimeout` | 15 s | **25 s** | 5 × 4,76 s = 23,8 s, arredondado para cima em múltiplo de 5 s; é maior que os 15 s |
+| `hookTimeout` | 10 s (padrão do Vitest, não fixado) | **25 s** | igual ao `testTimeout` |
+| `asyncUtilTimeout` | 5 s | **5 s** (mantido) | 5 × 998 ms = 4,99 s; fica menor que o `testTimeout` |
+
+- **A pior CPU medida passou a 27,** a mesma mínima de dezembro, numa rodada com o instrumento de perfil, que deixa os
+  casos um pouco mais lentos: é o lado conservador. A folga está medida até CPU 27. Abaixo disso, é extrapolação.
+- **A previsão do D3 de chegar a cerca de 60 s** não se confirmou: o `maxWorkers: 4` derrubou a razão suíte/sozinho.
+- **A origem** está no comentário junto de cada valor: o `vite.config.ts` e o `src/test/setup.ts`.
+
+### Os guardas
+
+Todos pelo `guarda.py`, com 3/3 com o defeito e 3/3 revertido, e os trechos em `rascunhos/guardas.json`:
+
+- **Os 15 por arquivo:** `g-mcpform`, `g-kbsync`, `g-opcreate`, `g-httpcreate`, `g-opedit`, `g-invite`,
+  `g-channelcreate`, `g-httpedit`, `g-curation`, `g-mcpedit`, `g-agentcreate`, `g-kbform`, `g-channelform`,
+  `g-agentform` e `g-d6`. Cada um é um defeito no código de produção que o caso protege. Onde a L1 entrou, o defeito
+  mexe num campo colado.
+  - **Nota de cada um:** o `g-curation` usa `refetchOnMount: false` em `useProvidersQuery`. Tirar só a invalidação não
+    reprova, porque o `staleTime` padrão já relê a consulta ao montar.
+  - **Outros casos reprovaram junto** no `g-agentform` e no `g-kbform`: casos do mesmo arquivo que leem o mesmo campo.
+- **Os guardas do prazo,** em `src/test/prazos.test.tsx`: dois casos permanentes, cuja espera chega. O defeito troca a
+  espera por uma que nunca termina.
+  - **A primeira forma** (o caso só durante o guarda, no `fakeLocks.test.ts`) reprovou como esperado, mas o
+    `guarda.py` a deu como não provada: o caso ficava ausente na fase revertida. A saída está em
+    `guardas/g-*-tentativa1`.
+  - **g-trava:** a promessa que nunca resolve reprova em 25,0 s com `Test timed out in 25000ms`, 3/3. O outro caso do
+    arquivo aprova na mesma rodada, então a suíte segue.
+  - **g-espera:** o `findByText` de um texto ausente reprova em 5,0 s com `Unable to find an element with the text`,
+    3/3, antes do `testTimeout`.
+
+### Fechamento (`suite.sh --ignorado-reprova`, código 0)
+
+| Suíte | Resultado | Duração | CPU mín. / mediana |
+|---|---|---|---|
+| `frontend` | 3508/3508, 0 ignorados, APROVADA | 236 s | 51 / 59 |
+| `scripts` | 86/86, APROVADA | 29 s | — |
+
+- **O seletor** escolheu `check-docs`, `scripts-testes`, `fe-tsc`, `fe-lint` e `fe-completa`. Todos deram código 0.
+- **Os nomes** (comparação por nome, como multiconjunto, sobre o JUnit):
+  - os 3.500 casos da baseline estão no fechamento, sem caso sem par;
+  - entram 8 novos: os 6 do reporter e os 2 do `prazos.test.tsx`;
+  - só mudaram de resultado os dois que reprovaram na baseline, de `Failed` para `Passed`: o
+    `McpServerForm › corpo do pedido e resource desligado` e o `AgentToolsTab.httpTools › falha ao buscar as funções…`.
+- **O relatório dos lentos do fechamento:** o maior caso tem 2,04 s (`curationReachesAgentForm`), e nenhum passa de
+  1/5 do `testTimeout` (5 s). Na baseline, eram 154 casos acima de 3 s, e agora são 0.
+
+### Os 15 arquivos, antes e depois
+
+| Arquivo | Maior caso, dez. (CPU 27-32) | Maior caso, baseline (CPU 32) | Maior caso, fechamento (CPU 51) | Isolado: total | Isolado: maior caso | Correção |
+|---|---|---|---|---|---|---|
+| `HttpToolOperationCreatePage` | 15,31 s | 8,23 s | 1,83 s | 15,14 → 12,53 s | 1,79 → 1,46 s | (D8; resto em produção, #402) |
+| `KnowledgeBaseCreatePage.sync` | 15,24 s | 14,14 s | 0,83 s | 38,90 → 13,20 s | 7,25 → 0,69 s | L1, L2 |
+| `McpServerForm` | 15,15 s | 15,15 s | 0,69 s | 53,38 → 15,66 s | 2,22 → 0,51 s | L1 |
+| `HttpToolCreatePage` | 15,10 s | 13,02 s | 0,71 s | 7,11 → 2,27 s | 2,24 → 0,57 s | L1 |
+| `HttpToolOperationEditPage` | 13,59 s | 7,32 s | 0,82 s | 14,96 → 10,73 s | 0,94 → 0,60 s | (D8) |
+| `InviteLinkPanel` | 13,38 s | 4,84 s | 0,81 s | 5,64 → 2,93 s | 1,15 → 0,83 s | L1 |
+| `ChannelCreatePage` | 12,40 s | 6,79 s | 1,07 s | 5,85 → 2,76 s | 1,59 → 0,87 s | L1 |
+| `HttpToolEditPage` | 10,69 s | 6,05 s | 0,57 s | 6,02 → 2,35 s | 0,84 → 0,38 s | L1 |
+| `curationReachesAgentForm` | 10,36 s | 10,06 s | 2,04 s | 1,64 → 1,38 s | 1,64 → 1,38 s | (D8) |
+| `McpServerEditPage` | 9,28 s | 7,40 s | 0,54 s | 8,84 → 3,32 s | 0,98 → 0,40 s | L1 |
+| `AgentCreatePage` | 9,17 s | 6,10 s | 1,20 s | 3,68 → 1,86 s | 1,47 → 0,80 s | L1 |
+| `KnowledgeBaseForm` | 9,14 s | 9,75 s | 1,16 s | 10,33 → 4,38 s | 1,38 → 1,03 s | L1 (5 casos do contador com type) |
+| `ChannelForm` | 8,36 s | 6,28 s | 0,96 s | 3,12 → 1,78 s | 1,54 → 0,65 s | L1 |
+| `AgentForm` | 7,57 s | 6,44 s | 0,95 s | 3,42 → 2,17 s | 1,45 → 0,63 s | L1 |
+| `AgentToolsTab.httpTools` | — | 1,25 s | 0,36 s | — → 3,95 s | — → 0,28 s | D6 (findByRole) |
+
+Nesta tabela:
+- o "Isolado" é o arquivo sozinho com CPU 100, no perfil da proposta e no do apply (depois da L1, da L2 e do D8);
+- a coluna de dezembro vem do `levantamento.md` da F4c3;
+- (D8) quer dizer que a correção do arquivo foi só a geral, as transições desligadas num lugar só.
+
 ### D7. Nomes e fechamento
 
 - **Nomes:** os casos da baseline continuam com o mesmo nome e o mesmo resultado. A comparação é por nome, sobre o
   JUnit, contra os 3.500 casos da baseline.
-- **Os novos:** entram só os casos do `slowestCasesReporter.test.ts` e, em `scripts`, o do `suite.sh`.
+- **Os novos:** os 6 casos do `slowestCasesReporter.test.ts` e os 2 do `prazos.test.tsx` (os pontos de apoio do g-trava
+  e do g-espera). Em `scripts`, os 7 do `test_medicao.py`.
 - **Os guardas do D5:** os casos deles só existem na rodada do guarda.
 - **Pronto quando:**
   - o `apps/frontend`, e o que o seletor escolher, passam pelo `suite.sh --ignorado-reprova` com código 0;

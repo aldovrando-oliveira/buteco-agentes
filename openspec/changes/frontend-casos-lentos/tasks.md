@@ -38,8 +38,8 @@ Para cada arquivo, nesta ordem:
 - [x] 3.1 `McpServerForm.test.tsx`: L1
 - [x] 3.2 `KnowledgeBaseCreatePage.sync.test.tsx` (#226): L2, L1 e L3. Tirar os prazos próprios de 12 s e 20 s se a
   medida permitir (D3)
-- [ ] 3.3 `HttpToolOperationCreatePage.test.tsx`: L3 e L4 — **parado:** o D8 entrou, a L4 não teve ganho, e o custo
-  restante está na renderização da página (produção). Medida no design, decisão do dono pendente
+- [x] 3.3 `HttpToolOperationCreatePage.test.tsx`: L3 e L4. O D8 entrou, e a L4 não teve ganho. O custo restante está na
+  renderização da página (produção) e fica aceito por decisão do dono, com a #402
 - [x] 3.4 `HttpToolCreatePage.test.tsx`: L1
 - [x] 3.5 `HttpToolOperationEditPage.test.tsx`: L3 e L4
 - [x] 3.6 `InviteLinkPanel.test.tsx`: L1
@@ -54,7 +54,7 @@ Para cada arquivo, nesta ordem:
 - [x] 3.15 `AgentToolsTab.httpTools.test.tsx`:
   - reproduzir a causa com o `Collapse` segurado em transição;
   - trocar o `getByRole` por `findByRole`.
-- [ ] 3.16 A tabela antes e depois por arquivo e por caso: o tempo isolado e o tempo na suíte (frontend)
+- [x] 3.16 A tabela antes e depois por arquivo e por caso: o tempo isolado e o tempo na suíte (frontend)
 
 ## 4. Os prazos pela medida (frontend)
 
@@ -62,11 +62,12 @@ Para cada arquivo, nesta ordem:
   comparação é a duração da suíte, o maior caso e a razão suíte/sozinho. Se um valor reduzir a razão sem alongar a
   suíte, propor ao dono antes do 4.3 (frontend) — medido em duas séries (design, D9); a proposta está com o dono
 
-- [ ] 4.1 Pelo menos 5 rodadas do `apps/frontend` pelo `suite.sh --ignorado-reprova` sobre a árvore acelerada, com a
+- [x] 4.1 (com o `maxWorkers: 4` decidido pelo dono: 2 rodadas do D9, o fechamento e 2 de perfil; veja o design)
+  Pelo menos 5 rodadas do `apps/frontend` pelo `suite.sh --ignorado-reprova` sobre a árvore acelerada, com a
   CPU mínima de cada uma, e o maior caso de cada rodada pelo relatório dos lentos (frontend)
-- [ ] 4.2 Pelo menos 2 rodadas da suíte inteira com a config de perfil, para a maior espera única com a CPU registrada
+- [x] 4.2 Pelo menos 2 rodadas da suíte inteira com a config de perfil, para a maior espera única com a CPU registrada
   (frontend)
-- [ ] 4.3 Fixar os prazos (D3), cada um com o comentário da origem:
+- [x] 4.3 Fixar os prazos (D3), cada um com o comentário da origem:
   - o `testTimeout`: 5× o máximo, para cima em múltiplos de 5 s. Se passar de 60 s, levar ao dono antes de fixar;
   - o `hookTimeout`: igual ao `testTimeout`;
   - o `asyncUtilTimeout`: o maior entre 5 s e 5× a maior espera, e menor que o `testTimeout`.
@@ -88,11 +89,11 @@ Para cada arquivo, nesta ordem:
 
 ## 6. Os guardas (frontend)
 
-- [ ] 6.1 (14 de 15 provados, com 3/3 e 3/3; falta o `g-opcreate`, que espera a decisão sobre o
-  `HttpToolOperationCreatePage`) Um defeito por arquivo acelerado (D5), em `rascunhos/guardas.json`, com o trecho fixado sobre o caso já
+- [x] 6.1 (os 15 provados, com 3/3 e 3/3) Um defeito por arquivo acelerado (D5), em `rascunhos/guardas.json`, com o trecho fixado sobre o caso já
   acelerado. Onde a L1 entrou, o campo é um dos colados. Cada guarda pelo `guarda.py`, com 3/3 com o defeito e 3/3
   revertido (frontend)
-- [ ] 6.2 O g-trava e o g-espera (D5), no `src/test/fakeLocks.test.ts`, só durante a rodada do guarda:
+- [x] 6.2 O g-trava e o g-espera (D5), no `src/test/prazos.test.tsx`, com dois casos permanentes cuja espera chega (no
+  apply; o design diz por quê):
   - o g-trava reprova pelo `testTimeout` novo, com o nome, e os outros casos aprovam;
   - o g-espera reprova com `Unable to find` antes do `testTimeout`.
   (frontend)
@@ -101,11 +102,11 @@ Para cada arquivo, nesta ordem:
 
 ## 7. Fechamento
 
-- [ ] 7.1 O `apps/frontend` pelo `suite.sh --ignorado-reprova` com código 0, com o relatório dos lentos sem `AVISO`. Os
+- [x] 7.1 O `apps/frontend` pelo `suite.sh --ignorado-reprova` com código 0, com o relatório dos lentos sem `AVISO`. Os
   nomes são comparados com os 3.500 da baseline: os mesmos, mais os do reporter (frontend)
-- [ ] 7.2 O seletor de testes, com cada suíte escolhida pelo `suite.sh --ignorado-reprova` com código 0 (scripts e as
+- [x] 7.2 O seletor de testes, com cada suíte escolhida pelo `suite.sh --ignorado-reprova` com código 0 (scripts e as
   que ele escolher)
-- [ ] 7.3 O `02-HISTORICO_E_STATUS.md`, com a medida, os prazos e a origem, os guardas e o achado do D6, e o
+- [x] 7.3 O `02-HISTORICO_E_STATUS.md`, com a medida, os prazos e a origem, os guardas e o achado do D6, e o
   `CHANGELOG.md`, antes do archive (registros)
 - [ ] 7.4 O archive com sync das specs `test-infrastructure` e `test-measurement-scripts`, e os rascunhos para o cache
   (registros)

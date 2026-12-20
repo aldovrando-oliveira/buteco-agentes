@@ -21845,3 +21845,115 @@ Os guardas passaram pelo `guarda.py`, com 3/3 com o defeito e 3/3 revertido, tod
   levantamento pelo caso que depende dele.
 - **A próxima fatia da #357** é a F4c4 (#399), o frontend, e depois a F4d (#389).
 
+## `frontend-casos-lentos` — F4c4 da #357: os casos lentos do frontend pela causa, e os prazos por medida (#399, #226)
+
+**Proposta em 20/12/2026 (`cd08ed0`), com as decisões do dono na mesma data (`44b3c0c` e sobre o apply `60eb491`), e
+implementada em 20/12/2026**, na branch `test/399-frontend-casos-lentos`, sobre `f556b52` (merge do PR #401, a F4c3).
+É a opção (b) da #399: acelerar os arquivos do topo e depois fixar o prazo.
+
+- **Escopo:** testes e configuração de teste do `apps/frontend`, e os roteiros de `scripts/medicao/`. Nenhum arquivo de
+  produção.
+- **Baseline** (`f556b52`, `399-baseline`, `suite.sh --ignorado-reprova`): 3498/3500, 0 ignorados, INCONCLUSIVA,
+  375 s, CPU mínima 32.
+  - **As duas reprovações:** o `McpServerForm › corpo do pedido e resource desligado`, por prazo (15,15 s); e o
+    `AgentToolsTab.httpTools › falha ao buscar as funções…`, em 0,57 s.
+  - **Os lentos:** 154 casos acima de 3 s e 23 acima de 7,5 s.
+
+### A causa, medida
+
+Cada arquivo rodou sozinho, com CPU 100, com um instrumento de perfil fora do git. Ele divide cada caso em render,
+`user-event` por método e espera.
+
+- **A digitação:** o `user-event` digita caractere a caractere, de 7 a 22 ms por caractere, e cada tecla renderiza o
+  formulário inteiro. Era 82% do `McpServerForm`.
+- **As novas tentativas do React Query na #226:** 1 + 2 + 4 s em relógio real, num caso só.
+- **As transições do Mantine** (modal, dropdown, `Collapse`) esperadas em relógio real.
+- **No `HttpToolOperationCreatePage`, a renderização da página.** O `Profiler` mediu 512 renderizações em 26 casos,
+  com 5,8 s de render. Ficou aceito, por decisão do dono, e foi para a #402.
+- **A disputa entre processos:** com o padrão do Vitest (11 processos), o caso levava na suíte até 14,3× o tempo dele
+  sozinho.
+
+### As correções (só testes)
+
+- **As transições do Mantine desligadas num lugar só:** o `src/test/setup.ts`, com o `respectReducedMotion` e a mídia
+  `prefers-reduced-motion`. O `env="test"` do Mantine 9 não desliga o `Collapse`.
+- **Colar em vez de digitar,** onde o caso não afirma comportamento por tecla. Ficaram com digitação os 5 casos do
+  contador do `KnowledgeBaseForm` e a prévia do nome do header do `McpServerForm`.
+- **A #226:** a `QueryClient` de teste com `retryDelay: 0`. As três tentativas continuam (4 chamadas, conferido), e os
+  prazos próprios de 12 s e de 20 s saíram.
+- **O `AgentToolsTab.httpTools`,** com a causa reproduzida 3/3 antes da correção. O `Collapse` mantém `display: none`
+  até o quadro de animação seguinte, e o `getByRole` síncrono não achava o botão. A correção é o `findByRole`.
+- **O `maxWorkers: 4`,** por decisão do dono. A medida foram duas séries com 11, 8, 6 e 4 processos:
+  - com 4, a razão suíte/sozinho caiu de até 14,3 para 2,3;
+  - a suíte ficou em 219 a 225 s, contra 207 a 303 s com 11;
+  - a CPU mínima ficou em 53.
+  O valor é desta máquina, e em outra deve ser medido de novo.
+- **Mantidas e descartadas:** o `delay: null` do `user-event` foi medido sem ganho e não entrou.
+
+### Os prazos
+
+| Prazo | Antes | Agora | Origem |
+|---|---|---|---|
+| `testTimeout` | 15 s | 25 s | 5× o maior caso com `maxWorkers: 4`, 4,76 s com CPU 27 (rodada com o instrumento de perfil) |
+| `hookTimeout` | 10 s (padrão) | 25 s | igual ao `testTimeout` |
+| `asyncUtilTimeout` | 5 s | 5 s | 5× a maior espera única, 998 ms com CPU 27 |
+
+A folga está medida até CPU 27. Abaixo disso, é extrapolação.
+
+### O relatório dos lentos (#226)
+
+- **O que é:** um reporter do Vitest (`src/test/slowestCasesReporter.ts`) imprime os 10 casos mais lentos de cada
+  rodada e avisa, sem reprovar, quando um caso passa de 1/5 do `testTimeout`.
+- **No roteiro:** o `suite.sh` grava o relatório em `frontend-lentos.txt` e uma linha `lentos:` no estado.
+
+### O guarda no frontend
+
+- **O roteiro:** o `suite.sh` ganhou o passo `filt-frontend`, e o `guarda.py` roda o frontend sem build, lendo o JUnit.
+- **Os guardas:** 15 por arquivo, um defeito de produção que o caso acelerado protege, e os dois do prazo, em
+  `src/test/prazos.test.tsx`:
+  - o caso que trava reprova em 25,0 s com `Test timed out in 25000ms`;
+  - a espera que nunca acha reprova em 5,0 s com `Unable to find`.
+  Todos com 3/3 com o defeito e 3/3 revertido.
+
+### Fechamento
+
+| Suíte | Resultado | Duração | CPU mín. |
+|---|---|---|---|
+| `frontend` | 3508/3508, 0 ignorados | 236 s | 51 |
+| `scripts` | 86/86 | 29 s | — |
+
+- **O seletor** escolheu `check-docs`, `scripts-testes`, `fe-tsc`, `fe-lint` e `fe-completa`. Todos deram código 0.
+- **Nomes:** os 3.500 da baseline estão no fechamento, mais 8 novos (6 do reporter e 2 do `prazos.test.tsx`). Só os
+  dois que reprovavam na baseline mudaram de resultado.
+- **Os lentos do fechamento:** o maior caso tem 2,04 s, e nenhum passa de 5 s. Os casos acima de 3 s caíram de 154 para
+  0.
+
+**Os 15 arquivos:**
+
+| Arquivo | Maior caso, dez. (CPU 27-32) | Maior caso, baseline (CPU 32) | Maior caso, fechamento (CPU 51) | Isolado: total | Isolado: maior caso | Correção |
+|---|---|---|---|---|---|---|
+| `HttpToolOperationCreatePage` | 15,31 s | 8,23 s | 1,83 s | 15,14 → 12,53 s | 1,79 → 1,46 s | (D8; resto em produção, #402) |
+| `KnowledgeBaseCreatePage.sync` | 15,24 s | 14,14 s | 0,83 s | 38,90 → 13,20 s | 7,25 → 0,69 s | L1, L2 |
+| `McpServerForm` | 15,15 s | 15,15 s | 0,69 s | 53,38 → 15,66 s | 2,22 → 0,51 s | L1 |
+| `HttpToolCreatePage` | 15,10 s | 13,02 s | 0,71 s | 7,11 → 2,27 s | 2,24 → 0,57 s | L1 |
+| `HttpToolOperationEditPage` | 13,59 s | 7,32 s | 0,82 s | 14,96 → 10,73 s | 0,94 → 0,60 s | (D8) |
+| `InviteLinkPanel` | 13,38 s | 4,84 s | 0,81 s | 5,64 → 2,93 s | 1,15 → 0,83 s | L1 |
+| `ChannelCreatePage` | 12,40 s | 6,79 s | 1,07 s | 5,85 → 2,76 s | 1,59 → 0,87 s | L1 |
+| `HttpToolEditPage` | 10,69 s | 6,05 s | 0,57 s | 6,02 → 2,35 s | 0,84 → 0,38 s | L1 |
+| `curationReachesAgentForm` | 10,36 s | 10,06 s | 2,04 s | 1,64 → 1,38 s | 1,64 → 1,38 s | (D8) |
+| `McpServerEditPage` | 9,28 s | 7,40 s | 0,54 s | 8,84 → 3,32 s | 0,98 → 0,40 s | L1 |
+| `AgentCreatePage` | 9,17 s | 6,10 s | 1,20 s | 3,68 → 1,86 s | 1,47 → 0,80 s | L1 |
+| `KnowledgeBaseForm` | 9,14 s | 9,75 s | 1,16 s | 10,33 → 4,38 s | 1,38 → 1,03 s | L1 (5 casos do contador com type) |
+| `ChannelForm` | 8,36 s | 6,28 s | 0,96 s | 3,12 → 1,78 s | 1,54 → 0,65 s | L1 |
+| `AgentForm` | 7,57 s | 6,44 s | 0,95 s | 3,42 → 2,17 s | 1,45 → 0,63 s | L1 |
+| `AgentToolsTab.httpTools` | — | 1,25 s | 0,36 s | — → 3,95 s | — → 0,28 s | D6 (findByRole) |
+
+### Para as próximas
+
+- **Medir antes de mudar o paralelismo ou o prazo do frontend:** `suite.sh` com `MEDICAO_FRONTEND_ARGS=--maxWorkers=N`
+  e o relatório dos lentos. O `maxWorkers: 4` é desta máquina.
+- **Um caso que digita muito** cola o texto (`typeIn`), a menos que afirme o comportamento por tecla.
+- **O guarda do frontend** passa pelo `guarda.py`, com o `filt-frontend`. O caso da tabela é o começo do nome do caso
+  no JUnit.
+- **A #402** fica fora da trilha, sem prazo.
+- **A próxima fatia da #357** é a F4d (#389).
