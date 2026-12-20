@@ -29,8 +29,10 @@ public class DebounceSweepServiceTests(OrchestrationFactoryFixture factory) : IC
         var externalId = UniqueExternalId();
 
         await ReceiveAsync(channelId, externalId, "Primeira");
+        var gap = System.Diagnostics.Stopwatch.StartNew();
         await Task.Delay(TimeSpan.FromMilliseconds(80));
         await ReceiveAsync(channelId, externalId, "Segunda");
+        Buteco.Inbox.Tests.Support.PrazoLine.Write("MessagesWithinWindow intervalo-entre-as-mensagens", gap.Elapsed);
 
         var expectedContextId = await ResolveContextIdAsync(channelId, externalId);
 
@@ -325,19 +327,24 @@ public class DebounceSweepServiceTests(OrchestrationFactoryFixture factory) : IC
     {
         var channelId = await CreateChannelAsync(Guid.NewGuid());
 
+        // A falha de A fica armada ANTES de A chegar, pelo texto da mensagem (change
+        // testes-com-relogio-real, #398, #61). Armada depois, pelo ContextId, o arranjo
+        // inteiro (receber A, resolver a sessão, receber B) tinha de caber na janela de
+        // debounce de 300 ms em tempo real: passando dela, a varredura despachava A com
+        // sucesso, e o log do erro nunca vinha. Reproduzido 3/3 com o arranjo acima de 300 ms.
+        const string textA = "Candidato A — vai falhar de forma determinística";
+        factory.A2AClientFactory.Handler = request =>
+            request.Message.Parts[0].Text.Contains(textA, StringComparison.Ordinal)
+                ? throw new InvalidOperationException("Falha determinística forçada pelo teste, só para o candidato A.")
+                : FakeA2AClientFactory.DefaultHandler(request);
+
         var externalIdA = UniqueExternalId();
-        await ReceiveAsync(channelId, externalIdA, "Candidato A — vai falhar de forma determinística");
-        var contextIdA = await ResolveContextIdAsync(channelId, externalIdA);
+        await ReceiveAsync(channelId, externalIdA, textA);
         var sessionIdA = await ResolveSessionIdAsync(channelId, externalIdA);
 
         var externalIdB = UniqueExternalId();
         await ReceiveAsync(channelId, externalIdB, "Candidato B — deve disparar normalmente");
         var contextIdB = await ResolveContextIdAsync(channelId, externalIdB);
-
-        factory.A2AClientFactory.Handler = request =>
-            request.Message.ContextId == contextIdA
-                ? throw new InvalidOperationException("Falha determinística forçada pelo teste, só para o candidato A.")
-                : FakeA2AClientFactory.DefaultHandler(request);
 
         // A falha de A é capturada e logada, identificando o candidato
         // (Requirement: Falha capturada durante o ciclo de varredura
@@ -445,14 +452,16 @@ public class DebounceSweepServiceTests(OrchestrationFactoryFixture factory) : IC
             dispatch => dispatch is null,
             timeout);
 
-    private static async Task<T> PollUntil<T>(Func<T> probe, Func<T, bool> isDone, TimeSpan timeout)
+    private static async Task<T> PollUntil<T>(Func<T> probe, Func<T, bool> isDone, TimeSpan timeout, [System.Runtime.CompilerServices.CallerFilePath] string callerFile = "", [System.Runtime.CompilerServices.CallerLineNumber] int callerLine = 0)
     {
+        var prazoWatch = System.Diagnostics.Stopwatch.StartNew();
         var deadline = DateTime.UtcNow + timeout;
         while (true)
         {
             var value = probe();
             if (isDone(value))
             {
+                Buteco.Inbox.Tests.Support.PrazoLine.Write(callerFile, callerLine, prazoWatch.Elapsed);
                 return value;
             }
 

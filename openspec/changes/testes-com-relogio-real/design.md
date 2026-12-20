@@ -302,6 +302,81 @@ com CPU 100: `"Primeira"` sem `"Segunda"`.
 - **Nomes:** pelo `compare-trx.py` e pelo `nomes.txt` da baseline contra o fechamento (`api`, `inbox`, `connectors`),
   os 3359 nomes são iguais, sem caso novo nem caso que saiu.
 
+### Decisões do dono sobre o apply (19/12/2026) e o que elas produziram
+
+**1. O debounce entra no grupo A.** `DebounceSweepServiceTests.MessagesWithinWindow_TriggerSingleSendMessage_…`
+reprovou por relógio duas vezes: em 11/12, com CPU 58, e no apply, com CPU 100.
+- **A causa:** a 2ª mensagem sai 80 ms depois da 1ª, e o caso afirma um só envio. A janela de debounce da fixture é de
+  300 ms em tempo real. O `DebounceSweepService` compara `DateTimeOffset.UtcNow - LastMessageAt` com a janela e roda
+  num `PeriodicTimer` real; nenhum dos dois passa por `TimeProvider`.
+- **A medida:** o intervalo entre as mensagens (linha `[prazo]`) foi de 94 a 211 ms, em 6 rodadas, todas com CPU 100.
+  Contra os 300 ms da janela, a folga é de **1,4×**.
+- **A correção sem relógio real exige mudar produção.** O serviço precisa receber um `TimeProvider` (no `cutoff` e no
+  `PeriodicTimer`) para o teste controlar a janela.
+  - Pela decisão do dono, **a change parou aqui**: a correção e o guarda deste caso esperam a decisão.
+  - O caso tem só a linha `[prazo]` do intervalo.
+
+**2. Os prazos de configuração das fixtures** (inbox e rt-inbox):
+
+| Prazo | Onde | Quem depende, na direção em que a lentidão reprova | Maior medido | CPU | Folga | Grupo |
+|---|---|---|---|---|---|---|
+| `Debounce:Window` 300 ms | `OrchestrationFactoryFixture` | `MessagesWithinWindow`: o intervalo entre as duas mensagens | 211 ms | 100 | 1,4× | **A**, parado na decisão de produção |
+| `Debounce:Window` 300 ms | `OrchestrationFactoryFixture` | `InfrastructureFailure_ProcessingOneCandidate` (#61): o arranjo entre receber A e armar a falha de A | reprovou com CPU 100 (rodada m3); 400 ms reproduzem 3/3 | 100 | < 1× | **A, corrigido** |
+| `Debounce:Window` 300 ms | `ReconciliationFactoryFixture`, `RoundTripFixture` | nenhum: os casos esperam o despacho, sem afirmar agrupamento | — | — | — | D |
+| `Debounce:Window` 50 ms, 200 ms, 1 s e 3 s | derivados de `DebounceMessageInstantTests`, `DebounceRestartAndConcurrencyTests` e `DispatchShutdownTests` | nenhum: linhas semeadas ou espera do despacho | — | — | — | D |
+| `Debounce:SweepInterval` 20 a 50 ms | todas as fixtures do debounce | nenhum: só atrasa o despacho, e as esperas com prazo estão no B7 | — | — | — | D |
+| `DispatchReconciliation:Interval` 100 e 200 ms | `ReconciliationFactoryFixture`, `RoundTripFixture` | nenhum: só atrasa, as esperas estão no B7 | — | — | — | D |
+| `DispatchReconciliation:TerminalGrace` 1 s | `InboxShutdownUnderKestrelTests`, `RoundTripFixture` | nenhum: a entrega espera a carência passar, e as esperas têm prazo próprio | — | — | — | D |
+| `DispatchReconciliation:TerminalGrace` 3 s | `ReconciliationFactoryFixture` | `Tracked_TerminalWithinGrace` (o B2) | 252 ms | 100 | 11,9× | B2, medida só com CPU 100 |
+| `UntrackedDispatchMaxAge` 4 s | `ReconciliationFactoryFixture` | piso: o caso espera a idade passar | — | — | — | D |
+
+**A correção do caso da #61** (`InfrastructureFailure_ProcessingOneCandidate_…`, só teste):
+- **A causa:** o teste recebia A, resolvia a sessão, recebia B e só então armava a falha de A, pelo `ContextId`. Se o
+  arranjo passasse de 300 ms, a varredura despachava A com sucesso, e o log do erro com o id de A nunca vinha.
+  - Na rodada m3, ele reprovou assim com CPU 100, em `PollUntil` (`:356`).
+  - Com o arranjo atrasado em 400 ms, o caso antigo reprovou 3/3, no mesmo ponto (`repro61/`).
+- **A correção:** a falha de A é armada antes de A chegar, pelo texto da mensagem.
+- **O guarda g-61** (sem o `catch` por candidato, `DebounceSweepService.cs:121`) saiu **PROVADO**: 3/3 com o defeito e
+  3/3 verdes revertidos.
+- **O caso irmão** `InfrastructureFailure_DuringCandidateQuery_…` não depende da janela. O `PollUntil` síncrono das duas
+  classes do debounce passou a imprimir a linha `[prazo]`: o maior foi 403 ms contra 3 s (7,4×), com CPU 100.
+- **Na #61:** o comentário registra a causa dos dois casos da janela.
+
+**3. B3, o trecho que o teto limita.** A linha `[prazo]` mede de `startedAt` até a volta do comando, que inclui o
+instante em que o comando calcula a validade (`PasswordResetLink.cs:33`). Isso é um limite superior do trecho.
+
+| Rodada | Trecho | CPU no caso |
+|---|---|---|
+| r3 (filtro) | 2,74 s | 100 |
+| fechamento | 3,97 s | 100 |
+| m1 | 4,72 s | — |
+| m2 | **5,67 s** | **51** |
+| m3 | 4,34 s | — |
+| fechamento 2 | — | 44 (a menor medida) |
+
+- **O maior com CPU baixa** foi 5,67 s com CPU 51, contra o teto de 60 s: **10,6×**. Ele fica no B, seguro com CPU de
+  44 a 51.
+- **O que não foi medido:** o trecho com CPU 23. Os 26,3 s das saídas guardadas eram o caso inteiro com CPU 23,
+  incluindo a criação do usuário e o link anterior, antes do `startedAt`.
+
+**4. O fechamento depois das decisões.** O seletor escolheu as mesmas suítes de antes, todas pelo
+`suite.sh --ignorado-reprova`, com código 0:
+
+| Suíte | Resultado | CPU mínima |
+|---|---|---|
+| `api` | 2646/2646 | 41 |
+| `inbox` | 372/372, em três rodadas | 100 |
+| `connectors` | 341/341 | 100 |
+| `rt-connectors` | 15/15 | 100 |
+| `rt-crossapp` | 27/27 | 100 |
+| `rt-inbox` | 16/16 | 100 |
+| `scripts` | 79/79 | 100 |
+
+- **Nomes:** o `compare-trx.py` contra a baseline não tem caso de antes sem par nem caso novo, no `api`, no `inbox` e
+  no `connectors`.
+- **As rodadas de medida** m1 a m3 (`api`, `inbox` e `rt-inbox`) aprovaram, fora a m3 do `inbox`, que é a ocorrência da
+  #61 acima.
+
 ## Risks / Trade-offs
 
 - **[A duração do caso superestima a espera]** → É limite superior, e por isso o B mede o trecho antes de decidir.

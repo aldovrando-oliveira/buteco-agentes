@@ -76,6 +76,15 @@
     margem de produção de 2 s; não é folga curta medida, então a change não parou. O achado do debounce (fora do
     levantamento) está no design.
 
+- [x] 3.4 (inbox) Os prazos de configuração das fixtures (decisão do dono, 19/12/2026): a tabela no design, item 2.
+  - **Feito:** a janela de 300 ms tem dois dependentes. O caso da #61 foi corrigido (só teste), com o guarda g-61
+    provado.
+- [ ] 3.5 (inbox) `MessagesWithinWindow`: a correção sem relógio real e o guarda.
+  - **Parado:** exige `TimeProvider` no `DebounceSweepService`, que é produção. Aguarda a decisão do dono. Medida:
+    211 ms contra 300 ms, folga de 1,4×, com CPU 100.
+- [x] 3.6 (api) B3: o trecho que o teto limita, com CPU baixa.
+  - **Feito:** o maior foi 5,67 s com CPU 51 (10,6×); fica no B. Não houve medida com CPU 23.
+
 ## 4. Guardas (repo)
 
 - [x] 4.1 Antes de cada guarda: o build do app no worktree, com os alvos tocados.
