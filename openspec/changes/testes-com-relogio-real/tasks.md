@@ -7,7 +7,7 @@
 - **Máquina:** o Mac, com a VM do Podman. As rodadas passam pelo lock do `scripts/medicao/suite.sh`, uma de cada vez,
   sem `dotnet test` direto. **Nada é editado, nem sync/archive, num worktree enquanto uma suíte roda nele.**
 - **Cada tarefa diz o app:**
-  - "(api)", "(inbox)", "(connectors)" e "(frontend)" mudam só os testes desse app;
+  - "(api)", "(inbox)" e "(connectors)" mudam só os testes desse app;
   - "(docs)" muda só documentação;
   - "(repo)" é registro ou conferência.
 - **Nenhuma tarefa muda código de produção.** Os guardas mexem em produção só durante a rodada, com a restauração pelo
@@ -24,17 +24,20 @@
   sobre `b737321`. O worktree de baseline é `.claude/worktrees/398-baseline`, destacado em `b737321`.
 - [x] 0.3 (repo) O levantamento (design, Context e D1; `levantamento.md`):
   - 188 linhas .NET, 36 arquivos do frontend e os prazos da suíte inteira;
-  - grupos: A 5 linhas mais o prazo do frontend, B 44 linhas mais B8, C 40, D 101.
-- [ ] 0.4 (repo) Revisão da proposta pelo dono, com a extensão do A3 (Open Questions).
+  - grupos do .NET: A 5 linhas, B 44, C 40, D 101.
+- [x] 0.4 (repo) Revisão da proposta pelo dono.
+  - **Feito (19/12/2026):** o frontend (A3, B8) e a #226 foram para a F4c4 (#399), com a opção (b). A F4c3 fica com o
+    A1, o A2 e o grupo B do .NET. A folga do B com CPU baixa é medida, não suposta. O teto da parada do inbox com folga
+    curta para a change.
 - [ ] 0.5 (repo) Imediatamente antes do apply, conferir os PRs abertos, as branches e os worktrees. Se a `main` avançou:
   merge (não rebase), e a baseline refeita se o diff tocar o binário das suítes.
 - [ ] 0.6 (repo) Baseline em `398-baseline`: `suite.sh --ignorado-reprova` com `build-api api build-inbox inbox
-  build-connectors connectors frontend`, e o `nomes-trx.py` em `nomes.txt`.
+  build-connectors connectors`, e o `nomes-trx.py` em `nomes.txt`.
 
 ## 1. A1, a `FederatedProviderHangingTests` (api)
 
 - [ ] 1.1 A linha `[prazo] FederatedHanging inicio: <ms> ms` no caso, e o excesso sobre o `ProviderTimeout` medido em
-  todas as rodadas do `api` da tarefa 4.
+  todas as rodadas do `api` do apply, com a CPU.
 - [ ] 1.2 O teto passa a `ProviderTimeout + margem`, com a margem de pelo menos 5× o maior excesso medido e o teto
   abaixo de 50 s (D2). O piso não muda.
 
@@ -46,44 +49,37 @@
   nenhuma chamada sai antes da hora.
 - [ ] 2.3 O mesmo no gêmeo do `apps/connectors`.
 
-## 3. A3, o prazo do frontend e a #226 (frontend)
+## 3. Grupo B: medida e decisão (api, inbox, connectors)
 
-- [ ] 3.1 Pela decisão do dono (Open Questions): os arquivos do topo rodam sozinhos com a máquina ociosa, com o
-  `asyncWrapper` temporário fora do git. O custo de cada caso fica dividido em montagem, digitação e espera.
-- [ ] 3.2 A redução do custo pela causa em cada arquivo do escopo decidido, com o da #226.
-- [ ] 3.3 O `testTimeout` fixado pela regra do D1 sobre o novo máximo, com a medida no design.
+- [ ] 3.1 As linhas `[prazo]` nos trechos B1 a B7 (D4).
+- [ ] 3.2 As medidas: todas as rodadas do apply, mais o máximo das saídas guardadas, cada uma com a CPU.
+- [ ] 3.3 A decisão de cada linha pela tabela do D4, numa tabela no design:
+  - folga < 5× com CPU baixa vira A, com correção e guarda nesta change;
+  - medida só com CPU 100 fica registrada assim, sem ser dada como segura para a F4d;
+  - **o B5 com folga curta: parar e levar a decisão ao dono.**
 
-## 4. Grupo B: medida e decisão (api, inbox, frontend)
+## 4. Guardas (repo)
 
-- [ ] 4.1 As linhas `[prazo]` nos trechos B1 a B7, e o `asyncWrapper` do B8.
-- [ ] 4.2 Cinco rodadas do `api`, do `inbox`, do `frontend` e do `rt-inbox` (B7) pelo `suite.sh --ignorado-reprova`, com
-  a CPU de cada uma.
-- [ ] 4.3 A decisão de cada linha pela regra do D1, numa tabela no design. Folga < 5× com CPU baixa vira A, com correção
-  e guarda nesta change. **O B5 com folga curta: parar e pedir decisão.**
-
-## 5. Guardas (repo)
-
-- [ ] 5.1 Antes de cada guarda: o build do app no worktree, com os alvos tocados.
-- [ ] 5.2 `rascunhos/guardas.json` com g-1 (sem o `CancelAfter` do `FederatedChallenge.cs:55`), g-2 e g-2c (o
-  `Advance` sem esperar o timer), g-3 (o custo da #226 reintroduzido), e um por linha do B que virar A.
-- [ ] 5.3 Cada guarda pelo `guarda.py`: 3/3 com o defeito, 3/3 revertido, CPU 100. Registro no design, em "O que o apply
+- [ ] 4.1 Antes de cada guarda: o build do app no worktree, com os alvos tocados.
+- [ ] 4.2 `rascunhos/guardas.json` com g-1 (sem o `CancelAfter` do `FederatedChallenge.cs:55`), g-2 e g-2c (o
+  `Advance` sem esperar o timer), e um por linha do B que virar A.
+- [ ] 4.3 Cada guarda pelo `guarda.py`: 3/3 com o defeito, 3/3 revertido, CPU 100. Registro no design, em "O que o apply
   mudou".
 
-## 6. Documentação (docs)
+## 5. Documentação (docs)
 
-- [ ] 6.1 `levantamento.md` atualizado com as medidas do apply; `docs/inventario-testes.md` se algum caso mudar de nome.
+- [ ] 5.1 `levantamento.md` atualizado com as medidas do apply; `docs/inventario-testes.md` se algum caso mudar de nome.
 
-## 7. Fechamento da change (repo)
+## 6. Fechamento da change (repo)
 
-- [ ] 7.1 O seletor: `scripts/selecionar-testes.py --passos` sobre o diff, com a lista registrada.
-- [ ] 7.2 `suite.sh --ignorado-reprova` no worktree da change com as suítes da baseline e as do seletor. Pronto com
+- [ ] 6.1 O seletor: `scripts/selecionar-testes.py --passos` sobre o diff, com a lista registrada.
+- [ ] 6.2 `suite.sh --ignorado-reprova` no worktree da change com as suítes da baseline e as do seletor. Pronto com
   código 0.
-- [ ] 7.3 Nomes: `compare-trx.py` e `nomes.txt` contra a baseline.
+- [ ] 6.3 Nomes: `compare-trx.py` e `nomes.txt` contra a baseline.
 
-## 8. Registros e archive (docs, repo)
+## 7. Registros e archive (docs, repo)
 
-- [ ] 8.1 `02-HISTORICO_E_STATUS.md`, antes do archive: o levantamento, as correções, os guardas e os registrados (C e
+- [ ] 7.1 `02-HISTORICO_E_STATUS.md`, antes do archive: o levantamento, as correções, os guardas e os registrados (C e
   D) com o motivo.
-- [ ] 8.2 `CHANGELOG.md`, antes do archive.
-- [ ] 8.3 Archive com sync da spec `test-infrastructure`. O PR leva `Closes #398` e `Closes #371`, e `Closes #226` se
-  ela entrar.
+- [ ] 7.2 `CHANGELOG.md`, antes do archive.
+- [ ] 7.3 Archive com sync da spec `test-infrastructure`. O PR leva `Closes #398` e `Closes #371`.

@@ -1,16 +1,18 @@
 # Levantamento das asserções e prazos de relógio real (F4c3, #398)
 
+> **O frontend foi para a F4c4 (#399)** por decisão do dono (19/12/2026). As seções do frontend ficam aqui como ponto de partida dela, e os grupos A3 e B8 não são desta change.
+
 Gerado na proposta, a partir das saídas guardadas em `~/.cache/buteco-agents/` de **01/12/2026 em diante** (fora as rodadas de defeito de guarda): 737 saídas .NET e 24 do frontend. O "maior tempo medido" é a duração do caso dono da linha (limite superior do intervalo, que o `.trx` registra), ou a medida que o próprio caso imprime quando existe. A CPU é o `CPU_Speed_Limit` mínimo das amostras do `-cpu.txt` na janela do caso (frontend: o mínimo da rodada). A folga é `limite ÷ medido`, ou `(limite − piso) ÷ (medido − piso)` quando o intervalo soma um prazo do sistema sob teste (piso).
 
-Grupos (design, D1): **A** entra com correção e guarda; **B** é medido no apply com linha `[prazo]` e entra se a folga medida com CPU baixa ficar abaixo de 5×; **C** fica registrado (máximo só com CPU 100 ou sem medida); **D** fica fora com o motivo.
+Grupos (design, D1): **A** entra com correção e guarda; **B** é medido no apply com linha `[prazo]` e entra se a folga medida com CPU baixa ficar abaixo de 5× (medida só com CPU 100 fica registrada assim, sem ser dada como segura para a F4d); **C** fica registrado com a CPU da medida (máximo só com CPU 100, ou sem medida); **D** fica fora com o motivo.
 
 ## Prazos da suíte inteira
 
 | Suíte | Prazo | Limite | Maior tempo medido | CPU | Folga | Grupo |
 |---|---|---|---|---|---|---|
-| `apps/frontend` | `testTimeout` (`vite.config.ts:50`) | 15 s | 15,31 s (`HttpToolOperationCreatePage`, estourou), 7 casos estouraram em dez/2026 | 27 a 32 | < 1× | **A3** |
-| `apps/frontend` | `asyncUtilTimeout` (`src/test/setup.ts:16`), herdado por todo `waitFor`/`findBy` sem `timeout` | 5 s | sem medida por espera; nenhuma reprovação "Unable to find" em dez/2026 | — | — | **B8** |
-| `apps/frontend` | `hookTimeout` (padrão do Vitest, não fixado no `vite.config.ts`) | 10 s | sem medida por gancho; nenhuma reprovação | — | — | **B8** |
+| `apps/frontend` | `testTimeout` (`vite.config.ts:50`) | 15 s | 15,31 s (`HttpToolOperationCreatePage`, estourou), 7 casos estouraram em dez/2026 | 27 a 32 | < 1× | F4c4 (#399) |
+| `apps/frontend` | `asyncUtilTimeout` (`src/test/setup.ts:16`), herdado por todo `waitFor`/`findBy` sem `timeout` | 5 s | sem medida por espera; nenhuma reprovação "Unable to find" em dez/2026 | — | — | F4c4 (#399) |
+| `apps/frontend` | `hookTimeout` (padrão do Vitest, não fixado no `vite.config.ts`) | 10 s | sem medida por gancho; nenhuma reprovação | — | — | F4c4 (#399) |
 | suítes .NET | timeout padrão de caso ou de coleção do xUnit | nenhum (`xunit.runner.json` do api só fixa `maxParallelThreads: 6`; nenhum `[Fact(Timeout=…)]`) | — | — | — | D |
 | suítes .NET | limite por suíte dos roteiros (`scripts/medicao/limites-suite.txt`) | 5× o máximo medido | é do roteiro, não do teste (#393) | — | ≥ 5× | D |
 | suítes .NET | esperas de fixture (`TestIssuerTokens.RingLoadTimeout` 20 s, `UserBootstrapFixture.WaitForAsync` 20 s, chaves do emissor nas fixtures do inbox e do connectors pelo `Poll.UntilAsync` 15 s) | 15 a 20 s | sem duração própria no `.trx` (fora do caso) | — | — | **B6** |
@@ -19,42 +21,42 @@ Grupos (design, D1): **A** entra com correção e guarda; **B** é medido no app
 
 | Arquivo | Maior caso | Casos > 3 s | CPU | Grupo |
 |---|---|---|---|---|
-| `src/features/http-tools/pages/HttpToolOperationCreatePage.test.tsx` | 15.31 s (estourou) | 21 | 27 | **A3** |
-| `src/features/knowledge-bases/pages/KnowledgeBaseCreatePage.sync.test.tsx` | 15.24 s (estourou) | 19 | 27 | **A3** |
-| `src/features/mcp-servers/components/McpServerForm.test.tsx` | 15.15 s (estourou) | 47 | 27 | **A3** |
-| `src/features/http-tools/pages/HttpToolCreatePage.test.tsx` | 15.10 s (estourou) | 5 | 32 | **A3** |
-| `src/features/http-tools/pages/HttpToolOperationEditPage.test.tsx` | 13.59 s | 22 | 27 | **A3** |
-| `src/features/users/components/InviteLinkPanel.test.tsx` | 13.38 s | 7 | 27 | **A3** |
-| `src/features/channels/pages/ChannelCreatePage.test.tsx` | 12.40 s | 5 | 27 | **A3** |
-| `src/features/http-tools/pages/HttpToolEditPage.test.tsx` | 10.69 s | 8 | 27 | **A3** |
-| `src/features/models/pages/curationReachesAgentForm.test.tsx` | 10.36 s | 1 | 32 | **A3** |
-| `src/features/mcp-servers/pages/McpServerEditPage.test.tsx` | 9.28 s | 4 | 32 | **A3** |
-| `src/features/agents/pages/AgentCreatePage.test.tsx` | 9.17 s | 3 | 32 | **A3** |
-| `src/features/knowledge-bases/components/KnowledgeBaseForm.test.tsx` | 9.14 s | 10 | 32 | **A3** |
-| `src/features/channels/components/ChannelForm.test.tsx` | 8.36 s | 2 | 32 | **A3** |
-| `src/features/agents/components/AgentForm.test.tsx` | 7.57 s | 1 | 32 | **A3** |
-| `src/features/account/passwordChangeLogout.test.tsx` | 7.30 s | 1 | 32 | A3 (pelo prazo da suíte) |
-| `src/features/users/callerPassword.test.tsx` | 7.27 s | 6 | 27 | A3 (pelo prazo da suíte) |
-| `src/features/knowledge-bases/pages/KnowledgeBaseCreatePage.test.tsx` | 6.65 s | 3 | 32 | A3 (pelo prazo da suíte) |
-| `src/features/mcp-servers/pages/McpServerCreatePage.test.tsx` | 6.54 s | 3 | 32 | A3 (pelo prazo da suíte) |
-| `src/features/applications/pages/ApplicationCreatePage.test.tsx` | 6.28 s | 5 | 32 | A3 (pelo prazo da suíte) |
-| `src/features/users/components/UserDataCard.test.tsx` | 4.97 s | 3 | 27 | A3 (pelo prazo da suíte) |
-| `src/features/auth/loginFlow.integration.test.tsx` | 4.74 s | 2 | 32 | A3 (pelo prazo da suíte) |
-| `src/features/users/components/InviteForm.test.tsx` | 4.65 s | 10 | 32 | A3 (pelo prazo da suíte) |
-| `src/features/http-tools/components/ParametersTable.test.tsx` | 4.65 s | 1 | 32 | A3 (pelo prazo da suíte) |
-| `src/features/channels/pages/ChannelEditPage.test.tsx` | 4.50 s | 3 | 32 | A3 (pelo prazo da suíte) |
-| `src/features/agents/pages/AgentEditPage.test.tsx` | 4.42 s | 1 | 32 | A3 (pelo prazo da suíte) |
-| `src/app/router.test.tsx` | 3.92 s | 2 | 32 | A3 (pelo prazo da suíte) |
-| `src/features/users/components/PasswordResetLinkPanel.test.tsx` | 3.78 s | 1 | 32 | A3 (pelo prazo da suíte) |
-| `src/components/layout/AppShell.test.tsx` | 3.59 s | 3 | 27 | A3 (pelo prazo da suíte) |
-| `src/features/http-tools/components/BodyTreeEditor.test.tsx` | 3.51 s | 1 | 32 | A3 (pelo prazo da suíte) |
-| `src/features/knowledge-bases/components/KnowledgeDocumentModal.test.tsx` | 3.19 s | 1 | 32 | A3 (pelo prazo da suíte) |
-| `src/features/agents/components/AgentToolsTab.test.tsx` | 3.10 s | 1 | 32 | A3 (pelo prazo da suíte) |
-| `src/features/insights/components/AgentInsightsTab.test.tsx` | 3.10 s | 1 | 32 | A3 (pelo prazo da suíte) |
-| `src/features/auth/pages/EntrarPage.test.tsx` | 3.05 s | 1 | 27 | A3 (pelo prazo da suíte) |
-| `src/features/account/components/AccountSignInFormsCard.test.tsx` | 3.03 s | 1 | 32 | A3 (pelo prazo da suíte) |
-| `src/features/account/components/AccountPasswordCard.test.tsx` | 3.02 s | 1 | 58 | A3 (pelo prazo da suíte) |
-| `src/features/http-tools/components/OperationForm.test.tsx` | 3.02 s | 1 | 32 | A3 (pelo prazo da suíte) |
+| `src/features/http-tools/pages/HttpToolOperationCreatePage.test.tsx` | 15.31 s (estourou) | 21 | 27 | F4c4 (#399) |
+| `src/features/knowledge-bases/pages/KnowledgeBaseCreatePage.sync.test.tsx` | 15.24 s (estourou) | 19 | 27 | F4c4 (#399) |
+| `src/features/mcp-servers/components/McpServerForm.test.tsx` | 15.15 s (estourou) | 47 | 27 | F4c4 (#399) |
+| `src/features/http-tools/pages/HttpToolCreatePage.test.tsx` | 15.10 s (estourou) | 5 | 32 | F4c4 (#399) |
+| `src/features/http-tools/pages/HttpToolOperationEditPage.test.tsx` | 13.59 s | 22 | 27 | F4c4 (#399) |
+| `src/features/users/components/InviteLinkPanel.test.tsx` | 13.38 s | 7 | 27 | F4c4 (#399) |
+| `src/features/channels/pages/ChannelCreatePage.test.tsx` | 12.40 s | 5 | 27 | F4c4 (#399) |
+| `src/features/http-tools/pages/HttpToolEditPage.test.tsx` | 10.69 s | 8 | 27 | F4c4 (#399) |
+| `src/features/models/pages/curationReachesAgentForm.test.tsx` | 10.36 s | 1 | 32 | F4c4 (#399) |
+| `src/features/mcp-servers/pages/McpServerEditPage.test.tsx` | 9.28 s | 4 | 32 | F4c4 (#399) |
+| `src/features/agents/pages/AgentCreatePage.test.tsx` | 9.17 s | 3 | 32 | F4c4 (#399) |
+| `src/features/knowledge-bases/components/KnowledgeBaseForm.test.tsx` | 9.14 s | 10 | 32 | F4c4 (#399) |
+| `src/features/channels/components/ChannelForm.test.tsx` | 8.36 s | 2 | 32 | F4c4 (#399) |
+| `src/features/agents/components/AgentForm.test.tsx` | 7.57 s | 1 | 32 | F4c4 (#399) |
+| `src/features/account/passwordChangeLogout.test.tsx` | 7.30 s | 1 | 32 | F4c4 (#399) |
+| `src/features/users/callerPassword.test.tsx` | 7.27 s | 6 | 27 | F4c4 (#399) |
+| `src/features/knowledge-bases/pages/KnowledgeBaseCreatePage.test.tsx` | 6.65 s | 3 | 32 | F4c4 (#399) |
+| `src/features/mcp-servers/pages/McpServerCreatePage.test.tsx` | 6.54 s | 3 | 32 | F4c4 (#399) |
+| `src/features/applications/pages/ApplicationCreatePage.test.tsx` | 6.28 s | 5 | 32 | F4c4 (#399) |
+| `src/features/users/components/UserDataCard.test.tsx` | 4.97 s | 3 | 27 | F4c4 (#399) |
+| `src/features/auth/loginFlow.integration.test.tsx` | 4.74 s | 2 | 32 | F4c4 (#399) |
+| `src/features/users/components/InviteForm.test.tsx` | 4.65 s | 10 | 32 | F4c4 (#399) |
+| `src/features/http-tools/components/ParametersTable.test.tsx` | 4.65 s | 1 | 32 | F4c4 (#399) |
+| `src/features/channels/pages/ChannelEditPage.test.tsx` | 4.50 s | 3 | 32 | F4c4 (#399) |
+| `src/features/agents/pages/AgentEditPage.test.tsx` | 4.42 s | 1 | 32 | F4c4 (#399) |
+| `src/app/router.test.tsx` | 3.92 s | 2 | 32 | F4c4 (#399) |
+| `src/features/users/components/PasswordResetLinkPanel.test.tsx` | 3.78 s | 1 | 32 | F4c4 (#399) |
+| `src/components/layout/AppShell.test.tsx` | 3.59 s | 3 | 27 | F4c4 (#399) |
+| `src/features/http-tools/components/BodyTreeEditor.test.tsx` | 3.51 s | 1 | 32 | F4c4 (#399) |
+| `src/features/knowledge-bases/components/KnowledgeDocumentModal.test.tsx` | 3.19 s | 1 | 32 | F4c4 (#399) |
+| `src/features/agents/components/AgentToolsTab.test.tsx` | 3.10 s | 1 | 32 | F4c4 (#399) |
+| `src/features/insights/components/AgentInsightsTab.test.tsx` | 3.10 s | 1 | 32 | F4c4 (#399) |
+| `src/features/auth/pages/EntrarPage.test.tsx` | 3.05 s | 1 | 27 | F4c4 (#399) |
+| `src/features/account/components/AccountSignInFormsCard.test.tsx` | 3.03 s | 1 | 32 | F4c4 (#399) |
+| `src/features/account/components/AccountPasswordCard.test.tsx` | 3.02 s | 1 | 58 | F4c4 (#399) |
+| `src/features/http-tools/components/OperationForm.test.tsx` | 3.02 s | 1 | 32 | F4c4 (#399) |
 
 ## Asserções e esperas .NET, linha a linha
 

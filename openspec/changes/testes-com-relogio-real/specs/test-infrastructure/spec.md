@@ -1,12 +1,13 @@
 ## ADDED Requirements
 
 ### Requirement: Asserção de relógio real tem folga medida
-Toda asserção sobre tempo decorrido em relógio real e todo prazo de espera de um teste SHALL ter folga medida. Isso
-cobre o prazo escrito no caso e também o prazo que vale para a suíte inteira, como o `testTimeout` e o
-`asyncUtilTimeout` do `apps/frontend`.
+Toda asserção sobre tempo decorrido em relógio real e todo prazo de espera de um teste .NET SHALL ter folga medida.
+Isso cobre o prazo escrito no caso e também a espera de fixture.
 
 - **A folga:** o limite SHALL ter folga de pelo menos 5× sobre o maior tempo medido do trecho, com a CPU mais baixa
   observada nas saídas guardadas.
+- **Medida só com CPU 100:** um trecho medido só com CPU 100 SHALL ficar registrado assim, e não SHALL ser declarado
+  com folga para uma rodada com qualquer CPU.
 - **Quando o intervalo soma um prazo do sistema sob teste:** a folga SHALL ser contada sobre o excesso acima desse
   prazo.
 - **A medida:** o trecho medido SHALL imprimir a própria duração numa linha `[prazo]`.
@@ -29,7 +30,7 @@ cobre o prazo escrito no caso e também o prazo que vale para a suíte inteira, 
 - **THEN** o teste espera o timer antes de avançar o relógio falso, e o caso aprova sem afrouxar a asserção de que
   nenhuma chamada sai antes da hora
 
-#### Scenario: Prazo de suíte sai de medida
-- **WHEN** o `testTimeout` do `apps/frontend` é fixado
-- **THEN** o valor vem do maior caso medido, com a CPU mais baixa observada, com folga de pelo menos 5×, e o
-  levantamento registra a medida
+#### Scenario: Medida só com CPU 100 não é declarada segura
+- **WHEN** o maior tempo de um trecho só foi medido com `CPU_Speed_Limit` 100
+- **THEN** o levantamento o registra como "medida só com CPU 100; folga com CPU baixa desconhecida", e não como seguro
+  para a F4d
