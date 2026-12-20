@@ -6,10 +6,13 @@
 - [x] 0.2 O perfil dos 14 arquivos, cada um sozinho, com CPU 100, pelo `rascunhos/perfil/`. A saída está em
   `~/.cache/buteco-agents/frontend-casos-lentos/perfil/` (frontend)
 
-## 1. Decisão pendente
+## 1. Decisão do dono e medidas antes das correções
 
-- [ ] 1.1 O dono decide se o achado do D6 (`AgentToolsTab.httpTools`) entra nesta change ou vira issue própria. Se
-  entrar, ganha as tarefas 3.15 e 6.3 (frontend)
+- [x] 1.1 O dono decidiu em 20/12/2026: o achado do D6 (`AgentToolsTab.httpTools`) entra nesta change, com as tarefas
+  3.15 e 6.3 (frontend)
+- [ ] 1.2 As transições do Mantine desligadas num lugar só (D8): medir os 14 arquivos e o `AgentToolsTab.httpTools`
+  isolados, e a suíte inteira, com e sem elas. Se não mudar asserção, fica nesse lugar (frontend)
+- [ ] 1.3 Reproduzir a causa do D6 antes de corrigir (frontend)
 
 ## 2. O reporter dos lentos (frontend)
 
@@ -47,12 +50,16 @@ Para cada arquivo, nesta ordem:
 - [ ] 3.12 `KnowledgeBaseForm.test.tsx`: L1
 - [ ] 3.13 `ChannelForm.test.tsx`: L1
 - [ ] 3.14 `AgentForm.test.tsx`: L1
-- [ ] 3.15 (se aprovado o D6) `AgentToolsTab.httpTools.test.tsx`:
+- [ ] 3.15 `AgentToolsTab.httpTools.test.tsx`:
   - reproduzir a causa com o `Collapse` segurado em transição;
   - trocar o `getByRole` por `findByRole`.
 - [ ] 3.16 A tabela antes e depois por arquivo e por caso: o tempo isolado e o tempo na suíte (frontend)
 
 ## 4. Os prazos pela medida (frontend)
+
+- [ ] 4.0 Os processos paralelos (D9): a suíte inteira com alguns valores de `maxWorkers`, com a CPU de cada rodada. A
+  comparação é a duração da suíte, o maior caso e a razão suíte/sozinho. Se um valor reduzir a razão sem alongar a
+  suíte, propor ao dono antes do 4.3 (frontend)
 
 - [ ] 4.1 Pelo menos 5 rodadas do `apps/frontend` pelo `suite.sh --ignorado-reprova` sobre a árvore acelerada, com a
   CPU mínima de cada uma, e o maior caso de cada rodada pelo relatório dos lentos (frontend)
@@ -84,7 +91,7 @@ Para cada arquivo, nesta ordem:
   - o g-trava reprova pelo `testTimeout` novo, com o nome, e os outros casos aprovam;
   - o g-espera reprova com `Unable to find` antes do `testTimeout`.
   (frontend)
-- [ ] 6.3 (se aprovado o D6) O guarda do `AgentToolsTab.httpTools`: o botão "Tentar novamente" sem o `onClick`
+- [ ] 6.3 O guarda do `AgentToolsTab.httpTools`: o botão "Tentar novamente" sem o `onClick`
   (frontend)
 
 ## 7. Fechamento

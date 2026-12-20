@@ -3,6 +3,23 @@
 F4c4 da #357 (#399), opção (b) por decisão do dono (19/12/2026), fechando também a #226. Parte de `f556b52` (merge do
 PR #401, a F4c3).
 
+**Decisões do dono sobre a proposta (`cd08ed0`, 20/12/2026):**
+- **O `AgentToolsTab.httpTools` entra nesta change (D6).** A causa é reproduzida antes da correção, a busca síncrona
+  vira uma que espera o botão, e o guarda passa pelo `guarda.py`.
+- **A digitação (L1 e L4):** colar, ou tirar o atraso do `user-event`, só onde o caso não afirma comportamento por
+  tecla (máscara, validação durante a digitação, contador). Onde afirma, a digitação fica. O guarda de cada arquivo
+  cobre o que o caso protege.
+- **O React Query (L2, #226):** zerar a espera entre as tentativas no cliente de teste, sem desligar as tentativas, se
+  o caso afirma quantas houve.
+- **As transições do Mantine (L3):** medir primeiro o efeito de desligá-las no provedor de teste, num lugar só,
+  inclusive sobre o `AgentToolsTab`, antes das correções por arquivo (D8).
+- **A disputa entre processos:** medir o efeito do número de processos paralelos do Vitest (`maxWorkers`) sobre a
+  duração dos casos na suíte e sobre a suíte inteira, com a CPU de cada rodada, antes de fixar o `testTimeout`. Se
+  mudar o valor reduzir a razão suíte/sozinho sem alongar a suíte, propor a mudança com a medida (D9).
+- **Os prazos** só são fixados depois das correções, pela medida com a pior CPU. Se a medida pedir mais de 60 s, o dono
+  decide antes de fixar.
+- **O `HttpToolOperationCreatePage`:** se a lentidão restante estiver em produção, a change para e leva ao dono.
+
 **Os prazos de hoje** (`apps/frontend`):
 
 | Prazo | Onde | Valor |
@@ -43,7 +60,6 @@ lista não muda: o critério é a pior CPU observada, e a de dezembro foi 27.
 
 - **Mudança de produção.** Se a causa estiver num componente, a change para e leva o achado ao dono.
 - Os arquivos fora da lista (de 3 a 7,5 s): ficam no relatório dos lentos.
-- O paralelismo do Vitest (`maxWorkers`). Ele muda a contenção de todos os arquivos, e não é a causa de nenhum caso.
 - As suítes .NET.
 
 ## Decisions
@@ -209,7 +225,7 @@ provar que o caso colado ainda pega o envio errado.
   - **O esperado:** ele reprova com `Unable to find`, numa duração menor que o `testTimeout`.
   - **O que prova:** o `asyncUtilTimeout` ficou menor que o prazo do caso.
 
-### D6. O achado da baseline: `AgentToolsTab.httpTools` (decisão do dono)
+### D6. O achado da baseline: `AgentToolsTab.httpTools` (entra, decisão do dono)
 
 - **O caso:** `falha ao buscar as funções: a falha na linha, e "Tentar novamente" repete só a dela` (linha 305).
 - **O que reprovou:** em 0,57 s, com CPU 32, o `getByRole('button', { name: 'Tentar novamente' })` síncrono, da linha
@@ -219,11 +235,29 @@ provar que o caso colado ainda pega o envio errado.
   `getByText` não filtra a acessibilidade.
 - **Nas saídas guardadas:** a reprovação só aparece nas rodadas de defeito da `aba-ferramentas-do-agente`. Fora delas,
   esta é a primeira.
-- **Recomendação:** incluir nesta change.
+- **Decisão do dono:** entra nesta change.
   - **Antes de corrigir:** reproduzir a causa com o `Collapse` segurado em transição.
   - **A correção:** `findByRole` para o botão.
   - **O guarda:** o botão sem o `onClick`, que tem de reprovar.
-- **Se o dono preferir,** abrir uma issue própria antes da F4d.
+
+### D8. As transições do Mantine num lugar só, medidas antes
+
+Antes das correções por arquivo, o efeito de desligar as transições é medido num lugar só: o tema dos testes ou o
+`MantineProvider` de teste.
+- **As rodadas:** os 14 arquivos e o `AgentToolsTab.httpTools`, isolados, com e sem as transições, e a suíte inteira
+  uma vez.
+- **Se o ganho for real e nenhuma asserção mudar,** a mudança fica nesse lugar único, e a L3 sai das correções por
+  arquivo.
+- **Se quebrar consultas** (portal, `within(dialog)`), a medida fica registrada, e a L3 volta a ser por arquivo.
+
+### D9. Os processos paralelos do Vitest, medidos antes do prazo
+
+Hoje o Vitest usa o padrão de processos: núcleos menos 1, ou seja 11 numa máquina de 12.
+- **As rodadas:** a suíte inteira com alguns valores de `maxWorkers` (por exemplo 11, 8, 6 e 4), pelo `suite.sh`
+  numa variante que passa o valor, com a CPU de cada rodada.
+- **O que se compara:** a duração da suíte, o maior caso, e a razão suíte/sozinho dos casos dos 14 arquivos.
+- **Quando muda:** só se um valor reduzir a razão sem alongar a suíte. Nesse caso, a mudança é proposta ao dono com a
+  medida, antes de fixar o `testTimeout`.
 
 ### D7. Nomes e fechamento
 
@@ -259,7 +293,7 @@ apps/frontend/
     mcp-servers/pages/McpServerEditPage.test.tsx
     models/pages/curationReachesAgentForm.test.tsx
     users/components/InviteLinkPanel.test.tsx
-    (agents/components/AgentToolsTab.httpTools.test.tsx, se o dono aprovar o D6)
+    agents/components/AgentToolsTab.httpTools.test.tsx
 scripts/medicao/
   suite.sh                               passo frontend: reporter e frontend-lentos.txt
   README.md
