@@ -30,6 +30,18 @@ const inactiveAgent: Agent = {
   isActive: false,
 };
 
+// Colar em vez de digitar (design.md da change frontend-casos-lentos, D2, L1): cada tecla renderiza o formulário
+// inteiro, e com a CPU estrangulada o caso passava do prazo. O caso que afirma o comportamento tecla a tecla
+// continua com `user.type`.
+async function typeIn(
+  user: ReturnType<typeof userEvent.setup>,
+  element: HTMLElement,
+  text: string,
+) {
+  await user.click(element);
+  await user.paste(text);
+}
+
 const defaultAgents = [activeAgent, inactiveAgent];
 
 function renderForm(overrides?: {
@@ -75,11 +87,11 @@ describe('ChannelForm', () => {
     const user = userEvent.setup();
     const { onSubmit } = renderForm();
 
-    await user.type(screen.getByRole('textbox', { name: 'Nome' }), 'Canal WAHA');
+    await typeIn(user, screen.getByRole('textbox', { name: 'Nome' }), 'Canal WAHA');
     await selectOption(user, /agente responsável/i, activeAgent.name);
-    await user.type(screen.getByLabelText(/url do serviço/i), 'http://localhost:3000');
-    await user.type(screen.getByLabelText(/nome da sessão/i), 'default');
-    await user.type(screen.getByLabelText(/token de autenticação/i), 'token-abc');
+    await typeIn(user, screen.getByLabelText(/url do serviço/i), 'http://localhost:3000');
+    await typeIn(user, screen.getByLabelText(/nome da sessão/i), 'default');
+    await typeIn(user, screen.getByLabelText(/token de autenticação/i), 'token-abc');
     await user.click(screen.getByRole('button', { name: /cadastrar canal/i }));
 
     expect(onSubmit).toHaveBeenCalledWith({
@@ -98,10 +110,10 @@ describe('ChannelForm', () => {
     const user = userEvent.setup();
     const { onSubmit } = renderForm();
 
-    await user.type(screen.getByRole('textbox', { name: 'Nome' }), 'Canal Telegram');
+    await typeIn(user, screen.getByRole('textbox', { name: 'Nome' }), 'Canal Telegram');
     await selectOption(user, /agente responsável/i, activeAgent.name);
     await selectOption(user, /tipo de canal/i, 'Telegram');
-    await user.type(screen.getByLabelText(/token do bot/i), 'bot-token-123');
+    await typeIn(user, screen.getByLabelText(/token do bot/i), 'bot-token-123');
     await user.click(screen.getByRole('button', { name: /cadastrar canal/i }));
 
     expect(onSubmit).toHaveBeenCalledWith({
@@ -170,7 +182,7 @@ describe('ChannelForm', () => {
       initialValues: { name: 'Canal WAHA', agentId: activeAgent.id, channelType: 'waha' },
     });
 
-    await user.type(screen.getByLabelText(/token de autenticação/i), 'novo-token');
+    await typeIn(user, screen.getByLabelText(/token de autenticação/i), 'novo-token');
     await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
 
     expect(await screen.findByText('A URL do serviço é obrigatória.')).toBeInTheDocument();
@@ -211,7 +223,7 @@ describe('ChannelForm', () => {
     const user = userEvent.setup();
     const { onSubmit, onCancel } = renderForm();
 
-    await user.type(screen.getByRole('textbox', { name: 'Nome' }), 'Canal WAHA');
+    await typeIn(user, screen.getByRole('textbox', { name: 'Nome' }), 'Canal WAHA');
     await user.click(screen.getByRole('button', { name: /cancelar/i }));
 
     expect(onCancel).toHaveBeenCalledTimes(1);

@@ -42,6 +42,18 @@ o versionamento segue
   - **O card A2A sem o RabbitMQ:** a `AgentCardEndpointTests` sobe só o Postgres, e a URL esperada vem da url pública.
     A suíte do `apps/api` sobe um RabbitMQ a menos (2 → 1).
   - **Fica:** a `AgentCardSecuritySchemeTests`, por decisão do dono.
+- **Os casos lentos do `apps/frontend` encurtados pela causa, e os prazos por medida** (#399, F4c4 da #357; fecha a
+  #226). Só testes e configuração de teste, sem mudança de produção.
+  - **As transições do Mantine** desligadas num lugar só, no `setup.ts` da suíte.
+  - **A digitação colada** onde o caso não afirma comportamento por tecla.
+  - **As novas tentativas do React Query na #226** continuam, sem espera entre elas.
+  - **O `AgentToolsTab.httpTools`** espera o botão "Tentar novamente".
+  - **O Vitest com 4 processos** (`maxWorkers: 4`), medido nesta máquina.
+  - **Os prazos:** `testTimeout` e `hookTimeout` em 25 s, e `asyncUtilTimeout` em 5 s, com a origem registrada.
+  - **O relatório dos casos mais lentos** em toda rodada, com aviso acima de 1/5 do prazo.
+  - **O `guarda.py`** passa a rodar o frontend (`filt-frontend`).
+  - **O `compare-trx.py`** passa a ler também o JUnit do Vitest.
+  - **A renderização do `HttpToolOperationCreatePage`** ficou como débito técnico na #402.
 - **Os prazos de relógio real dos testes .NET com folga medida** (#398, F4c3 da #357; fecha a #371). Só testes, sem
   mudança de produção.
   - **O início do login federado com o provedor mudo:** o teto passou a sair da medida, e a espera ganhou nome.

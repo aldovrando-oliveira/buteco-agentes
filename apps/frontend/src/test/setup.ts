@@ -1,4 +1,4 @@
-import { afterEach, beforeEach } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { cleanup, configure } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryStorage, signInForTest } from './authFakes';
@@ -13,7 +13,21 @@ import { FakeLockManager } from './fakeLocks';
 // falhas em testes de formulário que somem quando rodados isolados. Não é
 // lógica de teste errada — os helpers já usam consulta assíncrona —, é prazo
 // padrão apertado.
+//
+// O valor foi conferido por medida na change frontend-casos-lentos (D3, 20/12/2026): a maior espera única com
+// maxWorkers 4 foi 998 ms, com CPU mínima 27, e 5 × 998 ms cabe nos 5 s. Fica menor que o testTimeout (25 s) do
+// vite.config.ts: a espera que não acha reprova com "Unable to find …" antes do prazo do caso.
 configure({ asyncUtilTimeout: 5000 });
+
+// As transições do Mantine desligadas num lugar só (design.md da change frontend-casos-lentos, D8). O `respectReducedMotion`
+// com a mídia `prefers-reduced-motion: reduce` (no `matchMedia` abaixo) zera a duração da `Transition` (modal, dropdown)
+// e do `Collapse`. Sem isso, o conteúdo de um `Collapse` recém-aberto fica com `display: none` até o quadro de animação
+// seguinte, e com a CPU estrangulada um `getByRole` síncrono não o acha (o caso do `AgentToolsTab.httpTools`, D6). O
+// tema de produção (`src/theme.ts`) não muda: o mock vale só para a suíte.
+vi.mock('../theme', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../theme')>();
+  return { ...original, theme: { ...original.theme, respectReducedMotion: true } };
+});
 
 // Com `test.globals: false`, o auto-cleanup do Testing Library (que depende
 // de detectar um `afterEach` global) não é registrado sozinho — chamamos
@@ -27,7 +41,7 @@ afterEach(() => {
 if (!window.matchMedia) {
   window.matchMedia = (query: string) =>
     ({
-      matches: false,
+      matches: query === '(prefers-reduced-motion: reduce)',
       media: query,
       onchange: null,
       addListener: () => {},

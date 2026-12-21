@@ -22,6 +22,18 @@ vi.mock('../../agents/api/agentsApi', async (importOriginal) => {
   return { ...actual, listAgents: vi.fn() };
 });
 
+// Colar em vez de digitar (design.md da change frontend-casos-lentos, D2, L1): cada tecla renderiza o formulário
+// inteiro, e com a CPU estrangulada o caso passava do prazo. O caso que afirma o comportamento tecla a tecla
+// continua com `user.type`.
+async function typeIn(
+  user: ReturnType<typeof userEvent.setup>,
+  element: HTMLElement,
+  text: string,
+) {
+  await user.click(element);
+  await user.paste(text);
+}
+
 const navigateMock = vi.fn();
 vi.mock('react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router')>();
@@ -76,12 +88,12 @@ function renderPage() {
 
 async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
   await screen.findByRole('textbox', { name: 'Nome' });
-  await user.type(screen.getByRole('textbox', { name: 'Nome' }), createdChannel.name);
+  await typeIn(user, screen.getByRole('textbox', { name: 'Nome' }), createdChannel.name);
   await user.click(screen.getByRole('combobox', { name: /agente responsável/i }));
   await user.click(await screen.findByRole('option', { name: agent.name }));
-  await user.type(screen.getByLabelText(/url do serviço/i), 'http://localhost:3000');
-  await user.type(screen.getByLabelText(/nome da sessão/i), 'default');
-  await user.type(screen.getByLabelText(/token de autenticação/i), 'token-abc');
+  await typeIn(user, screen.getByLabelText(/url do serviço/i), 'http://localhost:3000');
+  await typeIn(user, screen.getByLabelText(/nome da sessão/i), 'default');
+  await typeIn(user, screen.getByLabelText(/token de autenticação/i), 'token-abc');
   await user.click(screen.getByRole('button', { name: /cadastrar canal/i }));
 }
 
@@ -203,7 +215,7 @@ describe('ChannelCreatePage', () => {
     renderPage();
 
     await screen.findByRole('textbox', { name: 'Nome' });
-    await user.type(screen.getByRole('textbox', { name: 'Nome' }), createdChannel.name);
+    await typeIn(user, screen.getByRole('textbox', { name: 'Nome' }), createdChannel.name);
     await user.click(screen.getByRole('button', { name: /cancelar/i }));
 
     expect(navigateMock).toHaveBeenCalledWith('/channels');

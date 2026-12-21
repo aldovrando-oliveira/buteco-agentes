@@ -22,7 +22,7 @@ Pré-requisitos, onde rodar no Mac e o que muda fora dele: `docs/development.md`
 | `vm.py chamar\|encerrar\|suite …` | O prazo de toda chamada à VM e o limite da suíte (seção abaixo). Os outros roteiros o chamam; não é para uso direto |
 | `limites-suite.txt` | O limite de cada suíte, com a origem do número. Não é roteiro: o `suite.sh` lê as duas primeiras colunas |
 | `contagem.py contar\|resultados\|veredito …` | Contagem e resultados por caso de `.trx`, JUnit e `unittest`; a regra do veredito |
-| `compare-trx.py <a.trx> <b.trx>` | Comparação por nome, como multiconjunto, com o GUID trocado por `<guid>` |
+| `compare-trx.py <baseline> <fechamento>` | Comparação por nome, como multiconjunto, com o GUID trocado por `<guid>`. Lê dois `.trx` ou dois JUnit do Vitest (o formato sai da raiz do XML, e formatos misturados saem com 2). No JUnit, o nome é `<arquivo> > <caso>` e o resultado vem no vocabulário do `.trx` (Passed, Failed, NotExecuted) |
 | `nomes-trx.py <dir>` | O `nomes.txt` de uma rodada (suíte, resultado e nome), com o GUID normalizado |
 | `tabela.py <dir>` | Tabela markdown por rodada e suíte |
 | `ignorados.sh [<raiz>]` | Levantamento de ignorados da #381. Sai com 1 quando acha |
@@ -30,6 +30,20 @@ Pré-requisitos, onde rodar no Mac e o que muda fora dele: `docs/development.md`
 Passos (`<s>`): `api`, `workers`, `inbox`, `connectors`, `libs-provider-catalog`, `libs-outbound-destinations`,
 `libs-http-tool-contract`, `rt-crossapp`, `rt-inbox`, `rt-connectors`, `frontend` e `scripts`. O `build-` e o `filt-` só
 valem nas dez .NET.
+
+### O passo `frontend` e o relatório dos lentos
+
+Change `frontend-casos-lentos` (#399, #226).
+
+- **O reporter:** quando o worktree tem `apps/frontend/src/test/slowestCasesReporter.ts`, o passo roda o Vitest com ele,
+  ao lado do `default` e do `junit`. O reporter lista os 10 casos mais lentos e avisa, numa linha `AVISO`, todo caso
+  acima de 1/5 do `testTimeout`. O aviso não muda o veredito.
+- **A saída:** o bloco (as linhas `[lentos]` do `frontend.log`) vai para `frontend-lentos.txt`. O estado ganha a linha
+  `lentos: maior <s> (<arquivo> › <caso>); <n> acima de 1/5 do testTimeout (<limite>)`.
+- **Num worktree sem o reporter** (uma baseline anterior a ele), a suíte roda com os reporters de antes, e a linha diz
+  `lentos: sem o reporter neste worktree`.
+- **`MEDICAO_FRONTEND_ARGS`** acrescenta argumentos ao Vitest, só para medida (por exemplo `--maxWorkers=6`). O valor
+  vai para o estado.
 
 ## O veredito
 

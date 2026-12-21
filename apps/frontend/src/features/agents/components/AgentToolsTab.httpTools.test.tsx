@@ -37,7 +37,8 @@ vi.mock('../../http-tools/api/httpToolsApi', async (importOriginal) => {
 });
 
 vi.mock('../../http-tools/api/httpToolOperationsApi', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../http-tools/api/httpToolOperationsApi')>();
+  const actual =
+    await importOriginal<typeof import('../../http-tools/api/httpToolOperationsApi')>();
   return { ...actual, listHttpToolOperations: vi.fn() };
 });
 
@@ -50,11 +51,29 @@ const A: HttpTool = { ...BEARER_TOOL, id: 'A', name: 'Pedidos', operationCount: 
 const B: HttpTool = { ...OAUTH_TOOL, id: 'B', name: 'Estoque', operationCount: 2, isActive: false };
 const opsA = [
   operationWith({ id: 'a1', httpToolId: 'A', functionName: 'buscar_pedido' }),
-  operationWith({ id: 'a2', httpToolId: 'A', functionName: 'criar_pedido', method: 'POST', path: '/pedidos' }),
-  operationWith({ id: 'a3', httpToolId: 'A', functionName: 'cancelar_pedido', method: 'POST', path: '/x' }),
+  operationWith({
+    id: 'a2',
+    httpToolId: 'A',
+    functionName: 'criar_pedido',
+    method: 'POST',
+    path: '/pedidos',
+  }),
+  operationWith({
+    id: 'a3',
+    httpToolId: 'A',
+    functionName: 'cancelar_pedido',
+    method: 'POST',
+    path: '/x',
+  }),
 ];
 const opsB = [
-  operationWith({ id: 'b1', httpToolId: 'B', functionName: 'criar_pedido', method: 'POST', path: '/y' }),
+  operationWith({
+    id: 'b1',
+    httpToolId: 'B',
+    functionName: 'criar_pedido',
+    method: 'POST',
+    path: '/y',
+  }),
   operationWith({ id: 'b2', httpToolId: 'B', functionName: 'consultar_estoque', path: '/z' }),
 ];
 
@@ -196,7 +215,9 @@ describe('AgentToolsTab — seção Ferramentas', () => {
 
   it('a lista de funções vale sobre o operationCount, sem aviso de erro', async () => {
     vi.mocked(listHttpToolOperations).mockImplementation(async (id: string) =>
-      id === 'A' ? [...opsA, operationWith({ id: 'a4', httpToolId: 'A', functionName: 'novo' })] : opsB,
+      id === 'A'
+        ? [...opsA, operationWith({ id: 'a4', httpToolId: 'A', functionName: 'novo' })]
+        : opsB,
     );
     const user = userEvent.setup();
     renderTab();
@@ -313,10 +334,12 @@ describe('AgentToolsTab — seção Ferramentas', () => {
     const linhaA = await httpRow('A');
     await user.click(linhaA.getByRole('button', { name: 'Ver funções' }));
 
-    expect(await linhaA.findByText('Não foi possível carregar as funções desta Ferramenta.')).toBeInTheDocument();
+    expect(
+      await linhaA.findByText('Não foi possível carregar as funções desta Ferramenta.'),
+    ).toBeInTheDocument();
     expect(linhaA.getByText('2 de 3 selecionadas')).toBeInTheDocument();
 
-    await user.click(linhaA.getByRole('button', { name: 'Tentar novamente' }));
+    await user.click(await linhaA.findByRole('button', { name: 'Tentar novamente' }));
     await waitFor(() => expect(operationsCalls('A')).toBe(2));
     expect(operationsCalls('B')).toBe(0);
   });
@@ -329,7 +352,9 @@ describe('AgentToolsTab — seção Ferramentas', () => {
     const linhaB = await httpRow('B');
     await user.click(linhaB.getByRole('checkbox', { name: 'Estoque' }));
 
-    expect(await linhaB.findByText('Não foi possível carregar as funções desta Ferramenta.')).toBeInTheDocument();
+    expect(
+      await linhaB.findByText('Não foi possível carregar as funções desta Ferramenta.'),
+    ).toBeInTheDocument();
     expect(linhaB.getByText('Não vinculado')).toBeInTheDocument();
     expect(screen.queryByTestId('unsaved-changes-bar')).not.toBeInTheDocument();
   });
@@ -370,8 +395,12 @@ describe('AgentToolsTab — seção Ferramentas', () => {
 
     const aviso = await screen.findByTestId('http-tools-collision-criar_pedido');
     expect(aviso).toHaveTextContent('A função criar_pedido está marcada em Pedidos e em Estoque.');
-    expect(within(screen.getByTestId('agent-http-tool-operation-a2')).getByText('Nome repetido')).toBeInTheDocument();
-    expect(within(screen.getByTestId('agent-http-tool-operation-b1')).getByText('Nome repetido')).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('agent-http-tool-operation-a2')).getByText('Nome repetido'),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('agent-http-tool-operation-b1')).getByText('Nome repetido'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Salvar vínculo' })).toBeDisabled();
 
     await user.click(linhaB.getByRole('checkbox', { name: 'criar_pedido' }));
@@ -383,7 +412,9 @@ describe('AgentToolsTab — seção Ferramentas', () => {
 
   it('nomes que diferem só na caixa não colidem', async () => {
     vi.mocked(listHttpToolOperations).mockImplementation(async (id: string) =>
-      id === 'A' ? opsA : [operationWith({ id: 'b1', httpToolId: 'B', functionName: 'Criar_pedido' })],
+      id === 'A'
+        ? opsA
+        : [operationWith({ id: 'b1', httpToolId: 'B', functionName: 'Criar_pedido' })],
     );
     vi.mocked(listHttpTools).mockResolvedValue([A, { ...B, operationCount: 1 }]);
     const user = userEvent.setup();
@@ -487,8 +518,12 @@ describe('AgentToolsTab — seção Ferramentas', () => {
 
     const aviso = await screen.findByTestId('http-tools-submit-error');
     expect(within(aviso).getByText('Nenhuma alteração foi salva')).toBeInTheDocument();
-    expect(within(aviso).getByText(/A função criar_pedido aparece em mais de uma Ferramenta/)).toBeInTheDocument();
-    expect(within(aviso).getByText(/não correspondem a nenhuma operação cadastrada/)).toBeInTheDocument();
+    expect(
+      within(aviso).getByText(/A função criar_pedido aparece em mais de uma Ferramenta/),
+    ).toBeInTheDocument();
+    expect(
+      within(aviso).getByText(/não correspondem a nenhuma operação cadastrada/),
+    ).toBeInTheDocument();
     expect(notifications.show).not.toHaveBeenCalled();
     expect((await httpRow('B')).getByText('1 de 2 selecionadas')).toBeInTheDocument();
     expect(screen.getByTestId('unsaved-changes-bar')).toBeInTheDocument();
@@ -506,9 +541,11 @@ describe('AgentToolsTab — seção Ferramentas', () => {
     );
     expect(screen.getByRole('checkbox', { name: 'Zendesk MCP' })).toBeDisabled();
     expect(screen.getByRole('button', { name: /ver tools/i })).toBeEnabled();
-    expect(within(screen.getByTestId('unsaved-changes-bar')).getByText(
-      'Alterações não salvas nas Ferramentas deste agente',
-    )).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('unsaved-changes-bar')).getByText(
+        'Alterações não salvas nas Ferramentas deste agente',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('alterar os Servidores MCP trava as Ferramentas, com a nota, e "Ver funções" continua', async () => {
@@ -523,9 +560,11 @@ describe('AgentToolsTab — seção Ferramentas', () => {
     const linhaA = await httpRow('A');
     expect(linhaA.getByRole('checkbox', { name: 'Pedidos' })).toBeDisabled();
     expect(linhaA.getByRole('button', { name: 'Ver funções' })).toBeEnabled();
-    expect(within(screen.getByTestId('unsaved-changes-bar')).getByText(
-      'Alterações não salvas neste vínculo',
-    )).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('unsaved-changes-bar')).getByText(
+        'Alterações não salvas neste vínculo',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('descartar devolve só as Ferramentas ao salvo, sem PUT, e libera o MCP', async () => {
@@ -558,7 +597,9 @@ describe('AgentToolsTab — seção Ferramentas', () => {
     vi.mocked(listHttpTools).mockRejectedValue(new Error('falhou'));
     renderTab();
 
-    expect(await screen.findByText('Não foi possível carregar as Ferramentas.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Não foi possível carregar as Ferramentas.'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Zendesk MCP' })).toBeEnabled();
   });
 
@@ -574,7 +615,10 @@ describe('AgentToolsTab — seção Ferramentas', () => {
     renderTab();
 
     expect(await screen.findByText('Nenhuma Ferramenta cadastrada ainda.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Nova ferramenta' })).toHaveAttribute('href', '/http-tools/new');
+    expect(screen.getByRole('link', { name: 'Nova ferramenta' })).toHaveAttribute(
+      'href',
+      '/http-tools/new',
+    );
   });
 
   it('httpTools ausente no agente vale como vazio', async () => {

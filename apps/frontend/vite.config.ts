@@ -45,8 +45,21 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     globals: false,
-    // Precisa ser maior que o asyncUtilTimeout do setup: um teste que espera
-    // 5s por um dropdown não pode ser cortado pelo prazo do próprio teste.
-    testTimeout: 15000,
+    // O prazo do caso e o do gancho saem de medida (change frontend-casos-lentos, D3, 20/12/2026): o maior entre os
+    // 15 s de antes e 5× o maior caso das rodadas com maxWorkers 4. O maior caso foi 4,76 s
+    // (HttpToolOperationCreatePage, a #402), com CPU mínima 27, numa rodada com o instrumento de perfil. 5 × 4,76 dá
+    // 23,8 s, arredondado para 25 s. Abaixo de CPU 27, a folga é extrapolação. Fica maior que o asyncUtilTimeout do
+    // setup, para a espera que não acha o elemento reprovar com a mensagem dela antes do prazo do caso.
+    testTimeout: 25000,
+    hookTimeout: 25000,
+    // O relatório dos casos mais lentos de cada rodada, ao lado do padrão (#226; design.md da change
+    // frontend-casos-lentos, D4).
+    reporters: ['default', './src/test/slowestCasesReporter.ts'],
+    // Quatro processos, e não o padrão (núcleos − 1, 11 nesta máquina de 12): com 11, os processos disputam a CPU e a
+    // própria suíte estrangula o Mac. Medido na change frontend-casos-lentos (D9, 20/12/2026), duas rodadas de cada:
+    // com 11, a razão entre o caso na suíte e o caso sozinho chegou a 14,3 e a suíte levou de 207 a 303 s (CPU mínima
+    // 39 a 53); com 4, a razão ficou em 2,3 no máximo, a suíte em 219 a 225 s e a CPU mínima em 53. O valor é desta
+    // máquina: em outra, medir de novo (suite.sh com MEDICAO_FRONTEND_ARGS=--maxWorkers=N) antes de mudar.
+    maxWorkers: 4,
   },
 });

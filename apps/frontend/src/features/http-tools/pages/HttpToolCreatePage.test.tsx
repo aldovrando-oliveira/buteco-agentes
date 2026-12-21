@@ -10,6 +10,18 @@ vi.mock('../api/httpToolsApi', async (importOriginal) => {
   return { ...actual, createHttpTool: vi.fn(), testUnsavedHttpToolToken: vi.fn() };
 });
 
+// Colar em vez de digitar (design.md da change frontend-casos-lentos, D2, L1): cada tecla renderiza o formulário
+// inteiro, e com a CPU estrangulada o caso passava do prazo. O caso que afirma o comportamento tecla a tecla
+// continua com `user.type`.
+async function typeIn(
+  user: ReturnType<typeof userEvent.setup>,
+  element: HTMLElement,
+  text: string,
+) {
+  await user.click(element);
+  await user.paste(text);
+}
+
 const navigateMock = vi.fn();
 vi.mock('react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router')>();
@@ -26,8 +38,8 @@ function renderCreate() {
 }
 
 async function fillBasics(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText(/^Nome/), 'Pedidos');
-  await user.type(screen.getByLabelText(/URL base/), 'https://pedidos.exemplo.test/api');
+  await typeIn(user, screen.getByLabelText(/^Nome/), 'Pedidos');
+  await typeIn(user, screen.getByLabelText(/URL base/), 'https://pedidos.exemplo.test/api');
 }
 
 beforeEach(() => {
@@ -43,9 +55,13 @@ describe('HttpToolCreatePage', () => {
     for (const section of ['Identificação', 'Destino', 'Autenticação']) {
       expect(screen.getByText(section)).toBeInTheDocument();
     }
-    expect(screen.getByText('Só para quem opera o painel: não vai para o modelo.')).toBeInTheDocument();
     expect(
-      screen.getByText('De 1 a 30 s. Enquanto a chamada espera, a conversa do contato fica parada.'),
+      screen.getByText('Só para quem opera o painel: não vai para o modelo.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'De 1 a 30 s. Enquanto a chamada espera, a conversa do contato fica parada.',
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
@@ -98,9 +114,9 @@ describe('HttpToolCreatePage', () => {
     renderCreate();
     await fillBasics(user);
     await user.click(screen.getByRole('radio', { name: /OAuth \(client credentials\)/ }));
-    await user.type(screen.getByLabelText(/URL de token/), 'https://auth.exemplo.test/token');
-    await user.type(screen.getByLabelText(/Client ID/), 'cliente-1');
-    await user.type(screen.getByLabelText(/Client secret/), 'secreto');
+    await typeIn(user, screen.getByLabelText(/URL de token/), 'https://auth.exemplo.test/token');
+    await typeIn(user, screen.getByLabelText(/Client ID/), 'cliente-1');
+    await typeIn(user, screen.getByLabelText(/Client secret/), 'secreto');
 
     await user.click(screen.getByRole('button', { name: 'Cadastrar' }));
 
@@ -119,15 +135,16 @@ describe('HttpToolCreatePage', () => {
     vi.mocked(testUnsavedHttpToolToken).mockResolvedValue({
       success: false,
       failureReason: 'OAuthClientRejected',
-      message: 'O servidor de autorização auth.exemplo.test recusou o cliente (401, invalid_client).',
+      message:
+        'O servidor de autorização auth.exemplo.test recusou o cliente (401, invalid_client).',
     });
     const user = userEvent.setup();
     renderCreate();
     await fillBasics(user);
     await user.click(screen.getByRole('radio', { name: /OAuth \(client credentials\)/ }));
-    await user.type(screen.getByLabelText(/URL de token/), 'https://auth.exemplo.test/token');
-    await user.type(screen.getByLabelText(/Client ID/), 'cliente-1');
-    await user.type(screen.getByLabelText(/Client secret/), 'secreto');
+    await typeIn(user, screen.getByLabelText(/URL de token/), 'https://auth.exemplo.test/token');
+    await typeIn(user, screen.getByLabelText(/Client ID/), 'cliente-1');
+    await typeIn(user, screen.getByLabelText(/Client secret/), 'secreto');
 
     await user.click(screen.getByRole('button', { name: 'Testar conexão' }));
 
@@ -146,7 +163,7 @@ describe('HttpToolCreatePage', () => {
     expect(screen.getByText(/Cliente recusado/)).toBeInTheDocument();
 
     // Mudar um campo da autenticação apaga o resultado.
-    await user.type(screen.getByLabelText(/Escopo/), 'x');
+    await typeIn(user, screen.getByLabelText(/Escopo/), 'x');
     expect(screen.queryByText('Falha ao obter o token')).not.toBeInTheDocument();
   });
 
@@ -158,9 +175,13 @@ describe('HttpToolCreatePage', () => {
     await user.click(screen.getByRole('button', { name: 'Testar conexão' }));
 
     expect(
-      screen.getByText('Corrija os campos destacados antes de testar. Nenhuma requisição foi feita.'),
+      screen.getByText(
+        'Corrija os campos destacados antes de testar. Nenhuma requisição foi feita.',
+      ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Informe a URL de token do servidor de autorização.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Informe a URL de token do servidor de autorização.'),
+    ).toBeInTheDocument();
     expect(testUnsavedHttpToolToken).not.toHaveBeenCalled();
   });
 

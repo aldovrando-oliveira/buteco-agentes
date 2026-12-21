@@ -16,6 +16,18 @@ vi.mock('../api/mcpServersApi', async (importOriginal) => {
   return { ...actual, getMcpServer: vi.fn(), updateMcpServer: vi.fn() };
 });
 
+// Colar em vez de digitar (design.md da change frontend-casos-lentos, D2, L1): cada tecla renderiza o formulário
+// inteiro, e com a CPU estrangulada o caso passava do prazo. O caso que afirma o comportamento tecla a tecla
+// continua com `user.type`.
+async function typeIn(
+  user: ReturnType<typeof userEvent.setup>,
+  element: HTMLElement,
+  text: string,
+) {
+  await user.click(element);
+  await user.paste(text);
+}
+
 const navigateMock = vi.fn();
 vi.mock('react-router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('react-router')>();
@@ -88,7 +100,7 @@ describe('McpServerEditPage', () => {
     expect(screen.getByLabelText(/credencial/i)).toHaveValue('');
 
     await user.clear(screen.getByLabelText(/nome/i));
-    await user.type(screen.getByLabelText(/nome/i), updated.name);
+    await typeIn(user, screen.getByLabelText(/nome/i), updated.name);
     await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
 
     await waitFor(() =>
@@ -112,7 +124,7 @@ describe('McpServerEditPage', () => {
     renderPage(mcpServer.id);
 
     await screen.findByLabelText(/nome/i);
-    await user.type(screen.getByLabelText(/credencial/i), 'novo-token');
+    await typeIn(user, screen.getByLabelText(/credencial/i), 'novo-token');
     await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
 
     await waitFor(() =>
@@ -270,7 +282,7 @@ describe('McpServerEditPage', () => {
 
       const headerInput = await screen.findByLabelText(/nome do header/i);
       await user.clear(headerInput);
-      await user.type(headerInput, 'X-API-KEY');
+      await typeIn(user, headerInput, 'X-API-KEY');
       await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
 
       await waitFor(() =>
@@ -302,7 +314,7 @@ describe('McpServerEditPage', () => {
 
       renderPage(customHeaderServer.id);
 
-      await user.type(await screen.findByLabelText(/^token/i), ' segredo-123');
+      await typeIn(user, await screen.findByLabelText(/^token/i), ' segredo-123');
       await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
 
       await waitFor(() =>
@@ -334,7 +346,7 @@ describe('McpServerEditPage', () => {
 
       renderPage(mcpServer.id);
 
-      await user.type(await screen.findByLabelText(/^credencial/i), ' segredo-bearer');
+      await typeIn(user, await screen.findByLabelText(/^credencial/i), ' segredo-bearer');
       await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
 
       await waitFor(() =>
@@ -372,8 +384,8 @@ describe('McpServerEditPage', () => {
 
       await screen.findByLabelText(/nome/i);
       await user.click(screen.getByRole('radio', { name: /^Token em header customizado/ }));
-      await user.type(screen.getByLabelText(/nome do header/i), 'Content-Type');
-      await user.type(screen.getByLabelText(/^token/i), 'segredo-123');
+      await typeIn(user, screen.getByLabelText(/nome do header/i), 'Content-Type');
+      await typeIn(user, screen.getByLabelText(/^token/i), 'segredo-123');
       await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
 
       await waitFor(() =>
@@ -410,7 +422,7 @@ describe('McpServerEditPage — troca da Url por papel', () => {
   async function changeUrl(user: ReturnType<typeof userEvent.setup>) {
     const input = await screen.findByLabelText(/url/i);
     await user.clear(input);
-    await user.type(input, OTHER_URL);
+    await typeIn(user, input, OTHER_URL);
   }
 
   it('Admin troca a Url com a credencial em branco: o PUT sai sem credencial e a página vai ao detalhe', async () => {
@@ -498,7 +510,7 @@ describe('McpServerEditPage — OAuth client credentials por papel', () => {
   async function changeTokenUrl(user: ReturnType<typeof userEvent.setup>) {
     const input = await screen.findByLabelText(/URL de token/);
     await user.clear(input);
-    await user.type(input, OTHER_TOKEN_URL);
+    await typeIn(user, input, OTHER_TOKEN_URL);
   }
 
   it('pré-preenche a configuração OAuth salva', async () => {
@@ -597,7 +609,7 @@ describe('McpServerEditPage — OAuth client credentials por papel', () => {
 
     renderPage(oauthServer.id);
     await changeTokenUrl(user);
-    await user.type(screen.getByLabelText(/Client secret/), 's3cr3t');
+    await typeIn(user, screen.getByLabelText(/Client secret/), 's3cr3t');
     await user.click(screen.getByRole('button', { name: /salvar alterações/i }));
 
     await waitFor(() =>

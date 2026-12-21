@@ -13,6 +13,9 @@ A tabela é um objeto JSON, um defeito por chave:
   - "novo" vazio remove a faixa; "cpu_min" e "executor" são opcionais (100 e "rodada").
   - executor "rodada": o rodada.sh vizinho, ou o que MEDICAO_RODADA apontar, com a interface do rodada.sh
     (<worktree> <saida> <passo>, FILTRO no ambiente); build-<suite> antes de cada fase e filt-<suite> por rodada.
+    Com a suíte "frontend", não há build, o "filtro" é a lista de arquivos de teste (relativos a apps/frontend) e o
+    resultado é o JUnit (change frontend-casos-lentos, D5). No JUnit, o nome é "<arquivo> > <describe> > <caso>", e o
+    caso da tabela é o começo do último segmento.
   - executor "unittest": `python3 -m unittest discover -s scripts/tests -v -k <filtro>` no worktree; o "filtro" é uma
     lista de padrões do -k (ou um texto com eles separados por espaço). A rodada é sempre válida (sem CPU).
 
@@ -101,6 +104,8 @@ def conferir_trechos(linhas: list[str], inicio: int, trechos: list[str]) -> list
 
 
 def casa(nome: str, caso: str) -> bool:
+    if " > " in nome:  # JUnit do Vitest, "<arquivo> > <describe> > <caso>": o caso começa com o trecho registrado
+        return nome.rsplit(" > ", 1)[1].startswith(caso)
     nome = GUID.sub("<guid>", nome)
     if "(" in caso:
         return nome == caso
@@ -178,7 +183,7 @@ def rodada(wt: Path, out: Path, d: dict) -> dict:
         m = re.search(r"mínimo durante a rodada: (\d+)", estado)
         cpu_min = int(m.group(1)) if m else None
         valida = cpu_min is not None and cpu_min >= d["cpu_min"]
-        tipo, res = "trx", out / f"filt-{s}.trx"
+        tipo, res = ("junit", out / f"filt-{s}.junit.xml") if s == "frontend" else ("trx", out / f"filt-{s}.trx")
     c = contagem.contar(tipo, res)
     r = {"exit": rc, "cpu_min": cpu_min, "valida": valida, "contagem": c, "vazia": c.executados == 0}
     r.update(avaliar(contagem.resultados(tipo, res), d["casos"]))
@@ -186,7 +191,7 @@ def rodada(wt: Path, out: Path, d: dict) -> dict:
 
 
 def fase(wt: Path, out: Path, d: dict, nome: str) -> list[dict]:
-    if d["executor"] == "rodada":
+    if d["executor"] == "rodada" and d["suite"] != "frontend":  # o frontend não tem build: o Vitest transpila
         passo(wt, out / f"build-{nome}", f"build-{d['suite']}")
         e = out / f"build-{nome}" / f"build-{d['suite']}-estado.txt"
         log(out, f"build {nome}: " + (e.read_text(encoding="utf-8").strip().splitlines()[-1] if e.exists() else "sem estado"))

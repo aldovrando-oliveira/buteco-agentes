@@ -20,6 +20,18 @@ const validInitialValues: CreateAgentInput = {
   skills: [],
 };
 
+// Colar em vez de digitar (design.md da change frontend-casos-lentos, D2, L1): cada tecla renderiza o formulário
+// inteiro, e com a CPU estrangulada o caso passava do prazo. O caso que afirma o comportamento tecla a tecla
+// continua com `user.type`.
+async function typeIn(
+  user: ReturnType<typeof userEvent.setup>,
+  element: HTMLElement,
+  text: string,
+) {
+  await user.click(element);
+  await user.paste(text);
+}
+
 function renderForm(overrides?: {
   errors?: Record<string, string>;
   submitting?: boolean;
@@ -60,8 +72,8 @@ describe('AgentForm', () => {
     const user = userEvent.setup();
     const { onSubmit } = renderForm();
 
-    await user.type(screen.getByLabelText(/nome/i), 'Atendente');
-    await user.type(screen.getByLabelText(/instruções/i), 'Você é um atendente simpático.');
+    await typeIn(user, screen.getByLabelText(/nome/i), 'Atendente');
+    await typeIn(user, screen.getByLabelText(/instruções/i), 'Você é um atendente simpático.');
     await selectOption(user, /provedor/i, 'openai');
     await selectOption(user, /modelo/i, 'gpt-5.6-sol');
     await user.click(screen.getByRole('button', { name: /criar agente/i }));
@@ -90,7 +102,8 @@ describe('AgentForm', () => {
     });
 
     // Descrição da segunda skill fica só com espaços: deve virar null no submit.
-    await user.type(
+    await typeIn(
+      user,
       within(screen.getByTestId('agent-skill-row-1')).getByLabelText(/descrição da skill/i),
       '   ',
     );
@@ -169,7 +182,7 @@ describe('AgentForm', () => {
     const user = userEvent.setup();
     const { onSubmit, onCancel } = renderForm();
 
-    await user.type(screen.getByLabelText(/nome/i), 'Atendente');
+    await typeIn(user, screen.getByLabelText(/nome/i), 'Atendente');
     await user.click(screen.getByRole('button', { name: /cancelar/i }));
 
     expect(onCancel).toHaveBeenCalledTimes(1);
@@ -304,7 +317,12 @@ describe('AgentForm — aviso', () => {
   it('mostra o aviso recebido no topo', () => {
     render(
       <MantineProvider theme={theme}>
-        <AgentForm onSubmit={vi.fn()} onCancel={vi.fn()} providers={defaultProviders} notice="aviso do topo" />
+        <AgentForm
+          onSubmit={vi.fn()}
+          onCancel={vi.fn()}
+          providers={defaultProviders}
+          notice="aviso do topo"
+        />
       </MantineProvider>,
     );
 

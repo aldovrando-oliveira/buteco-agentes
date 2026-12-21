@@ -39,6 +39,7 @@ def _modulo(nome: str):
 
 contagem = _modulo("contagem")
 serie = _modulo("serie")
+guarda = _modulo("guarda")
 
 NS = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"
 
@@ -280,6 +281,8 @@ wt, out, passo = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 out.mkdir(parents=True, exist_ok=True)
 if passo.startswith("build-"):
     (out / f"{passo}-estado.txt").write_text("build\nexit 0 dur 1s\n")
+    with open(wt.parent / "builds", "a") as f:
+        f.write(passo + "\n")
     sys.exit(0)
 defeito = "DEFEITO" in (wt / "alvo.txt").read_text()
 cen = os.environ["CENARIO"]
@@ -303,6 +306,14 @@ elif cen == "ausente":
     rs = [(outro, "Failed" if defeito else "Passed")]
 else:  # vazia
     rs = []
+if passo == "filt-frontend":  # o JUnit do Vitest, com o nome "<arquivo> > <caso>"
+    casos = "".join(f'<testcase classname="src/a.test.tsx" name="{n.split(".")[-1]}">'
+                    + ("<failure/>" if o == "Failed" else "") + "</testcase>" for n, o in rs)
+    (out / f"{passo}.junit.xml").write_text(f"<testsuites><testsuite>{casos}</testsuite></testsuites>")
+    rc = 1 if any(o == "Failed" for _, o in rs) else 0
+    (out / f"{passo}-estado.txt").write_text(f"suite {passo}\nexit {rc} dur 1.0s\n"
+        "CPU_Speed_Limit mínimo durante a rodada: 100 (2 amostras a cada 2s)\nAPROVADA\n")
+    sys.exit(0)
 NS = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"
 r = "".join(f'<UnitTestResult testName="{n}" outcome="{o}" />' for n, o in rs)
 p = sum(o == "Passed" for _, o in rs); f = sum(o == "Failed" for _, o in rs)
@@ -334,9 +345,9 @@ class Guarda(Temp):
         os.utime(self.wt / "alvo.txt", (self.antigo, self.antigo))
         self.sha = hashlib.sha256(self.ALVO.encode()).hexdigest()
 
-    def guarda(self, cenario: str, linha: int = 2) -> subprocess.CompletedProcess:
+    def guarda(self, cenario: str, linha: int = 2, suite: str = "inbox") -> subprocess.CompletedProcess:
         tabela = self.tmp / "tabela.json"
-        tabela.write_text('{"d1": {"suite": "inbox", "filtro": "FullyQualifiedName~.Classe.", "arquivo": "alvo.txt", '
+        tabela.write_text('{"d1": {"suite": "' + suite + '", "filtro": "FullyQualifiedName~.Classe.", "arquivo": "alvo.txt", '
                           f'"linha": {linha}, "trechos": ["CORRETO"], "novo": ["DEFEITO"], "casos": ["CasoNomeado"]}}}}')
         env = dict(self.env, CENARIO=cenario)
         return subprocess.run([sys.executable, "-B", str(MED / "guarda.py"), str(tabela), "d1", str(self.wt),
@@ -356,6 +367,24 @@ class Guarda(Temp):
         self.assertIn("3/3 válidas com todos os casos nomeados reprovando", self.log())
         self.assertIn("PROVADO", self.log())
         self.assertRestaurado()
+
+    def test_guarda_frontend_sem_build_e_pelo_junit(self):
+        p = self.guarda("normal", suite="frontend")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("PROVADO", self.log())
+        self.assertFalse((self.tmp / "builds").exists(), "o frontend não tem build")
+        self.assertRestaurado()
+
+    def test_guarda_dotnet_continua_com_build(self):
+        self.assertEqual(self.guarda("normal").returncode, 0)
+        self.assertEqual((self.tmp / "builds").read_text().split(), ["build-inbox", "build-inbox"])
+
+    def test_casa_nome_do_junit_pelo_comeco_do_caso(self):
+        nome = "src/a.test.tsx > Form — OAuth > escopo em branco não vai no corpo (G5)"
+        self.assertTrue(guarda.casa(nome, "escopo em branco não vai no corpo (G5)"))
+        self.assertTrue(guarda.casa(nome, "escopo em branco"))
+        self.assertFalse(guarda.casa(nome, "Form — OAuth"), "o describe não é o caso")
+        self.assertFalse(guarda.casa(nome, "em branco"), "o trecho tem de ser o começo do caso")
 
     def test_guarda_trecho_nao_confere(self):
         p = self.guarda("normal", linha=1)
@@ -432,6 +461,53 @@ class Compare(Temp):
         out = self.comparar([("A.um", "Passed"), ("A.dois", "Passed")], [("A.um", "Passed")])
         self.assertIn("sem par (nome, resultado) no fechamento: 1", out)
         self.assertIn("- A.dois [Passed] x1", out)
+
+
+def junit(arquivos: dict[str, list[tuple[str, str]]]) -> str:
+    """Um JUnit mínimo do Vitest: um testsuite por arquivo, com (caso, resultado) por testcase."""
+    marca = {"Passed": "", "Failed": "<failure/>", "NotExecuted": "<skipped/>"}
+    suites = "".join(f'<testsuite name={quoteattr(a)}>' + "".join(
+        f'<testcase classname={quoteattr(a)} name={quoteattr(n)}>{marca[o]}</testcase>' for n, o in casos)
+        + "</testsuite>" for a, casos in arquivos.items())
+    return f'<?xml version="1.0" encoding="UTF-8" ?><testsuites name="vitest tests">{suites}</testsuites>'
+
+
+class CompareJunit(Temp):
+    """O compare-trx.py sobre o JUnit do Vitest (change frontend-casos-lentos)."""
+
+    def comparar(self, a: str, b: str, check: bool = True) -> subprocess.CompletedProcess:
+        pa, pb = self.tmp / "a.xml", self.tmp / "b.xml"
+        pa.write_text(a)
+        pb.write_text(b)
+        return subprocess.run([sys.executable, "-B", str(MED / "compare-trx.py"), str(pa), str(pb)],
+                              capture_output=True, text=True, check=check)
+
+    def test_caso_sumido_do_segundo_arquivo_aparece_sem_par(self):
+        antes = junit({"src/a.test.tsx": [("A > um", "Passed")], "src/b.test.tsx": [("B > dois", "Passed")]})
+        depois = junit({"src/a.test.tsx": [("A > um", "Passed")], "src/b.test.tsx": []})
+        out = self.comparar(antes, depois).stdout
+        self.assertIn("baseline: 2 resultados", out)
+        self.assertIn("sem par (nome, resultado) no fechamento: 1", out)
+        self.assertIn("- src/b.test.tsx > B > dois [Passed] x1", out)
+
+    def test_resultado_do_junit_no_vocabulario_do_trx(self):
+        antes = junit({"src/a.test.tsx": [("um", "Failed"), ("dois", "NotExecuted"), ("tres", "Passed")]})
+        depois = junit({"src/a.test.tsx": [("um", "Passed"), ("dois", "NotExecuted"), ("tres", "Passed")]})
+        out = self.comparar(antes, depois).stdout
+        self.assertIn("baseline: 3 resultados {'Failed': 1, 'NotExecuted': 1, 'Passed': 1}", out)
+        self.assertIn("- src/a.test.tsx > um [Failed] x1", out)
+        self.assertIn("novos: 1 {'Passed': 1}", out)
+
+    def test_nomes_iguais_sem_diferenca(self):
+        j = junit({"src/a.test.tsx": [("um", "Passed")], "src/b.test.tsx": [("um", "Passed")]})
+        out = self.comparar(j, j).stdout
+        self.assertIn("sem par (nome, resultado) no fechamento: 0", out)
+        self.assertIn("novos: 0", out)
+
+    def test_formatos_misturados_saem_com_2(self):
+        p = self.comparar(trx([("A.um", "Passed")]), junit({"src/a.test.tsx": [("um", "Passed")]}), check=False)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("formatos diferentes", p.stderr)
 
 
 class Ignorados(Temp):
@@ -869,6 +945,69 @@ class LimiteDaSuite(Falsos):
                 self.assertEqual(int(limite), max(600, 60 * math.ceil(5 * float(maximo) / 60)))
                 self.assertRegex(origem, r"-estado\.txt \(\d{4}-\d\d-\d\d, CPU \S+/\S+\)$")
                 self.assertGreater(int(n), 0)
+
+
+NPM_FALSO = r"""#!/usr/bin/env python3
+import sys
+args = sys.argv[1:]
+junit = next(a.split("=", 1)[1] for a in args if a.startswith("--outputFile.junit="))
+open(junit, "w").write('<testsuites><testsuite name="a" tests="1"><testcase classname="src/a.test.tsx" name="caso" '
+                       'time="1.5"/></testsuite></testsuites>')
+print(" Test Files  1 passed (1)")
+if any("slowestCasesReporter" in a for a in args):
+    print("[lentos] Casos mais lentos da rodada (1 de 1; aviso acima de 1/5 do testTimeout, 3,00 s)")
+    print("[lentos]      1,50 s  src/a.test.tsx › caso")
+    print("[lentos] resumo: maior 1,50 s (src/a.test.tsx › caso); 0 acima de 1/5 do testTimeout (3,00 s)")
+print("ARGS " + " ".join(args))
+"""
+
+
+class PassoFrontend(Falsos):
+    """O relatório dos lentos no passo frontend (change frontend-casos-lentos, D4), com um npm falso."""
+
+    def setUp(self):
+        super().setUp()
+        npm = self.tmp / "bin" / "npm"
+        npm.write_text(NPM_FALSO)
+        npm.chmod(0o755)
+        (self.wt / "apps" / "frontend" / "node_modules").mkdir(parents=True)
+
+    def test_com_o_reporter_grava_o_relatorio_e_a_linha_do_estado(self):
+        teste = self.wt / "apps" / "frontend" / "src" / "test"
+        teste.mkdir(parents=True)
+        (teste / "slowestCasesReporter.ts").write_text("export default class {}\n")
+        p = self.roda("suite.sh", str(self.wt), str(self.saida), "frontend", MEDICAO_FRONTEND_ARGS="--maxWorkers=6")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        log = (self.saida / "frontend.log").read_text()
+        self.assertIn("--reporter=./src/test/slowestCasesReporter.ts", log)
+        self.assertIn("--maxWorkers=6", log)
+        self.assertEqual(len((self.saida / "frontend-lentos.txt").read_text().splitlines()), 3)
+        estado = self.estado("frontend")
+        self.assertIn("argumentos do Vitest (MEDICAO_FRONTEND_ARGS): --maxWorkers=6", estado)
+        self.assertIn("lentos: maior 1,50 s (src/a.test.tsx › caso); 0 acima de 1/5 do testTimeout (3,00 s) "
+                      "(em frontend-lentos.txt)", estado)
+        self.assertEqual(estado[-1], "APROVADA")
+
+    def test_filt_frontend_roda_so_os_arquivos_do_filtro(self):
+        p = self.roda("suite.sh", str(self.wt), str(self.saida), "filt-frontend",
+                      FILTRO="src/a.test.tsx src/b.test.tsx")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertRegex((self.saida / "filt-frontend.log").read_text(), r"ARGS .* src/a\.test\.tsx src/b\.test\.tsx$")
+        self.assertIn("filtro: src/a.test.tsx src/b.test.tsx  args: ", self.estado("filt-frontend"))
+
+    def test_build_frontend_continua_recusado(self):
+        p = self.roda("suite.sh", str(self.wt), str(self.saida), "build-frontend")
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("passo desconhecido: build-frontend", p.stderr)
+
+    def test_sem_o_reporter_roda_como_antes(self):
+        p = self.roda("suite.sh", str(self.wt), str(self.saida), "frontend")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertNotIn("slowestCasesReporter", (self.saida / "frontend.log").read_text())
+        self.assertFalse((self.saida / "frontend-lentos.txt").exists())
+        estado = self.estado("frontend")
+        self.assertIn("lentos: sem o reporter neste worktree", estado)
+        self.assertEqual(estado[-1], "APROVADA")
 
 
 RODADA_FALSA = r'''#!/usr/bin/env python3
