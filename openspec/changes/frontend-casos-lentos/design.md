@@ -445,6 +445,8 @@ A mudança do `maxWorkers` vai ao dono com esta medida antes de fixar o `testTim
 
 - **A pior CPU medida passou a 27,** a mesma mínima de dezembro, numa rodada com o instrumento de perfil, que deixa os
   casos um pouco mais lentos: é o lado conservador. A folga está medida até CPU 27. Abaixo disso, é extrapolação.
+- **O `asyncUtilTimeout` é o prazo com menos sobra da suíte:** folga de 5,01× (5 s sobre os 998 ms medidos com o
+  instrumento ligado e CPU 27). Se a F4d reprovar com "Unable to find", ele é o primeiro a olhar.
 - **A previsão do D3 de chegar a cerca de 60 s** não se confirmou: o `maxWorkers: 4` derrubou a razão suíte/sozinho.
 - **A origem** está no comentário junto de cada valor: o `vite.config.ts` e o `src/test/setup.ts`.
 
@@ -475,9 +477,11 @@ Todos pelo `guarda.py`, com 3/3 com o defeito e 3/3 revertido, e os trechos em `
 |---|---|---|---|
 | `frontend` | 3508/3508, 0 ignorados, APROVADA | 236 s | 51 / 59 |
 | `scripts` | 86/86, APROVADA | 29 s | — |
+| `scripts`, depois do D11 | 90/90, APROVADA | 34 s | — |
 
 - **O seletor** escolheu `check-docs`, `scripts-testes`, `fe-tsc`, `fe-lint` e `fe-completa`. Todos deram código 0.
-- **Os nomes** (comparação por nome, como multiconjunto, sobre o JUnit):
+- **Os nomes** (pelo `compare-trx.py`, que passou a ler o JUnit, como multiconjunto de nome e resultado; a saída
+  está em `fechamento/compare-trx-frontend.txt`):
   - os 3.500 casos da baseline estão no fechamento, sem caso sem par;
   - entram 8 novos: os 6 do reporter e os 2 do `prazos.test.tsx`;
   - só mudaram de resultado os dois que reprovaram na baseline, de `Failed` para `Passed`: o
@@ -509,6 +513,24 @@ Nesta tabela:
 - o "Isolado" é o arquivo sozinho com CPU 100, no perfil da proposta e no do apply (depois da L1, da L2 e do D8);
 - a coluna de dezembro vem do `levantamento.md` da F4c3;
 - (D8) quer dizer que a correção do arquivo foi só a geral, as transições desligadas num lugar só.
+
+### D11. O `compare-trx.py` lê o JUnit (decisão do dono antes do archive, 21/12/2026)
+
+A comparação de nomes do fechamento tinha sido feita por um script avulso. Por decisão do dono, ela passa ao roteiro, e
+a F4d vai usá-lo em todas as suítes:
+- **O formato:** o `compare-trx.py` lê dois `.trx` ou dois JUnit do Vitest, e o formato sai da raiz do XML.
+- **O nome no JUnit:** `<arquivo> > <caso>`, como no `contagem.py`.
+- **O resultado:** no vocabulário do `.trx` (Passed, Failed, NotExecuted).
+- **Formatos misturados:** saem com 2.
+- **Os testes:** a classe `CompareJunit` do `test_medicao.py`.
+- **O guarda g-compare-junit:** o leitor lendo só o primeiro arquivo (`testsuite`) do JUnit faz o
+  `test_caso_sumido_do_segundo_arquivo_aparece_sem_par` reprovar. Provado pelo `guarda.py`, com 3/3 com o defeito e 3/3
+  revertido.
+
+A comparação do fechamento, refeita com ele, deu o mesmo resultado do script avulso:
+- **Os nomes:** nenhum nome da baseline sem par.
+- **As duas linhas "sem par (nome, resultado)":** são os dois casos que passaram de `Failed` a `Passed`.
+- **Os 10 "novos":** os 8 casos novos e esses dois com o resultado novo.
 
 ### D7. Nomes e fechamento
 

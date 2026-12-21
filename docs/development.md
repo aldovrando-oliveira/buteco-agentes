@@ -956,6 +956,10 @@ scripts/medicao/serie.py --change $WT_C --baseline $WT_B --base $(git rev-parse 
 # um guarda da tabela da change, um defeito por vez
 scripts/medicao/guarda.py openspec/changes/<change>/rascunhos/guardas.json d1 $WT $O/guardas
 
+# a comparação por nome entre a baseline e o fechamento: dois .trx, ou dois JUnit do frontend
+scripts/medicao/compare-trx.py $O/baseline/api.trx $O/fechamento/api.trx
+scripts/medicao/compare-trx.py $O/baseline/frontend.junit.xml $O/fechamento/frontend.junit.xml
+
 # o levantamento de ignorados (sai com 1 quando acha)
 scripts/medicao/ignorados.sh
 ```

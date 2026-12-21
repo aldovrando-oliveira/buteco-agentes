@@ -21900,6 +21900,9 @@ Cada arquivo rodou sozinho, com CPU 100, com um instrumento de perfil fora do gi
 
 A folga está medida até CPU 27. Abaixo disso, é extrapolação.
 
+**O `asyncUtilTimeout` é o prazo com menos sobra da suíte:** folga de 5,01× (998 ms medidos com o instrumento ligado e
+CPU 27). Se a F4d reprovar com "Unable to find", ele é o primeiro a olhar.
+
 ### O relatório dos lentos (#226)
 
 - **O que é:** um reporter do Vitest (`src/test/slowestCasesReporter.ts`) imprime os 10 casos mais lentos de cada
@@ -21921,9 +21924,11 @@ A folga está medida até CPU 27. Abaixo disso, é extrapolação.
 |---|---|---|---|
 | `frontend` | 3508/3508, 0 ignorados | 236 s | 51 |
 | `scripts` | 86/86 | 29 s | — |
+| `scripts`, depois do `compare-trx.py` ler o JUnit | 90/90 | 34 s | — |
 
 - **O seletor** escolheu `check-docs`, `scripts-testes`, `fe-tsc`, `fe-lint` e `fe-completa`. Todos deram código 0.
-- **Nomes:** os 3.500 da baseline estão no fechamento, mais 8 novos (6 do reporter e 2 do `prazos.test.tsx`). Só os
+- **Nomes,** pelo `compare-trx.py`, que passou a ler o JUnit do Vitest, com o guarda g-compare-junit: os 3.500 da
+  baseline estão no fechamento, mais 8 novos (6 do reporter e 2 do `prazos.test.tsx`). Só os
   dois que reprovavam na baseline mudaram de resultado.
 - **Os lentos do fechamento:** o maior caso tem 2,04 s, e nenhum passa de 5 s. Os casos acima de 3 s caíram de 154 para
   0.
@@ -21953,6 +21958,7 @@ A folga está medida até CPU 27. Abaixo disso, é extrapolação.
 - **Medir antes de mudar o paralelismo ou o prazo do frontend:** `suite.sh` com `MEDICAO_FRONTEND_ARGS=--maxWorkers=N`
   e o relatório dos lentos. O `maxWorkers: 4` é desta máquina.
 - **Um caso que digita muito** cola o texto (`typeIn`), a menos que afirme o comportamento por tecla.
+- **A comparação de nomes** de qualquer suíte é pelo `compare-trx.py`, com dois `.trx` ou dois JUnit.
 - **O guarda do frontend** passa pelo `guarda.py`, com o `filt-frontend`. O caso da tabela é o começo do nome do caso
   no JUnit.
 - **A #402** fica fora da trilha, sem prazo.

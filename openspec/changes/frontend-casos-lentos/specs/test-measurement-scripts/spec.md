@@ -27,3 +27,16 @@ começo do último segmento do nome do JUnit (`<arquivo> > <describe> > <caso>`)
 #### Scenario: Build do frontend
 - **WHEN** o `suite.sh` recebe o passo `build-frontend`
 - **THEN** sai com 2, nomeando o passo
+
+### Requirement: A comparação por nome lê também o JUnit do Vitest
+O `compare-trx.py` SHALL comparar dois `.trx` ou dois JUnit do Vitest, como multiconjunto de nome e resultado. No
+JUnit, o nome SHALL ser `<arquivo> > <caso>`, e o resultado SHALL vir no vocabulário do `.trx` (Passed, Failed e
+NotExecuted). Dois arquivos de formatos diferentes SHALL sair com 2.
+
+#### Scenario: Caso sumido de outro arquivo do JUnit
+- **WHEN** um caso do segundo arquivo de teste do JUnit da baseline não está no JUnit do fechamento
+- **THEN** a comparação o lista como sem par, com o nome do arquivo e o resultado
+
+#### Scenario: Formatos misturados
+- **WHEN** a baseline é um `.trx` e o fechamento é um JUnit
+- **THEN** a comparação sai com 2, dizendo que os formatos são diferentes

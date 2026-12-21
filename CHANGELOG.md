@@ -52,6 +52,7 @@ o versionamento segue
   - **Os prazos:** `testTimeout` e `hookTimeout` em 25 s, e `asyncUtilTimeout` em 5 s, com a origem registrada.
   - **O relatório dos casos mais lentos** em toda rodada, com aviso acima de 1/5 do prazo.
   - **O `guarda.py`** passa a rodar o frontend (`filt-frontend`).
+  - **O `compare-trx.py`** passa a ler também o JUnit do Vitest.
   - **A renderização do `HttpToolOperationCreatePage`** ficou como débito técnico na #402.
 - **Os prazos de relógio real dos testes .NET com folga medida** (#398, F4c3 da #357; fecha a #371). Só testes, sem
   mudança de produção.

@@ -22,7 +22,7 @@ Pré-requisitos, onde rodar no Mac e o que muda fora dele: `docs/development.md`
 | `vm.py chamar\|encerrar\|suite …` | O prazo de toda chamada à VM e o limite da suíte (seção abaixo). Os outros roteiros o chamam; não é para uso direto |
 | `limites-suite.txt` | O limite de cada suíte, com a origem do número. Não é roteiro: o `suite.sh` lê as duas primeiras colunas |
 | `contagem.py contar\|resultados\|veredito …` | Contagem e resultados por caso de `.trx`, JUnit e `unittest`; a regra do veredito |
-| `compare-trx.py <a.trx> <b.trx>` | Comparação por nome, como multiconjunto, com o GUID trocado por `<guid>` |
+| `compare-trx.py <baseline> <fechamento>` | Comparação por nome, como multiconjunto, com o GUID trocado por `<guid>`. Lê dois `.trx` ou dois JUnit do Vitest (o formato sai da raiz do XML, e formatos misturados saem com 2). No JUnit, o nome é `<arquivo> > <caso>` e o resultado vem no vocabulário do `.trx` (Passed, Failed, NotExecuted) |
 | `nomes-trx.py <dir>` | O `nomes.txt` de uma rodada (suíte, resultado e nome), com o GUID normalizado |
 | `tabela.py <dir>` | Tabela markdown por rodada e suíte |
 | `ignorados.sh [<raiz>]` | Levantamento de ignorados da #381. Sai com 1 quando acha |

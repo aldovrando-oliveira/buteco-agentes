@@ -463,6 +463,53 @@ class Compare(Temp):
         self.assertIn("- A.dois [Passed] x1", out)
 
 
+def junit(arquivos: dict[str, list[tuple[str, str]]]) -> str:
+    """Um JUnit mínimo do Vitest: um testsuite por arquivo, com (caso, resultado) por testcase."""
+    marca = {"Passed": "", "Failed": "<failure/>", "NotExecuted": "<skipped/>"}
+    suites = "".join(f'<testsuite name={quoteattr(a)}>' + "".join(
+        f'<testcase classname={quoteattr(a)} name={quoteattr(n)}>{marca[o]}</testcase>' for n, o in casos)
+        + "</testsuite>" for a, casos in arquivos.items())
+    return f'<?xml version="1.0" encoding="UTF-8" ?><testsuites name="vitest tests">{suites}</testsuites>'
+
+
+class CompareJunit(Temp):
+    """O compare-trx.py sobre o JUnit do Vitest (change frontend-casos-lentos)."""
+
+    def comparar(self, a: str, b: str, check: bool = True) -> subprocess.CompletedProcess:
+        pa, pb = self.tmp / "a.xml", self.tmp / "b.xml"
+        pa.write_text(a)
+        pb.write_text(b)
+        return subprocess.run([sys.executable, "-B", str(MED / "compare-trx.py"), str(pa), str(pb)],
+                              capture_output=True, text=True, check=check)
+
+    def test_caso_sumido_do_segundo_arquivo_aparece_sem_par(self):
+        antes = junit({"src/a.test.tsx": [("A > um", "Passed")], "src/b.test.tsx": [("B > dois", "Passed")]})
+        depois = junit({"src/a.test.tsx": [("A > um", "Passed")], "src/b.test.tsx": []})
+        out = self.comparar(antes, depois).stdout
+        self.assertIn("baseline: 2 resultados", out)
+        self.assertIn("sem par (nome, resultado) no fechamento: 1", out)
+        self.assertIn("- src/b.test.tsx > B > dois [Passed] x1", out)
+
+    def test_resultado_do_junit_no_vocabulario_do_trx(self):
+        antes = junit({"src/a.test.tsx": [("um", "Failed"), ("dois", "NotExecuted"), ("tres", "Passed")]})
+        depois = junit({"src/a.test.tsx": [("um", "Passed"), ("dois", "NotExecuted"), ("tres", "Passed")]})
+        out = self.comparar(antes, depois).stdout
+        self.assertIn("baseline: 3 resultados {'Failed': 1, 'NotExecuted': 1, 'Passed': 1}", out)
+        self.assertIn("- src/a.test.tsx > um [Failed] x1", out)
+        self.assertIn("novos: 1 {'Passed': 1}", out)
+
+    def test_nomes_iguais_sem_diferenca(self):
+        j = junit({"src/a.test.tsx": [("um", "Passed")], "src/b.test.tsx": [("um", "Passed")]})
+        out = self.comparar(j, j).stdout
+        self.assertIn("sem par (nome, resultado) no fechamento: 0", out)
+        self.assertIn("novos: 0", out)
+
+    def test_formatos_misturados_saem_com_2(self):
+        p = self.comparar(trx([("A.um", "Passed")]), junit({"src/a.test.tsx": [("um", "Passed")]}), check=False)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("formatos diferentes", p.stderr)
+
+
 class Ignorados(Temp):
     def arvore(self, arquivos: dict[str, str]) -> subprocess.CompletedProcess:
         r = self.tmp / "repo"

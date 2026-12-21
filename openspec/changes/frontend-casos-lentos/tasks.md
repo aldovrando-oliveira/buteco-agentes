@@ -75,6 +75,8 @@ Para cada arquivo, nesta ordem:
 
 ## 5. O relatório no roteiro (scripts)
 
+- [x] 5.5 O `compare-trx.py` lê o JUnit (D11): os testes `CompareJunit`, o guarda g-compare-junit, o README e o
+  `docs/development.md`, e a comparação do fechamento refeita com ele (scripts)
 - [x] 5.4 O guarda no frontend (D10): o `filt-frontend` no `suite.sh`, o `guarda.py` sem build e pelo JUnit, o `casa()`
   com nomes do JUnit, e os testes no `test_medicao.py` (scripts)
 
