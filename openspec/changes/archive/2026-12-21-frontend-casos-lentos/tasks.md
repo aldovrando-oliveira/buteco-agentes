@@ -110,6 +110,6 @@ Para cada arquivo, nesta ordem:
   que ele escolher)
 - [x] 7.3 O `02-HISTORICO_E_STATUS.md`, com a medida, os prazos e a origem, os guardas e o achado do D6, e o
   `CHANGELOG.md`, antes do archive (registros)
-- [ ] 7.4 O archive com sync das specs `test-infrastructure` e `test-measurement-scripts`, e os rascunhos para o cache
+- [x] 7.4 O archive com sync das specs `test-infrastructure` e `test-measurement-scripts`, e os rascunhos para o cache
   (registros)
 - [ ] 7.5 O PR com `Closes #399` e `Closes #226` (registros)

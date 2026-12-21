@@ -21932,6 +21932,10 @@ CPU 27). Se a F4d reprovar com "Unable to find", ele é o primeiro a olhar.
   dois que reprovavam na baseline mudaram de resultado.
 - **Os lentos do fechamento:** o maior caso tem 2,04 s, e nenhum passa de 5 s. Os casos acima de 3 s caíram de 154 para
   0.
+- **Arquivada** em `openspec/changes/archive/2026-12-21-frontend-casos-lentos/`, com sync da spec `test-infrastructure`
+  ("Caso do frontend cabe no prazo com folga medida" e "Toda rodada do frontend lista os casos mais lentos") e da
+  `test-measurement-scripts` ("O passo frontend guarda o relatório dos lentos", "O guarda roda no frontend" e "A
+  comparação por nome lê também o JUnit do Vitest").
 
 **Os 15 arquivos:**
 

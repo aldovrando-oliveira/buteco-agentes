@@ -572,7 +572,7 @@ scripts/medicao/
   suite.sh                               passo frontend: reporter e frontend-lentos.txt
   README.md
 scripts/tests/test_medicao.py
-openspec/changes/frontend-casos-lentos/rascunhos/   fora do git: perfil/, lentos.py, guardas.json
+openspec/changes/archive/2026-12-21-frontend-casos-lentos/rascunhos/   fora do git: perfil/, lentos.py, guardas.json
 ```
 
 Nada em `libs/`. Nenhuma versão de biblioteca muda: o Vitest 4, o Testing Library e o `user-event` 14 já estão no
