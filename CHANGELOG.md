@@ -25,6 +25,12 @@ o versionamento segue
 
 ### Changed
 
+- **A trilha da #352 fechada: todos os testes do repositório passam, sem erro e sem ignorado** (#389, F4d da #357;
+  fecha a #357 e a #381). Só registro, sem mudança de código nem de teste.
+  - **A rodada completa** das 12 suítes (.NET, `apps/frontend` e `scripts/`) em `41d2b1e`: todas com código 0 e zero
+    ignorados, 7.876 casos, pelo `scripts/medicao/rodada.sh --ignorado-reprova`.
+  - **A rodada anterior**, em `88c763f`, reprovou no `apps/inbox`. A causa foi corrigida na #61, e a rodada nova correu
+    sobre a `main` corrigida, sem repetir a que reprovou.
 - **Nenhum teste ignorado no `apps/api` nem no `apps/connectors`** (#384, F4b da #357).
   - **O plano do prune:** a `IdentityTokenPruneQueryPlanTests` deixa a asserção de tempo e o `Skip` sem
     `BUTECO_MEDICAO=1`. Ela passa a afirmar sempre a forma do plano das quatro consultas do prune e da revogação de
