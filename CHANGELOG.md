@@ -42,6 +42,15 @@ o versionamento segue
   - **O card A2A sem o RabbitMQ:** a `AgentCardEndpointTests` sobe só o Postgres, e a URL esperada vem da url pública.
     A suíte do `apps/api` sobe um RabbitMQ a menos (2 → 1).
   - **Fica:** a `AgentCardSecuritySchemeTests`, por decisão do dono.
+- **O último caso da #61: a falha forçada atinge só a consulta de candidatos da varredura** (#61, achado pela r1 da
+  F4d, #389). Só testes, sem mudança de produção.
+  - **A causa:** a falha era armada depois de a mensagem chegar e para qualquer comando sobre `pending_dispatches`.
+    Com o arranjo mais longo que a janela de debounce, a própria varredura a consumia na reivindicação, como
+    `DbUpdateException`, e o caso estourava o prazo.
+  - **A correção:** o interceptor reconhece só a consulta de candidatos (o parâmetro `@cutoff`), e o caso arma antes de
+    a mensagem chegar.
+  - **O guarda:** com a varredura sem o `catch` da consulta de candidatos, o caso reprova 3/3.
+  - **O teste de unidade do predicado** usa os textos de SQL que o EF gerou numa rodada real.
 - **Os casos lentos do `apps/frontend` encurtados pela causa, e os prazos por medida** (#399, F4c4 da #357; fecha a
   #226). Só testes e configuração de teste, sem mudança de produção.
   - **As transições do Mantine** desligadas num lugar só, no `setup.ts` da suíte.

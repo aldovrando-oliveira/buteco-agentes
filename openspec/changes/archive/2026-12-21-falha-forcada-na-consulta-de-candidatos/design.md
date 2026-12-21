@@ -72,6 +72,17 @@ que só a consulta de candidatos satisfaz:
 predicado deixa de casar, nenhuma falha é lançada, e o primeiro `PollUntil` reprova o caso pelo prazo, com o nome
 dele.
 
+**Decisão do dono (21/12/2026), com a D2 aprovada como está:**
+
+- **Mudança de forma da consulta.** Se a consulta de candidatos mudar de forma, o caso reprova pelo prazo, nunca aprova
+  em silêncio.
+- **O aviso mais cedo é o teste de unidade do predicado.** Ele afirma, sem host nem banco, o que o predicado reconhece
+  (a consulta de candidatos) e o que recusa (a releitura, a reivindicação, a consulta do recebimento e a da
+  reconciliação), com os textos de SQL que o EF gerou, copiados de uma rodada real (D5). É o primeiro a reprovar se o
+  predicado mudar.
+- **O limite dele:** os textos são fixos, então ele não vê uma mudança na consulta de produção. Quem pega essa mudança
+  é o próprio caso, pelo prazo do primeiro `PollUntil`, com o nome dele.
+
 **Alternativa recusada:** marcar a consulta com `TagWith` em produção e casar pela tag. Seria mais estável, mas muda
 `apps/inbox/src` por causa de um teste, e a causa não está lá.
 
