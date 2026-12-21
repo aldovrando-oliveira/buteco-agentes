@@ -20571,6 +20571,34 @@ um banco por classe. As rodadas foram alternadas, sobre `49d3d66`, com 6 threads
 5. **Não contam como correção:** `Skip`, filtro que exclui o caso, nova tentativa genérica (sem assinatura) e aumento de
    prazo sem causa medida.
 
+**Rodada r1 da F4d (#389), 21/12/2026: reprovada no `inbox`** (registrada pela regra 4; design em
+`openspec/changes/rodada-completa-da-trilha/design.md`, seção "Resultado da rodada r1"):
+
+- **Commit:** `88c763f`, o merge do PR #403 (F4c4), num worktree destacado e limpo (`.claude/worktrees/389-rodada`).
+  Antes de largar: VM sem contêiner e sem compose, 4962 MiB disponíveis, `ignorados.sh` com código 0 e vazio.
+- **Condução:** uma suíte por vez, cada uma por uma chamada do `rodada.sh --ignorado-reprova`, parando na primeira com
+  código diferente de 0. Parou no 3º passo; as suítes 4 a 12 não rodaram nesta rodada.
+
+| # | Suíte | Casos | Aprov. | Reprov. | Ignor. | Duração | CPU mín./mediana | Contêineres | Código |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | `api` | 2646 | 2646 | 0 | 0 | 415 s | 48 / 58 | 26 | 0 |
+| 2 | `workers` | 584 | 584 | 0 | 0 | 186 s | 100 / 100 | 10 | 0 |
+| 3 | `inbox` | 372 | 371 | 1 | 0 | 37,5 s | 100 / 100 | 1 | 6 |
+
+- **A falha:** `DebounceSweepServiceTests.InfrastructureFailure_DuringCandidateQuery_IsLoggedAndSweepRecoversNextCycle`,
+  `TimeoutException: Condição não satisfeita a tempo.` no primeiro `PollUntil` (`DebounceSweepServiceTests.cs:317`,
+  prazo de 3 s): o log `Error` da `InvalidOperationException` forçada pelo interceptor não chegou. Caso em 3,43 s, CPU 100
+  em toda amostra do passo (mínima e mediana 100), load 1,8 a 2,2.
+- **Classificação:** sem assinatura de infraestrutura (nenhum "proxy already running", exit 137 ou OOM no `inbox.log`;
+  nenhum OOM no journal do kernel da VM entre 11:40 e 11:50). Pela regra 2, **defeito de teste ou de produção**, com a
+  causa a corrigir com guarda na change da #61 (é o caso irmão do da #61). Não é lentidão de máquina: a F4c3 mediu este
+  `PollUntil` em 403 ms no máximo, com CPU 100.
+- **Nomes (`compare-trx.py`):** `api` e `workers` iguais às baselines mais recentes; `inbox` com os mesmos 372 nomes e
+  este caso de `Passed` para `Failed`.
+- **Saídas:** `~/.cache/buteco-agents/rodada-completa/r1/` (`.trx`, logs, estado, CPU, VM antes e depois, events,
+  `condutor.log`, `codigos.txt`, `comparacao.txt`, `inbox-journal-oom.txt`); o ambiente de antes em `../pre/`.
+- **Próximo passo:** a correção da #61, e depois uma rodada completa nova sobre a `main` corrigida (regra 4).
+
 ### `tests/InboxOrchestratorRoundTrip` fora da F3 (decisão do dono, 14/12/2026)
 
 - **Fica fora da F3 (#356):** é a suíte da #176, ainda aberta, e a F3 não muda nada nela. Na série do fechamento da F3
