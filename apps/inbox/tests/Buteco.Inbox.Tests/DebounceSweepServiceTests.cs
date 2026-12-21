@@ -299,14 +299,18 @@ public class DebounceSweepServiceTests(OrchestrationFactoryFixture factory, Wide
 
         var channelId = await CreateChannelAsync(Guid.NewGuid());
         var externalId = UniqueExternalId();
+
+        // Armar ANTES de a mensagem chegar, e só na consulta de candidatos (change
+        // falha-forcada-na-consulta-de-candidatos, #61, D2/D3). Armada depois, a
+        // falha dependia da janela de 300 ms: com o arranjo mais longo, a varredura
+        // já processava o candidato e a consumia na releitura ou na reivindicação
+        // (DbUpdateException), e o caso estourava o prazo. O predicado não casa com
+        // a consulta do recebimento, e nenhuma consulta de antes do armar pode ter
+        // achado a mensagem: todo disparo observado abaixo vem depois da falha.
+        factory.CandidateQueryInterceptor.ArmNextMatchingCommand(ThrowOnceOnCommandTextInterceptor.IsSweepCandidateQuery);
+
         await ReceiveAsync(channelId, externalId, "Mensagem durante falha de infraestrutura na consulta");
         var expectedContextId = await ResolveContextIdAsync(channelId, externalId);
-
-        // Armar só depois de persistir a mensagem: InboundMessageOrchestrator
-        // também consulta pending_dispatches (para achar um buffer já
-        // aberto) — armar antes capturaria essa consulta interna do
-        // recebimento, não a consulta do sweep que este teste quer atingir.
-        factory.CandidateQueryInterceptor.ArmNextMatchingCommand("pending_dispatches");
 
         // A falha forçada na consulta de candidatos é capturada e logada
         // em nível Error, sem propagar (Requirement: Falha de

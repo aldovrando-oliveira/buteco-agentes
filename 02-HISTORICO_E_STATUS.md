@@ -22074,3 +22074,81 @@ CPU 27). Se a F4d reprovar com "Unable to find", ele é o primeiro a olhar.
   no JUnit.
 - **A #402** fica fora da trilha, sem prazo.
 - **A próxima fatia da #357** é a F4d (#389).
+
+## `falha-forcada-na-consulta-de-candidatos`: o último caso da #61, achado pela r1 da F4d (#61, #389)
+
+**Proposta em 21/12/2026 (`bc456f8`), aprovada pelo dono na mesma data com a D2 como estava, e implementada em
+21/12/2026**, na branch `test/61-falha-forcada-na-consulta-de-candidatos`, sobre `88c763f` (merge do PR #403, a F4c4).
+
+- **Origem:** a rodada r1 da F4d (#389), em `88c763f`, reprovou no `apps/inbox` com CPU 100 e sem assinatura de
+  infraestrutura. O caso foi `DebounceSweepServiceTests.InfrastructureFailure_DuringCandidateQuery_IsLoggedAndSweepRecoversNextCycle`,
+  com `TimeoutException` no primeiro `PollUntil` (`:317`, 3 s). O registro da r1 está na seção "Critério de fim da
+  trilha", na branch `test/389-rodada-completa`. Pela regra 2 da F4d, era defeito de teste ou de produção.
+- **Escopo:** só testes do `apps/inbox`. Nenhum arquivo de produção.
+
+### A causa, reproduzida antes de corrigir
+
+A reprodução usou uma instrumentação fora do git, que registrava quem consumia a falha armada e o log capturado. As
+rodadas foram do `suite.sh filt-inbox`, só com o caso, todas com CPU 100.
+
+- **Quem consome a falha é a própria varredura, por outro caminho que não a consulta de candidatos.** O caso armava a
+  falha depois de a mensagem chegar, para "o próximo comando com `pending_dispatches`". Quando o arranjo passava da
+  janela de 300 ms, a varredura já processava o candidato.
+  - **Sem atraso, 3 rodadas:** na 1ª, a falha foi consumida pela releitura do candidato, e o caso aprovou por acaso.
+    Na 2ª, foi consumida pelo `UPDATE … RETURNING xmin` da reivindicação: o EF a embrulhou numa `DbUpdateException`,
+    o filtro `is InvalidOperationException` não a reconheceu, e o caso reprovou com a assinatura da r1. Na 3ª, foi
+    consumida pela consulta de candidatos.
+  - **Armando direto no `UPDATE` da reivindicação:** 3/3 reprovadas, com a assinatura da r1.
+  - **Com 400 ms antes de armar:** 3/3 aprovadas sem provar a recuperação. O disparo contado era de antes da falha.
+- **A hipótese de outro serviço foi descartada:** a reconciliação roda a cada 60 s, e nenhuma ocorrência saiu dela.
+- **A produção estava certa nos três caminhos:** a falha é capturada e registrada em `Error`, o processo segue, e a
+  linha volta a ser disparada no ciclo seguinte.
+
+### A correção (só teste)
+
+- **O interceptor reconhece só a consulta de candidatos:** um `SELECT` sobre `pending_dispatches` com o parâmetro
+  `@cutoff`, por um predicado sobre o comando (`ThrowOnceOnCommandTextInterceptor.IsSweepCandidateQuery`), no lugar de
+  um fragmento do texto. Sem `TagWith` em produção (D2, decisão do dono).
+- **O caso arma antes de a mensagem chegar.** Deixa de depender da janela, e todo disparo observado vem depois da falha.
+- **O teste de unidade do predicado** (`ThrowOnceOnCommandTextInterceptorTests`, 9 resultados, sem host nem banco) usa os
+  textos de SQL que o EF gerou numa rodada real. Nos 13 textos distintos sobre `pending_dispatches`, só a consulta de
+  candidatos casa.
+  - **É o aviso mais cedo** de uma regressão no predicado.
+  - **O limite dele:** os textos são fixos, então ele não vê uma mudança na consulta de produção. Essa mudança é pega
+    pelo próprio caso, que reprova pelo prazo, com o nome dele, sem aprovar em silêncio.
+
+### O que o apply mediu
+
+- **A instrumentação sobre a forma nova:** a consulta de candidatos consumiu a falha nas 6 rodadas, 3 sem atraso e 3
+  com 400 ms entre o recebimento e a espera (a condição da r1), com o `Error` e a `InvalidOperationException`
+  esperados. A CPU mínima foi de 88 a 100.
+- **O guarda g-1** (`guarda.py`): a varredura sem o `catch` da consulta de candidatos (`throw;` no lugar do log) reprovou
+  3/3 válidas. O host cai e o caso termina em `ObjectDisposedException`. Revertido, ficou 3/3 válidas verde. **PROVADO.**
+  As rodadas sem CPU 100 do início ao fim foram descartadas pelo roteiro.
+- **Os prazos (`[prazo]`):** a 1ª espera mediu de 0 a 1 ms, porque a falha vem antes de a mensagem chegar. A 2ª mediu de
+  153 a 155 ms sozinha, com CPU 93 a 100, e 357 ms na suíte inteira, com CPU 100: 8,4× contra os 3 s. **A medida é só
+  com CPU 100**, e a folga com CPU baixa é desconhecida.
+- **Suítes** (`suite.sh --ignorado-reprova`), todas com código 0:
+  - `apps/inbox`: 381/381, com 37 s e CPU 100/100;
+  - `InboxOrchestratorRoundTrip`: 16/16, com 58 s e CPU 48/67;
+  - `scripts/`: 90/90;
+  - `check-docs.py`: OK.
+- **Nomes (`compare-trx.py`) contra `88c763f`:** no `inbox`, contra a r1, este caso passou de `Failed` para `Passed`, e
+  entram os 9 resultados do teste de unidade; nenhum outro nome mudou. No `rt-inbox`, contra o diagnóstico da r1, os
+  nomes ficaram iguais.
+- **Saídas:** `~/.cache/buteco-agents/falha-forcada-consulta/` (`repro/`, `apply-instrumentacao/`, `apply/`,
+  `guarda-g-1/` e `fechamento/`).
+
+### A #61 fecha
+
+Os três casos registrados nela ficam resolvidos:
+
+- `InfrastructureFailure_ProcessingOneCandidate_…`, na F4c3 (#398), com o guarda g-61;
+- `MessagesWithinWindow_…`, na F4c3, só no teste. A raiz, o `TimeProvider` no caminho do agrupamento, segue na #400;
+- este caso.
+
+### Para as próximas
+
+- **Falha forçada por interceptor** casa com o que só a operação nomeada tem, e é armada antes do dado que a dispara
+  (requisito novo da `test-infrastructure`).
+- **A próxima é a rodada completa nova da F4d (#389)**, sobre a `main` com esta correção (regra 4).
