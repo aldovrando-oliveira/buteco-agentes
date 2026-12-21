@@ -20571,6 +20571,114 @@ um banco por classe. As rodadas foram alternadas, sobre `49d3d66`, com 6 threads
 5. **Não contam como correção:** `Skip`, filtro que exclui o caso, nova tentativa genérica (sem assinatura) e aumento de
    prazo sem causa medida.
 
+**Rodada r1 da F4d (#389), 21/12/2026: reprovada no `inbox`** (registrada pela regra 4; design em
+`openspec/changes/archive/2026-12-21-rodada-completa-da-trilha/design.md`, seção "Resultado da rodada r1"):
+
+- **Commit:** `88c763f`, o merge do PR #403 (F4c4), num worktree destacado e limpo (`.claude/worktrees/389-rodada`).
+  Antes de largar: VM sem contêiner e sem compose, 4962 MiB disponíveis, `ignorados.sh` com código 0 e vazio.
+- **Condução:** uma suíte por vez, cada uma por uma chamada do `rodada.sh --ignorado-reprova`, parando na primeira com
+  código diferente de 0. Parou no 3º passo; as suítes 4 a 12 não rodaram nesta rodada.
+
+| # | Suíte | Casos | Aprov. | Reprov. | Ignor. | Duração | CPU mín./mediana | Contêineres | Código |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | `api` | 2646 | 2646 | 0 | 0 | 415 s | 48 / 58 | 26 | 0 |
+| 2 | `workers` | 584 | 584 | 0 | 0 | 186 s | 100 / 100 | 10 | 0 |
+| 3 | `inbox` | 372 | 371 | 1 | 0 | 37,5 s | 100 / 100 | 1 | 6 |
+
+- **A falha:** `DebounceSweepServiceTests.InfrastructureFailure_DuringCandidateQuery_IsLoggedAndSweepRecoversNextCycle`,
+  `TimeoutException: Condição não satisfeita a tempo.` no primeiro `PollUntil` (`DebounceSweepServiceTests.cs:317`,
+  prazo de 3 s): o log `Error` da `InvalidOperationException` forçada pelo interceptor não chegou. Caso em 3,43 s, CPU 100
+  em toda amostra do passo (mínima e mediana 100), load 1,8 a 2,2.
+- **Classificação:** sem assinatura de infraestrutura (nenhum "proxy already running", exit 137 ou OOM no `inbox.log`;
+  nenhum OOM no journal do kernel da VM entre 11:40 e 11:50). Pela regra 2, **defeito de teste ou de produção**, com a
+  causa a corrigir com guarda na change da #61 (é o caso irmão do da #61). Não é lentidão de máquina: a F4c3 mediu este
+  `PollUntil` em 403 ms no máximo, com CPU 100.
+- **Nomes (`compare-trx.py`):** `api` e `workers` iguais às baselines mais recentes; `inbox` com os mesmos 372 nomes e
+  este caso de `Passed` para `Failed`.
+- **Saídas:** `~/.cache/buteco-agents/rodada-completa/r1/` (`.trx`, logs, estado, CPU, VM antes e depois, events,
+  `condutor.log`, `codigos.txt`, `comparacao.txt`, `inbox-journal-oom.txt`); o ambiente de antes em `../pre/`.
+- **Próximo passo:** a correção da #61, e depois uma rodada completa nova sobre a `main` corrigida (regra 4).
+
+**Diagnóstico depois da r1 (decisão do dono, 21/12/2026): não conta para o fechamento.** Serve só para achar
+outros problemas antes da rodada completa nova, que continua exigida.
+
+- **O que rodou:** as suítes 4 a 12, que a r1 não rodou, no mesmo commit `88c763f` e no mesmo worktree
+  (`389-rodada`), numa chamada só do `rodada.sh --ignorado-reprova`, sem parar na primeira falha. Das 14:50 às 15:05;
+  o worktree começou e terminou com zero arquivo alterado. A saída está em
+  `~/.cache/buteco-agents/rodada-completa/r1-diagnostico/`.
+- **Resultado:** código 0 em todas, sem nenhum caso reprovado ou ignorado.
+
+| # | Suíte | Casos | Aprov. | Reprov. | Ignor. | Duração | CPU mín./mediana | Contêineres | Código |
+|---|---|---|---|---|---|---|---|---|---|
+| 4 | `connectors` | 341 | 341 | 0 | 0 | 21,2 s | 100 / 100 | 0 | 0 |
+| 5 | `libs-provider-catalog` | 6 | 6 | 0 | 0 | 3,2 s | 100 / 100 | 0 | 0 |
+| 6 | `libs-outbound-destinations` | 126 | 126 | 0 | 0 | 3,5 s | 100 / 100 | 0 | 0 |
+| 7 | `libs-http-tool-contract` | 136 | 136 | 0 | 0 | 3,5 s | 97 / 98,5 | 0 | 0 |
+| 8 | `rt-crossapp` | 27 | 27 | 0 | 0 | 23,0 s | 100 / 100 | 1 | 0 |
+| 9 | `rt-inbox` | 16 | 16 | 0 | 0 | 63,5 s | 41 / 55,5 | 18 | 0 |
+| 10 | `rt-connectors` | 15 | 15 | 0 | 0 | 55,0 s | 48 / 81 | 1 | 0 |
+| 11 | `frontend` | 3508 | 3508 | 0 | 0 | 277,0 s | 34 / 55 | 0 | 0 |
+| 12 | `scripts` | 90 | 90 | 0 | 0 | 30,7 s | 100 / 100 | 0 | 0 |
+
+- **Nomes (`compare-trx.py`, `comparacao.txt`):** iguais às baselines mais recentes. As .NET contra
+  `testes-com-relogio-real/fechamento3` e `roteiros-de-medicao/passos-novos`, nas três `libs/`; o `frontend` contra
+  `frontend-casos-lentos/fechamento`. O `scripts` sai do `unittest`, que o `compare-trx.py` não lê: 90/90.
+- **Lentos do frontend:** o maior foi 2,21 s (`curationReachesAgentForm.test.tsx`, "habilitar aparece, e retirar some,
+  nas opções do formulário de novo agente"). Nenhum caso passou de 1/5 do `testTimeout` (5,00 s), com CPU mínima 34.
+- **`rt-inbox` e a #370:** 18 contêineres (6 pgvector, 6 postgres e 6 RabbitMQ). A VM tinha 4931 MiB disponíveis antes
+  e 4894 depois, e o journal do kernel não teve OOM no intervalo (`journal-oom.txt`). Sem pressão de memória: não é
+  candidato a fatia própria por este diagnóstico.
+
+**Rodada r2 da F4d (#389), 21/12/2026: aprovada, as 12 suítes com código 0 e zero ignorados** (a rodada completa
+nova da regra 4, sobre a `main` com a correção da #61; design em
+`openspec/changes/archive/2026-12-21-rodada-completa-da-trilha/design.md`, seções "Rodada r2" e "Resultado da rodada
+r2"):
+
+- **Commit:** `41d2b1e`, o merge do PR #404 (#61), num worktree destacado e limpo (`.claude/worktrees/389-rodada-r2`).
+  Antes de largar: VM sem contêiner e sem compose, 4956 MiB disponíveis, `ignorados.sh` com código 0 e vazio, roteiros
+  com os mesmos sha256 da r1.
+- **Regra registrada antes de largar (decisão do dono, 21/12/2026):** a r2 roda as 12 suítes até o fim, sem parar na
+  primeira falha, para revelar todos os problemas numa rodada só; o fechamento continua exigindo as 12 com código 0 e
+  zero ignorados nesta mesma rodada; nenhuma rodada é repetida.
+- **Condução:** `~/.cache/buteco-agents/rodada-completa/rodada-f4d-r2.sh`, das 17:56:12 às 18:21:34, as 12
+  suítes até o fim, uma chamada do `rodada.sh --ignorado-reprova` por suíte, na ordem de D3. Nada foi repetido. O
+  worktree `389-rodada-r2` começou e terminou com zero arquivo alterado.
+- **Resultado: as 12 com código 0, nenhum caso reprovado, nenhum ignorado** (`codigos.txt`; veredito `APROVADA` em
+  todos os estados). Todo build com exit 0.
+
+| # | Suíte | Casos | Aprov. | Reprov. | Ignor. | Duração | CPU mín./mediana | Contêineres | Código |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | `api` | 2646 | 2646 | 0 | 0 | 456,1 s | 32 / 53 | 26 (25 pgvector, 1 RabbitMQ) | 0 |
+| 2 | `workers` | 584 | 584 | 0 | 0 | 202,2 s | 100 / 100 | 10 (1 pgvector, 9 RabbitMQ) | 0 |
+| 3 | `inbox` | 381 | 381 | 0 | 0 | 37,0 s | 100 / 100 | 1 (postgres:18) | 0 |
+| 4 | `connectors` | 341 | 341 | 0 | 0 | 18,5 s | 100 / 100 | 0 | 0 |
+| 5 | `libs-provider-catalog` | 6 | 6 | 0 | 0 | 2,6 s | 100 / 100 | 0 | 0 |
+| 6 | `libs-outbound-destinations` | 126 | 126 | 0 | 0 | 3,1 s | 100 / 100 | 0 | 0 |
+| 7 | `libs-http-tool-contract` | 136 | 136 | 0 | 0 | 3,0 s | 100 / 100 | 0 | 0 |
+| 8 | `rt-crossapp` | 27 | 27 | 0 | 0 | 21,6 s | 100 / 100 | 1 (pgvector) | 0 |
+| 9 | `rt-inbox` | 16 | 16 | 0 | 0 | 52,9 s | 100 / 100 | 18 (6 pgvector, 6 postgres, 6 RabbitMQ) | 0 |
+| 10 | `rt-connectors` | 15 | 15 | 0 | 0 | 35,6 s | 100 / 100 | 1 (pgvector) | 0 |
+| 11 | `frontend` | 3508 | 3508 | 0 | 0 | 212,6 s | 58 / 100 | 0 | 0 |
+| 12 | `scripts` | 90 | 90 | 0 | 0 | 29,3 s | 100 / 100 | 0 | 0 |
+
+- **Nomes (`compare-trx.py`, `comparacao.txt`):** iguais às baselines mais recentes, todas com código 0, nenhum nome
+  de antes sem par e nenhum novo. O `inbox` (381) e o `rt-inbox` (16) contra o fechamento do #404
+  (`falha-forcada-consulta/fechamento/`); o `api`, o `connectors`, o `rt-crossapp` e o `rt-connectors` contra
+  `testes-com-relogio-real/fechamento3`; o `workers` contra `guardas-fracos-e-prazo-do-debounce/fechamento`; as três
+  `libs/` contra `roteiros-de-medicao/passos-novos`; o `frontend` contra `frontend-casos-lentos/fechamento`. O
+  `scripts` sai do `unittest`, que o `compare-trx.py` não lê: 90/90. O `inbox` tem 9 casos a mais que na r1 (372):
+  são os da #61, já presentes no fechamento do #404.
+- **Lentos do frontend (`frontend-lentos.txt`):** o maior foi 1,78 s (`HttpToolOperationCreatePage.test.tsx`, "a ordem
+  da árvore no corpo da prévia, e o JSON mostrado na ordem da resposta"). Nenhum caso acima de 1/5 do `testTimeout`
+  (5,00 s), com CPU mínima 58.
+- **`rt-inbox` e a #370:** 18 contêineres; a VM tinha 4943 MiB disponíveis antes e 4887 depois, e o journal do kernel
+  da VM não tem entrada nenhuma desde o início da rodada (`journal-oom.txt` vazio). Sem pressão de memória: não é
+  candidato a fatia própria.
+- **Ao fim:** `podman ps -a` vazio.
+- **Saídas:** `~/.cache/buteco-agents/rodada-completa/r2/` (`.trx`, JUnit, logs, estados, CPU, VM antes e depois,
+  events, `runner.log`, `condutor.log`, `codigos.txt`, `comparacao.txt`, `frontend-lentos.txt`,
+  `journal-oom.txt`); o ambiente de antes em `../r2-pre/`.
+
 ### `tests/InboxOrchestratorRoundTrip` fora da F3 (decisão do dono, 14/12/2026)
 
 - **Fica fora da F3 (#356):** é a suíte da #176, ainda aberta, e a F3 não muda nada nela. Na série do fechamento da F3
@@ -22045,3 +22153,52 @@ Os três casos registrados nela ficam resolvidos:
 - **Falha forçada por interceptor** casa com o que só a operação nomeada tem, e é armada antes do dado que a dispara
   (requisito novo da `test-infrastructure`).
 - **A próxima é a rodada completa nova da F4d (#389)**, sobre a `main` com esta correção (regra 4).
+
+## `rodada-completa-da-trilha` — F4d da #357: a rodada completa que fecha a trilha da #352 (#389)
+
+**Proposta e conduzida em 21/12/2026**, na branch `test/389-rodada-completa`. Não muda código, teste nem roteiro: só
+registra as rodadas, com o design escrito antes de cada uma. O registro detalhado está na seção "Critério de fim da
+trilha", acima, e no design da change arquivada.
+
+- **O critério** (decisão do dono, 14/12/2026): todos os testes do repositório passam, sem erro e sem ignorado. A regra
+  de falha é a de 15/12/2026, registrada antes da rodada: toda reprovação conta, com qualquer CPU, e nenhuma rodada é
+  repetida até passar.
+- **As 12 suítes**, uma por vez, cada uma por uma chamada do `scripts/medicao/rodada.sh --ignorado-reprova`, num
+  worktree destacado e limpo no commit da rodada.
+
+### A r1, a correção da #61 e o diagnóstico
+
+- **A r1, em `88c763f`, reprovou no `inbox`** (código 6, CPU 100), no 3º passo, pelo
+  `DebounceSweepServiceTests.InfrastructureFailure_DuringCandidateQuery_IsLoggedAndSweepRecoversNextCycle`. Não havia
+  assinatura de infraestrutura no log nem OOM no journal da VM. Pela regra 2, era defeito de teste ou de produção.
+- **A correção** foi a change `falha-forcada-na-consulta-de-candidatos` (#61, PR #404): o interceptor reconhece só a
+  consulta de candidatos e é armado antes de a mensagem chegar, com o guarda g-1 provado. Só teste.
+- **O diagnóstico** (as suítes 4 a 12 em `88c763f`, sem parar na primeira falha) não contou para o fechamento. Deu código
+  0 em todas e não achou outro problema.
+
+### A r2, em `41d2b1e`: aprovada
+
+- **O commit:** o merge do PR #404, a `main` com a correção da #61 (regra 4). Por decisão do dono, a r2 rodou as 12
+  suítes até o fim, sem parar na primeira falha, e o fechamento exigiu as 12 com código 0 e zero ignorados nesta mesma
+  rodada.
+- **O resultado:** as 12 com código 0, sem nenhum caso reprovado ou ignorado, das 17:56 às 18:21. São 7.876 casos:
+  `api` 2646, `workers` 584, `inbox` 381, `connectors` 341, as três `libs/` 268, os três round-trips 58, `frontend` 3508 e
+  `scripts` 90.
+- **Os nomes** batem com a baseline mais recente de cada suíte. Os lentos do frontend ficaram abaixo de 1/5 do
+  `testTimeout`: o maior caso levou 1,78 s. O `rt-inbox` não mostrou pressão de memória (#370), e por isso não vira
+  fatia própria.
+- **Saídas:** `~/.cache/buteco-agents/rodada-completa/` (`pre/`, `r1/`, `r1-diagnostico/`, `r2-pre/`, `r2/` e os
+  condutores).
+
+### A trilha fecha
+
+- **Fecham:** a #389 (F4d), a #357 (F4) e a #381 (o que violava o critério).
+- **Ficam abertas, como dívida fora da trilha, cada uma na própria issue:**
+  - a #400, o `TimeProvider` no caminho do agrupamento do debounce;
+  - a #402, a renderização do `HttpToolOperationCreatePage`;
+  - a #378, as classes `[MCP]` do inventário;
+  - a #358, as quatro classes de host do `apps/workers` fora da `WorkerHostCollection`;
+  - as intermitentes da seção 4 da #381 que não reprovaram nas rodadas da F4d: #176, #231, #210, #130, #329, #135, #368 e
+    #370. A #61, a #371 e a #226 fecharam dentro da trilha.
+- **Arquivada** em `openspec/changes/archive/2026-12-21-rodada-completa-da-trilha/`, sem sync (`--skip-specs`): a change
+  não tem delta de spec.
