@@ -20599,6 +20599,36 @@ um banco por classe. As rodadas foram alternadas, sobre `49d3d66`, com 6 threads
   `condutor.log`, `codigos.txt`, `comparacao.txt`, `inbox-journal-oom.txt`); o ambiente de antes em `../pre/`.
 - **Próximo passo:** a correção da #61, e depois uma rodada completa nova sobre a `main` corrigida (regra 4).
 
+**Diagnóstico depois da r1 (decisão do dono, 21/12/2026): não conta para o fechamento.** Serve só para achar
+outros problemas antes da rodada completa nova, que continua exigida.
+
+- **O que rodou:** as suítes 4 a 12, que a r1 não rodou, no mesmo commit `88c763f` e no mesmo worktree
+  (`389-rodada`), numa chamada só do `rodada.sh --ignorado-reprova`, sem parar na primeira falha. Das 14:50 às 15:05;
+  o worktree começou e terminou com zero arquivo alterado. A saída está em
+  `~/.cache/buteco-agents/rodada-completa/r1-diagnostico/`.
+- **Resultado:** código 0 em todas, sem nenhum caso reprovado ou ignorado.
+
+| # | Suíte | Casos | Aprov. | Reprov. | Ignor. | Duração | CPU mín./mediana | Contêineres | Código |
+|---|---|---|---|---|---|---|---|---|---|
+| 4 | `connectors` | 341 | 341 | 0 | 0 | 21,2 s | 100 / 100 | 0 | 0 |
+| 5 | `libs-provider-catalog` | 6 | 6 | 0 | 0 | 3,2 s | 100 / 100 | 0 | 0 |
+| 6 | `libs-outbound-destinations` | 126 | 126 | 0 | 0 | 3,5 s | 100 / 100 | 0 | 0 |
+| 7 | `libs-http-tool-contract` | 136 | 136 | 0 | 0 | 3,5 s | 97 / 98,5 | 0 | 0 |
+| 8 | `rt-crossapp` | 27 | 27 | 0 | 0 | 23,0 s | 100 / 100 | 1 | 0 |
+| 9 | `rt-inbox` | 16 | 16 | 0 | 0 | 63,5 s | 41 / 55,5 | 18 | 0 |
+| 10 | `rt-connectors` | 15 | 15 | 0 | 0 | 55,0 s | 48 / 81 | 1 | 0 |
+| 11 | `frontend` | 3508 | 3508 | 0 | 0 | 277,0 s | 34 / 55 | 0 | 0 |
+| 12 | `scripts` | 90 | 90 | 0 | 0 | 30,7 s | 100 / 100 | 0 | 0 |
+
+- **Nomes (`compare-trx.py`, `comparacao.txt`):** iguais às baselines mais recentes. As .NET contra
+  `testes-com-relogio-real/fechamento3` e `roteiros-de-medicao/passos-novos`, nas três `libs/`; o `frontend` contra
+  `frontend-casos-lentos/fechamento`. O `scripts` sai do `unittest`, que o `compare-trx.py` não lê: 90/90.
+- **Lentos do frontend:** o maior foi 2,21 s (`curationReachesAgentForm.test.tsx`, "habilitar aparece, e retirar some,
+  nas opções do formulário de novo agente"). Nenhum caso passou de 1/5 do `testTimeout` (5,00 s), com CPU mínima 34.
+- **`rt-inbox` e a #370:** 18 contêineres (6 pgvector, 6 postgres e 6 RabbitMQ). A VM tinha 4931 MiB disponíveis antes
+  e 4894 depois, e o journal do kernel não teve OOM no intervalo (`journal-oom.txt`). Sem pressão de memória: não é
+  candidato a fatia própria por este diagnóstico.
+
 ### `tests/InboxOrchestratorRoundTrip` fora da F3 (decisão do dono, 14/12/2026)
 
 - **Fica fora da F3 (#356):** é a suíte da #176, ainda aberta, e a F3 não muda nada nela. Na série do fechamento da F3

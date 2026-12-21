@@ -12,7 +12,7 @@
 
 ## 3. Depois
 
-- [ ] 3.1 Tabela por suíte
+- [x] 3.1 Tabela por suíte (r1 e o diagnóstico das suítes 4 a 12)
 - [ ] 3.2 Comparação de nomes contra a baseline mais recente de cada suíte (`compare-trx.py`)
 - [ ] 3.3 Relatório dos lentos do frontend
 - [ ] 3.4 Com tudo em 0 e zero ignorado: registro no `02`, em "Critério de fim da trilha"; reprovação: parar e levar ao dono
