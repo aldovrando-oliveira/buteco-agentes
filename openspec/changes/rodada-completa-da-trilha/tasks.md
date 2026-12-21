@@ -8,11 +8,11 @@
 
 ## 2. A rodada
 
-- [x] 2.1 As 12 suítes pelo condutor, uma por vez, com `--ignorado-reprova`, sem editar o worktree (r1: parou no `inbox`, código 6)
+- [x] 2.1 As 12 suítes pelo condutor, uma por vez, com `--ignorado-reprova`, sem editar o worktree (r1: parou no `inbox`, código 6; r2 em `41d2b1e`, até o fim: as 12 com código 0, zero ignorados)
 
 ## 3. Depois
 
-- [x] 3.1 Tabela por suíte (r1 e o diagnóstico das suítes 4 a 12)
-- [ ] 3.2 Comparação de nomes contra a baseline mais recente de cada suíte (`compare-trx.py`)
-- [ ] 3.3 Relatório dos lentos do frontend
-- [ ] 3.4 Com tudo em 0 e zero ignorado: registro no `02`, em "Critério de fim da trilha"; reprovação: parar e levar ao dono
+- [x] 3.1 Tabela por suíte (r1, o diagnóstico das suítes 4 a 12 e a r2)
+- [x] 3.2 Comparação de nomes contra a baseline mais recente de cada suíte (`compare-trx.py`)
+- [x] 3.3 Relatório dos lentos do frontend
+- [x] 3.4 Com tudo em 0 e zero ignorado: registro no `02`, em "Critério de fim da trilha"; reprovação: parar e levar ao dono
