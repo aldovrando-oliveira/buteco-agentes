@@ -112,4 +112,4 @@ Para cada arquivo, nesta ordem:
   `CHANGELOG.md`, antes do archive (registros)
 - [x] 7.4 O archive com sync das specs `test-infrastructure` e `test-measurement-scripts`, e os rascunhos para o cache
   (registros)
-- [ ] 7.5 O PR com `Closes #399` e `Closes #226` (registros)
+- [x] 7.5 O PR com `Closes #399` e `Closes #226` (registros)
