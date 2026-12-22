@@ -13,7 +13,7 @@ namespace Buteco.Api.Tests;
 /// em cascata para o documento (D1).
 ///
 /// <para>
-/// Na <see cref="MigrationPostgresCollection"/>, com banco por teste: nenhuma fonte
+/// Na <see cref="SharedMigrationCollection"/>, com banco por teste: nenhuma fonte
 /// de contêiner nova.
 /// </para>
 /// </summary>

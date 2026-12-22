@@ -7,7 +7,6 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
-using Testcontainers.PostgreSql;
 using Buteco.Api.Tests.Support;
 using Buteco.Tests.Shared;
 using Buteco.Api.Knowledge.Indexing;
@@ -35,15 +34,8 @@ public class ApiFactoryFixture : WebApplicationFactory<Program>, IAsyncLifetime
     // diretamente nesta fixture — mesmos valores de TestAuthentication.
     public const string KnownOperatorPassword = TestAuthentication.KnownOperatorPassword;
 
-    /// <summary>
-    /// <c>true</c> sobe um contêiner Postgres só desta classe, como antes da F2. É a exceção, por tipo, para as classes
-    /// que a change api-postgres-compartilhado (#354, D6) deixa fora do servidor compartilhado: as <c>[MCP]</c>
-    /// anteriores ao aviso da #340, pela <see cref="OwnContainerApiFactoryFixture"/>. O padrão é o banco próprio da
-    /// classe no servidor compartilhado do processo (<see cref="ApiSharedPostgres"/>; convenção 5 do 01).
-    /// </summary>
-    protected virtual bool UsesOwnContainer => false;
-
-    private PostgreSqlContainer? _postgres;
+    // O banco próprio da classe no servidor compartilhado do processo (ApiSharedPostgres; convenção 5 do 01). Sem
+    // exceção por contêiner próprio desde a change api-mcp-postgres-compartilhado (#378).
     private SharedDatabase? _database;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -161,7 +153,6 @@ public class ApiFactoryFixture : WebApplicationFactory<Program>, IAsyncLifetime
     public string PostgresConnectionString =>
         SharedDatabaseConnectionString
         ?? _database?.ConnectionString
-        ?? _postgres?.GetConnectionString()
         ?? throw new InvalidOperationException("o banco da classe ainda não foi criado (InitializeAsync)");
 
     /// <summary>
@@ -175,23 +166,11 @@ public class ApiFactoryFixture : WebApplicationFactory<Program>, IAsyncLifetime
     {
         if (SharedDatabaseConnectionString is null)
         {
-            if (UsesOwnContainer)
-            {
-                _postgres = new PostgreSqlBuilder(ApiSharedPostgres.Image)
-                    .WithDatabase("buteco_agents_test")
-                    .WithUsername("buteco")
-                    .WithPassword("buteco_test_password")
-                    .Build();
-                await _postgres.StartAsync();
-            }
-            else
-            {
-                // Banco do template, já migrado, quando a fixture migra; vazio do template1 quando não migra (o gate do
-                // anel antes da migração). O MigrateAsync abaixo continua: com o template ele não aplica nada.
-                _database = MigratesOnInitialize
-                    ? await ApiSharedPostgres.Server.CreateFromTemplateAsync()
-                    : await ApiSharedPostgres.Server.CreateEmptyAsync();
-            }
+            // Banco do template, já migrado, quando a fixture migra; vazio do template1 quando não migra (o gate do
+            // anel antes da migração). O MigrateAsync abaixo continua: com o template ele não aplica nada.
+            _database = MigratesOnInitialize
+                ? await ApiSharedPostgres.Server.CreateFromTemplateAsync()
+                : await ApiSharedPostgres.Server.CreateEmptyAsync();
         }
 
         if (MigratesOnInitialize)
@@ -249,12 +228,6 @@ public class ApiFactoryFixture : WebApplicationFactory<Program>, IAsyncLifetime
 
         if (SharedDatabaseConnectionString is not null)
         {
-            return;
-        }
-
-        if (_postgres is not null)
-        {
-            await _postgres.DisposeAsync();
             return;
         }
 

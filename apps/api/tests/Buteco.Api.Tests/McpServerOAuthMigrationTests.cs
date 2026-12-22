@@ -14,8 +14,8 @@ namespace Buteco.Api.Tests;
 /// anuláveis, sem backfill, e a linha antiga é lida com o mesmo tipo, a mesma credencial e as seis
 /// nulas.
 /// </summary>
-[Collection(MigrationPostgresCollection.Name)]
-public class McpServerOAuthMigrationTests(MigrationPostgresFixture postgres)
+[Collection(SharedMigrationCollection.Name)]
+public class McpServerOAuthMigrationTests(SharedMigrationDatabases postgres)
 {
     private const string PreviousMigrationId = "20261119211338_AddLlmEnabledModels";
 

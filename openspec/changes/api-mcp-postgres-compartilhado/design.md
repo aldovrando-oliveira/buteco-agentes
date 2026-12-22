@@ -151,6 +151,7 @@ o `VersionSpyHandler.Forwarder` como handler adicional; e o que o `McpConnection
 |---|---|
 | a rota `POST /mcp-servers/test`, a autorização e o JSON da requisição e da resposta | `McpConnectionTestEndpointsTests` (`TestUnsavedConfig_*`, `:18` a `:99`) e a `RoleMatrixTests`, no host |
 | o `TestUnsavedMcpServerConnectionCommandHandler`, que só monta o `OutboundAuthConfiguration.From` e repassa | as mesmas `TestUnsavedConfig_*` |
+| a limpeza da Url (`McpUrlRules.TrimEdges`) e a validação de forma (`ValidateTestShape`) da rota, antes do handler | `TestUnsavedConfig_WithoutUrl_ReturnsValidationProblem` (`McpConnectionTestEndpointsTests.cs:90`), a `McpServerUrlFormatTests` e a `McpOAuthValidationTests` |
 | o `DestinationBlocked` serializado pela rota | o `:61` da própria classe (pela rota `/tools`) e a `McpServerOAuthDestinationTests` (`TokenEndpointBlocked`) |
 | o `Program.cs` chamando a função | todo caso que passa pelo host com o cliente real: o `:61`, a `McpServerOAuthDestinationTests` e a `HttpToolTokenDestinationTests` (MD, sem trocar o handler primário) |
 
@@ -168,7 +169,7 @@ fixture anterior):
 | Id | Classe | Defeito (na função extraída) | Caso que deve reprovar |
 |---|---|---|---|
 | g1 | `McpServerDestinationTests` | o handler primário sem a guarda (`new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false }` no lugar do `GuardedConnect.CreateHandler`) | `NameResolvingToAlwaysBlockedAddress_IsDestinationBlocked` e `RegisteredPrimaryHandler_HasTheGuard_NoProxy_AndNoRedirect` |
-| g2 | `McpServerRestrictedDestinationTests` | as opções lidas de `new DestinationPolicyOptions()` em vez de `Mcp:Destinations` | `Loopback_WithTheOptionOff_…` ou `PrivateNetwork_WithTheOptionOff_…`, a conferir contra o padrão da lib no apply |
+| g2 | `McpServerRestrictedDestinationTests` | as opções lidas da seção `Mcp:Destination` (que não existe) em vez de `Mcp:Destinations`: valem os padrões da lib, `AllowLoopback = false` e `AllowPrivateNetwork = true` | `PrivateNetwork_WithTheOptionOff_IsDestinationBlocked` (o loopback continua recusado pelo padrão, então o outro caso não discrimina) |
 
 
 ### D5. Varredura do servidor
@@ -238,3 +239,65 @@ Nada em `libs/`.
 ## Migration Plan
 
 Só testes e a função extraída. Reverter é reverter o commit.
+
+## O que o apply mudou
+
+Apply de 22/12/2026, sobre `c63e804` (= `origin/main` `ea08cc8` + a proposta).
+
+- **A função extraída** (D3): `McpServers/Connectivity/McpConnectionTesterHttpClient.cs`, com as linhas
+  `Program.cs:135-144` (o comentário e o registro) movidas sem mudança de opção, handler, nome ou ordem; o `Program.cs`
+  a chama no mesmo ponto. O lambda do handler primário continua com o parâmetro `services`, como estava no
+  `Program.cs`, sombreando o parâmetro da função, para as linhas serem as mesmas. O diff vai ao dono antes do sync
+  (tarefa 7.0).
+- **A `McpRestrictedDestinationFixture` saiu** (tarefa 3.4): sem a classe restrita no host, ela só fornecia as duas
+  sobrescritas, que foram para a própria `McpServerRestrictedDestinationTests`. O `DestinationOverrides` virtual da
+  `McpDestinationFixture` ficou, sem derivada.
+- **A composição sem host** é a `McpDestinationComposition`, no mesmo arquivo das duas classes: a função, o
+  `appsettings.json` + `appsettings.Development.json` do `src`, o DNS falso, o `VersionSpyHandler.Forwarder`, o
+  `OAuthTokenClient`, o `TimeProvider.System` e o logging, num `ServiceProvider` com `ValidateOnBuild`. Uma por caso
+  (o xUnit cria uma instância da classe por caso), descartada no `Dispose`.
+- **Quatro comentários XML** de classes de migração citavam por `cref` a `MigrationPostgresCollection`, que saiu;
+  passaram a citar a `SharedMigrationCollection`, onde essas classes já estavam desde a F2. Só comentário.
+- **Premissa falsa, só de documento:** a contagem do inventário dizia 27 classes `[MCP]` com contêiner no api (A 7) e
+  83 com contêiner; a tabela tem 28 (A 8) e 84, porque a `HttpToolOperationCountTests`, da #347, entrou na tabela e não
+  na contagem. Corrigido no inventário. Também a `HttpToolCrossAppCompatibilityTests`, de `tests/`, ainda tinha a marca
+  `[MCP]`, já no banco vazio do servidor compartilhado do `rt-crossapp` desde a F3; a marca saiu, sem código.
+
+**Guardas** (`scripts/medicao/guarda.py`, tabela em `rascunhos/guardas.json`, saídas em
+`~/.cache/buteco-agents/api-mcp-postgres-compartilhado/guardas/`):
+
+| Id | Defeito | Com o defeito | Revertido | Resultado |
+|---|---|---|---|---|
+| g1 | o handler primário sem a guarda (`new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false }`) | 3/3 válidas, os dois casos nomeados reprovando (7 de 11 reprovados: também `MappedIpv6Literal_…`, `MixedResolution_…` e o `:61`, que passa pelo `Program.cs`); uma rodada descartada com CPU 93 e refeita | 3/3 verdes | **PROVADO** |
+| g2 | a seção `Mcp:Destination` no lugar de `Mcp:Destinations` | 3/3 válidas, `PrivateNetwork_WithTheOptionOff_IsDestinationBlocked` reprovando | 3/3 verdes | **PROVADO** |
+
+As 12 rodadas que contaram tiveram CPU 100 do início ao fim. O arquivo foi restaurado com o sha256 conferido
+(`f060ff28…`) nos dois. A 4.3 não se aplica.
+
+**O fechamento** (saídas em `~/.cache/buteco-agents/api-mcp-postgres-compartilhado/`):
+
+| Rodada | Código | Contagem | Contêineres (`podman events`) | CPU mín. |
+|---|---|---|---|---|
+| baseline do api (`ea08cc8`) | 0, `APROVADA` | 2646 / 2646, 0 ignorados | 25 Postgres, 1 RabbitMQ | 34 |
+| filtro das classes mexidas (antes dos guardas) | 0 | 514 / 514 | 1 Postgres | 79 |
+| fechamento do api | 0, `APROVADA` | 2645 / 2645, 0 ignorados | **1 Postgres, 1 RabbitMQ** | 37 |
+| `rt-connectors` | 0, `APROVADA` | 15 / 15 | 1 Postgres | 100 |
+| `rt-crossapp` | 0, `APROVADA` | 27 / 27 | 1 Postgres | 100 |
+| `rt-inbox` | 0, `APROVADA` | 16 / 16 | 6 pgvector, 6 postgres:18, 6 RabbitMQ | 100 |
+| `scripts` | **6, `REPROVADA (válida)`** | 89 / 90 | — | 100 |
+
+- **`compare-trx`** contra a baseline: um caso sem par, o declarado na D6
+  (`OwnContainerApiFactoryFixtureTests.AnOwnContainerFixture_CreatesNoDatabaseOnTheSharedServer_AndPointsElsewhere`);
+  nenhum caso novo.
+- **O seletor** (`scripts/selecionar-testes.py --passos` sobre os caminhos da branch): `check-docs`, `scripts-testes`,
+  `Buteco.Api.Tests`, `ApiConnectorsRoundTrip.Tests`, `CrossAppTaskStoreCompatibility.Tests` e
+  `InboxOrchestratorRoundTrip.Tests`.
+- **A reprovação do `scripts` não é da change**, que não toca em `scripts/`. O caso é
+  `test_medicao.EmParalelo.test_chamar_ssh_que_nao_responde` (`scripts/tests/test_medicao.py:900`, a asserção de que o
+  `podman` falso e o filho deixaram o PID antes de o prazo de 3 s os matar), da change tempo-limite-chamadas-vm (#393).
+  Discriminação, alternada, CPU 100 em todas: no worktree da change, 3/3 verdes; no worktree de baseline (`ea08cc8`,
+  sem a change), 1 reprovação no mesmo caso e 2 verdes. **É intermitente na `main`.** Fica para o dono decidir o
+  registro (issue nova ou item em aberto no `02`).
+- **Varredura do servidor** no fechamento: nenhuma ação fora do próprio banco, e nenhum `PostgreSqlBuilder` no projeto
+  de teste do api (cenário "Nenhum construtor de contêiner Postgres no projeto de teste do api").
+

@@ -13,7 +13,7 @@ namespace Buteco.Api.Tests;
 /// <c>Manual</c>, e nada mais muda nelas nem nos documentos.
 ///
 /// <para>
-/// Classe nova na <see cref="MigrationPostgresCollection"/>, sem contêiner próprio
+/// Classe nova na <see cref="SharedMigrationCollection"/>, sem contêiner próprio
 /// (D12, autorizada pelo mantenedor em 03/10/2026). Cada teste cria o próprio banco.
 /// </para>
 /// </summary>

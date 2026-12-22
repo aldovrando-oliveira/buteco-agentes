@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Testcontainers.PostgreSql;
+using Buteco.Tests.Shared;
 
 namespace Buteco.Api.Tests.Support;
 
@@ -21,11 +21,9 @@ namespace Buteco.Api.Tests.Support;
 /// </summary>
 public sealed class HttpToolTestFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("pgvector/pgvector:pg18")
-        .WithDatabase("buteco_agents_http_tool_test")
-        .WithUsername("buteco")
-        .WithPassword("buteco_test_password")
-        .Build();
+    // O banco da classe, copiado do template no servidor compartilhado (change api-mcp-postgres-compartilhado, #378, D2):
+    // só o banco mudou; a configuração do host e os falsos são os de antes.
+    private SharedDatabase? _database;
 
     public FakeOAuthTokenEndpointHandler TokenEndpoint { get; } = new();
 
@@ -46,7 +44,7 @@ public sealed class HttpToolTestFixture : WebApplicationFactory<Program>, IAsync
                 services.Remove(dbContextDescriptor);
             }
 
-            services.AddDbContext<AppDbContext>(options => options.UseButecoAgentsNpgsql(_postgres.GetConnectionString()));
+            services.AddDbContext<AppDbContext>(options => options.UseButecoAgentsNpgsql(_database!.ConnectionString));
 
             services.AddHttpClient(HttpToolTokenTester.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => TokenEndpoint);
             services.AddHttpClient(McpOAuthTokenCaller.HttpClientName).ConfigurePrimaryHttpMessageHandler(() => McpTokenEndpoint);
@@ -61,7 +59,7 @@ public sealed class HttpToolTestFixture : WebApplicationFactory<Program>, IAsync
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        await _postgres.StartAsync();
+        _database = await ApiSharedPostgres.Server.CreateFromTemplateAsync();
 
         using var scope = Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
@@ -70,6 +68,12 @@ public sealed class HttpToolTestFixture : WebApplicationFactory<Program>, IAsync
 
     async Task IAsyncLifetime.DisposeAsync()
     {
-        await _postgres.DisposeAsync();
+        // O host antes do banco, como na ApiFactoryFixture: os serviços de fundo param de usar o pool, e só então o banco
+        // é apagado.
+        await DisposeAsync();
+        if (_database is not null)
+        {
+            await _database.DisposeAsync();
+        }
     }
 }

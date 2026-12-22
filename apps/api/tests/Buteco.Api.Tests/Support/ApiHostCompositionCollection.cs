@@ -11,7 +11,8 @@ namespace Buteco.Api.Tests.Support;
 /// <c>EndpointDataSource</c>). Desde a api-logica-pura-fora-do-conteiner (#385, D2), com o mesmo critério:
 /// <c>CorsTests</c> (o header), <c>HealthCheckTests</c> (o <c>/health</c>, sem check de banco),
 /// <c>NginxNavigationEndpointsWithoutProviderTests</c> (as opções do cliente OIDC e o <c>nginx.conf</c>) e
-/// <c>ServiceTokenDelegatingHandlerTests</c> (do host, só o anel de chaves).
+/// <c>ServiceTokenDelegatingHandlerTests</c> (do host, só o anel de chaves). Desde a api-mcp-postgres-compartilhado
+/// (#378, D2): <c>HttpClientHeaderRedactionTests</c> (as opções de log dos clientes nomeados).
 /// </para>
 /// </summary>
 [CollectionDefinition(Name)]

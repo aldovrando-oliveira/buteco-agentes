@@ -13,7 +13,7 @@ namespace Buteco.Api.Tests;
 /// de testes que as outras cinco têm aqui não existe.
 ///
 /// <para>
-/// <b>Contêiner da <see cref="MigrationPostgresCollection"/></b>, dividido com
+/// <b>Contêiner da <see cref="SharedMigrationCollection"/></b>, dividido com
 /// <c>KnowledgeDocumentEventsMigrationTests</c>, e um banco próprio por teste
 /// (design.md da change historico-documentos-base, D12). Até essa change a classe
 /// construía o próprio contêiner no <c>IAsyncLifetime</c> — e, como o xUnit cria
