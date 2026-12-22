@@ -25,6 +25,16 @@ o versionamento segue
 
 ### Changed
 
+- **As classes `[MCP]` do `apps/api` no servidor Postgres compartilhado** (#378). Só testes, com uma mudança de
+  produção só de lugar.
+  - **A suíte do `apps/api` sobe 1 Postgres**, e não 25. As fixtures das Ferramentas e do MCP trocam o contêiner
+    próprio pelo banco do template. As 2 classes de migração vão para o banco vazio do servidor compartilhado.
+  - **Sem host nem banco:** a `McpServerRestrictedDestinationTests` e 8 métodos da `McpServerDestinationTests` compõem
+    o testador de conexão MCP pelo registro real. O registro do cliente saiu do `Program.cs` para
+    `McpConnectionTesterHttpClient.Add`, sem mudança de comportamento.
+  - **Saem:** a fixture de contêiner próprio do api, a da coleção de migração com contêiner próprio e o teste de apoio
+    da exceção.
+  - **O inventário de testes** fica sem nenhuma classe `[MCP]`.
 - **A trilha da #352 fechada: todos os testes do repositório passam, sem erro e sem ignorado** (#389, F4d da #357;
   fecha a #357 e a #381). Só registro, sem mudança de código nem de teste.
   - **A rodada completa** das 12 suítes (.NET, `apps/frontend` e `scripts/`) em `41d2b1e`: todas com código 0 e zero

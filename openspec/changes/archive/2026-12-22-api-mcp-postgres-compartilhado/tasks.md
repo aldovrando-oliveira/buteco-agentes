@@ -2,7 +2,7 @@
 
 - **Saídas:** `~/.cache/buteco-agents/api-mcp-postgres-compartilhado/`, com a baseline, as varreduras, os guardas e o
   fechamento.
-- **Rascunhos** (fora do git): `openspec/changes/api-mcp-postgres-compartilhado/rascunhos/`, com a tabela JSON dos
+- **Rascunhos** (fora do git): `openspec/changes/archive/2026-12-22-api-mcp-postgres-compartilhado/rascunhos/`, com a tabela JSON dos
   guardas.
 - **Máquina:** o Mac, com a VM do Podman. As rodadas passam pelo lock do `scripts/medicao/suite.sh` (ou pelo
   `rodada.sh`, que o chama), uma de cada vez. Nenhum `dotnet test` direto. **Nada é editado, nem sync/archive, num
@@ -101,9 +101,14 @@
 
 ## 7. Registro e archive (repo)
 
-- [ ] 7.0 (repo) O diff completo do `Program.cs` e do `McpConnectionTesterHttpClient.cs` vai ao dono antes do sync e do
+- [x] 7.0 (repo) O diff completo do `Program.cs` e do `McpConnectionTesterHttpClient.cs` vai ao dono antes do sync e do
   archive, para conferir que é só mudança de lugar.
+  - **Feito (22/12/2026):** o dono conferiu linha a linha e aprovou o apply (`5f79f04`). O intermitente do `scripts`
+    virou a #406.
 - [x] 7.1 Design, "O que o apply mudou": a saída da D3, os guardas, os contêineres da rodada, a varredura e qualquer
   premissa falsa.
-- [ ] 7.2 `02-HISTORICO_E_STATUS.md` e `CHANGELOG.md`, **antes** do archive.
-- [ ] 7.3 `/opsx:archive` com sync da `test-infrastructure`, e só então o push e o PR, com `Closes #378`.
+- [x] 7.2 `02-HISTORICO_E_STATUS.md` e `CHANGELOG.md`, **antes** do archive.
+- [x] 7.3 `/opsx:archive` com sync da `test-infrastructure`, e só então o push e o PR, com `Closes #378`.
+  - **Feito (22/12/2026):** sync da `test-infrastructure` (sai o cenário da exceção; entram "Nenhuma classe do apps/api
+    sobe Postgres próprio" e "Registro de produção composto sem host pela mesma função"); arquivada em
+    `openspec/changes/archive/2026-12-22-api-mcp-postgres-compartilhado/`.
