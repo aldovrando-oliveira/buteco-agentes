@@ -15,8 +15,8 @@ namespace Buteco.Api.Tests;
 /// anulável, sem backfill, então a linha antiga continua lida com o mesmo tipo,
 /// a mesma credencial e <c>AuthHeaderName</c> nulo.
 /// </summary>
-[Collection(MigrationPostgresCollection.Name)]
-public class McpServerAuthHeaderNameMigrationTests(MigrationPostgresFixture postgres)
+[Collection(SharedMigrationCollection.Name)]
+public class McpServerAuthHeaderNameMigrationTests(SharedMigrationDatabases postgres)
 {
     private const string PreviousMigrationId = "20261004020943_AddKnowledgeIndexingRequests";
 

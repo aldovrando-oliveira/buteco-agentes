@@ -6,7 +6,7 @@ namespace Buteco.Api.Tests.Support;
 
 /// <summary>
 /// Os bancos vazios das classes de teste de migração, no servidor compartilhado do processo (change
-/// api-postgres-compartilhado, #354, D4). O mesmo contrato da <see cref="MigrationPostgresFixture"/>:
+/// api-postgres-compartilhado, #354, D4). O mesmo contrato da antiga fixture de migração com contêiner próprio:
 /// <see cref="CreateDatabaseAsync"/> devolve a connection string de um banco vazio, de nome único, e cada teste decide
 /// até onde migrar. A diferença é o contêiner: em vez de um só desta coleção, o do servidor compartilhado, e os bancos
 /// que ela criou são apagados no fim da coleção.

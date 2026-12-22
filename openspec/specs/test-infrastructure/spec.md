@@ -181,10 +181,6 @@ O código do servidor Postgres compartilhado pelas suítes .NET SHALL morar num 
 - **WHEN** o arquivo do servidor compartilhado não existe no caminho que o seletor conhece
 - **THEN** o seletor falha nomeando o arquivo, em vez de seguir sem o passo
 
-#### Scenario: Classe deixada fora do reuso não alcança o servidor compartilhado
-- **WHEN** uma classe usa a fixture de contêiner próprio que a change mantém para as classes fora da fatia
-- **THEN** o banco dela fica num contêiner que só essa fixture sobe, e nenhum banco é criado para ela no servidor compartilhado
-
 ### Requirement: Servidor compartilhado órfão é removido no início do processo seguinte
 O servidor Postgres compartilhado SHALL subir com rótulos que identificam o processo dono: o PID, o instante de início do processo e a máquina. Antes de subir o próprio servidor, o processo de teste SHALL remover os contêineres com o rótulo do servidor compartilhado cujo dono, na mesma máquina, não é mais um processo vivo com aquele PID e com o instante de início dentro de uma tolerância declarada na change (±1 s, porque duas leituras do instante do mesmo processo podem diferir). Contêiner com dono vivo, de outra máquina, ou sem os rótulos do dono SHALL ficar, e o processo SHALL registrar no log de teste quantos achou e quantos removeu. A correção SHALL valer qualquer que seja o jeito como o processo anterior terminou, sem depender do descarte no fim do processo.
 
@@ -433,3 +429,33 @@ poder consumi-la antes. Isso vale sem depender de tempo nem de a CPU estar livre
 #### Scenario: O guarda da consulta de candidatos
 - **WHEN** a varredura perde o `catch` da consulta de candidatos
 - **THEN** o caso reprova em 3 de 3 rodadas pelo `scripts/medicao/guarda.py`, e revertido aprova em 3 de 3
+
+### Requirement: Nenhuma classe do apps/api sobe Postgres próprio
+Toda classe de teste do `apps/api` que usa Postgres SHALL usar o servidor compartilhado do processo: banco do template quando a fixture migra no início, banco vazio quando a classe afirma migração ou o estado anterior a ela. Nenhuma fixture do `apps/api` SHALL subir um contêiner Postgres próprio, e nenhuma SHALL ter opção para isso. Uma fixture que troca o contêiner próprio pelo servidor compartilhado SHALL mudar só o banco, mantendo a configuração do host e os servidores falsos de HTTP que já tinha.
+
+#### Scenario: Uma rodada do api sobe um Postgres só
+- **WHEN** a suíte do `apps/api` roda inteira pelo `scripts/medicao/suite.sh`
+- **THEN** os `podman events` da rodada registram um único contêiner Postgres, o do servidor compartilhado
+
+#### Scenario: Classe de migração parte do banco vazio no servidor compartilhado
+- **WHEN** uma classe de teste de migração do `apps/api` pede o banco
+- **THEN** recebe um banco vazio do servidor compartilhado pela `SharedMigrationCollection`, sem a tabela `__EFMigrationsHistory`
+
+#### Scenario: A fixture troca só o banco
+- **WHEN** uma fixture com servidor falso de MCP, de token ou DNS falso passa do contêiner próprio ao banco do template
+- **THEN** a configuração do host e os servidores falsos continuam os mesmos, e os casos das classes dela mantêm os nomes da baseline
+
+#### Scenario: Nenhum construtor de contêiner Postgres no projeto de teste do api
+- **WHEN** os arquivos do `apps/api/tests/` são varridos por `PostgreSqlBuilder`
+- **THEN** nenhum arquivo do projeto o usa, e o único contêiner Postgres que a suíte sobe vem do arquivo do servidor compartilhado de `tests/Shared/`
+
+### Requirement: Registro de produção composto sem host pela mesma função
+Uma classe de teste que sai do host e afirma o registro de produção de um serviço ou de um cliente HTTP nomeado (handler primário, opções, guarda de destino) SHALL compor esse registro chamando a mesma função que o `Program.cs` chama, nunca uma cópia dele. Quando o registro está inline no `Program.cs`, ele MAY ir para uma função estática que o `Program.cs` chama no mesmo ponto e na mesma ordem, desde que só mude de lugar: as mesmas opções, os mesmos handlers, o mesmo nome e a mesma ordem. Essa função não é porta: não cria interface, tipo abstrato nem implementação alternativa, e o teste só troca o que o registro já recebia de fora (por exemplo o `DestinationResolver`).
+
+#### Scenario: A classe sem host vê o registro do Program.cs
+- **WHEN** uma classe sem host afirma o handler primário do cliente nomeado do `McpConnectionTester`
+- **THEN** ela compõe o `ServiceCollection` pela `McpConnectionTesterHttpClient.Add`, a mesma chamada do `Program.cs`, e um defeito reintroduzido nessa função a faz reprovar
+
+#### Scenario: A extração só muda o código de lugar
+- **WHEN** um registro inline do `Program.cs` vai para uma função
+- **THEN** o `Program.cs` chama a função no ponto em que o registro estava, e o diff mostra as mesmas linhas, com as mesmas opções, handlers e nome, dentro da função

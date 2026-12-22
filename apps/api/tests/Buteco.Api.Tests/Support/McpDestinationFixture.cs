@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Testcontainers.PostgreSql;
+using Buteco.Tests.Shared;
 
 namespace Buteco.Api.Tests.Support;
 
@@ -23,11 +23,9 @@ namespace Buteco.Api.Tests.Support;
 /// </summary>
 public class McpDestinationFixture : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("pgvector/pgvector:pg18")
-        .WithDatabase("buteco_agents_mcp_destination_test")
-        .WithUsername("buteco")
-        .WithPassword("buteco_test_password")
-        .Build();
+    // O banco da classe, copiado do template no servidor compartilhado (change api-mcp-postgres-compartilhado, #378, D2):
+    // só o banco mudou; a configuração do host e os falsos são os de antes.
+    private SharedDatabase? _database;
 
     public ConcurrentDictionary<string, string[]> Dns { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -52,7 +50,7 @@ public class McpDestinationFixture : WebApplicationFactory<Program>, IAsyncLifet
                 services.Remove(dbContextDescriptor);
             }
 
-            services.AddDbContext<AppDbContext>(options => options.UseButecoAgentsNpgsql(_postgres.GetConnectionString()));
+            services.AddDbContext<AppDbContext>(options => options.UseButecoAgentsNpgsql(_database!.ConnectionString));
 
             services.AddSingleton<DestinationResolver>((host, cancellationToken) =>
                 Dns.TryGetValue(host, out var addresses)
@@ -76,7 +74,7 @@ public class McpDestinationFixture : WebApplicationFactory<Program>, IAsyncLifet
 
     async Task IAsyncLifetime.InitializeAsync()
     {
-        await _postgres.StartAsync();
+        _database = await ApiSharedPostgres.Server.CreateFromTemplateAsync();
 
         using var scope = Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -87,18 +85,14 @@ public class McpDestinationFixture : WebApplicationFactory<Program>, IAsyncLifet
 
     async Task IAsyncLifetime.DisposeAsync()
     {
-        await _postgres.DisposeAsync();
+        // O host antes do banco, como na ApiFactoryFixture: os serviços de fundo param de usar o pool, e só então o banco
+        // é apagado.
+        await DisposeAsync();
+        if (_database is not null)
+        {
+            await _database.DisposeAsync();
+        }
     }
-}
-
-/// <summary>As duas opções desligadas: loopback e rede privada recusados (D10).</summary>
-public sealed class McpRestrictedDestinationFixture : McpDestinationFixture
-{
-    protected override IReadOnlyDictionary<string, string?> DestinationOverrides => new Dictionary<string, string?>
-    {
-        ["Mcp:Destinations:AllowLoopback"] = "false",
-        ["Mcp:Destinations:AllowPrivateNetwork"] = "false",
-    };
 }
 
 /// <summary>Registra a versão e a política de cada requisição que chega ao handler primário.</summary>

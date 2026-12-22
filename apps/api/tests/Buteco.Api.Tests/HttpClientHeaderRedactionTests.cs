@@ -23,8 +23,14 @@ namespace Buteco.Api.Tests;
 /// client). É determinístico: não depende do nível de log do teste, que é o que
 /// um guarda por varredura de linhas de log exigiria.
 /// </para>
+///
+/// <para>
+/// No host compartilhado de composição desde a change api-mcp-postgres-compartilhado (#378, D2): os casos leem só a
+/// composição do host, e nenhum afirma, lê para decidir ou grava estado de banco.
+/// </para>
 /// </summary>
-public class HttpClientHeaderRedactionTests(OwnContainerApiFactoryFixture factory) : IClassFixture<OwnContainerApiFactoryFixture>
+[Collection(ApiHostCompositionCollection.Name)]
+public class HttpClientHeaderRedactionTests(ApiFactoryFixture factory)
 {
     [Theory]
     [InlineData("X-API-TOKEN")]

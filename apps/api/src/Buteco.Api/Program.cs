@@ -132,16 +132,10 @@ builder.Services.AddSingleton<IHttpToolCredentialCipher, AesGcmHttpToolCredentia
 builder.Services.AddKeyedSingleton<IKnowledgeSourceExtractor, MarkdownSourceExtractor>(KnowledgeSourceTypes.Markdown);
 builder.Services.AddScoped<KnowledgeContentProcessor>();
 builder.Services.ValidateKnowledgeExtractorRegistrations();
-// Política de destino das conexões a servidores MCP (design.md da change
-// mcp-destino-das-requisicoes, D2, D6, D7 e D10): a guarda no ConnectCallback, sem proxy
-// do ambiente e sem seguir redirect. As opções vêm de Mcp:Destinations (AllowLoopback só
-// no appsettings.Development.json). Um DestinationResolver registrado (só em teste)
-// substitui o DNS.
-builder.Services.Configure<DestinationPolicyOptions>(builder.Configuration.GetSection("Mcp:Destinations"));
-builder.Services.AddHttpClient(McpConnectionTester.HttpClientName)
-    .ConfigurePrimaryHttpMessageHandler(services => GuardedConnect.CreateHandler(
-        services.GetRequiredService<IOptions<DestinationPolicyOptions>>().Value,
-        services.GetService<DestinationResolver>()));
+// Política de destino das conexões a servidores MCP e o cliente nomeado do McpConnectionTester:
+// o registro, numa função para o teste sem host exercitar ESTE registro (change
+// api-mcp-postgres-compartilhado, #378, D3).
+McpConnectionTesterHttpClient.Add(builder.Services, builder.Configuration);
 // O pedido de token do tipo OAuthClientCredentials (change mcp-autenticacao-oauth-client-credentials,
 // D8): client próprio, com a mesma guarda de destino e as mesmas opções, sem proxy e sem seguir
 // redirect (um 307 reenviaria o secret do corpo). ConnectTimeout de 5 s, e o prazo TOTAL de 5 s é

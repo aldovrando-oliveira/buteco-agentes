@@ -10,8 +10,10 @@ convenção 5 do `01-ARQUITETURA_E_CONVENCOES.md` (resumida em [development.md](
 
 **É documento vivo.** Cada fatia da #352 (F1 #353, F2 #354, F5 #355, F3 #356, F4 #357) atualiza aqui o destino das
 classes que muda. Uma classe nova com contêiner entra aqui pela asserção dela, na change que a cria. As marcas são
-`[vazio]` (fora do template: banco vazio), `[conc]` (concorrência provada contra o defeito quando a fixture muda) e
-`[MCP]` (fora das fatias até a frente das Ferramentas fechar).
+`[vazio]` (fora do template: banco vazio) e `[conc]` (concorrência provada contra o defeito quando a fixture muda).
+A marca `[MCP]` (fora das fatias até a frente das Ferramentas fechar) saiu: a frente fechou com a #349 (PR #377,
+11/12/2026), e a marca deixou o `apps/workers` na F5 (#355, 14/12/2026) e o `apps/api` na #378
+(`api-mcp-postgres-compartilhado`, 22/12/2026). As menções a ela abaixo são registro do que valia antes.
 
 Nasceu na change `suites-dotnet-mais-leves` (#352). O design dela, com as decisões D1 a D14 citadas abaixo como
 "design", fica em `openspec/changes/archive/` depois do archive. A leitura que segue é a de 06/12/2026, conferida contra
@@ -45,6 +47,10 @@ A `main` trouxe a #167 e a #341 depois da leitura. O que mudou aqui:
 
   As outras `[MCP]` só passaram a usar tipos renomeados (como `OutboundAuthType`) e continuam testando comportamento
   MCP.
+- **Pendência fechada.** As duas do workers foram classificadas na F5 (#355). As três do api, pela #378 (22/12/2026), pelo
+  código de hoje: `McpOAuthTokenClientTests` é **U** (o `OAuthTokenClient`, sem contêiner); `McpOAuthValidationTests` e
+  `McpAuthHeaderValidationTests` são **B** (as `OAuthClientCredentialsRules` e as `OutboundAuthHeaderRules`, pela rota
+  `POST /mcp-servers`, com o banco só guardando o cadastro). Os nomes `Mcp*` ficam; renomear é change própria.
 
 ## Conferência da #342 (`catalogo-de-ferramentas`, rebase sobre `0807ce8`)
 
@@ -169,11 +175,12 @@ passam a significar "banco do template no servidor compartilhado", e não mais "
 |---|---|---|
 | **Banco do template**, servidor compartilhado | todas as da `ApiFactoryFixture` e derivadas (LU, EA, MC, `UserBootstrap`, `FederatedLogin` e derivadas, as `Fixture` aninhadas, AHC), mais ADF, APR, `NoProvidersConfiguredFixture` e o Postgres da A2AF (o RabbitMQ dela fica). Inclui a `AgentHttpToolBindingTests`, `[MCP]` nova da #344, que segue o padrão, e a `IdentityTokenPruneQueryPlanTests`, que veio do contêiner próprio na F4b (#384). **Feito na F4a1 (#385, `api-logica-pura-fora-do-conteiner`, 17/12/2026):** a `AgentCardEndpointTests` saiu da A2AF para a AF (sem o RabbitMQ), e a `IdentityTokenLifetimesTests` e a `UserStatusConversionTests` saíram desta contagem (sem host nem banco) | 144 (146 antes da F4a1) |
 | **Banco vazio**, servidor compartilhado (`[vazio]`) | `IdentityKeyRingGateTests` e `AgentBeforeCurationMigrationTests` (`MigratesOnInitialize = false`); na coleção nova `SharedMigrationCollection`, sem pool: `AgentDescriptionAndSkills`, `AgentMcpServerAllowedTools`, `EmbeddingMetrics`, `ExecutionMetrics` e `LlmEnabledModels` (`*MigrationTests`, antes um contêiner por teste), e `KnowledgeBaseContentMode`, `KnowledgeDocumentEvents`, `KnowledgeIndexingRequests`, `RejectionMetrics`, `ExtendIdentityKeyRetention`, `IdentityIssuer` e `UserRole` (`*MigrationTests`), `IdentityTokenPruneConcurrencyTests` e `IdentityKeyRingConcurrencyTests` (antes na MPC) | 16 |
-| **`[MCP]` anteriores ao aviso da #340, no contêiner em que estavam** | 3 na `OwnContainerApiFactoryFixture` (`AgentMcpBindingEndpoints`, `McpServerEndpoints`, `HttpClientHeaderRedaction`, antes na AF); 2 na MPC, que ficou só com elas (`McpServerAuthHeaderNameMigration`, `McpServerOAuthMigration`); 14 na MCT; 4 na MD e derivada; 1 na `HttpToolTestFixture` | 24 |
+| **`[MCP]` anteriores ao aviso da #340, no contêiner em que estavam** | 3 na `OwnContainerApiFactoryFixture` (`AgentMcpBindingEndpoints`, `McpServerEndpoints`, `HttpClientHeaderRedaction`, antes na AF); 2 na MPC, que ficou só com elas (`McpServerAuthHeaderNameMigration`, `McpServerOAuthMigration`); 14 na MCT; 4 na MD e derivada; 1 na `HttpToolTestFixture`. **Feito na #378 (`api-mcp-postgres-compartilhado`, 22/12/2026):** MCT, MD e HTF trocaram só o contêiner pelo banco do template; `AgentMcpBindingEndpoints` e `McpServerEndpoints` na AF, `HttpClientHeaderRedaction` no AHC; as 2 de migração na `SharedMigrationCollection`; a `McpServerRestrictedDestination` e 8 métodos da `McpServerDestination` sem host nem banco. Saíram a `OwnContainerApiFactoryFixture`, a MPC, a `McpRestrictedDestinationFixture` e o teste de apoio `OwnContainerApiFactoryFixtureTests` | 0 (24 antes da #378) |
 
-- **Contêineres numa rodada da suíte:** 25 Postgres e 1 RabbitMQ (2 antes da F4a1: o da `AgentCardEndpointTests` saiu;
-  medido no fechamento da #385, 17/12/2026).
-  - Os 25 Postgres são o servidor compartilhado, as 23 `[MCP]` de contêiner próprio e o do teste de apoio
+- **Contêineres numa rodada da suíte:** **1 Postgres e 1 RabbitMQ** desde a #378 (medido no fechamento, 22/12/2026:
+  o servidor compartilhado e o broker da `A2ATaskLifecycleFixture`). Antes, 25 Postgres e 1 RabbitMQ (2 RabbitMQ antes
+  da F4a1: o da `AgentCardEndpointTests` saiu; medido no fechamento da #385, 17/12/2026, e de novo na baseline da #378).
+  - Os 25 Postgres eram o servidor compartilhado, as 23 `[MCP]` de contêiner próprio e o do teste de apoio
     `OwnContainerApiFactoryFixtureTests`.
   - Antes eram 190 Postgres, com a #344.
 - **`[conc]`:** 11 classes, as 10 de antes e a `AgentHttpToolBindingTests`, provadas com a fixture nova em 14
@@ -189,8 +196,8 @@ passam a significar "banco do template no servidor compartilhado", e não mais "
 - **Série do fechamento (08/12/2026):** ganho não demonstrado pela D10 (84,0 s nas medianas, faixas sobrepostas pela c1 com CPU mín. 30); nas rodadas com CPU mín. 60–62, −87,6 s, só como leitura, coerente com a POC da #352.
   - 25 Postgres e 2 RabbitMQ em cada rodada da change; nenhum Postgres de classe fora das `[MCP]`, do teste de apoio
     e do servidor.
-- **Classe nova** com `ApiFactoryFixture` vai para o banco do template sem fazer nada. Contêiner próprio é exceção por
-  tipo: `OwnContainerApiFactoryFixture`, só para as `[MCP]` anteriores ao aviso.
+- **Classe nova** com `ApiFactoryFixture` vai para o banco do template sem fazer nada. Desde a #378 não há exceção:
+  nenhuma fixture do `apps/api` sobe Postgres próprio (a `OwnContainerApiFactoryFixture` saiu).
 
 ## Leitura de 06/12/2026 (Etapa 2 da #352)
 
@@ -212,7 +219,7 @@ Legenda:
 - **D**: lógica pura presa a um host com contêiner. Sai para teste sem contêiner (ou host compartilhado sem banco próprio).
 - **U**: já não sobe contêiner. Listada para o total, não classificada.
 - **[MCP]**: código tocado pela frente das Ferramentas (#340–#349) e pela #167. Fora das fatias até a frente fechar
-  (design, D10).
+  (design, D10). **Saiu:** do `apps/workers` na F5 (#355) e do `apps/api` na #378 (22/12/2026).
 
 Totais (classes com contêiner): api 183 (A 62, B 105, D 16), workers 25 (A 12, B 12, C 1), inbox 26 (A 8, B 13, D 5),
 `tests/` 15 (A 15). Total 249: **A 97, B 130, C 1, D 21** (248 e B 129 na leitura de 06/12; +1 na conferência
@@ -239,7 +246,7 @@ Marcas novas nas linhas das tabelas:
 - **[conc]**: **A de concorrência** (`xmin`, token, índice único parcial com 23505 e detach, lock consultivo). A fatia que
   mudar a fixture dela reintroduz o defeito, vê reprovar e reverte (design, D5). São 18.
 
-Destino por fatia (classes `[MCP]` fora de todas até a frente fechar):
+Destino por fatia (as classes `[MCP]` ficaram fora de todas até a frente fechar; as do api foram na #378):
 
 | Fatia | O que muda | Classes |
 |---|---|---|
@@ -255,6 +262,7 @@ Destino por fatia (classes `[MCP]` fora de todas até a frente fechar):
 | F4a2 inbox e `tests/` (**feito**, `inbox-logica-pura-fora-do-conteiner`, #386, 18/12/2026) | D extraída | inbox, host real sobre um endereço que recusa conexão (`Support/NoDatabase`): `IssuerTokenSchemeSelection`, `IssuerTokenStartupValidation` (sem fixture; o caso de log sai do banco com prova); `FixtureIssuerKeysWait` pelas três fixtures com a opção `WithoutDatabase`. `tests/`: a `EnabledLlmModelsCrossAppCompatibility` sem `IAsyncLifetime`, com o caso do espelho na mesma classe (nome mantido) e o caso de banco criando o próprio. 5 cópias do template a menos no inbox e 1 banco vazio migrado a menos no `rt-crossapp`; 1 contêiner por suíte, antes e depois. 371/371 e 27/27 nos dois lados, nenhum caso sem par; guardas g1 a g4 provados, e os das `[conc]` das fixtures alteradas repetidos (c1, c3, c4 e c6 provados; c2 fraco também na baseline, como na F3) |
 | F4c2 api, workers e inbox (**feito**, `guardas-fracos-e-prazo-do-debounce`, #387, 18/12/2026) | guarda fraco com saída provada | sem mudança de infraestrutura nem de produção. `KnowledgeDocumentCatalog.TwoConcurrentSweeps_…`: sobreposição forçada pelo gancho `BeforePublish` do duplo. `TaskJobConsumer.StopAsync_WithTwoExecutionsInFlight_…`: host com `No Reset On Close=true`. `ContactSessionResolver`: caso novo `…_ContactCreatedBetweenReadAndInsert_KeepsThisCallsDisplayName`, para o detach do Contact (inbox 371 → 372). `DebounceSessionSerialization`: prazo em cada recepção, e o índice sem o filtro vira `TimeoutException` nomeada. Guardas g-a a g-d provados, 3/3 e 3/3 |
 | F5 workers (**feito**, `workers-postgres-compartilhado`, #355, 14/12/2026; arquivada em `openspec/changes/archive/2026-12-14-workers-postgres-compartilhado/`) | servidor compartilhado, banco do template por classe, fixture de `tests/Shared/` (design D13 da #352) | as 29 com contêiner: 20 só com Postgres (`WorkerPostgresFixture`) e 9 com RabbitMQ próprio (`WorkerInfrastructureFixture`), as `[MCP]` incluídas (decisão do dono, a frente fechou com a #349); nenhuma em contêiner próprio |
+| #378 api (**feito**, `api-mcp-postgres-compartilhado`, 22/12/2026) | as `[MCP]` do api, pela asserção | banco do template: as 14 da MCT, as 2 da MD que ficam com host, a da HTF, 2 da OCAFF; AHC: `HttpClientHeaderRedaction`; banco vazio na `SharedMigrationCollection`: as 2 de migração; sem host nem banco (D, pelo registro do `Program.cs` numa função, só mudado de lugar): `McpServerRestrictedDestination` e 8 métodos da `McpServerDestination`. Postgres por rodada do api: 25 → 1. Guardas g1 (o handler sem a guarda) e g2 (a seção errada das opções) PROVADOS, 3/3 e 3/3 com CPU 100 |
 | fica | sem mudança | `rt-inbox` (6); D que pedem porta (`Federated*` ×3, `DebounceMessageInstant`) ou já estão no host compartilhado (`NginxRouteCoverage` ×2, `RouteDeclarationValidation`); `NginxNavigationEndpoints` |
 
 **Eixo do RabbitMQ no `apps/workers`** (o que decide o ganho da F1; a categoria da classe é pelo Postgres). "Subida na
@@ -290,7 +298,7 @@ são 9 usuárias da `WorkerInfrastructureFixture`; a F5 (#355) manteve o broker 
 
 Leitura só (nada rodado). Caminhos relativos a `apps/api/tests/Buteco.Api.Tests/`.
 
-Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem RabbitMQ, publisher de indexação fake); **LU** = `LocalUsersFixture : AF`; **EA** = `ExternalApplicationsFixture : LU` (FakeTaskJobPublisher, `ArmedCommandFailure`); **MC** = `ModelCurationFixture : LU`; **MCT** = `McpConnectionTestFixture` (PG próprio, MCP/token fakes); **MD** = `McpDestinationFixture` (PG próprio, DNS fake); **ADF** = `AgentDeactivationFixture` (PG, FakeTaskJobPublisher); **APR** = `AgentProviderRejectionFixture` (PG, FakeTaskJobPublisher); **A2AF** = `A2ATaskLifecycleFixture` (PG **+ RabbitMQ**, publishers reais); **MPC** = `MigrationPostgresCollection` (1 PG compartilhado, banco por teste); **AHC** = `ApiHostCompositionCollection` (1 AF compartilhado).
+Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem RabbitMQ, publisher de indexação fake); **LU** = `LocalUsersFixture : AF`; **EA** = `ExternalApplicationsFixture : LU` (FakeTaskJobPublisher, `ArmedCommandFailure`); **MC** = `ModelCurationFixture : LU`; **MCT** = `McpConnectionTestFixture` (MCP/token fakes; banco do template no servidor compartilhado desde a #378); **MD** = `McpDestinationFixture` (DNS fake; banco do template desde a #378); **ADF** = `AgentDeactivationFixture` (PG, FakeTaskJobPublisher); **APR** = `AgentProviderRejectionFixture` (PG, FakeTaskJobPublisher); **A2AF** = `A2ATaskLifecycleFixture` (PG **+ RabbitMQ**, publishers reais); **MPC** = `MigrationPostgresCollection` (1 PG compartilhado, banco por teste; removida na #378, as classes dela estão na `SharedMigrationCollection`); **AHC** = `ApiHostCompositionCollection` (1 AF compartilhado).
 
 "exige porta" = em apps/api não há I*Repository; handlers/endpoints usam `AppDbContext` direto.
 
@@ -301,10 +309,10 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 | AgentDelegationEndpointsTests | AgentDelegationEndpointsTests.cs | AF | A | `DelegatesToQuery_EmitsTieBreakAsLastOrderByTerm` (:418) SqlCapture do ORDER BY; `DelegatesTo_OrderedByDatabaseCollation_MatchesAcrossBothSurfaces` (:436) collation PG | mantém | não |
 | AgentDescriptionAndSkillsMigrationTests [vazio] | AgentDescriptionAndSkillsMigrationTests.cs | PG próprio via IAsyncLifetime **na classe** (1 por teste) | A | `ExistingAgent_MigratesToNullDescriptionAndEmptySkills` (:37) migration | mantém; mover para MPC | não |
 | AgentEndpointsTests | AgentEndpointsTests.cs | AF | A | `AgentListQuery_EmitsTieBreakAsLastOrderByTerm` (:45) SqlCapture; `AgentsWithEqualCreatedAt_AreTieBrokenById` (:24) empate forçado por UPDATE SQL | mantém | não |
-| AgentHttpToolBindings/AgentHttpToolBindingTests [MCP] | AgentHttpToolBindings/AgentHttpToolBindingTests.cs e os parciais .Replace, .Collision, .Response, .Concurrency | AF | A | `TheIndexRejectsACollisionWrittenStraightIntoTheDatabase` (.Collision.cs): o índice único recusa o `INSERT` em SQL cru; `Race2_PutDuringARename_CopiesTheNewName` e os outros três `Race*` (.Concurrency.cs): bloqueio de linha seguro pelo teste e o pedido visto esperando em `pg_stat_activity`; `TiedCreatedAt_IsOrderedById_InBothRoutes` (.Response.cs): empate forçado por `UPDATE` | mantém; entrou com a #344 | não |
+| AgentHttpToolBindings/AgentHttpToolBindingTests | AgentHttpToolBindings/AgentHttpToolBindingTests.cs e os parciais .Replace, .Collision, .Response, .Concurrency | AF | A | `TheIndexRejectsACollisionWrittenStraightIntoTheDatabase` (.Collision.cs): o índice único recusa o `INSERT` em SQL cru; `Race2_PutDuringARename_CopiesTheNewName` e os outros três `Race*` (.Concurrency.cs): bloqueio de linha seguro pelo teste e o pedido visto esperando em `pg_stat_activity`; `TiedCreatedAt_IsOrderedById_InBothRoutes` (.Response.cs): empate forçado por `UPDATE` | mantém; entrou com a #344 **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): a marca `[MCP]` saiu. | não |
 | AgentInsightsEndpointsTests | AgentInsightsEndpointsTests.cs | AgentInsightsFixture : AF | A | `DailyBucket_UsesTheLocalDay_NotTheUtcDay` (:381): handler é SQL cru (`SqlQuery`, bucket por fuso) | mantém | não |
 | AgentKnowledgeBindingEndpointsTests | AgentKnowledgeBindingEndpointsTests.cs | AF | A | `KnowledgeBases_OrderedByDatabaseCollation_MatchesAcrossBothSurfaces` (:383) ordem pela collation do PG | mantém | não |
-| AgentMcpBindingEndpointsTests [MCP] | AgentMcpBindingEndpointsTests.cs | AF | A | `McpServersQuery_EmitsTieBreakAsLastOrderByTerm` (:259) SqlCapture; collation (:291) | mantém | não |
+| AgentMcpBindingEndpointsTests | AgentMcpBindingEndpointsTests.cs | AF (banco do template) | A | `McpServersQuery_EmitsTieBreakAsLastOrderByTerm` (:259): SQL emitido pelo `SqlCapture`; `McpServers_OrderedByDatabaseCollation_MatchesAcrossBothSurfaces` (:291): collation | mantém o motor; **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template, saiu da `OwnContainerApiFactoryFixture` | não |
 | AgentMcpServerAllowedToolsMigrationTests [vazio] | AgentMcpServerAllowedToolsMigrationTests.cs | PG próprio IAsyncLifetime na classe | A | `ExistingAgentMcpServerBinding_MigratesToEmptyAllowedTools` (:33) migration/jsonb default | mantém; mover para MPC | não |
 | EmbeddingMetricsMigrationTests [vazio] | EmbeddingMetricsMigrationTests.cs | PG próprio IAsyncLifetime na classe (5 casos → 5 contêineres) | A | `EmbeddingCalls_HasAForeignKeyTo` (:67) schema/FK | mantém; mover para MPC | não |
 | ExecutionMetricsMigrationTests [vazio] | ExecutionMetricsMigrationTests.cs | PG próprio IAsyncLifetime na classe (~10 casos) | A | `DecisionColumns_AreNullable_WithTheExpectedType` (:71) schema | mantém; mover para MPC | não |
@@ -312,10 +320,10 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 | KnowledgeBaseContentModeMigrationTests [vazio] | KnowledgeBaseContentModeMigrationTests.cs | MPC | A | `Migration_ReplacesTheSimpleForeignKeyByTheCompositeOne` (:122) FK composta | mantém | não |
 | KnowledgeDocumentEventsMigrationTests [vazio] | KnowledgeDocumentEventsMigrationTests.cs | MPC | A | `Migration_HasTheChangeDetailCheckAndTheRouteIndex` (:115) CHECK; cascade (:93) | mantém | não |
 | KnowledgeIndexingRequestsMigrationTests [vazio] | KnowledgeIndexingRequestsMigrationTests.cs | MPC | A | `Migration_CascadesFromTheDocument` (:100) | mantém | não |
-| McpServerAuthHeaderNameMigrationTests [vazio] [MCP] | McpServerAuthHeaderNameMigrationTests.cs | MPC | A | `ExistingBearerTokenServer_IsReadWithNullAuthHeaderName_AfterMigration` (:23) | mantém | não |
-| McpServerEndpointsTests [MCP] | McpServerEndpointsTests.cs | AF | A | `McpServerCatalogQuery_EmitsTieBreakAsLastOrderByTerm` (:40) SqlCapture; coluna lida por SQL cru (:323) | mantém | não |
-| McpServerOAuthEndpointsTests [MCP] | McpServerOAuthEndpointsTests.cs | MCT | A | `TheColumns_HoldTheMemberNames` (:90): lê `AuthType`/`OAuthClientAuthMethod` por SQL cru (formato persistido do value converter). Único teste A; resto é B | mantém (ou separar :90 e mover o resto p/ B) | não |
-| McpServerOAuthMigrationTests [vazio] [MCP] | McpServerOAuthMigrationTests.cs | MPC | A | `AServerSavedBeforeTheMigration_ReadsTheSixColumnsAsNull` (:22) | mantém | não |
+| McpServerAuthHeaderNameMigrationTests [vazio] | McpServerAuthHeaderNameMigrationTests.cs | `SharedMigrationCollection` (banco vazio) | A | `ExistingBearerTokenServer_IsReadWithNullAuthHeaderName_AfterMigration` (:24): migra até a anterior pelo `IMigrator`, grava e migra | mantém o motor; **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco vazio na `SharedMigrationCollection`, saiu da MPC | não |
+| McpServerEndpointsTests | McpServerEndpointsTests.cs | AF (banco do template) | A | `McpServerCatalogQuery_EmitsTieBreakAsLastOrderByTerm` (:41): SQL emitido; `AuthType` lido por SQL cru (:339) | mantém o motor; **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template, saiu da `OwnContainerApiFactoryFixture` | não |
+| McpServerOAuthEndpointsTests | McpServerOAuthEndpointsTests.cs | MCT (banco do template) | A | `TheColumns_HoldTheMemberNames` (:90): `AuthType`/`OAuthClientAuthMethod` por SQL cru (o formato do conversor). Os outros 21 são B | mantém o motor; **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a MCT só trocou o banco) | não |
+| McpServerOAuthMigrationTests [vazio] | McpServerOAuthMigrationTests.cs | `SharedMigrationCollection` (banco vazio) | A | `AServerSavedBeforeTheMigration_ReadsTheSixColumnsAsNull` (:23): idem | mantém o motor; **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco vazio na `SharedMigrationCollection`, saiu da MPC | não |
 | RejectionMetricsMigrationTests [vazio] | RejectionMetricsMigrationTests.cs | MPC | A | `RejectionTable_HasNoForeignKeyAtAll` (:106) | mantém | não |
 | SendMessageProviderRejectionTests | SendMessageProviderRejectionTests.cs | APR | A | `RejectionRow_SurvivesAgentDeletion_BecauseItHasNoForeignKey` (:166): cascade agents→a2a_tasks apaga a task, task_rejections fica | mantém | não |
 | ExternalApplicationAgentEndpointsTests | ExternalApplications/ExternalApplicationAgentEndpointsTests.cs | EA | A | `TheDatabase_RefusesAnEmptyList_AndRepeatedValuesAreStoredOnce` (:20) CHECK `cardinality(operations) > 0` → DbUpdateException | mantém | não |
@@ -336,22 +344,22 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 | AgentCardEndpointTests | AgentCardEndpointTests.cs | **A2AF (PG+Rabbit, Rabbit não usado)** | B | `GetAgentCard_AfterUpdatingAgent_ReflectsNewValuesWithoutStaleData` (:76): mapeamento agente→card; SQL cru só para semear legado (:200) | trocar fixture para AF já (sem dublê); depois fake de porta Agent **Feito na F4a1 (#385, `api-logica-pura-fora-do-conteiner`, 17/12/2026):** AF, sem o RabbitMQ; a URL esperada vem da url pública; guardas g8 e g9 | troca de fixture: não; dublê: sim (porta) |
 | AgentCreateProviderValidationTests | AgentCreateProviderValidationTests.cs | AF | B | `CreateAgent_WithModelNotInProviderCatalog_ReturnsValidationProblem` (:36) validação 400 | fake de porta de modelos habilitados/Agent; exige porta | sim |
 | AgentDeactivationTests | AgentDeactivationTests.cs | ADF | B | `SendMessage_ForInactiveAgent_RecordsAgentInactiveReason` (:139) regra de domínio + FakeTaskJobPublisher | fakes de porta Agent/TaskRejection/task store; InMemory não: PostgresTaskStore usa ExecuteDelete e payload jsonb | sim |
-| AgentMcpBindingToolValidationTests [MCP] | AgentMcpBindingToolValidationTests.cs | MCT | B | `ReplaceAgentMcpServers_ToolNotOfferedByServer_ReturnsValidationProblemAndKeepsExistingLinks` (:44) | fake de porta AgentMcpServer; InMemory não: AllowedTools jsonb | sim |
+| AgentMcpBindingToolValidationTests | AgentMcpBindingToolValidationTests.cs | MCT (banco do template) | B | `ReplaceAgentMcpServers_ToolNotOfferedByServer_ReturnsValidationProblemAndKeepsExistingLinks` (:44): o banco guarda os vínculos | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a MCT só trocou o banco); o dublê pediria porta | sim |
 | AgentUpdateProviderValidationTests | AgentUpdateProviderValidationTests.cs | AF | B | `UpdateAgent_WithModelNotInProviderCatalog_ReturnsValidationProblem` (:46); SQL cru só arranjo legado (:94) | fake de porta Agent/modelos; exige porta | sim |
 | GoneLoginTests | GoneLoginTests.cs | LU | B | `GoneLogin_WithIssuerUserToken_Is404` (:45) rota removida; banco só p/ usuário e tokens do emissor | fake de porta User + stores OpenIddict | sim (alto) |
-| McpAuthHeaderValidationTests [MCP] | McpAuthHeaderValidationTests.cs | MCT | B | `CreateCustomHeader_RejectedHeaderName_ReturnsValidationProblemWithoutCreating` (:51) validação 400 | fake de porta McpServer; exige porta | sim |
-| McpConnectionTestEndpointsTests [MCP] | McpConnectionTestEndpointsTests.cs | MCT | B | `TestSavedConfig_CredentialDecryptionFailure_ReturnsFailureWithoutNetworkAttempt` (:192): SQL cru só corrompe a credencial (arranjo) | fake de porta McpServer (semeia estado inválido direto) | sim |
-| McpServerSavedCredentialRecheckTests [MCP] | McpServerSavedCredentialRecheckTests.cs | MCT | B | `SavedBearerWithLineBreak_TestAndTools_ReturnTheOwnReason_WithoutAnyRequestOrTheValue` (:37): motivo `SavedCredentialInvalid` nas duas rotas, nenhuma requisição ao servidor falso (`RequestCount`, :52), nada do valor no corpo nem no log; SQL cru só semeia a linha fora da validação (arranjo, :110-122) | fake de porta McpServer (semeia estado inválido direto) | sim |
-| McpOAuthValidationTests [MCP] | McpOAuthValidationTests.cs | MCT | B | `TokenUrlWithUserInfo_IsRejected_WithoutEchoingIt` (:59) validação | fake de porta McpServer | sim |
-| McpServerCustomHeaderConnectionTests [MCP] | McpServerCustomHeaderConnectionTests.cs | MCT | B | `Update_BearerToCustomHeader_WithoutCredential_Returns400AndKeepsTheRecordUntouched` (:201); SQL cru (:263) só arranjo | fake de porta McpServer | sim |
-| McpServerDestinationTests [MCP] | McpServerDestinationTests.cs (classe 1) | MD | B | `SavedServer_Discovery_WithLinkLocalIpv6_IsDestinationBlocked` (:61) único que salva; os outros 8 são D (composição do handler primário/DNS) | separar: 8 → D (host/serviço sem banco); :61 → fake de porta McpServer | sim (só p/ :61) |
-| McpServerRestrictedDestinationTests [MCP] | McpServerDestinationTests.cs (classe 2, :207) | McpRestrictedDestinationFixture : MD | D | `Loopback_WithTheOptionOff_IsDestinationBlocked_WithoutRequest` (:212) teste não salvo; banco só p/ boot | compor IMcpConnectionTester com opções e DNS fake, sem host | não (se compor serviços sem host) |
-| McpServerOAuthConnectionTests [MCP] | McpServerOAuthConnectionTests.cs | MCT | B | `ACredentialThatCannotBeDecrypted_AsksForNoToken` (:213); SQL cru (:217,:230) só arranjo | fake de porta McpServer | sim |
-| McpServerResultMessageTests [MCP] | McpServerResultMessageTests.cs | MCT | B | `SavedCustomHeaderServer_Answering308_IsRedirectRefused_AndNothingGoesToTheLocation` (:83); maioria é classificação pura | fake de porta McpServer; testes não salvos → D | sim |
-| McpServerToolsEndpointTests [MCP] | McpServerToolsEndpointTests.cs | MCT | B | `ListTools_InactiveMcpServer_StillExecutesDiscovery` (:87) | fake de porta McpServer | sim |
-| McpServerUrlChangeByRoleTests [MCP] | McpServerUrlChangeByRoleTests.cs | MCT | B | `DemotedAdmin_WithTheTokenStillAdmin_Gets400` (:101) papel gravado × token | fake de porta McpServer + User | sim |
-| McpServerUrlChangeTests [MCP] | McpServerUrlChangeTests.cs | MCT | B | `Update_BearerToken_WithBlankCredential_KeepsOnlyWhenTheUrlIsTheSame` (:56) regra de domínio | fake de porta McpServer | sim |
-| McpServerUrlFormatTests [MCP] | McpServerUrlFormatTests.cs | MCT | B | `SavedRowOutOfFormat_Retest_ReturnsUnknownWithFixedText_WithoutRequest` (:63) linha inválida semeada | fake de porta McpServer | sim |
+| McpAuthHeaderValidationTests | McpAuthHeaderValidationTests.cs | MCT (banco do template) | B | `CreateCustomHeader_RejectedHeaderName_ReturnsValidationProblemWithoutCreating` (:54): 400 pelas `OutboundAuthHeaderRules` (`OutboundAuth/`; pendência da #341) | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a MCT só trocou o banco); o dublê pediria porta | sim |
+| McpConnectionTestEndpointsTests | McpConnectionTestEndpointsTests.cs | MCT (banco do template) | B | `TestSavedConfig_CredentialDecryptionFailure_ReturnsFailureWithoutNetworkAttempt` (:192): o `UPDATE` cru só corrompe a credencial (arranjo) | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a MCT só trocou o banco); o dublê pediria porta | sim |
+| McpServerSavedCredentialRecheckTests | McpServerSavedCredentialRecheckTests.cs | MCT (banco do template) | B | `SavedBearerWithLineBreak_TestAndTools_ReturnTheOwnReason_WithoutAnyRequestOrTheValue` (:37): o SQL cru só semeia a linha (:117) | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a MCT só trocou o banco); o dublê pediria porta | sim |
+| McpOAuthValidationTests | McpOAuthValidationTests.cs | MCT (banco do template) | B | `TokenUrlWithUserInfo_IsRejected_WithoutEchoingIt` (:59): 400 pelas `OAuthClientCredentialsRules` (`OutboundAuth/`; pendência da #341) | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a MCT só trocou o banco); o dublê pediria porta | sim |
+| McpServerCustomHeaderConnectionTests | McpServerCustomHeaderConnectionTests.cs | MCT (banco do template) | B | `Update_BearerToCustomHeader_WithoutCredential_Returns400AndKeepsTheRecordUntouched` (:202); SQL cru (:264) só arranjo | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a MCT só trocou o banco); o dublê pediria porta | sim |
+| McpServerDestinationTests | McpServerDestinationTests.cs (classe 1) | sem fixture de classe; o `:61` com MD própria (banco do template) | B | `SavedServer_Discovery_WithLinkLocalIpv6_IsDestinationBlocked` (:61): o único que salva. Os outros 8 métodos (10 casos) são D | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): os 8 métodos D sem host nem banco, pela `McpConnectionTesterHttpClient.Add` (o registro do `Program.cs`, só mudado de lugar; design D3); o `:61` sobe e descarta o próprio host; guarda g1 | sim (só p/ :61) |
+| McpServerRestrictedDestinationTests | McpServerDestinationTests.cs (classe 2, :207) | sem fixture (a `McpRestrictedDestinationFixture` saiu) | D | `Loopback_WithTheOptionOff_IsDestinationBlocked_WithoutRequest` e `PrivateNetwork_WithTheOptionOff_IsDestinationBlocked`: teste não salvo | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): sem host nem banco, pela mesma função, com as duas opções desligadas; guarda g2 | não (se compor serviços sem host) |
+| McpServerOAuthConnectionTests | McpServerOAuthConnectionTests.cs | MCT (banco do template) | B | `ACredentialThatCannotBeDecrypted_AsksForNoToken` (:213); SQL cru (:244) só arranjo | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a MCT só trocou o banco); o dublê pediria porta | sim |
+| McpServerResultMessageTests | McpServerResultMessageTests.cs | MCT (banco do template) | B | `SavedCustomHeaderServer_Answering308_IsRedirectRefused_AndNothingGoesToTheLocation` (:83); a maioria é classificação pura | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a MCT só trocou o banco); o dublê pediria porta | sim |
+| McpServerToolsEndpointTests | McpServerToolsEndpointTests.cs | MCT (banco do template) | B | `ListTools_InactiveMcpServer_StillExecutesDiscovery` (:87) | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a MCT só trocou o banco); o dublê pediria porta | sim |
+| McpServerUrlChangeByRoleTests | McpServerUrlChangeByRoleTests.cs | MCT (banco do template) | B | `DemotedAdmin_WithTheTokenStillAdmin_Gets400` (:102): o papel gravado contra o do token | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a MCT só trocou o banco); o dublê pediria porta | sim |
+| McpServerUrlChangeTests | McpServerUrlChangeTests.cs | MCT (banco do template) | B | `Update_BearerToken_WithBlankCredential_KeepsOnlyWhenTheUrlIsTheSame` (:57) | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a MCT só trocou o banco); o dublê pediria porta | sim |
+| McpServerUrlFormatTests | McpServerUrlFormatTests.cs | MCT (banco do template) | B | `SavedRowOutOfFormat_Retest_ReturnsUnknownWithFixedText_WithoutRequest` (:64): linha fora do formato semeada | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a MCT só trocou o banco); o dublê pediria porta | sim |
 | ProviderEndpointsTests | ProviderEndpointsTests.cs | AF | B | `ListProviders_ProviderWithApiKeyConfigured_AppearsWithItsModels` (:13): modelos vêm do seed da migration de llm_enabled_models | fake de porta de modelos habilitados (ProviderCatalogService já é o ponto natural) | sim |
 | NoProvidersConfiguredTests | NoProvidersConfiguredTests.cs | NoProvidersConfiguredFixture (PG próprio) | B | `ListProviders_NoProviderConfigured_ReturnsEmptyListWithoutError` (:13) via ProviderCatalogService (lê banco) | idem ProviderEndpointsTests; ou fundir com ele | sim |
 | RoleMatrixTests | RoleMatrixTests.cs | Fixture : LU | B | `EachRoute_ForEachRole_FollowsTheTable` (:188) 403 vazio × não-403; chama TODA rota com ids aleatórios | inviável na prática: dublê de toda persistência + OpenIddict. `TheProductionTable_IsTheExpectedMatrix` (:171) é D puro | sim (alto) |
@@ -366,38 +374,38 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 | VendorModelsEndpointTests | Providers/VendorModelsEndpointTests.cs | MC | B | `AnEnabledModel_ComesMarked` (:153) único que lê banco; resto é HTTP do fornecedor fake | fake de porta de modelos habilitados | sim |
 | CorsTests | CorsTests.cs | AF | D | `GetAgents_WithAllowedOrigin_ReturnsAccessControlAllowOriginHeader` (:10) só header CORS | AHC (host compartilhado) **Feito na F4a1 (#385, `api-logica-pura-fora-do-conteiner`, 17/12/2026):** AHC; guarda g4 | não |
 | HealthCheckTests | HealthCheckTests.cs | AF | D | `Health_Endpoint_Returns_Ok` (:9); health sem check de banco | AHC **Feito na F4a1 (#385, `api-logica-pura-fora-do-conteiner`, 17/12/2026):** AHC; guarda g5 | não |
-| HttpClientHeaderRedactionTests [MCP] | HttpClientHeaderRedactionTests.cs | AF | D | `McpConnectionTesterClient_RedactsHeaderValuesInLogs` (:32) só lê opções do DI | AHC, ou ServiceCollection com o registro de produção, sem host | não |
+| HttpClientHeaderRedactionTests | HttpClientHeaderRedactionTests.cs | AHC | D | `McpConnectionTesterClient_RedactsHeaderValuesInLogs` (:32): lê as `HttpClientFactoryOptions` do host composto; nenhum caso toca o banco | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): AHC, sem banco próprio (decisão do dono), saiu da `OwnContainerApiFactoryFixture` | não |
 | ServiceTokenDelegatingHandlerTests | ServiceTokenDelegatingHandlerTests.cs | AF | D | `ALateUnauthorized_ForATokenAlreadyReplaced_KeepsTheNewOne` (:61) lógica de cache do handler; banco só p/ o anel do ServiceAccessTokenIssuer | unitário com emissor dublado (ServiceAccessTokenIssuer é sealed → precisa interface) ou AHC **Feito na F4a1 (#385, `api-logica-pura-fora-do-conteiner`, 17/12/2026):** AHC, sem interface nova; guarda g7 | sim p/ unitário (interface do emissor); não p/ AHC |
 | NginxNavigationEndpointsTests | NginxNavigationEndpointsTests.cs | FederatedLoginFixture (: LU) | D | `EveryTopLevelNavigationPath_HasItsOwnExactBlock_ToTheApi_WithoutTheDeviation` (:31) lê OpenIddictClientOptions + nginx.conf | host compartilhado com provedor federado | não |
 | NginxNavigationEndpointsWithoutProviderTests | NginxNavigationEndpointsTests.cs | LU | D | mesmo teste herdado (:31) | AHC **Feito na F4a1 (#385, `api-logica-pura-fora-do-conteiner`, 17/12/2026):** AHC, com `ApiFactoryFixture` no lugar da LU; guarda g6 | não |
 | NginxRouteCoverageTests | NginxRouteCoverageTests.cs | AHC (já compartilhado) | D | `EveryServedPrefixHasABlock_AndEveryBlockPrefixIsServed` (:42) EndpointDataSource | já otimizado | não |
 | RouteDeclarationValidationTests | RouteDeclarationValidationTests.cs | AHC (já compartilhado) | D | `RealComposition_EveryAuthenticatedRouteIsDeclared` (:147); demais são puros | já otimizado | não |
-| McpConnectionTesterListToolsTests [MCP] | McpConnectionTesterListToolsTests.cs | MCT | D | `ListToolsAsync_HandshakeSuccessful_ReturnsToolsFromServer` (:11) resolve IMcpConnectionTester do DI, nunca toca banco | unitário: compor McpConnectionTester com FakeMcpServerHttpMessageHandler | não |
-| HttpTools/HttpToolCatalogTests [MCP] | HttpTools/HttpToolCatalogTests.cs e os parciais .Endpoints, .Destination, .Credential, .TokenTest, .Sentinel e, da #343, .Operations, .OperationSecrets, .BodyOrder | HTF (`HttpToolTestFixture`: PG próprio, endpoints de token falsos da Ferramenta e do MCP, captura de log) | A | `TiedCreation_IsOrderedById` (.Endpoints.cs): empate de `CreatedAt` forçado por `UPDATE` em SQL cru e ordem por id; `Admin_CreatesAnOAuthTool_WithResourceOffByDefault_AndTheMethodsAreStoredByName` (.Endpoints.cs): enums lidos por SQL cru na coluna; `BodyKeyOrder_SurvivesTheColumn_TheApi_AndThePreview` (.BodyOrder.cs, #343): ordem das chaves lida por SQL cru na coluna `json` | mantém; entrou com a #342 | não |
-| HttpTools/HttpToolOperationTestTests [MCP] | HttpTools/HttpToolOperationTestTests.cs | `HttpToolOperationTestFixture` (derivada da AF: banco do template; endpoint de token falso; destino em loopback; captura de log) | B | `Get_ReachesTheSavedBaseUrl_AndReturnsTheThreeParts`: decide pela linha bruta do servidor falso; o banco só guarda a Ferramenta e a operação. `TheTest_IsLoggedWithTheUser_WithoutTheOperationId_AndCreatesNoTask` conta `a2a_tasks` antes e depois | porta de catálogo das Ferramentas; entrou com a #346 | sim (porta) |
-| HttpTools/HttpToolOperationCountTests [MCP] | HttpTools/HttpToolOperationCountTests.cs | AF (banco do template) | A | `List_CountsInASingleQuery`: o SQL emitido pela lista (um comando lê `http_tools` e `http_tool_operations`); os outros casos leem a contagem da subconsulta | mantém; entrou com a #347 | não |
-| HttpTools/HttpToolOperationSecretKeptWireAgreementTests [MCP] | HttpTools/HttpToolOperationSecretKeptWireAgreementTests.cs | `HttpToolOperationTestFixture` (derivada da AF: banco do template; destino em loopback) | B | `ThePutTheEditorSends_KeepsTheSecret_ProvedByTheTestRoute`: decide pela linha bruta do servidor falso; o banco só guarda a Ferramenta e a operação | porta de catálogo das Ferramentas; entrou com a #348 | sim (porta) |
-| HttpTools/HttpToolTokenDestinationTests [MCP] | HttpTools/HttpToolTokenDestinationTests.cs | MD | D | `ATokenUrlResolvingToABlockedAddress_IsTokenEndpointBlocked_AndNothingIsSent`: guarda de destino do client `HttpToolOAuthToken`; banco só p/ boot e o Admin do arranjo | dividir host com McpServerOAuthDestinationTests; entrou com a #342 | não |
-| McpServerOAuthDestinationTests [MCP] | McpServerOAuthDestinationTests.cs | MD | D | `ATokenUrlResolvingToABlockedAddress_IsTokenEndpointBlocked_AndNothingIsSent` (:34) teste não salvo; banco só p/ boot/gate | compor serviços sem host, ou dividir host com McpServerRestrictedDestinationTests | não |
+| McpConnectionTesterListToolsTests | McpConnectionTesterListToolsTests.cs | MCT (banco do template) | D | `ListToolsAsync_HandshakeSuccessful_ReturnsToolsFromServer` (:12): resolve o `IMcpConnectionTester` do DI; nenhum caso toca o banco | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a MCT só trocou o banco), pelo pedido; candidata a extração D em change própria | não |
+| HttpTools/HttpToolCatalogTests | HttpTools/HttpToolCatalogTests.cs e os parciais .Endpoints, .Destination, .Credential, .TokenTest, .Sentinel e, da #343, .Operations, .OperationSecrets, .BodyOrder | HTF (`HttpToolTestFixture`: banco do template; endpoints de token falsos da Ferramenta e do MCP, captura de log) | A | `TiedCreation_IsOrderedById` (.Endpoints.cs): empate de `CreatedAt` forçado por `UPDATE` em SQL cru e ordem por id; `Admin_CreatesAnOAuthTool_WithResourceOffByDefault_AndTheMethodsAreStoredByName` (.Endpoints.cs): enums lidos por SQL cru na coluna; `BodyKeyOrder_SurvivesTheColumn_TheApi_AndThePreview` (.BodyOrder.cs, #343): ordem das chaves lida por SQL cru na coluna `json` | mantém o motor; **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a HTF só trocou o banco) | não |
+| HttpTools/HttpToolOperationTestTests | HttpTools/HttpToolOperationTestTests.cs | `HttpToolOperationTestFixture` (derivada da AF: banco do template; endpoint de token falso; destino em loopback; captura de log) | B | `Get_ReachesTheSavedBaseUrl_AndReturnsTheThreeParts`: decide pela linha bruta do servidor falso; o banco só guarda a Ferramenta e a operação. `TheTest_IsLoggedWithTheUser_WithoutTheOperationId_AndCreatesNoTask` conta `a2a_tasks` antes e depois | porta de catálogo das Ferramentas; entrou com a #346 **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): a marca `[MCP]` saiu. | sim (porta) |
+| HttpTools/HttpToolOperationCountTests | HttpTools/HttpToolOperationCountTests.cs | AF (banco do template) | A | `List_CountsInASingleQuery`: o SQL emitido pela lista (um comando lê `http_tools` e `http_tool_operations`); os outros casos leem a contagem da subconsulta | mantém; entrou com a #347 **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): a marca `[MCP]` saiu. | não |
+| HttpTools/HttpToolOperationSecretKeptWireAgreementTests | HttpTools/HttpToolOperationSecretKeptWireAgreementTests.cs | `HttpToolOperationTestFixture` (derivada da AF: banco do template; destino em loopback) | B | `ThePutTheEditorSends_KeepsTheSecret_ProvedByTheTestRoute`: decide pela linha bruta do servidor falso; o banco só guarda a Ferramenta e a operação | porta de catálogo das Ferramentas; entrou com a #348 **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): a marca `[MCP]` saiu. | sim (porta) |
+| HttpTools/HttpToolTokenDestinationTests | HttpTools/HttpToolTokenDestinationTests.cs | MD (banco do template) | D | `ATokenUrlResolvingToABlockedAddress_IsTokenEndpointBlocked_AndNothingIsSent` (:22); o banco só guarda o Admin do arranjo | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a MD só trocou o banco), pelo pedido; candidata a extração D em change própria | não |
+| McpServerOAuthDestinationTests | McpServerOAuthDestinationTests.cs | MD (banco do template) | D | `ATokenUrlResolvingToABlockedAddress_IsTokenEndpointBlocked_AndNothingIsSent` (:34): teste não salvo | **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): banco do template (a MD só trocou o banco), pelo pedido; candidata a extração D em change própria (o registro dos clientes de token está inline no `Program.cs`) | não |
 | AgentCardSecuritySchemeTests | AgentCardSecuritySchemeTests.cs | AF | D | `GetAgentCard_DeclaresTheButecoOAuth2ClientCredentialsScheme` (:15) esquema estático; agente criado só p/ ter rota | unitário do montador do card, ou AHC **Fica (decisão do dono, F4a1, #385, 16/12/2026):** levá-la ao AHC afrouxaria o critério da coleção, e ela seguiria com host e banco | não |
 
 ### Unitárias sem contêiner
 
 - AdvisoryLockKeysTests — U (sem contêiner)
-- AesGcmMcpCredentialCipherTests [MCP] — U (sem contêiner)
+- AesGcmMcpCredentialCipherTests — U (sem contêiner)
 - AgentDelegationCycleDetectorTests — U (sem contêiner)
 - AgentResponseWireFormatTests — U (sem contêiner)
 - AgentSkillMapperTests — U (sem contêiner)
 - ConnectorsConfigurationStartupValidationTests — U (sem contêiner; WebApplicationFactory sem PG)
 - CreateAgentCommandHandlerTests — U (sem contêiner; **EF InMemory**)
-- McpConnectionTesterDnsTests [MCP] — U (sem contêiner)
-- McpOAuthResourceAndRedactionTests [MCP] — U (sem contêiner)
-- McpOAuthTokenClientTests [MCP] — U (sem contêiner)
-- McpFailureReasonWireAgreementTests [MCP] — U (sem contêiner; entrou com a #167)
-- McpSavedCredentialRawSocketTests [MCP] — U (sem contêiner; `TcpListener` local, entrou com a #167)
-- OutboundAuthHeadersTests [MCP] — U (sem contêiner; entrou com a #341)
-- OutboundAuthValidationTests [MCP] — U (sem contêiner; entrou com a #341)
-- OutboundCredentialBindingTests [MCP] — U (sem contêiner; entrou com a #341)
+- McpConnectionTesterDnsTests — U (sem contêiner)
+- McpOAuthResourceAndRedactionTests — U (sem contêiner)
+- McpOAuthTokenClientTests — U (sem contêiner)
+- McpFailureReasonWireAgreementTests — U (sem contêiner; entrou com a #167)
+- McpSavedCredentialRawSocketTests — U (sem contêiner; `TcpListener` local, entrou com a #167)
+- OutboundAuthHeadersTests — U (sem contêiner; entrou com a #341)
+- OutboundAuthValidationTests — U (sem contêiner; entrou com a #341)
+- OutboundCredentialBindingTests — U (sem contêiner; entrou com a #341)
 - MetricsRegimeStartupValidationTests — U (sem contêiner; host sem PG)
 - NginxRoutingReaderTests — U (sem contêiner)
 - ProductVersionCoherenceTests — U (sem contêiner)
@@ -420,18 +428,18 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 - Knowledge/SyncCodeTests — U (sem contêiner)
 - KnowledgeSync/ConnectorsFolderClientTests — U (sem contêiner)
 - Providers/VendorModelListerRegistrationTests — U (sem contêiner; host sem PG)
-- HttpTools/HttpToolCredentialKeyStartupValidationTests [MCP] — U (sem contêiner; host sem PG; entrou com a #342)
-- HttpTools/AesGcmHttpToolCredentialCipherTests [MCP] — U (sem contêiner; entrou com a #342)
-- HttpTools/HttpToolTokenTestFailureReasonWireTests [MCP] — U (sem contêiner; entrou com a #342)
-- HttpTools/OAuthTokenFailureReasonMappingTests [MCP] — U (sem contêiner; entrou com a #342)
-- HttpTools/OutboundAuthHeaderRulesMcpPrefixTests [MCP] — U (sem contêiner; entrou com a #342)
-- HttpTools/HttpToolOperationUnitTests [MCP] — U (sem contêiner; entrou com a #343)
-- HttpTools/HttpToolPathRulesTests [MCP] — U (sem contêiner; entrou com a #343)
-- HttpTools/HttpToolHeaderAgreementTests [MCP] — U (sem contêiner; entrou com a #345)
-- HttpTools/HttpToolOperationTestOutcomeWireTests [MCP] — U (sem contêiner; entrou com a #346)
-- HttpTools/HttpToolOperationTestHttpClientTests [MCP] — U (sem contêiner; entrou com a #346)
-- HttpTools/HttpToolFailureReasonWireAgreementTests [MCP] — U (sem contêiner; entrou com a #347)
-- HttpTools/HttpToolOperationTestOutcomeWireAgreementTests [MCP] — U (sem contêiner; entrou com a #348)
+- HttpTools/HttpToolCredentialKeyStartupValidationTests — U (sem contêiner; host sem PG; entrou com a #342)
+- HttpTools/AesGcmHttpToolCredentialCipherTests — U (sem contêiner; entrou com a #342)
+- HttpTools/HttpToolTokenTestFailureReasonWireTests — U (sem contêiner; entrou com a #342)
+- HttpTools/OAuthTokenFailureReasonMappingTests — U (sem contêiner; entrou com a #342)
+- HttpTools/OutboundAuthHeaderRulesMcpPrefixTests — U (sem contêiner; entrou com a #342)
+- HttpTools/HttpToolOperationUnitTests — U (sem contêiner; entrou com a #343)
+- HttpTools/HttpToolPathRulesTests — U (sem contêiner; entrou com a #343)
+- HttpTools/HttpToolHeaderAgreementTests — U (sem contêiner; entrou com a #345)
+- HttpTools/HttpToolOperationTestOutcomeWireTests — U (sem contêiner; entrou com a #346)
+- HttpTools/HttpToolOperationTestHttpClientTests — U (sem contêiner; entrou com a #346)
+- HttpTools/HttpToolFailureReasonWireAgreementTests — U (sem contêiner; entrou com a #347)
+- HttpTools/HttpToolOperationTestOutcomeWireAgreementTests — U (sem contêiner; entrou com a #348)
 
 (Infrastructure/ e KnowledgeSync/ não têm classe com contêiner. Knowledge/KnowledgeSyncTestSeed.cs e Knowledge/KnowledgeTestClient.cs são helpers.)
 
@@ -442,22 +450,26 @@ Siglas de fixture: **AF** = `ApiFactoryFixture` (PG próprio por classe, sem Rab
 3. **Ganhos sem dublê e sem produção (maiores que os B):**
    - 5 classes de migration sobem PG em `IAsyncLifetime` **na própria classe**, o que no xUnit é 1 contêiner **por teste** (o próprio MigrationPostgresFixture documenta isso): AgentDescriptionAndSkills (1), AgentMcpServerAllowedTools (1), EmbeddingMetrics (≈5), ExecutionMetrics (≈10, theory com 8 InlineData), LlmEnabledModels (2) ≈ 19 contêineres. Mover para `MigrationPostgresCollection` → 0 contêiner novo.
    - AgentCardEndpointTests usa A2ATaskLifecycleFixture e paga **RabbitMQ sem usar**: trocar para AF.
-   - As classes D de composição/header (Cors, HealthCheck, HttpClientHeaderRedaction, NginxNavigationWithoutProvider, AgentCardSecurityScheme, partes D de RouteAuthentication/ServiceScopeAuthorization/RoleMatrix) cabem na `ApiHostCompositionCollection` (contêiner compartilhado). McpServerOAuthDestinationTests e McpServerRestrictedDestinationTests poderiam dividir um MD.
+   - As classes D de composição/header (Cors, HealthCheck, HttpClientHeaderRedaction, NginxNavigationWithoutProvider, AgentCardSecurityScheme, partes D de RouteAuthentication/ServiceScopeAuthorization/RoleMatrix) cabem na `ApiHostCompositionCollection` (contêiner compartilhado). McpServerOAuthDestinationTests e McpServerRestrictedDestinationTests poderiam dividir um MD. (Feito: Cors, HealthCheck e NginxNavigationWithoutProvider na F4a1, #385; HttpClientHeaderRedaction na #378; a McpServerRestrictedDestination saiu do host na #378.)
 4. **Classes que parecem B mas têm um teste A:** McpServerOAuthEndpointsTests (só :90 lê coluna crua); AgentEndpointsTests e McpServerEndpointsTests (só os guardas de ordenação :24/:45 e :21/:40, mais o :323); A2ATaskLifecycleTests (só IndexingConfirm.cs é semântica de broker; os 4 testes do .cs principal só fazem BasicGet do job → C com FakeTaskJobPublisher, que já existe, se a classe for separada; o contêiner Rabbit continua por causa do IndexingConfirm). ProviderAvailabilityTests é A só pelo :55 (ordem da collation).
 5. **Classes B que são quase inteiras D:** McpServerDestinationTests (8 de 9 casos não salvam), McpServerResultMessageTests (classificação pura na maioria), RouteAuthenticationTests (só :34 cria dado), VendorModelsEndpointTests (só :153 lê banco).
-6. **[MCP] — tocadas pela frente #341–#346 (auth de saída extraída do MCP):** AgentMcpBindingEndpointsTests, AgentMcpBindingToolValidationTests, HttpClientHeaderRedactionTests, McpAuthHeaderValidationTests, McpConnectionTestEndpointsTests, McpConnectionTesterListToolsTests, McpOAuthValidationTests, McpServerAuthHeaderNameMigrationTests, McpServerCustomHeaderConnectionTests, McpServerDestinationTests, McpServerRestrictedDestinationTests, McpServerEndpointsTests, McpServerOAuthConnectionTests, McpServerOAuthDestinationTests, McpServerOAuthEndpointsTests, McpServerOAuthMigrationTests, McpServerResultMessageTests, McpServerToolsEndpointTests, McpServerUrlChangeByRoleTests, McpServerUrlChangeTests, McpServerUrlFormatTests; unitárias: AesGcmMcpCredentialCipherTests, McpConnectionTesterDnsTests, McpOAuthResourceAndRedactionTests, McpOAuthTokenClientTests. Recomendo não mexer nelas antes da frente fechar. ServiceTokenDelegatingHandlerTests (auth de saída para o connectors) talvez também seja tocada: conferir o escopo da #341–#346.
+6. **Ex-`[MCP]`** (frente #341–#349, fechada com a #349; a marca saiu na #378, 22/12/2026): as 28 com contêiner e as 21
+   unitárias desta tabela. As 24 que ficavam no contêiner em que estavam foram ao servidor compartilhado, e as 4 que já
+   estavam no template (`AgentHttpToolBinding`, `HttpToolOperationTest`, `HttpToolOperationCount`,
+   `HttpToolOperationSecretKeptWireAgreement`) só perderam a marca. Ficam D com banco do template, candidatas a
+   extração em change própria: `McpConnectionTesterListTools`, `McpServerOAuthDestination` e `HttpToolTokenDestination`.
 7. RoleMatrixTests: B no papel, mas o dublê exigiria fakes de toda a persistência + OpenIddict. Custo alto para economizar 1 contêiner. Só `TheProductionTable_IsTheExpectedMatrix` (:171) sai barato como unitário.
 8. ExternalApplications*: além da porta, o fluxo client_credentials depende dos stores EF do OpenIddict (openiddict_applications/tokens). Dublê = stores customizados, fora de escopo razoável.
 
 ### Contagem (classes com contêiner, 1 linha = 1 classe)
 
-- **A: 37** (34 na leitura; +1 `HttpToolCatalogTests`, da #342; +1 `AgentHttpToolBindingTests`, da #344; +1 `EmittedSqlCaptureTests`, da #388)
+- **A: 38** (34 na leitura; +1 `HttpToolCatalogTests`, da #342; +1 `AgentHttpToolBindingTests`, da #344; +1 `HttpToolOperationCountTests`, da #347, que a contagem não tinha somado até a #378; +1 `EmittedSqlCaptureTests`, da #388)
 - **B: 33** (30 na leitura; +1 `McpServerSavedCredentialRecheckTests`, conferência contra `41c0d09`; +1 `HttpToolOperationTestTests`, da #346; +1 `HttpToolOperationSecretKeptWireAgreementTests`, da #348)
 - **C: 0** (A2ATaskLifecycleTests.cs principal viraria C se a classe for separada)
 - **D: 13** (12 na leitura; +1 `HttpToolTokenDestinationTests`, da #342)
-- Total com contêiner: 83
+- Total com contêiner: 84 (83 até a #378, sem a `HttpToolOperationCountTests`). Linhas, não contêineres: 3 delas já não sobem banco próprio (`HttpClientHeaderRedaction` no AHC; `McpServerRestrictedDestination` e 8 métodos da `McpServerDestination` sem host)
 - U (sem contêiner): 49 (32 na leitura; +5 da #167 e da #341; +5 da #342; +2 da #343; +1 da #344; +1 da #345; +2 da #346; +1 da #348)
-- Marcadas [MCP] com contêiner: 27 (A 7, B 15, D 5; +1 da #344; +1 da #346; +1 da #348); unitárias [MCP]: 21 (+2 da #343; +1 da #344; +1 da #345; +2 da #346; +1 da #348)
+- Marcadas `[MCP]`: nenhuma desde a #378 (22/12/2026). Antes, 28 com contêiner (A 8, B 15, D 5; a contagem dizia 27, sem a `HttpToolOperationCountTests` da #347) e 21 unitárias
 
 ---
 
@@ -732,7 +744,7 @@ U (sem contêiner): OutboundAuth/OAuthFingerprintCharacterizationTests (entrou c
 U (sem contêiner): OutboundAuth/OAuthTokenCacheTargetTests (entrou com a #341)
 U (sem contêiner): HttpTools/HttpToolRegistrationTests (entrou com a #345)
 
-A marca `[MCP]` saiu de todas as classes do `apps/workers` com o fechamento da frente das Ferramentas (#349), na F5 (#355, 14/12/2026); as unitárias continuam U. As `[MCP]` do `apps/api` seguem com a #378.
+A marca `[MCP]` saiu de todas as classes do `apps/workers` com o fechamento da frente das Ferramentas (#349), na F5 (#355, 14/12/2026); as unitárias continuam U. As do `apps/api` saíram na #378 (22/12/2026).
 
 ### Observações
 
@@ -887,7 +899,7 @@ Fixture `Support/RoundTripFixture.cs`: **1 Postgres pgvector** (:68-72) por clas
 | PostgresTaskStoreCompatibilityTests [vazio] | PostgresTaskStoreCompatibilityTests.cs | próprio / 1 PG **por teste** (2) | **A** | `TaskWrittenByApiStore_IsReadCorrectlyByWorkersStore` (:56-71): comparação de **texto bruto** de `conversationSession` (:168-170) depois da ida e volta pelo jsonb (o comentário :103-108 fala da reordenação do jsonb; já pegou bug real). | mantém PG; trocar por IClassFixture (1 contêiner). | — |
 | EnabledLlmModelsCrossAppCompatibilityTests [vazio] | EnabledLlmModelsCrossAppCompatibilityTests.cs | próprio / 1 PG **por teste** (2) | **A** | `WorkersReads_APairFromTheSeed_AndAPairWrittenByTheApi` (:43-60): migrations reais do api com carga inicial, lidas pelo contexto espelho do workers; `Equal(10, pairs.Count)` (:59). **`TheMirrorMigration_HasTheSameSeedAsTheApiOne` (:67-70) é D**: compara duas constantes `SeedSql` e mesmo assim sobe contêiner e migra. | mantém PG no 1º; o 2º sai para classe sem IAsyncLifetime. **Feito na F4a2 (#386, `inbox-logica-pura-fora-do-conteiner`, 18/12/2026):** a própria classe perdeu o `IAsyncLifetime` (mover o caso mudaria o nome; decisão do dono): o 1º cria e descarta o próprio banco vazio, o 2º roda sem banco; guarda g4 | não |
 | TaskOwnerCompatibilityTests [vazio] | TaskOwnerCompatibilityTests.cs | próprio / 1 PG **por teste** (2) | **A** | `TheOwner_SurvivesTheTransitions_OfBothApps` (:57-77): `application_id` mapeado só no api sobrevive às gravações do workers (:75); é compatibilidade de schema entre apps. | mantém PG; IClassFixture. | — |
-| HttpToolCrossAppCompatibilityTests [vazio] [MCP] | HttpToolCrossAppCompatibilityTests.cs | próprio / 1 PG **por teste** (2) | **A** | `OperationWrittenByApi_IsReadByWorkers_AndTheResolvedFunctionIsThePreview`: a operação gravada pelas peças reais do api é lida pelo espelho do workers, com o body na ordem gravada, e a função resolvida é igual à prévia; `EveryToolWrittenByApi_...`: enums pelo nome e a credencial decifrada. Entrou com a #345 | mantém PG; IClassFixture. | — |
+| HttpToolCrossAppCompatibilityTests [vazio] | HttpToolCrossAppCompatibilityTests.cs | próprio / 1 PG **por teste** (2) | **A** | `OperationWrittenByApi_IsReadByWorkers_AndTheResolvedFunctionIsThePreview`: a operação gravada pelas peças reais do api é lida pelo espelho do workers, com o body na ordem gravada, e a função resolvida é igual à prévia; `EveryToolWrittenByApi_...`: enums pelo nome e a credencial decifrada. Entrou com a #345 | mantém PG; IClassFixture. **#378** (`api-mcp-postgres-compartilhado`, 22/12/2026): a marca `[MCP]` saiu (já no banco vazio do servidor compartilhado do `rt-crossapp` desde a F3, #356). | — |
 | McpServerCrossAppCompatibilityTests [vazio] | McpServerCrossAppCompatibilityTests.cs | próprio / 1 PG **por teste** (4) | **A** | `EveryAuthTypeWrittenByApi_IsReadByWorkersWithTheSameName` (:67-100): enum gravado pelo api e lido pelo NOME no workers (:98). `OAuthRowWrittenByApi_IsResolvedByWorkers_WithTheTokenFromTheEndpoint` (:181-222): cifra api→workers e token do endpoint falso. | mantém PG; IClassFixture. | — |
 
 ### tests/InboxOrchestratorRoundTrip.Tests

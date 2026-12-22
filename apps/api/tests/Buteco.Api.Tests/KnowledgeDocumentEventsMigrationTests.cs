@@ -13,7 +13,7 @@ namespace Buteco.Api.Tests;
 /// que ela deixa no banco (D1, D3, D5).
 ///
 /// <para>
-/// Divide o contêiner da <see cref="MigrationPostgresCollection"/> com
+/// Divide o contêiner da <see cref="SharedMigrationCollection"/> com
 /// <c>RejectionMetricsMigrationTests</c> (D12), e cada teste cria o próprio banco
 /// — um para o estado parado na migração anterior, outro para o fim.
 /// </para>

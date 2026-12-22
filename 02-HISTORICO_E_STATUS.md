@@ -22202,3 +22202,87 @@ trilha", acima, e no design da change arquivada.
     #370. A #61, a #371 e a #226 fecharam dentro da trilha.
 - **Arquivada** em `openspec/changes/archive/2026-12-21-rodada-completa-da-trilha/`, sem sync (`--skip-specs`): a change
   não tem delta de spec.
+
+## `api-mcp-postgres-compartilhado`: as classes `[MCP]` do `apps/api` no servidor compartilhado (#378)
+
+**Proposta em 21/12/2026, revista e aprovada pelo dono em 22/12/2026, com duas decisões, implementada na mesma data**,
+na branch `test/378-api-mcp-postgres-compartilhado`, sobre `ea08cc8` (merge do PR #405, a F4d). A #378 pedia só a
+reclassificação no inventário. O dono ampliou o escopo: a classificação pela asserção e a migração entraram na mesma
+change.
+
+- **Escopo:** testes do `apps/api`, o inventário e registros. **Um arquivo de produção mudou, só de lugar** (abaixo).
+- **Baseline** (`ea08cc8`, `rodada.sh --ignorado-reprova`): código 0, 2646/2646, 0 ignorados; 25 `pgvector:pg18` e 1
+  `rabbitmq:4.3-management`.
+- **Sem promessa de tempo**, como na F4a1: o que se mede é a contagem de contêineres.
+
+**As duas decisões do dono (22/12/2026):**
+
+- **O registro do cliente do `McpConnectionTester` vai para uma função.** As linhas `Program.cs:135-144` passaram para
+  `McpConnectionTesterHttpClient.Add`, chamada pelo `Program.cs` no mesmo ponto e na mesma ordem, sem mudar opções,
+  handlers, nome do cliente nem ordem. O dono conferiu o diff linha a linha. **Não é porta criada só para teste:** não
+  cria interface nem abstração, só dá nome a um registro que já existe. O precedente é o
+  `HttpToolOperationTestHttpClient.Add`, da testar-operacao.
+- **A `HttpClientHeaderRedactionTests` vai para o host compartilhado de composição (AHC)**, como a `CorsTests` e a
+  `HealthCheckTests` na F4a1.
+
+**A classificação** (as 24 que ficavam no contêiner em que estavam; caso decisivo por arquivo e linha no design da
+change e no inventário): A 6, B 13, D 5. As três da pendência da #341 no api, pelo código de hoje:
+
+- `McpOAuthTokenClientTests` é U;
+- `McpOAuthValidationTests` e `McpAuthHeaderValidationTests` são B, pela rota `POST /mcp-servers`.
+
+**Os destinos:**
+
+| Antes | Depois | Classes |
+|---|---|---|
+| `McpConnectionTestFixture` (Postgres próprio) | banco do template (só o banco mudou) | as 14 da MCT |
+| `McpDestinationFixture` (Postgres próprio) | banco do template | `McpServerOAuthDestination`, `HttpToolTokenDestination`, e o caso que salva da `McpServerDestination` (com host próprio, criado no caso) |
+| `McpDestinationFixture` / `McpRestrictedDestinationFixture` | **sem host nem banco**, pela `McpConnectionTesterHttpClient.Add` | 8 métodos da `McpServerDestination`, a `McpServerRestrictedDestination` |
+| `HttpToolTestFixture` (Postgres próprio) | banco do template | `HttpToolCatalog` |
+| `OwnContainerApiFactoryFixture` | `ApiFactoryFixture` | `AgentMcpBindingEndpoints`, `McpServerEndpoints` |
+| `OwnContainerApiFactoryFixture` | AHC | `HttpClientHeaderRedaction` |
+| `MigrationPostgresCollection` | banco vazio, `SharedMigrationCollection` | as 2 de migração |
+
+- **Saíram:** a `OwnContainerApiFactoryFixture` (e o `UsesOwnContainer`), a `MigrationPostgresFixture` e a
+  `MigrationPostgresCollection`, a `McpRestrictedDestinationFixture` e o teste de apoio
+  `OwnContainerApiFactoryFixtureTests`, que provava a exceção.
+- **Ficam D com banco do template, candidatas a extração em change própria:** `McpConnectionTesterListTools`,
+  `McpServerOAuthDestination` e `HttpToolTokenDestination`. As duas de token afirmam o registro dos clientes de token,
+  inline no `Program.cs`.
+- **Inventário:** nenhuma linha `[MCP]`. As 4 `[MCP]` que já estavam no template, as 21 unitárias e a
+  `HttpToolCrossAppCompatibilityTests`, de `tests/`, perderam só a marca. A contagem do api foi corrigida para 84 com
+  contêiner (A 38): a `HttpToolOperationCountTests`, da #347, não tinha sido somada.
+
+**Guardas, pelo `guarda.py`:** os dois PROVADOS, 3/3 com o defeito e 3/3 revertido, CPU 100, sha256 conferido.
+
+| Id | Classe | Defeito |
+|---|---|---|
+| g1 | `McpServerDestination` | o handler primário sem a guarda de destino |
+| g2 | `McpServerRestrictedDestination` | as opções lidas de `Mcp:Destination` em vez de `Mcp:Destinations` |
+
+**Suítes, pelo `rodada.sh --ignorado-reprova`:**
+
+| Suíte | Baseline | Fechamento |
+|---|---|---|
+| `api` | 2646/2646, 0 ignorados (601,0 s, CPU mín. 34); **25 Postgres**, 1 RabbitMQ | **2645/2645, 0 ignorados** (CPU mín. 37, mediana 55); **1 Postgres**, 1 RabbitMQ |
+| `rt-connectors` | — | **15/15, 0 ignorados** |
+| `rt-crossapp` | — | **27/27, 0 ignorados** |
+| `rt-inbox` | — | **16/16, 0 ignorados** |
+| `scripts` | — | 89/90, `REPROVADA (válida)`; depois 3/3 verdes (abaixo) |
+
+- **O `compare-trx`** contra a baseline: um caso sem par, o teste de apoio declarado; nenhum caso novo.
+- **O seletor** escolheu o `api`, os três de `tests/`, o `scripts-testes` e o `check-docs`.
+- **A reprovação do `scripts` é da `main`, não da change.** O caso
+  `EmParalelo.test_chamar_ssh_que_nao_responde`, da #393, reprovou com 0 PIDs gravados em 3 s. Na discriminação
+  alternada, com CPU 100: na change, 3/3 verdes; na baseline `ea08cc8`, sem a change, 1 reprovação no mesmo caso. A
+  correção, pela causa e com guarda, fica na **#406**.
+- **Arquivada** em `openspec/changes/archive/2026-12-22-api-mcp-postgres-compartilhado/`, com sync da spec
+  `test-infrastructure`.
+
+### Para as próximas
+
+- **A suíte do `apps/api` sobe 1 Postgres e 1 RabbitMQ.** Nenhuma fixture do api sobe Postgres próprio, nem tem opção
+  para isso. Classe nova com Postgres vai ao servidor compartilhado.
+- **A classe sem host que afirma um registro de produção compõe a mesma função que o `Program.cs` chama**, nunca uma
+  cópia. Se o registro está inline, ele pode ir para uma função, só mudando de lugar, com o diff conferido pelo dono.
+- **A #406** (o intermitente do `scripts`) pode reprovar uma rodada sob carga até ser corrigida.
