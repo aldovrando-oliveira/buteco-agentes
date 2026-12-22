@@ -43,7 +43,7 @@ depois da correção, além dos guardas.
 | Caso | O que muda | Por quê |
 |---|---|---|
 | `test_chamar_ssh_que_nao_responde` | **Os falsos são escritos uma vez por processo de teste e executados uma vez antes de qualquer cenário**; cada `Cenario` só aponta o `PATH` para eles. O prazo de 3 s fica | é a causa. Com os falsos já executados, o máximo com carga é 0,355 s, e 3 s dá 8,4×. As asserções `:900` e `:901` ficam como estão |
-| `test_rodada_nao_segue_depois_do_limite` e `test_suite_que_nao_termina` | **"A suíte começou" vira asserção própria**: a suíte falsa grava o PID também num arquivo só dela, e o caso exige esse PID antes de exigir que nada ficou vivo. O limite desses dois cenários vai de 0,5 s a **2,5 s** (≥ 5× o máximo medido de 0,414 s) | sem isso, a asserção de órfão pode olhar uma lista sem a suíte. Ela não afrouxa: passa a olhar sempre o processo que importa |
+| `test_rodada_nao_segue_depois_do_limite` e `test_suite_que_nao_termina` | **"A suíte começou" vira asserção própria**: a suíte falsa grava o PID também num arquivo só dela, e o caso exige esse PID antes de exigir que nada ficou vivo. O limite desses dois cenários **sai da medida feita depois do aquecimento dos falsos**, com e sem carga: ≥ 5× o máximo medido; os 0,5 s de hoje ficam se tiverem essa folga (decisão do dono, 22/12/2026) | sem isso, a asserção de órfão pode olhar uma lista sem a suíte. Ela não afrouxa: passa a olhar sempre o processo que importa |
 | `test_podman_events_ignora_o_term` | nada | em 60 de 60 disparos, o `trap` do falso foi instalado antes de a suíte partir, e o TERM só chega no fim da suíte mais 2 s. Não depende de partida dentro do prazo |
 | `test_encerrar_events_que_ignora_o_term` (`VmPy`) | nada | já separa as duas coisas: espera o falso gravar o PID antes de chamar o `vm.py` com o prazo de 0,5 s |
 
@@ -61,8 +61,8 @@ depois da correção, além dos guardas.
 Hoje a suíte leva de 38,6 a 41,2 s com CPU 100, em 6 rodadas sem carga artificial (D6). A correção mexe em duas direções:
 - **diminui:** cada cenário deixa de pagar a primeira execução (0,25 s isolada, e até ~1,5 s quando as nove se
   enfileiram);
-- **pode aumentar:** os dois cenários da suíte que dorme passam de 0,5 s a 2,5 s de limite, dentro da janela paralela de
-  ~8 s.
+- **pode aumentar:** se a medida pedir um limite maior para os dois cenários da suíte que dorme, dentro da janela
+  paralela de ~8 s.
 
 Sem promessa. O apply mede antes e depois pelo mesmo protocolo e registra.
 
@@ -86,8 +86,9 @@ Nenhuma.
 - **Docs:** no archive, `02-HISTORICO_E_STATUS.md` e `CHANGELOG.md`.
 - **Pronto quando:**
   - a suíte `scripts` pelo `scripts/medicao/suite.sh --ignorado-reprova` sai com código 0 em 3 rodadas sem carga e em
-    10 rodadas com a carga da D2 (load de 6 a 7,5 e CPU 100 do início ao fim de cada uma);
-  - a medida repetida depois da correção dá, nos 30 disparos com carga, o filho do `ssh` abaixo de 0,6 s, e a suíte de
-    cada cenário da suíte que dorme abaixo de 0,5 s (1/5 de 2,5 s);
+    10 rodadas com a carga da D2 (load de 6 a 7,5 e CPU 100 do início ao fim de cada uma), e nas rodadas logo depois
+    de um build limpo do `apps/api` (D7), a condição real das duas ocorrências;
+  - a medida repetida depois da correção dá, nos 30 disparos sem carga e nos 30 com carga, o filho do `ssh` abaixo de
+    0,6 s (1/5 do prazo) e a suíte falsa de cada cenário que dorme abaixo de 1/5 do limite fixado;
   - os guardas (D5) estão provados;
   - o PR leva `Closes #406`.

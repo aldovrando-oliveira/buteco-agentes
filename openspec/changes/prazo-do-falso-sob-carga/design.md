@@ -154,11 +154,16 @@ Alternativas recusadas:
 - `test_rodada_nao_segue_depois_do_limite` e `test_suite_que_nao_termina` passam a exigir um PID em `suite` antes de
   exigir `vivos() == []`, com a mensagem "a suíte falsa não chegou a partir". O `vivos()` continua olhando todos os PIDs:
   a asserção de que nada fica vivo não muda, e passa a ter sempre o processo da suíte no que olha.
-- **O limite desses dois cenários vai de 0,5 s para 2,5 s**, numa constante nova (`PRAZO_SUITE_QUE_DORME`). É 6× o
-  máximo medido de 0,414 s, arredondado para cima.
+- **O limite desses dois cenários sai da medida feita depois do aquecimento dos falsos** (decisão do dono, 22/12/2026):
+  o tempo do `vm.py suite` até a suíte falsa gravar o PID, 30 disparos sem carga e 30 com carga, no arranjo novo. O
+  limite fica em ≥ 5× o máximo medido, numa constante nova (`PRAZO_SUITE_QUE_DORME`). **Os 0,5 s de hoje ficam se
+  tiverem essa folga** (máximo ≤ 0,1 s). A medida da proposta não basta para decidir: o teto de 0,414 s do `limite`
+  contava desde a última chamada ao `podman` antes do passo, e não do `vm.py suite`. Por isso o apply mede o trecho
+  direto: um cenário a mais, só na medida, com o `vm.py suite` e a suíte falsa do `scripts` (`python3 -B -m unittest`),
+  como o `suite.sh` a chama.
 - O `PRAZO_NUNCA_TERMINA` (0,5 s) fica para o `podman events`, que nunca termina e não depende de partida.
-- As asserções que citam o valor (`LIMITE ESTOURADO (0.5 s; …`, `LIMITE ESTOURADO: scripts (0.5 s)`) passam a citar
-  2,5 s.
+- Se o limite mudar, as asserções que citam o valor (`LIMITE ESTOURADO (0.5 s; …`, `LIMITE ESTOURADO: scripts
+  (0.5 s)`) passam a citar o novo.
 
 Alternativas recusadas:
 
@@ -199,7 +204,7 @@ de comparação.
 os dois lados. Não há promessa:
 
 - os nove cenários deixam de esperar a verificação, até ~1,5 s cada quando enfileirados;
-- os dois que dormem ganham 2 s de limite, dentro de uma janela paralela de ~8 s.
+- os dois que dormem ganham o que a medida pedir de limite (D4.2), dentro de uma janela paralela de ~8 s.
 
 ### D7. O fechamento
 
@@ -209,14 +214,24 @@ Pelo `scripts/medicao/suite.sh --ignorado-reprova`, a suíte `scripts`:
 - **10 rodadas com a carga regulada**, cada uma largando com CPU 100 e load entre 6 e 7,5, e contando só com CPU 100 do
   início ao fim. Rodadas com CPU abaixo de 100 não contam, e a série segue até ter 10 válidas, no máximo 30 tentativas.
   Uma reprovação com CPU 100 é falha da change.
+- **As rodadas depois do build do `apps/api`** (decisão do dono, 22/12/2026), que recriam a condição real das duas
+  ocorrências: binários novos, com o XProtect ocupado. Cada rodada é o `rodada.sh --ignorado-reprova` com
+  `build-api scripts`, num worktree com os `bin/` e `obj/` do `apps/api`, de `libs/` e de `tests/Shared` apagados antes
+  (`git clean -fdX` nesses diretórios). Assim o build escreve tudo de novo, e a suíte `scripts` larga logo em seguida,
+  depois da espera de CPU e load do próprio `suite.sh`. Durante a rodada, um amostrador grava a cada 2 s o load, a CPU
+  e o `%CPU` do `XprotectService`.
+  - **antes da correção**, 5 rodadas no worktree de baseline `.claude/worktrees/406-baseline` (em `537a3d9`). Se
+    reproduzir, é a discriminação; se não, fica registrado;
+  - **depois da correção**, 5 rodadas no worktree da change, todas com código 0.
 
-A medida da D1 é repetida no worktree da change, com carga: 30 disparos aquecidos pela correção, sem o aquecimento do
-roteiro de medida.
+A medida da D1 é repetida no worktree da change, 30 disparos sem carga e 30 com carga, com os falsos aquecidos pela
+própria correção, sem o aquecimento do roteiro de medida. Ela dá o filho do `ssh` e a suíte falsa dos dois cenários que
+dormem (D4.2).
 
 ## Árvore dos arquivos tocados
 
 ```
-scripts/tests/test_medicao.py          os falsos uma vez por processo, o Cenario, a suíte falsa, PRAZO_SUITE_QUE_DORME,
+scripts/tests/test_medicao.py          os falsos uma vez por processo, o Cenario, a suíte falsa, PRAZO_SUITE_QUE_DORME (da medida),
                                        as asserções novas, os comentários dos prazos
 openspec/specs/test-measurement-scripts/spec.md   no archive, pelo sync
 ```
@@ -229,7 +244,7 @@ Nada em `scripts/medicao/`, em `apps/` nem em `libs/`.
   fica em `rascunhos/`. Fora do Mac, o aquecimento não custa nada e não muda nada.
 - **[Um caso dos `Falsos` depender de o `podman` ser um arquivo do próprio cenário]** → o falso só lê `FALSO_DIR`,
   `FALSO_TRAVA` e `FALSO_FALHA` do ambiente. O apply confere caso a caso e roda a suíte inteira.
-- **[2,5 s de limite alongarem a janela paralela]** → medido (D6). O teto vem da medida, não de conforto.
+- **[Um limite maior alongar a janela paralela]** → só sobe se a medida pedir, e a duração é medida (D6).
 - **[A falha voltar por outra fila]**, por exemplo a dos binários de um build .NET (D2) → a correção tira a verificação
   do caminho de qualquer prazo curto, venha a fila de onde vier.
 

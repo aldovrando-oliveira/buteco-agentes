@@ -21,8 +21,13 @@
 - [ ] 0.3 (repo) Revisão da proposta pelo dono. **O apply não começa sem ela.**
 - [ ] 0.4 (repo) Imediatamente antes do apply: PRs abertos, branches e worktrees. Se a `main` avançou: merge (não
   rebase), e as linhas da D3 conferidas de novo.
+- [x] 0.3a (repo) Ajustes do dono (22/12/2026), sobre `87254ea`: as rodadas depois do build do `apps/api`, antes e
+  depois da correção (D7); o limite das suítes que dormem pela medida depois do aquecimento (D4.2).
 - [ ] 0.5 (repo) Baseline da duração: a suíte `scripts` pelo `suite.sh --ignorado-reprova`, 3 rodadas sem carga, no
   worktree antes da primeira edição. Registrar a duração, a CPU e o código de cada uma.
+- [ ] 0.6 (repo) Antes da correção, no worktree de baseline `.claude/worktrees/406-baseline` (`537a3d9`): 5 rodadas do
+  `rodada.sh --ignorado-reprova build-api scripts`, com os `bin/` e `obj/` apagados antes de cada uma e o amostrador do
+  XProtect (D7). Registrar código, CPU, load e o XProtect no intervalo da suíte `scripts`.
 
 ## 1. Os falsos uma vez por processo (scripts)
 
@@ -36,10 +41,10 @@
 ## 2. A suíte que dorme (scripts)
 
 - [ ] 2.1 O `CASO_FALSO` e o `sh -c` do `suite_dorme` gravam o PID também em `$FALSO_DIR/suite`.
-- [ ] 2.2 `PRAZO_SUITE_QUE_DORME = "2.5"` para os cenários `limite` e `suite_dorme`; o `PRAZO_NUNCA_TERMINA` fica para
-  o `podman events`.
+- [ ] 2.2 `PRAZO_SUITE_QUE_DORME` para os cenários `limite` e `suite_dorme`, ≥ 5× o máximo da medida da 4.1 (0,5 s se
+  couber); o `PRAZO_NUNCA_TERMINA` fica para o `podman events`. Depois da 4.1.
 - [ ] 2.3 `test_rodada_nao_segue_depois_do_limite` e `test_suite_que_nao_termina` exigem o PID em `suite` ("a suíte
-  falsa não chegou a partir") antes do `vivos() == []`; as asserções com o valor do limite passam a 2,5 s.
+  falsa não chegou a partir") antes do `vivos() == []`; as asserções com o valor do limite seguem a 2.2.
 - [ ] 2.4 Os comentários dos prazos no topo do arquivo, com a medida desta change (D4.4).
 
 ## 3. Guardas (repo)
@@ -51,9 +56,10 @@
 
 ## 4. A medida depois da correção (repo)
 
-- [ ] 4.1 O `medir_partida.py` adaptado ao arranjo novo: sem o aquecimento dele, porque a correção já aquece; com as
-  marcas lidas de `$FALSO_DIR/suite`. 30 disparos válidos com a carga regulada. Esperado: o filho do `ssh` abaixo de
-  0,6 s; a suíte de cada cenário que dorme abaixo de 0,5 s.
+- [ ] 4.1 O `medir_partida.py` adaptado ao arranjo novo: sem o aquecimento dele, porque a correção já aquece; com um
+  cenário a mais, só na medida, para o trecho direto `vm.py suite` → suíte falsa do `scripts` (D4.2). 30 disparos
+  válidos sem carga e 30 com a carga regulada. Esperado: o filho do `ssh` abaixo de 0,6 s. O máximo da suíte falsa
+  decide a 2.2.
 - [ ] 4.2 Se o máximo passar de 1/5 do prazo: parar e trazer ao dono, com a medida.
 
 ## 5. Pronto quando (repo)
@@ -62,6 +68,8 @@
   e CPU (D6).
 - [ ] 5.2 A suíte `scripts` pelo `suite.sh --ignorado-reprova`, 10 rodadas válidas com a carga regulada (D7): código 0
   nas 10. Uma reprovação com CPU 100 é falha da change: parar e trazer ao dono.
+- [ ] 5.2a Depois da correção, no worktree da change: 5 rodadas do `rodada.sh --ignorado-reprova build-api scripts`,
+  com os `bin/` e `obj/` apagados antes e o amostrador do XProtect (D7): código 0 nas 5.
 - [ ] 5.3 `scripts/selecionar-testes.py --passos` sobre o diff da branch; cada passo escolhido além do `scripts` pelo
   `suite.sh --ignorado-reprova`, com código 0.
 - [ ] 5.4 `scripts/check-docs.py` e `openspec validate --all --strict` sem erro.
