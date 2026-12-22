@@ -7,8 +7,8 @@
 - **Máquina:** o Mac, com a VM do Podman. As rodadas passam pelo lock do `scripts/medicao/suite.sh` (ou pelo
   `rodada.sh`, que o chama), uma de cada vez. Nenhum `dotnet test` direto. **Nada é editado, nem sync/archive, num
   worktree enquanto uma suíte roda nele.**
-- **Cada tarefa diz o app:** "(api)" só muda testes do `apps/api`, "(api-prod)" muda produção do `apps/api` (só com a
-  saída 1 da D3), "(docs)" só documentação, "(repo)" registro ou conferência.
+- **Cada tarefa diz o app:** "(api)" só muda testes do `apps/api`, "(api-prod)" muda produção do `apps/api` (só a
+  mudança de lugar da D3), "(docs)" só documentação, "(repo)" registro ou conferência.
 
 ## 0. Preparação
 
@@ -25,8 +25,10 @@
     `McpServerRestrictedDestinationTests` e da `OwnContainerApiFactoryFixtureTests`.
 - [x] 0.4 (repo) Varredura do servidor na baseline (D5) em `<saida>/varredura-baseline.txt`.
   - **Feito:** resultado na D5 do design.
-- [ ] 0.5 (repo) Revisão da proposta pelo dono, com a saída da D3 e a resposta sobre as outras D (D2). **O apply não
-  começa sem ela.**
+- [x] 0.5 (repo) Revisão da proposta pelo dono, com a saída da D3 e a resposta sobre as outras D (D2).
+  - **Feito (22/12/2026), sobre `1d85f94`:** D3, saída 1 (o registro numa função, só mudança de lugar, sem cópia no
+    teste); D2, a `HttpClientHeaderRedactionTests` no host compartilhado de composição. O estudo `estudo/testes-rapidos`
+    foi descartado pelo dono, com o worktree removido e a branch apagada.
 - [ ] 0.6 (repo) Imediatamente antes do apply: PRs abertos, branches e worktrees. Se a `main` avançou: merge (não
   rebase), e as linhas da D1 conferidas de novo.
 
@@ -36,8 +38,8 @@
   host descartado antes do banco; a configuração do host e os falsos ficam (D2).
 - [ ] 1.2 `McpDestinationFixture` (e a derivada): idem.
 - [ ] 1.3 `HttpToolTestFixture`: idem.
-- [ ] 1.4 `AgentMcpBindingEndpointsTests`, `McpServerEndpointsTests` e `HttpClientHeaderRedactionTests` para a
-  `ApiFactoryFixture`.
+- [ ] 1.4 `AgentMcpBindingEndpointsTests` e `McpServerEndpointsTests` para a `ApiFactoryFixture`.
+- [ ] 1.4a `HttpClientHeaderRedactionTests` para a `ApiHostCompositionCollection`; o comentário da coleção a cita (D2).
 - [ ] 1.5 Saem a `OwnContainerApiFactoryFixture`, o `UsesOwnContainer` e o ramo do contêiner na `ApiFactoryFixture`, e a
   `OwnContainerApiFactoryFixtureTests` com a coleção dela (D6).
 
@@ -47,10 +49,10 @@
 - [ ] 2.2 Saem a `MigrationPostgresFixture` e a `MigrationPostgresCollection`; os comentários da
   `SharedMigrationCollection` e da `SharedMigrationDatabases` sem a exceção `[MCP]`.
 
-## 3. As D fora do host e do banco (api, api-prod) — só pela saída escolhida na D3
+## 3. As D fora do host e do banco (api, api-prod)
 
-- [ ] 3.1 (api-prod) Saída 1: o registro do `Program.cs:140-144` para `McpConnectionTesterHttpClient.Add`, chamado pelo
-  `Program.cs`, sem mudar comportamento. Com a saída 3, esta seção não se aplica, e as duas classes ficam na MD (1.2).
+- [ ] 3.1 (api-prod) O registro do `Program.cs:140-144` para `McpConnectionTesterHttpClient.Add`, chamado pelo
+  `Program.cs` no mesmo ponto e na mesma ordem: só mudança de lugar (D3).
 - [ ] 3.2 (api) `McpServerDestinationTests`: os 8 métodos D compõem o `IMcpConnectionTester` pela função, com o DNS falso
   e o `VersionSpyHandler`, e a configuração do `appsettings.json` + `appsettings.Development.json`; sem fixture de
   classe. O `SavedServer_Discovery_WithLinkLocalIpv6_IsDestinationBlocked` cria e descarta o próprio host (MD, banco
@@ -58,7 +60,7 @@
 - [ ] 3.3 (api) `McpServerRestrictedDestinationTests`: idem, com as duas opções desligadas.
 - [ ] 3.4 (api) Se a `McpRestrictedDestinationFixture` ficar sem uso, sai.
 
-## 4. Guardas (repo) — só com a saída 1
+## 4. Guardas (repo)
 
 - [ ] 4.1 `rascunhos/guardas.json` com g1 e g2 (D4), os trechos conferidos contra a árvore; o caso nomeado do g2
   decidido pelo padrão de `DestinationPolicyOptions` da lib.
@@ -91,4 +93,6 @@
 - [ ] 7.1 Design, "O que o apply mudou": a saída da D3, os guardas, os contêineres da rodada, a varredura e qualquer
   premissa falsa.
 - [ ] 7.2 `02-HISTORICO_E_STATUS.md` e `CHANGELOG.md`, **antes** do archive.
+- [ ] 7.0 (repo) O diff completo do `Program.cs` e do `McpConnectionTesterHttpClient.cs` vai ao dono antes do sync e do
+  archive, para conferir que é só mudança de lugar.
 - [ ] 7.3 `/opsx:archive` com sync da `test-infrastructure`, e só então o push e o PR, com `Closes #378`.

@@ -17,8 +17,9 @@ fala de tempo. O que ela mede é a contagem de contêineres antes e depois, pelo
 
 ## What Changes
 
-**Nenhum arquivo de produção muda nesta proposta.** O item das D (abaixo) depende de uma decisão do dono, porque a
-forma pedida exige mudar o `Program.cs` (design, D3).
+**Um arquivo de produção muda, só de lugar** (decisão do dono, 22/12/2026): o registro do cliente do
+`McpConnectionTester`, hoje inline no `Program.cs:140-144`, passa para uma função que o `Program.cs` chama no mesmo ponto
+e na mesma ordem (D3). Nada mais de produção muda.
 
 ### Classificação, pela asserção (design, D1; tabela completa no design)
 
@@ -49,7 +50,8 @@ sem mudança de código.
 | `McpConnectionTestFixture` (Postgres próprio) | **banco do template** no servidor compartilhado | as 14 da MCT |
 | `McpDestinationFixture` e a derivada `McpRestrictedDestinationFixture` | **banco do template** | `McpServerOAuthDestination`, `HttpToolTokenDestination`, e o caso `:61` da `McpServerDestination` (D3) |
 | `HttpToolTestFixture` | **banco do template** | `HttpToolCatalog` |
-| `OwnContainerApiFactoryFixture` | **`ApiFactoryFixture`** (banco do template) | `AgentMcpBindingEndpoints`, `McpServerEndpoints`, `HttpClientHeaderRedaction` |
+| `OwnContainerApiFactoryFixture` | **`ApiFactoryFixture`** (banco do template) | `AgentMcpBindingEndpoints`, `McpServerEndpoints` |
+| `OwnContainerApiFactoryFixture` | **host compartilhado de composição** (`ApiHostCompositionCollection`), sem banco próprio, como a `CorsTests` e a `HealthCheckTests` na F4a1 (decisão do dono, 22/12/2026) | `HttpClientHeaderRedaction` |
 | `MigrationPostgresCollection` (contêiner próprio) | **banco vazio**, `SharedMigrationCollection` | as 2 de migração |
 
 - Os servidores falsos de MCP e de HTTP das fixtures continuam: `FakeMcpServerHttpMessageHandler`,
@@ -59,24 +61,18 @@ sem mudança de código.
   `OwnContainerApiFactoryFixtureTests.AnOwnContainerFixture_CreatesNoDatabaseOnTheSharedServer_AndPointsElsewhere`, que
   prova a exceção que deixa de existir. **É o único caso sem par no `compare-trx`**, declarado (D6).
 
-### As D: fora do host e do banco (design, D3) — **decisão pendente do dono**
+### As D: fora do host e do banco (design, D3; decisão do dono, 22/12/2026)
 
-Os 8 métodos D da `McpServerDestinationTests` e a `McpServerRestrictedDestinationTests` (2 métodos) passariam a
-compor o `IMcpConnectionTester` pelo **registro real** do cliente nomeado, com o DNS falso, sem host e sem banco, como a
-F4a1 fez com a `IdentityTokenLifetimesTests`. O caso `:61`, que salva, cria e descarta o próprio host com banco do
-template (requisito "Caso de lógica pura não muda de classe"). Nomes de caso preservados.
+Os 8 métodos D da `McpServerDestinationTests` e os 2 da `McpServerRestrictedDestinationTests` passam a compor o
+`IMcpConnectionTester` pelo **registro real** do cliente nomeado, com o DNS falso, sem host e sem banco, como a F4a1 fez
+com a `IdentityTokenLifetimesTests`. O caso `:61`, que salva, cria e descarta o próprio host com banco do template
+(cenário "Caso de lógica pura não muda de classe"). Nomes de caso preservados.
 
-**O problema:** o registro do cliente `McpConnectionTester` (guarda de destino, sem proxy, sem redirect, opções
-`Mcp:Destinations`, `DestinationResolver`) está **inline no `Program.cs:140-144`**, e não numa função alcançável sem
-host. Três saídas, no design (D3):
-
-1. **extrair o registro para uma função** (como o `HttpToolOperationTestHttpClient.Add`, da change testar-operacao, D9,
-   feito "para o teste do registro exercitar ESTE registro"): mudança de produção, sem mudança de comportamento;
-2. **copiar o registro no teste:** sem produção, mas o `RegisteredPrimaryHandler_HasTheGuard_NoProxy_AndNoRedirect`
-   passaria a afirmar uma cópia, e os outros 7 deixariam de ver o acordo com o `Program.cs`. **Reduz cobertura**;
-3. **não extrair nesta change:** as duas classes vão ao banco do template com a fixture de hoje, como as outras D.
-
-**Recomendação: a 1.** Sem a decisão, o apply não começa.
+O registro está inline no `Program.cs:140-144` e não é alcançável sem host. **Ele vai para uma função**,
+`McpConnectionTesterHttpClient.Add`, no padrão do `HttpToolOperationTestHttpClient.Add` (change testar-operacao, D9). O
+`Program.cs` a chama no mesmo ponto e na mesma ordem; opções, handlers, nome do cliente e ordem do registro não mudam. As
+duas classes usam essa mesma função, sem cópia. Não é porta criada só para teste (design, D3): não cria interface nem
+abstração, só dá nome a um registro que já existe, e o repositório já tem o precedente.
 
 ### Concorrência e guardas (design, D4)
 
@@ -101,23 +97,24 @@ Nenhuma.
 ### Modified Capabilities
 
 - `test-infrastructure`: sai o cenário "Classe deixada fora do reuso não alcança o servidor compartilhado" (a fixture de
-  contêiner próprio deixa de existir), e o requisito do servidor compartilhado passa a dizer que no `apps/api` nenhuma
-  classe sobe Postgres próprio. Se a saída 1 da D3 for escolhida, um cenário novo em "Lógica pura não sobe host nem banco
-  próprio": o registro de um cliente HTTP alcançável por função, composto sem host.
+  contêiner próprio deixa de existir); requisito novo "Nenhuma classe do apps/api sobe Postgres próprio"; e requisito
+  novo "Registro de produção composto sem host pela mesma função": a classe sem host que afirma o registro de um
+  cliente HTTP compõe a função que o `Program.cs` chama, nunca uma cópia.
 
 ## Impact
 
 - **`apps/api` (testes):** as 24 classes, as fixtures `McpConnectionTestFixture`, `McpDestinationFixture`,
   `HttpToolTestFixture` (trocam só o contêiner pelo banco do template, sem mudar a configuração do host; D2), a `ApiFactoryFixture` (sai o `UsesOwnContainer`), e
   as quatro que saem. Os casos e os nomes ficam, salvo o teste de apoio da exceção.
-- **`apps/api` (produção):** nenhuma mudança, salvo a saída 1 da D3, se o dono escolher.
+- **`apps/api` (produção):** `Program.cs` (as linhas 140-144 viram uma chamada) e o arquivo novo
+  `McpServers/Connectivity/McpConnectionTesterHttpClient.cs`. Só mudança de lugar, sem mudança de comportamento.
 - **Contêineres numa rodada do `apps/api`:** na baseline, 25 Postgres (o servidor, 23 `[MCP]` e o teste de apoio) e 1
   RabbitMQ (a `A2ATaskLifecycleFixture`). No fechamento, esperado: **1 Postgres** e 1 RabbitMQ. Os números valem pelos
   `podman events`, não por esta projeção.
 - **Docs:** `docs/inventario-testes.md` (sem nenhuma `[MCP]` no api, a pendência da #341 fechada, os totais); no
   archive, `02-HISTORICO_E_STATUS.md` e `CHANGELOG.md`.
 - **Fora:** `apps/workers` (feito na F5), `apps/inbox` e `tests/` (nenhuma `[MCP]`), renomear classes `Mcp*` que testam
-  `OutboundAuth/` (pode ser proposto, por change própria), e a extração das outras D (D2).
+  `OutboundAuth/` (pode ser proposto, por change própria), e a extração das outras três D (D2).
 - **Pronto quando:**
   - a suíte do `apps/api`, e as que o `scripts/selecionar-testes.py --passos` escolher sobre o diff da branch, pelo
     `scripts/medicao/suite.sh --ignorado-reprova`, saem com código 0;

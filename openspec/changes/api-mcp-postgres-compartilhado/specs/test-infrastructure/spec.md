@@ -35,3 +35,14 @@ Toda classe de teste do `apps/api` que usa Postgres SHALL usar o servidor compar
 #### Scenario: Nenhum construtor de contêiner Postgres no projeto de teste do api
 - **WHEN** os arquivos do `apps/api/tests/` são varridos por `PostgreSqlBuilder`
 - **THEN** nenhum arquivo do projeto o usa, e o único contêiner Postgres que a suíte sobe vem do arquivo do servidor compartilhado de `tests/Shared/`
+
+### Requirement: Registro de produção composto sem host pela mesma função
+Uma classe de teste que sai do host e afirma o registro de produção de um serviço ou de um cliente HTTP nomeado (handler primário, opções, guarda de destino) SHALL compor esse registro chamando a mesma função que o `Program.cs` chama, nunca uma cópia dele. Quando o registro está inline no `Program.cs`, ele MAY ir para uma função estática que o `Program.cs` chama no mesmo ponto e na mesma ordem, desde que só mude de lugar: as mesmas opções, os mesmos handlers, o mesmo nome e a mesma ordem. Essa função não é porta: não cria interface, tipo abstrato nem implementação alternativa, e o teste só troca o que o registro já recebia de fora (por exemplo o `DestinationResolver`).
+
+#### Scenario: A classe sem host vê o registro do Program.cs
+- **WHEN** uma classe sem host afirma o handler primário do cliente nomeado do `McpConnectionTester`
+- **THEN** ela compõe o `ServiceCollection` pela `McpConnectionTesterHttpClient.Add`, a mesma chamada do `Program.cs`, e um defeito reintroduzido nessa função a faz reprovar
+
+#### Scenario: A extração só muda o código de lugar
+- **WHEN** um registro inline do `Program.cs` vai para uma função
+- **THEN** o `Program.cs` chama a função no ponto em que o registro estava, e o diff mostra as mesmas linhas, com as mesmas opções, handlers e nome, dentro da função
