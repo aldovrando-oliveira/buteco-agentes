@@ -9,6 +9,7 @@ Os exemplos de caso ignorado são montados por concatenação, para este arquivo
 
 from __future__ import annotations
 
+import atexit
 import fcntl
 import hashlib
 import importlib.util
@@ -633,6 +634,8 @@ class Falso(unittest.TestCase):
     def test_falso(self):
         with open(os.path.join(os.environ["FALSO_DIR"], "pids"), "a") as f:
             f.write(f"{os.getpid()}\\n")
+        with open(os.path.join(os.environ["FALSO_DIR"], "suite"), "a") as f:  # "a suíte partiu" (#406, D4.2)
+            f.write(f"{os.getpid()}\\n")
         if os.environ.get("FALSO_SUITE_DORME"):
             time.sleep(300)
         self.assertFalse(os.environ.get("FALSO_SUITE_FALHA"), "falha pedida")
@@ -640,16 +643,45 @@ class Falso(unittest.TestCase):
 
 PRAZO_DO_TESTE = 20  # o caso nunca espera mais que isto; o passo mais longo leva ~2 s com CPU 100
 
-# Prazos dos casos (medidos com o podman falso, 30 vezes cada, CPU 100, 19/12/2026, sozinho e sob a carga dos cenários
-# em paralelo; design, "Duração da suíte de scripts/"):
-# - curto onde o falso nunca termina (determinístico): o podman events que ignora o TERM e a suíte que dorme;
+# Prazos dos casos (a #393 mediu com o podman falso, 30 vezes cada, CPU 100, 19/12/2026, sozinho e sob a carga dos
+# cenários em paralelo; a #406 mediu de novo o que depende de um processo falso partir, com os falsos da falsos()):
+# - curto onde o falso nunca termina e nada precisa partir antes (determinístico): o podman events que ignora o TERM;
 # - com folga >= 5x o máximo medido onde algo do falso precisa acontecer antes do prazo.
 PRAZO_NUNCA_TERMINA = "0.5"
+# A suíte falsa que dorme precisa partir e gravar o PID antes do limite, para o caso conferir que ela não ficou viva
+# (#406, D4.2). Do vm.py suite até o PID: 0,285 s no máximo sem carga (30 disparos, 22/12/2026); o sh -c, 0,138 s.
+PRAZO_SUITE_QUE_DORME = "1.5"
 # Nos cenários em paralelo, a carga dos outros pesa: as folgas são maiores, e cabem na janela (~8 s) que eles já levam.
-PRAZO_SSH_PARALELO = "3"     # o filho do ssh travado existe em até 96 ms sozinho e 143 ms sob carga: 21x
+# O filho do ssh travado existe em até 0,161 s sem carga com os falsos da falsos() (#406); antes, escritos por
+# cenário, chegou a 2,960 s com carga, e foi a causa da #406.
+PRAZO_SSH_PARALELO = "3"
 ESPERA_EVENTS_PARALELO = "2"  # o podman events falso ignora o TERM em até 55 ms sozinho e 29 ms sob carga: 36x
 # Uma chamada que responde levou até 2,9 s sob carga (486 ms sozinha): onde algo precisa responder, ficam os prazos de
 # produção (30 e 10 s), nunca esperados.
+
+
+_FALSOS: Path | None = None
+
+
+def falsos() -> Path:
+    """O podman e o pmset falsos do processo de teste, escritos uma vez e executados uma vez antes do primeiro
+    cenário (change prazo-do-falso-sob-carga, #406, D4.1). No Mac, a primeira execução de um executável recém-escrito
+    passa por uma verificação do sistema: 237 a 319 ms isolada, e até ~3 s com os nove cenários do EmParalelo
+    escrevendo os seus ao mesmo tempo, com carga. O prazo do vm.py conta do Popen do falso, e essa espera não pode cair
+    dentro de um prazo curto. O falso lê tudo do ambiente (FALSO_DIR, FALSO_TRAVA, FALSO_FALHA): um só arquivo serve a
+    todos os cenários."""
+    global _FALSOS
+    if _FALSOS is None:
+        d = Path(tempfile.mkdtemp(prefix="falsos-"))
+        atexit.register(shutil.rmtree, d, True)
+        for nome, texto in (("podman", PODMAN_FALSO), ("pmset", PMSET_FALSO)):
+            (d / nome).write_text(texto)
+            (d / nome).chmod(0o755)
+        env = dict(os.environ, FALSO_DIR=str(d))  # o machine inspect só ecoa: não mexe em contador nem em pids
+        subprocess.run([str(d / "podman"), "machine", "inspect"], env=env, capture_output=True, check=True)
+        subprocess.run([str(d / "pmset"), "-g", "therm"], env=env, capture_output=True, check=True)
+        _FALSOS = d
+    return _FALSOS
 
 
 def vivo(pid: int) -> bool:
@@ -672,10 +704,7 @@ class Cenario:
     def __init__(self, raiz: Path):
         self.falso, bin_, self.wt, self.saida = raiz / "falso", raiz / "bin", raiz / "wt", raiz / "saida"
         for d in (self.falso, bin_):
-            d.mkdir(parents=True)
-        for nome, texto in (("podman", PODMAN_FALSO), ("pmset", PMSET_FALSO)):
-            (bin_ / nome).write_text(texto)
-            (bin_ / nome).chmod(0o755)
+            d.mkdir(parents=True)  # o bin próprio fica para falsos de um caso só (o npm do PassoFrontend)
         (self.wt / "scripts" / "tests").mkdir(parents=True)
         (self.wt / "scripts" / "tests" / "test_falso.py").write_text(CASO_FALSO)
         subprocess.run(["git", "init", "-q", str(self.wt)], check=True)
@@ -683,8 +712,9 @@ class Cenario:
                     if not k.startswith("FALSO_") and k not in ("MEDICAO_LIMITE_SUITE", "MEDICAO_PRAZO_VM",
                                                                 "MEDICAO_PRAZO_EVENTS")}
         # o sleep do amostrador, morto, segura o stdout do roteiro até acabar: 0,2 s em vez de 5
-        self.env.update(PATH=f"{bin_}{os.pathsep}{os.environ['PATH']}", FALSO_DIR=str(self.falso),
-                        XDG_CACHE_HOME=str(raiz / "cache"), LOAD_MAX="1000", AMOSTRA="0.2", MEDICAO_ESPERA_EVENTS="0")
+        self.env.update(PATH=os.pathsep.join([str(bin_), str(falsos()), os.environ["PATH"]]),
+                        FALSO_DIR=str(self.falso), XDG_CACHE_HOME=str(raiz / "cache"), LOAD_MAX="1000",
+                        AMOSTRA="0.2", MEDICAO_ESPERA_EVENTS="0")
         self.p = self.res = None
         self.travou = ""
 
@@ -708,6 +738,11 @@ class Cenario:
 
     def pids(self) -> list[int]:
         f = self.falso / "pids"
+        return [int(x) for x in f.read_text().split()] if f.exists() else []
+
+    def suite(self) -> list[int]:
+        """Os PIDs que a suíte falsa gravou ao partir (#406, D4.2)."""
+        f = self.falso / "suite"
         return [int(x) for x in f.read_text().split()] if f.exists() else []
 
     def vivos(self) -> list[int]:
@@ -805,15 +840,15 @@ class EmParalelo(unittest.TestCase):
         "retrato_depois": ("rodada.sh", ["scripts", "scripts"], {"FALSO_FALHA": "ssh-free:2"}),
         "reprovacao_valida": ("rodada.sh", ["scripts"], {"FALSO_FALHA": "ssh-free:2", "FALSO_SUITE_FALHA": "1"}),
         "limite": ("rodada.sh", ["scripts", "scripts"], {"FALSO_SUITE_DORME": "1",
-                                                         "MEDICAO_LIMITE_SUITE": PRAZO_NUNCA_TERMINA}),
+                                                         "MEDICAO_LIMITE_SUITE": PRAZO_SUITE_QUE_DORME}),
         "events": ("suite.sh", ["scripts"], {"FALSO_TRAVA": "events", "MEDICAO_PRAZO_EVENTS": PRAZO_NUNCA_TERMINA,
                                              "MEDICAO_ESPERA_EVENTS": ESPERA_EVENTS_PARALELO}),
         # o vm.py direto, sem o worktree e a saída na frente
         "ssh_travado": ("vm.py", ["chamar", "acerto do relógio da VM", "--", "podman", "machine", "ssh",
                                   "sudo date -u -s @1"], {"FALSO_TRAVA": "ssh-relogio",
                                                           "MEDICAO_PRAZO_VM": PRAZO_SSH_PARALELO}),
-        "suite_dorme": ("vm.py", ["suite", PRAZO_NUNCA_TERMINA, "scripts", "--", "sh", "-c",
-                                  'echo $$ >> "$FALSO_DIR/pids"; exec sleep 300'], {}),
+        "suite_dorme": ("vm.py", ["suite", PRAZO_SUITE_QUE_DORME, "scripts", "--", "sh", "-c",
+                                  'echo $$ >> "$FALSO_DIR/pids"; echo $$ >> "$FALSO_DIR/suite"; exec sleep 300'], {}),
     }
 
     @classmethod
@@ -885,11 +920,13 @@ class EmParalelo(unittest.TestCase):
         c = self.c("limite")
         self.assertEqual(c.res.returncode, 12, c.res.stderr)
         e = c.estado()
-        self.assertTrue(e[-1].startswith("LIMITE ESTOURADO (0.5 s; CPU mín. 100, mediana 100"), e[-1])
-        self.assertIn("LIMITE ESTOURADO: scripts (0.5 s)", e)
+        self.assertTrue(e[-1].startswith(f"LIMITE ESTOURADO ({PRAZO_SUITE_QUE_DORME} s; CPU mín. 100, mediana 100"),
+                        e[-1])
+        self.assertIn(f"LIMITE ESTOURADO: scripts ({PRAZO_SUITE_QUE_DORME} s)", e)
         self.assertNotIn("APROVADA", "\n".join(e))
         self.assertEqual(c.runner().count("scripts fim: LIMITE ESTOURADO"), 1)
         self.assertEqual(c.runner().count("scripts fim:"), 1, "a rodada não pode seguir para o passo seguinte")
+        self.assertTrue(c.suite(), "a suíte falsa não chegou a partir")  # o vivos() abaixo olha a suíte (#406)
         self.assertEqual(c.vivos(), [])
 
 
@@ -903,7 +940,8 @@ class EmParalelo(unittest.TestCase):
     def test_suite_que_nao_termina(self):
         c = self.c("suite_dorme")
         self.assertEqual(c.res.returncode, 12, c.res.stderr)
-        self.assertIn("LIMITE ESTOURADO: scripts (0.5 s)", c.res.stderr)
+        self.assertIn(f"LIMITE ESTOURADO: scripts ({PRAZO_SUITE_QUE_DORME} s)", c.res.stderr)
+        self.assertTrue(c.suite(), "a suíte falsa não chegou a partir")  # o vivos() abaixo olha a suíte (#406)
         self.assertEqual(c.vivos(), [])
 
     def test_podman_events_ignora_o_term(self):
